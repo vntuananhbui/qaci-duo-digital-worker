@@ -17,7 +17,7 @@ workers/<id>.md ───────────┴─► pull request ─► C
 
 | Digital Worker | What it does | Agents | Carries | Apps |
 |---|---|---|---|---|
-| **Literature Surveyor** (`workers/literature-surveyor.md`) | Searches two sources, snowballs citations, verifies and close-reads papers; writes a reviewed, cited `SURVEY.md` with a novelty verdict and a brief for experiment design | `surveyor` | playbook `survey-literature` + 8 skills | Exa; DeepWiki, cve.now optional |
+| **Literature Surveyor** (`workers/literature-surveyor.md`) | Searches two sources, snowballs citations, verifies and close-reads papers; writes a cited `SURVEY.md` with a novelty verdict and a brief for experiment design, audited and improved over a bounded multi-round loop, and can later audit or update an existing survey | `surveyor` | playbook `survey-literature` + 8 skills | Exa; DeepWiki, cve.now optional |
 | **Experiment Designer** (`workers/experiment-designer.md`) | Turns an idea and a survey into a reviewed plan with pass and fail criteria: `DESIGN.md` + `DESIGN.html` | `designer` | playbook `design-experiments` + 9 skills | Exa; DeepWiki optional |
 | **Social Media Marketer** (`workers/social-media-marketer.md`) | Plans a month of posts, writes a daily post from fresh news, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 6 job playbooks + 14 skills | Facebook, Instagram, LinkedIn, Exa, Google Analytics, Google Sheets; Threads, TikTok optional |
 | **ADLC** (`workers/adlc.md`) | Autonomous software delivery, end to end | `bot` | 16 `adlc-*` / `deploy-*` skills | GitHub, Render; MCP slot `qaci-data` |

@@ -2,7 +2,7 @@
 name: survey-literature
 title: Survey the literature and check novelty
 description: Survey a field or check an idea's novelty from papers searched across two sources, snowballed backward and forward, verified, read in full and reviewed, and hand back a SURVEY.md with located numbers, testable gaps and a brief the Experiment Designer can use.
-triggers: survey, literature, papers, related papers, survey literature, literature review, find related papers, related work, survey a field, has this been done, is my idea novel, novelty check, check my references, verify citations, summarise this paper, map the field, state of the art
+triggers: survey, literature, papers, related papers, survey literature, literature review, find related papers, related work, survey a field, has this been done, is my idea novel, novelty check, check my references, verify citations, summarise this paper, map the field, state of the art, audit this survey, improve the survey, update the survey, re-check the survey
 tags: research, survey, literature, novelty
 license: Unspecified
 author: QACI Duo
@@ -34,6 +34,8 @@ Searching needs the **Exa** app connected and enabled for you (a bot installed f
 - No app tools at all in your turn: tell the owner in one sentence that app access needs to be turned on (Settings of this bot → Apps) and Exa connected, then end the turn.
 - App tools present but Exa not connected: send a **Connect Exa** card, one sentence on why, then end the turn.
 - Load the tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call `COMPOSIO_SEARCH_TOOLS` once for the toolkits below, then execute their tools through `COMPOSIO_MULTI_EXECUTE_TOOL`, batching calls. Never guess a tool name or its parameters.
+- **Everything else runs locally, on your own tools, always.** Every helper script (`openalex_search.py`, `verify.py`, `snowball.py`, `paper_text.py`, `check_survey.py`, …) and every file read or write happens with your own Bash/Read/Write tools, never a Composio tool. Never call `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool, and never add `sync_response_to_workbench` (or any option that asks Composio to save a result to a remote sandbox file) to a `COMPOSIO_MULTI_EXECUTE_TOOL` call — a result saved there can only be read back through those same remote tools, and QACI Duo treats that as sending something on your behalf: it raises an **Allow/Deny** approval card, and a one-shot run with nobody to answer it stalls with no survey delivered. If a batch's response says anywhere that it was saved, synced or stored outside this reply, do not open it with a remote tool: re-run the same queries as two or more smaller `COMPOSIO_MULTI_EXECUTE_TOOL` calls instead (see Pace) so each comes back inline.
+- **A legitimate approval card is different:** if one appears for something you actually need (not a search or a helper script — for example the owner asked you to send or publish something), tell the owner in one sentence what is being approved and why, then continue once they answer. Never do anything that triggers a card for convenience, such as moving a result to a remote file instead of batching it smaller.
 
 | Need | Tool |
 |---|---|
@@ -59,10 +61,11 @@ At every step, **open that skill first: read its SKILL.md (the exact path is in 
 | `read-paper` | fetch full texts, close-read a batch of papers into `cards/<key>.md` |
 | `map-field` | approaches, numbers to beat, protocol, gaps → `field_map.md`, `benchmarks.jsonl`, `design_brief.md`, `outline.md` |
 | `check-novelty` | idea vs closest work → `novelty.md`, appends to `outline.md` |
-| `review-survey` | mechanical checker + skeptical-reviewer pass on the draft → fixes applied, `review.md` |
+| `review-survey` | bounded audit-and-improve loop (checker + independent skeptical/claim audit, 1–3 rounds) → fixes applied, `review.md`, `audit_claims.md` |
 
 All working files live in `research/<topic-slug>/` (slug = 2–4 words from the topic) in the shared bot folder. Reuse files that already exist there.
 
+0. **Read the shared lessons file.** `research/_lessons.md`, one level above the topic folders, holds at most 30 dated one-line lessons this worker wrote about its own process after earlier audits. If it exists, read it now and apply anything relevant; it never overrides this skill's rules or the owner's own instructions.
 1. **Pick the route.**
 
    | The owner wants… | Run, in order |
@@ -72,6 +75,7 @@ All working files live in `research/<topic-slug>/` (slug = 2–4 words from the 
    | Survey **and** novelty | the survey route including snowball-citations and map-field (**required**), then check-novelty reusing the cards, then review-survey |
    | Check my reference list | verify-citations only, with `claimed_venue`/`claimed_year`; answer per entry: exists?, authors/year/venue correct?, suggested fix |
    | Summarise this paper | verify-citations (for the peer-reviewed venue) → read-paper on the full text → a full summary: what it measures and how, data/benchmark construction with counts, every main table's headline numbers (Table N), the analyses and ablations, stated limitations, and what a reader should be careful about |
+   | Audit / improve / update / re-check an existing survey | **Do not start over.** Read the existing `research/<topic-slug>/survey/SURVEY.md`, `review.md`, `audit_claims.md` and `search_log.md` first (ask for the slug or the folder path if it is not given). Then run `review-survey`'s audit loop directly on what is there. For an **update** specifically: before auditing, read `last_searched` from `search_log.md`, run find-papers for papers newer than that date only, and snowball forward from the existing top VERIFIED papers (`snowball-citations`) — then audit. Revise `SURVEY.md` **in place**: add a version line as its very first line, `Version <N> — <date> — audited <rounds> round(s)`, and a `### Changes since the previous version` section right after the three-sentence summary. Never silently drop earlier content — list every claim moved or removed there, with why. |
 
 2. **Stop and ask** after find-papers when the field is broad (show the query plan and scope), and when fewer than 10 relevant papers survive screening (say so and propose widening).
 3. **Read gate.** Run `grep -l "depth: full-text" research/<topic-slug>/cards/*.md | wc -l`. A survey needs at least 6 full-text cards and a novelty check at least 4; if there are fewer, run read-paper on the next papers now.
@@ -81,18 +85,22 @@ All working files live in `research/<topic-slug>/` (slug = 2–4 words from the 
    - **Reconcile contradictions** explicitly: when two papers disagree, say what differs (data, scale, protocol) that could explain it, or say plainly it is unresolved.
    - **Call out imbalance** as a finding: a sub-question with many papers next to one with none is often where the real gap is.
    - **Flag assumed-but-untested claims** (cited constantly, never tested directly) separately from "nobody has tried Y".
-6. **Review before delivery.** Open the `review-survey` skill (read its SKILL.md) on the draft `SURVEY.md`. Apply every blocking and major fix it finds; do not skip this step even under time pressure.
-7. **Deliver.** Call `attach_file` with `SURVEY.md`'s path, then reply in chat with the three-sentence summary, the numbers to beat and the "To re-check" list, and the absolute path of `research/<topic-slug>/` (where `review.md` also lives) for the Experiment Designer.
+6. **Audit and improve before delivery.** Open the `review-survey` skill (read its SKILL.md) on the draft `SURVEY.md`. It runs its own bounded loop (1–3 rounds, each one audited independently when a `Task` sub-agent tool is available) and applies every blocking and major fix it finds; do not skip this step or stop it early even under time pressure — let it reach its own stop condition.
+7. **Deliver.** Call `attach_file` with `SURVEY.md`'s path, then reply in chat with the three-sentence summary, the numbers to beat, **how many audit rounds ran, the first and last `SCORECARD` line from `review.md`**, and the "To re-check" list, and the absolute path of `research/<topic-slug>/` (where `review.md` and `audit_claims.md` also live) for the Experiment Designer. Never claim the survey is more complete than that.
 
-**Pace.** Batch work: several Exa queries per `COMPOSIO_MULTI_EXECUTE_TOOL` call, one helper run for all verifications, one for all full texts. Citation snowballing and the second search source (OpenAlex) add **at most ~6 minutes** total (`snowball.py` self-limits to 4 minutes; `openalex_search.py` runs a handful of quick calls in under 2); `review-survey` adds **about 5 minutes** (the checker runs in seconds, the skeptical re-read is the slower part). Never `sleep` to wait out a rate limit; mark the item and move on. Run helpers in the foreground, never as background tasks: a background task that finishes after your answer replaces it. If a command is moved to the background anyway (timeout), wait for it in the foreground (poll its output file) and use its result before writing the answer; never end your turn while a task you started is still running.
+**Pace.** Batch work, but keep each batch small enough to come back inline: **at most 5 Exa queries per `COMPOSIO_MULTI_EXECUTE_TOOL` call, `numResults` at most 10, and never request page text inside a search batch** (no `contents`/`text` on `EXA_SEARCH` — fetching a page's text is `EXA_GET_CONTENTS_ACTION`'s job, one URL per call). A 20-query plan is 4 batches run one after another, never one call of 20 — a single oversized batch is what overflows the inline response and makes Composio fall back to a remote sandbox file (see the rule above). One helper run for all verifications, one for all full texts. Citation snowballing and the second search source (OpenAlex) add **at most ~6 minutes** total (`snowball.py` self-limits to 4 minutes; `openalex_search.py` runs a handful of quick calls in under 2); the `review-survey` audit loop adds **at most ~12–15 minutes** (it is itself time-boxed to about 12 minutes of auditing across up to 3 rounds, plus the time to apply fixes). Never `sleep` to wait out a rate limit; mark the item and move on. Run helpers in the foreground, never as background tasks: a background task that finishes after your answer replaces it. If a command is moved to the background anyway (timeout), wait for it in the foreground (poll its output file) and use its result before writing the answer; never end your turn while a task you started is still running — the same applies to an auditor sub-agent `review-survey` launches: wait for it in the foreground too.
 
 ## Output
 
 `SURVEY.md`:
 
 ```markdown
+<Only when revising an existing survey: `Version <N> — <date> — audited <rounds> round(s)` as the very first line.>
+
 ## <topic>
 <Three sentences: main approaches, best current results, biggest gap or the novelty verdict.>
+
+<Only when revising an existing survey: ### Changes since the previous version — every claim moved or removed, with why; nothing dropped silently.>
 
 ### Scope and definitions
 <What is in scope and out of scope; key terms defined; the years covered.>
@@ -140,18 +148,21 @@ Numbers to beat (benchmark, metric, method, value, source with location), the st
 - [ ] The read gate passed: at least 6 full-text cards for a survey, 4 for a novelty check.
 - [ ] `design_brief.md`, `benchmarks.jsonl` and `outline.md` exist, and the Handoff section matches them.
 - [ ] Citation snowballing ran (or was skipped with a reason logged); every hub (≥3 seeds) is carded or under "Also relevant, not read" — `review-survey`'s checker shows no FAIL for this.
-- [ ] `review.md` exists and every blocking or major finding was applied to `SURVEY.md`.
+- [ ] `review.md` exists with an audit-log table (every round, its `SCORECARD`, auditor `sub-agent`/`self`) and every blocking or major finding was applied to `SURVEY.md`; `audit_claims.md` exists with the claim-level audit.
 - [ ] Method shows per-source search counts (Exa + OpenAlex) and the snowball counts; SUSPICIOUS papers are under "To re-check".
+- [ ] The chat reply and `SURVEY.md`/`review.md` state how many audit rounds ran and the first and last `SCORECARD` line; nothing is claimed as more complete than that.
 
 ## Guardrails
 
 **Never**
+- Call `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool, or set `sync_response_to_workbench`; run every helper and every file operation with your own local tools, and split an oversized batch into smaller ones instead.
 - Cite a paper that is not VERIFIED in `verified.jsonl`; NOT FOUND papers are dropped and listed.
 - Type a title, author, number or DOI from memory; it must come from a file produced in this run.
 - Conclude "no overlap" from a thin search: the verdict is then "insufficient search".
 - Drop a citation-snowball hub silently: card it or list it under "Also relevant, not read".
-- Deliver `SURVEY.md` before `review-survey` has run and its blocking/major fixes are applied.
-- Hand the result to another bot yourself, or make the research decision for the owner.
+- Deliver `SURVEY.md` before `review-survey`'s audit loop has reached its own stop condition and its blocking/major fixes are applied.
+- Hand the result to another Digital Worker yourself, or make the research decision for the owner. (`review-survey` launching its own auditor sub-agent, when a `Task` tool is available, is not this — it is a fresh context of the same worker, never talks to the owner, and the remedies are still applied by you.)
+- Claim a survey audited more rounds, or a better `SCORECARD`, than `review.md` actually shows; claim a sub-agent ran the audit when it did not (record `auditor: self` honestly instead).
 - Ask for passwords or tokens in chat, or accept identifiable patient data.
 
 **Ask first**

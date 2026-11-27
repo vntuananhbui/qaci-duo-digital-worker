@@ -89,7 +89,11 @@ for aid in sys.argv[1:]:
 ```
 
 ## Guardrails
-- Read the saved text yourself (grep + Read). Do not hand reading to a subagent or rely on a WebFetch summary: a summary loses the table rows, so its numbers cannot be located.
+- Writing a card is your own work, not a hand-off: read the saved text yourself (grep + Read) and write the card's
+  fields and numbers yourself. Do not have a sub-agent or a WebFetch summary produce them for you — a summary loses
+  the table rows, so its numbers cannot be located. (This is about *producing* cards and numbers; it does not
+  forbid `review-survey`'s independent auditor sub-agent, which only re-reads a card or `fulltext/` lines to check
+  a claim already written — it never writes a card or a number into the survey.)
 - Never fill a field you did not read; write "not reported".
 - A number with no location does not go into the card.
 
