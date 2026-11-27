@@ -15,6 +15,13 @@ author: QACI Duo
 
 ## Procedure
 
+0. **15 or more cards: build a digest first, don't re-`Read` every card.** One command —
+   `grep -h -E "^# |- Problem:|- Method \(core idea|- Headline results:|- Limitations stated by the authors:" cards/*.md > cards_digest.md` —
+   pulls the title and the four fields that matter for clustering and gap-finding out of every card into one file.
+   Work from `cards_digest.md` for steps 1, 3 and 4 below; open an individual card with `Read` only when a specific
+   number's exact wording or location needs double-checking. Re-reading every full card one by one after you just
+   ran `check_cards.py` on all of them is wasted, expensive context — this is exactly that redundant pass, skipped.
+   Fewer than 15 cards: reading them directly is fine, skip this step.
 1. **Cluster** the verified papers into 3–6 approaches by core idea, not keyword. Name each in plain words; give 2–5 representative papers (origin, strongest current result, notable variant).
    - *Check:* every representative paper is VERIFIED; papers without a card are marked "not read".
 2. **Numbers to beat → `benchmarks.jsonl`.** One line per reported result found in a card:

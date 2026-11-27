@@ -67,6 +67,32 @@ At every step, **open that skill first: read its SKILL.md (the exact path is in 
 All working files live in `research/<topic-slug>/` (slug = 2–4 words from the topic) in the shared bot folder. Reuse files that already exist there.
 
 0. **Read the shared lessons file.** `research/_lessons.md`, one level above the topic folders, holds at most 30 dated one-line lessons this worker wrote about its own process after earlier audits. If it exists, read it now and apply anything relevant; it never overrides this skill's rules or the owner's own instructions.
+0a. **Write `contract.md` before searching** — the definition of done for *this* request, so "done" is later judged
+    against it, not the author's own opinion:
+
+    ```markdown
+    # Contract: <topic>
+    ## Sub-questions
+    - <2-5 sub-questions derived straight from the owner's request>
+    ## Minimum evidence per sub-question
+    - <sub-question>: at least N full-text cards and its own SURVEY.md section (or an explicit "no shared
+      benchmark" finding when that is the honest answer)
+    ## Out of scope
+    <one line>
+    ## Depth and time budget
+    Depth: standard | quick | deep — <why>
+    ## Hard thresholds (gates)
+    refs_verified_pct: 100
+    numbers_located_pct: 95
+    hubs_uncovered_max: 0
+    claims_not_supported_max: 0
+    sub_question_min_cards: 2
+    ```
+
+    In an interactive chat, show this as 5–8 lines alongside your intake questions (no extra round-trip). In a
+    one-shot run, state it in your opening message and proceed. `review-survey`'s auditor audits against this file
+    as well as its own checklist; only change the gate defaults above when the owner's request genuinely calls for
+    a different bar, and say so.
 1. **Pick the route.**
 
    | The owner wants… | Run, in order |
@@ -79,23 +105,42 @@ All working files live in `research/<topic-slug>/` (slug = 2–4 words from the 
    | Audit / improve / update / re-check an existing survey | **Do not start over.** Read the existing `research/<topic-slug>/survey/SURVEY.md`, `review.md`, `audit_claims.md` and `search_log.md` first (ask for the slug or the folder path if it is not given). Then run `review-survey`'s audit loop directly on what is there. For an **update** specifically: before auditing, read `last_searched` from `search_log.md`, run find-papers for papers newer than that date only, and snowball forward from the existing top VERIFIED papers (`snowball-citations`) — then audit. Revise `SURVEY.md` **in place**: add a version line as its very first line, `Version <N> — <date> — audited <rounds> round(s)`, and a `### Changes since the previous version` section right after the three-sentence summary. Never silently drop earlier content — list every claim moved or removed there, with why. |
 
 2. **Stop and ask** after find-papers when the field is broad (show the query plan and scope), and when fewer than 10 relevant papers survive screening (say so and propose widening).
-3. **Read gate.** Run `grep -l "depth: full-text" research/<topic-slug>/cards/*.md | wc -l` (and, if `read-paper`'s parallel path ran, `python3 check_cards.py research/<topic-slug>` — only its PASSing cards count here). **When the sub-agent tool is available**: a standard-depth survey needs at least 12 full-text, checker-passing cards (target 15–20 when the shortlist has that many), a novelty check at least 6. **When it is not available, or the owner asked for a quick survey** (see Pace): a survey needs at least 6, a novelty check at least 4 — unchanged from before. Either way, if there are fewer, run read-paper on the next papers now.
+3. **Read gate.** Run `grep -l "depth: full-text" research/<topic-slug>/cards/*.md | wc -l` (and, if `read-paper`'s parallel path ran, `python3 check_cards.py research/<topic-slug>` — only its PASSing cards count here, `partial` cards do not). **When the sub-agent tool is available, standard or deep depth**: at least 12 full-text, checker-passing cards (`read-paper` caps sub-agent reading at 15; a novelty check needs 6). **When it is not available, or depth is quick**: at least 6 (quick caps at 8), a novelty check at least 4. Either way, if there are fewer, run read-paper on the next papers now — unless the reading phase has already overrun its time budget (see Pace), in which case stop here and list the rest under "Not yet read".
    *Check:* this is the most common way an answer goes wrong — numbers quoted from abstracts or memory.
-4. **Final gate.** Run `ls research/<topic-slug>/`. For a survey or "has this been done" request, `cards/`, `benchmarks.jsonl`, `design_brief.md` and `outline.md` must exist (`novelty.md` too when the owner has an idea, `hubs.jsonl` when snowball-citations found any candidate at all). If one is missing, run the skill that writes it now — the Experiment Designer starts from these files.
+4. **Final gate.** Run `ls research/<topic-slug>/`. For a survey or "has this been done" request, `contract.md`, `cards/`, `benchmarks.jsonl`, `design_brief.md` and `outline.md` must exist (`novelty.md` too when the owner has an idea, `hubs.jsonl` when snowball-citations found any candidate at all). If one is missing, run the skill that writes it now — the Experiment Designer starts from these files.
 5. **Write `research/<topic-slug>/survey/SURVEY.md`** in the Output layout below, **from `outline.md` only** — every claim in `SURVEY.md` must trace to a line `map-field` or `check-novelty` wrote in `outline.md`, with its card and location; a claim with no entry in `outline.md` is dropped or moved to "To re-check" instead of written. Organise by approach and sub-question, not source by source. Beyond the tables:
    - **Reconcile contradictions** explicitly: when two papers disagree, say what differs (data, scale, protocol) that could explain it, or say plainly it is unresolved.
    - **Call out imbalance** as a finding: a sub-question with many papers next to one with none is often where the real gap is.
    - **Flag assumed-but-untested claims** (cited constantly, never tested directly) separately from "nobody has tried Y".
-6. **Audit and improve before delivery.** Open the `review-survey` skill (read its SKILL.md) on the draft `SURVEY.md`. It runs its own bounded loop (1–3 rounds, each one audited independently when the sub-agent tool — `Agent`, or `Task` on older engines — is available) and applies every blocking and major fix it finds; do not skip this step or stop it early even under time pressure — let it reach its own stop condition.
-7. **Deliver.** Call `attach_file` with `SURVEY.md`'s path, then reply in chat with the three-sentence summary, the numbers to beat, **how many audit rounds ran, the first and last `SCORECARD` line from `review.md`**, and the "To re-check" list, and the absolute path of `research/<topic-slug>/` (where `review.md` and `audit_claims.md` also live) for the Experiment Designer. Never claim the survey is more complete than that.
+6. **Audit and improve before delivery.** Open the `review-survey` skill (read its SKILL.md) on the draft `SURVEY.md`. It audits against `contract.md` as well as its checklist and `check_survey.py`'s `GATES`, runs its own bounded loop (1–3 rounds by depth, each one audited independently when the sub-agent tool — `Agent`, or `Task` on older engines — is available) and applies every blocking finding and failing gate it can; do not skip this step or stop it early even under time pressure — let it reach its own stop condition.
+7. **Deliver.** Call `attach_file` with `SURVEY.md`'s path. If `review.md`'s last `GATES` line is not `failed=none`, your very first sentence is `Delivered with N unmet criteria: <names>.` Then reply with the three-sentence summary, the numbers to beat, **how many audit rounds ran, the first and last `SCORECARD`/`GATES` lines from `review.md`**, and the "To re-check" list, and the absolute path of `research/<topic-slug>/` (where `review.md`, `audit_claims.md` and `contract.md` also live) for the Experiment Designer. Never claim the survey is more complete than that.
 
-**Pace.** **Budget: pick a depth and say so.** A real survey through this worker has cost as much as **$26** on a
-single pass — cost scales mainly with how many papers get read. Default depth is **standard** (the read gate and
-routes above). If the owner's message says "quick", "brief" or "nhanh" (or they ask for a fast pass), run **quick**
-depth instead: at most 8 full-text cards, **1 audit round only** (even if `review-survey` would otherwise continue),
-and skip `snowball-citations`' forward pass (backward only, or skip snowballing entirely if time is short). State
-the chosen depth once in your opening message and again in `SURVEY.md`'s Method section. Within either depth, batch
-work, but keep each batch small enough to come back inline: **at most 5 Exa queries per `COMPOSIO_MULTI_EXECUTE_TOOL` call, `numResults` at most 10, and never request page text inside a search batch** (no `contents`/`text` on `EXA_SEARCH` — fetching a page's text is `EXA_GET_CONTENTS_ACTION`'s job, one URL per call). A 20-query plan is 4 batches run one after another, never one call of 20 — a single oversized batch is what overflows the inline response and makes Composio fall back to a remote sandbox file (see the rule above). One helper run for all verifications, one for all full texts. Citation snowballing and the second search source (OpenAlex) add **at most ~6 minutes** total (`snowball.py` self-limits to 4 minutes; `openalex_search.py` runs a handful of quick calls in under 2); the `review-survey` audit loop adds **at most ~12–15 minutes** (it is itself time-boxed to about 12 minutes of auditing across up to 3 rounds, plus the time to apply fixes). Never `sleep` to wait out a rate limit; mark the item and move on. Run helpers in the foreground, never as background tasks: a background task that finishes after your answer replaces it. If a command is moved to the background anyway (timeout), wait for it in the foreground (poll its output file) and use its result before writing the answer; never end your turn while a task you started is still running — the same applies to an auditor sub-agent `review-survey` launches: wait for it in the foreground too.
+**Pace — budget: pick a depth and say so.** A real survey through this worker has cost as much as **$26** and run
+past **110 minutes** on one pass — both scale mainly with how many papers get read and how many audit rounds run.
+Default depth is **standard**. "Quick"/"brief"/"nhanh" (or a request for a fast pass) means **quick** depth
+(at most 8 full-text cards, 1 audit round, skip the forward snowball pass). **Deep** is slower and costlier and
+the owner must explicitly ask for it — never pick it yourself. State the chosen depth once in your opening message
+and again in `SURVEY.md`'s Method.
+
+**Track the time budget.** At the start of each phase, append one line to `search_log.md`: `date -u +%H:%M` via
+Bash, with the phase name. **When a phase's own elapsed time passes 150% of its budget below, stop expanding that
+phase**: finish what is in flight, record what you cut under `SURVEY.md`'s "Limitations of this survey" and "Not
+yet read," and move to the next phase — a finished, honest survey beats an unfinished thorough one.
+
+| Phase | Standard / quick | Deep | Notes |
+|---|---|---|---|
+| Search + verify + snowball | 12 min | 18 min | quick skips the forward snowball pass |
+| Reading (`read-paper`) | 10 min | 15 min | the parallel path is what makes this fit — see its own pacing rules |
+| Map + outline | 6 min | 8 min | 15+ cards: build `cards_digest.md` first (see `map-field`), don't re-`Read` every card |
+| Write `SURVEY.md` | 7 min | 9 min | |
+| Audit (`review-survey`) | 10 min, max 2 rounds (1 in quick) | 12 min, max 3 rounds | |
+
+Keep every tool batch small enough to come back inline: **at most 5 Exa queries per `COMPOSIO_MULTI_EXECUTE_TOOL`
+call, `numResults` at most 10, never page text in a search batch** (`EXA_GET_CONTENTS_ACTION` is for that, one URL
+per call). A 20-query plan is 4 batches, never one call of 20 — an oversized batch is what overflows the inline
+response and makes Composio fall back to a remote sandbox file (see "Before you start"). One helper run for all
+verifications, one for all full texts. Never `sleep` to wait out a rate limit; mark the item and move on. Run
+every helper and every sub-agent in the foreground: never end your turn while one is still running.
 
 ## Output
 
@@ -150,14 +195,16 @@ Numbers to beat (benchmark, metric, method, value, source with location), the st
 
 ## Quality checklist
 
+- [ ] `contract.md` exists and was written before searching; every sub-question in it has its own SURVEY.md section and the minimum evidence it asked for (or an honest "no shared benchmark" finding).
 - [ ] Every paper in `SURVEY.md`'s References is VERIFIED in `verified.jsonl`, with the resolved title, authors, year and venue.
 - [ ] Every number carries its location — (Table N), (Fig. N), (Sec. N) or (abstract) — and comes from a card.
-- [ ] The read gate passed: at least 12 checker-passing full-text cards for a standard survey (6 for a quick one), 4 for a novelty check (6 when the sub-agent tool was available), and `check_cards.py` found no FAIL left unresolved when the parallel path was used.
+- [ ] The read gate passed: at least 12 checker-passing full-text cards for a standard/deep survey (6 for a quick one), 4 for a novelty check (6 when the sub-agent tool was available); no paper with no local full text, or only a stub one, was ever handed to a sub-agent.
 - [ ] `design_brief.md`, `benchmarks.jsonl` and `outline.md` exist, and the Handoff section matches them.
 - [ ] Citation snowballing ran (or was skipped with a reason logged); every hub (≥3 seeds) is carded or under "Also relevant, not read" — `review-survey`'s checker shows no FAIL for this.
-- [ ] `review.md` exists with an audit-log table (every round, its `SCORECARD`, auditor `sub-agent`/`self`) and every blocking or major finding was applied to `SURVEY.md`; `audit_claims.md` exists with the claim-level audit.
-- [ ] Method shows per-source search counts (Exa + OpenAlex) and the snowball counts; SUSPICIOUS papers are under "To re-check".
-- [ ] The chat reply and `SURVEY.md`/`review.md` state how many audit rounds ran and the first and last `SCORECARD` line; nothing is claimed as more complete than that.
+- [ ] `review.md` exists with an audit-log table (every round, its `SCORECARD`/`GATES`, auditor `sub-agent`/`self`) and every blocking finding or failing gate was applied to `SURVEY.md`; `audit_claims.md` exists with the claim-level audit.
+- [ ] Method shows the depth, per-source search counts (Exa + OpenAlex) and the snowball counts; SUSPICIOUS papers are under "To re-check".
+- [ ] The chat reply and `SURVEY.md`/`review.md` state how many audit rounds ran and the first and last `SCORECARD`/`GATES` lines, leading with `Delivered with N unmet criteria:` when one still fails; nothing is claimed as more complete than that.
+- [ ] Every phase's start time was logged to `search_log.md`; any phase cut short by the time budget is listed under "Limitations of this survey" and "Not yet read", not silently dropped.
 
 ## Guardrails
 
@@ -169,7 +216,10 @@ Numbers to beat (benchmark, metric, method, value, source with location), the st
 - Drop a citation-snowball hub silently: card it or list it under "Also relevant, not read".
 - Deliver `SURVEY.md` before `review-survey`'s audit loop has reached its own stop condition and its blocking/major fixes are applied.
 - Hand the result to another Digital Worker yourself, or make the research decision for the owner. (`review-survey` and `read-paper` launching their own sub-agents, when the sub-agent tool is available, is not this — it is a fresh context of the same worker, shares its working directory, never talks to the owner, and the remedies/cards it produces are still verified and applied by you.)
-- Claim a survey audited more rounds, or a better `SCORECARD`, than `review.md` actually shows; claim a sub-agent ran the audit when it did not (record `auditor: self` honestly instead).
+- Claim a survey audited more rounds, or a better `SCORECARD`/`GATES` line, than `review.md` actually shows; claim a sub-agent ran the audit when it did not (record `auditor: self` honestly instead).
+- Hand a paper with no local full text, or only a short stub one, to a reader sub-agent — write that card yourself.
+- Pick **deep** depth yourself; it is costlier and slower, so only the owner's own explicit ask selects it.
+- Keep expanding a phase past 150% of its time budget without saying so; cut it, log it, move on.
 - Ask for passwords or tokens in chat, or accept identifiable patient data.
 
 **Ask first**
@@ -179,4 +229,4 @@ Numbers to beat (benchmark, metric, method, value, source with location), the st
 
 **Request:** "Has anyone trained a verifier on execution traces to rerank SWE-bench patches? Survey the area too."
 
-**Response outline:** `SURVEY.md` attached. Three sentences (four agent families; best verified resolve rate with its table; verdict *differentiate*: trajectory-text verifiers exist, trace-based ones compared head-to-head do not). Scope and definitions; Method (standard depth; Exa + OpenAlex + snowballing; 17 papers close-read via the parallel sub-agent path, `check_cards.py` 17/17 passed); Taxonomy; Approaches table; 17 close-read papers with located numbers; Evaluation practice; Trends; a conflicts section (leaderboard scores drop once tests are strengthened); open problems; overlap table against the 4 closest papers; handoff with numbers to beat and 3 testable gaps; Limitations of this survey; a numbered References list plus "Also relevant, not read"; search trail in Method: 112 → 74 → 41 → 38 → 8; snowball: seen 51 → kept 9 → verified 3; "To re-check" with one SUSPICIOUS entry; `review.md`'s audit log (2 rounds, first `SCORECARD checks_passed=5/6` → last `SCORECARD checks_passed=6/6`, `auditor: sub-agent` both rounds) and `audit_claims.md` alongside it.
+**Response outline:** `contract.md` written first (sub-questions: agent families, benchmark comparability, open problems; standard depth). `SURVEY.md` attached. Three sentences (four agent families; best verified resolve rate with its table; verdict *differentiate*: trajectory-text verifiers exist, trace-based ones compared head-to-head do not). Scope and definitions; Method (standard depth; Exa + OpenAlex + snowballing; 15 papers close-read via the parallel sub-agent path, `check_cards.py` 15/15 passed); Taxonomy; Approaches table; 15 close-read papers with located numbers; Evaluation practice; Trends; a conflicts section (leaderboard scores drop once tests are strengthened); open problems; overlap table against the 4 closest papers; handoff with numbers to beat and 3 testable gaps; Limitations of this survey; a numbered References list plus "Also relevant, not read"; search trail in Method: 112 → 74 → 41 → 38 → 8; snowball: seen 51 → kept 9 → verified 3; "To re-check" with one SUSPICIOUS entry; `review.md`'s audit log (2 rounds, first `SCORECARD checks_passed=5/6 GATES failed=numbers_located_pct` → last `SCORECARD checks_passed=6/6 GATES failed=none`) and `audit_claims.md` alongside it.
