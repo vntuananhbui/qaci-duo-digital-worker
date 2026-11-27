@@ -6,7 +6,7 @@ triggers: read this paper, summarise this paper, extract results table, paper ca
 tags: research, literature, reading
 license: Unspecified
 author: QACI Duo
-compatibility: Python 3 with network access to arxiv.org; Exa app connection for papers not on arXiv; the sub-agent tool (`Agent`; some engines call it `Task`) for parallel reading of more than 4 eligible papers, with a single-context fallback when it is not available
+compatibility: Python 3 with network access to arxiv.org; Exa app for papers not on arXiv; optional sub-agent tool (Agent or Task) for parallel reading, with a single-context fallback
 ---
 
 # Read papers

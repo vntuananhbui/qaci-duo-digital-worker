@@ -6,7 +6,7 @@ triggers: review the survey, review my survey, check the survey, survey review, 
 tags: research, survey, review, audit
 license: Unspecified
 author: QACI Duo
-compatibility: Python 3, no network access required; an independent audit also uses the sub-agent tool (`Agent`; some engines call it `Task`) when the running engine offers one, with a same-context fallback when it does not
+compatibility: Python 3, no network needed; optional sub-agent tool (Agent or Task) for an independent audit, with a same-context fallback
 ---
 
 # Audit and improve the survey
