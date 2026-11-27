@@ -33,19 +33,31 @@ Topic or question (required); the user's idea; seed papers; scope (default: last
 2. **Search — OpenAlex first; it is the main source (free, no key).** Run `openalex_search.py` (below) for
    **every core query, up to 8 standard / 4 quick / 12 deep**: `python3 openalex_search.py "query words" 20 >>
    candidates_openalex.jsonl`, one call per query, in the foreground (each is a single quick HTTPS request).
+   - It falls back **automatically**, inside the helper, to the Semantic Scholar Graph API (also free, no key) the
+     moment OpenAlex's shared keyless quota is exhausted (HTTP 429) — you do not need to detect this yourself; read
+     its stderr (`OPENALEX_QUOTA_EXHAUSTED` and/or `SEMANTICSCHOLAR_RATE_LIMITED`) and note it in `search_log.md`.
+     A thin shared quota is common and expected, not an error to fix.
+   - **Optional, for an operator, never asked for in chat:** setting `OPENALEX_API_KEY` or `OPENALEX_MAILTO` in the
+     bot's own environment lifts OpenAlex's shared daily quota — the helper reads these if present; never hard-code
+     a key or ask the owner for one in the conversation.
    - If a call errors or returns nothing, say so in `search_log.md` and move to the next query; never block on it.
 3. **Search — arXiv, where it helps.** Run the arXiv helper (below) for queries OpenAlex covered thinly, or for
    arXiv-specific coverage (a very recent preprint, a known arXiv-only venue): `python3 arxiv_search.py "query
    words" 25 >> candidates_openalex.jsonl` (same file — both are free keyword sources feeding the same merge).
    Seed papers: also search their titles to find close neighbours. Log **hits per source** in `search_log.md`:
    `OpenAlex N, arXiv helper N`.
-4. **Search — Exa, last, only for what steps 2–3 cannot do, and only if the Exa app is connected (see
-   `survey-literature`'s "Before you start" — this step is skipped entirely, not a blocker, when it is not).**
-   Exa is a paid, metered connection: use it narrowly, never as a general second search engine.
-   - **What it is for, nothing else:** (a) the 1–2 natural-language queries from step 1 that keyword search cannot
-     express; (b) venue-restricted queries for security/systems venues not on arXiv (`includeDomains:
-     ["usenix.org", "ndss-symposium.org", "dl.acm.org", "ieeexplore.ieee.org"]`); (c) official code, one query per
-     key method, `category: "github"`.
+4. **Search — Exa, last, and only if the Exa app is connected (see `survey-literature`'s "Before you start" — this
+   step is skipped entirely, not a blocker, when it is not).** Exa is a paid, metered connection: use it narrowly,
+   never as a general second search engine — **but "free first" does not mean "never."** In standard depth you
+   **always** spend 2 Exa searches (1 in quick), after the free pass, on the natural-language queries from step 1
+   (the topic itself, or the owner's idea/a sub-question keywords cannot express) — spending them is not
+   conditional on the free pass having gone badly. **Then**, using whatever of the cap remains, spend more — up to
+   the cap below — when **any** of: a free backend logged quota/error in step 2–3, or the merged candidate pool
+   (after step 5's first merge) is under 40, or the shortlist ends up under 15 after screening (go back and run
+   one more small Exa batch, merge its results with `--seen shortlist.jsonl`, decide, then `apply --append`).
+   - **What the remaining budget is for:** (a) more natural-language queries; (b) venue-restricted queries for
+     security/systems venues not on arXiv (`includeDomains: ["usenix.org", "ndss-symposium.org", "dl.acm.org",
+     "ieeexplore.ieee.org"]`); (c) official code, one query per key method, `category: "github"`.
    - **Hard caps, as numbers**: standard **≤ 6 searches in ≤ 2 batches**, quick **≤ 3 searches, 0 EXA_GET_CONTENTS**,
      deep **≤ 12 searches, ≤ 6 EXA_GET_CONTENTS** (standard: **≤ 3** `EXA_GET_CONTENTS` pages, only for a key paper
      with no arXiv HTML *and* no open-access text — see `read-paper`'s OA-first step). `numResults` at most 10,
@@ -59,7 +71,8 @@ Topic or question (required); the user's idea; seed papers; scope (default: last
    - Run every helper script and file operation yourself, with your own local Bash/Read/Write tools — never `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool.
    - **Log it**: append `exa_searches: N / <cap>` and `exa_contents: N / <cap>` to `search_log.md` (you know your
      own counts — write them directly; `screen_merge.py`'s merge step also prints a derived count from
-     `candidates_exa.jsonl` as a cross-check).
+     `candidates_exa.jsonl` as a cross-check), and say **why** Exa was or was not used beyond the always-2 (free
+     sources were enough / a backend was down / the pool or shortlist was thin).
 5. **Merge and screen — mechanically, with a compact decision, not a prose reason per paper.**
    - `python3 screen_merge.py merge candidates_exa.jsonl candidates_openalex.jsonl [snowball.jsonl if it exists] --cap 120` (`--cap 60` quick) writes deduped (by DOI/arXiv/normalised title) `candidates_merged.jsonl` and prints a numbered compact list: `n | year | cited_by | title (≤90 chars) | sources`.
    - Read only that compact list (never reopen the raw candidate files one by one). Write **one line per paper you
@@ -76,7 +89,10 @@ Topic or question (required); the user's idea; seed papers; scope (default: last
      every other drop needs only the count.
 6. Add counts to `search_log.md`: `found → merged → kept`, the per-source hit counts from step 3, and a
    `last_searched: <YYYY-MM-DD>` line (today's date) — every run, not only the first: a later "update the survey"
-   request reads this line to search only what is newer.
+   request reads this line to search only what is newer. **Also write one `BACKEND STATUS:` line** — one token per
+   backend you touched, `name=status(hits)` with status one of `ok`/`quota`/`error`/`not_connected`/`not_used`, for
+   example `BACKEND STATUS: openalex=quota(0) arxiv=ok(14) semanticscholar=ok(22) exa=ok(6)` — `review-survey`'s
+   `sources_used` gate and `SURVEY.md`'s Method both read this line, so it must be accurate, not aspirational.
 
 ## arXiv helper
 
@@ -98,29 +114,85 @@ for e in root.findall("a:entry", ns):
 
 ```python
 # save as openalex_search.py; usage: python3 openalex_search.py "query words" 20 >> candidates_openalex.jsonl
-import sys, json, re, urllib.parse, urllib.request
+# OpenAlex first (free, no key); falls back automatically to Semantic Scholar (also free, no key) if OpenAlex's
+# shared keyless quota is exhausted (HTTP 429) or SURVEY_FORCE_NO_OPENALEX=1 is set (for testing the fallback).
+# Optional env vars (never hard-coded, never asked for in chat; an operator sets these on the server):
+#   OPENALEX_API_KEY  -> sent as api_key= to lift OpenAlex's shared daily quota
+#   OPENALEX_MAILTO   -> sent as mailto= for OpenAlex's "polite pool" (higher priority, same quota)
+# Prints OPENALEX_QUOTA_EXHAUSTED or SEMANTICSCHOLAR_RATE_LIMITED (stderr) when a backend gives up.
+import sys, os, re, json, time, urllib.parse, urllib.request, urllib.error
 q, n = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 25
-UA = {"User-Agent": "literature-search/0.1 (mailto:literature-search@example.org)"}
+UA = {"User-Agent": "literature-search/0.2 (mailto:literature-search@example.org)"}
+DEADLINE = time.time() + 60
+left = lambda: DEADLINE - time.time()
+
 def reconstruct(inv):
     if not inv: return ""
     pos = {}
     for word, idxs in inv.items():
         for i in idxs: pos[i] = word
     return " ".join(pos[i] for i in sorted(pos))[:600]
-url = "https://api.openalex.org/works?" + urllib.parse.urlencode({"search": q, "per_page": n,
-    "select": "id,title,authorships,publication_year,doi,cited_by_count,locations,abstract_inverted_index"})
-data = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())
-for w in data.get("results", []):
-    arx = None
-    for loc in w.get("locations") or []:
-        m = re.search(r"arxiv\.org/(?:abs|pdf)/([0-9]{4}\.[0-9]{4,5})", (loc.get("landing_page_url") or "") + " " + (loc.get("pdf_url") or ""))
-        if m: arx = m.group(1); break
-    doi = (w.get("doi") or "").replace("https://doi.org/", "") or None
-    authors = [a.get("author", {}).get("display_name") for a in (w.get("authorships") or [])]
-    print(json.dumps({"title": w.get("title"), "authors": [a for a in authors if a][:6], "year": w.get("publication_year"),
-        "arxiv": arx, "doi": doi, "cited_by": w.get("cited_by_count") or 0,
-        "url": ("https://arxiv.org/abs/" + arx) if arx else ("https://doi.org/" + doi if doi else w.get("id")),
-        "abstract": reconstruct(w.get("abstract_inverted_index")), "found_by": q}))
+
+def openalex():
+    params = {"search": q, "per_page": n,
+        "select": "id,title,authorships,publication_year,doi,cited_by_count,locations,abstract_inverted_index"}
+    if os.environ.get("OPENALEX_API_KEY"): params["api_key"] = os.environ["OPENALEX_API_KEY"]
+    if os.environ.get("OPENALEX_MAILTO"): params["mailto"] = os.environ["OPENALEX_MAILTO"]
+    url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
+    try:
+        data = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            print("OPENALEX_QUOTA_EXHAUSTED", file=sys.stderr)
+            return None
+        raise
+    out = []
+    for w in data.get("results", []):
+        arx = None
+        for loc in w.get("locations") or []:
+            m = re.search(r"arxiv\.org/(?:abs|pdf)/([0-9]{4}\.[0-9]{4,5})", (loc.get("landing_page_url") or "") + " " + (loc.get("pdf_url") or ""))
+            if m: arx = m.group(1); break
+        doi = (w.get("doi") or "").replace("https://doi.org/", "") or None
+        authors = [a.get("author", {}).get("display_name") for a in (w.get("authorships") or [])]
+        out.append({"title": w.get("title"), "authors": [a for a in authors if a][:6], "year": w.get("publication_year"),
+            "arxiv": arx, "doi": doi, "cited_by": w.get("cited_by_count") or 0,
+            "url": ("https://arxiv.org/abs/" + arx) if arx else ("https://doi.org/" + doi if doi else w.get("id")),
+            "abstract": reconstruct(w.get("abstract_inverted_index")), "found_by": q, "backend": "openalex"})
+    return out
+
+def semanticscholar():
+    url = "https://api.semanticscholar.org/graph/v1/paper/search?" + urllib.parse.urlencode(
+        {"query": q, "limit": min(n, 100), "fields": "title,year,externalIds,citationCount,authors,abstract"})
+    data = None
+    for attempt in range(4):
+        if left() < 5: break
+        try:
+            data = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=min(20, max(3, left()))).read())
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 429: raise
+            time.sleep(min(4 * (attempt + 1), max(0, left())))
+    if data is None:
+        print("SEMANTICSCHOLAR_RATE_LIMITED", file=sys.stderr)
+        return []
+    out = []
+    for p in data.get("data", []):
+        ext = p.get("externalIds") or {}
+        arx = ext.get("ArXiv")
+        doi = ext.get("DOI")
+        authors = [a.get("name") for a in (p.get("authors") or [])]
+        out.append({"title": p.get("title"), "authors": [a for a in authors if a][:6], "year": p.get("year"),
+            "arxiv": arx, "doi": doi, "cited_by": p.get("citationCount") or 0,
+            "url": ("https://arxiv.org/abs/" + arx) if arx else ("https://doi.org/" + doi if doi else None),
+            "abstract": (p.get("abstract") or "")[:600], "found_by": q, "backend": "semanticscholar"})
+    return out
+
+results = None if os.environ.get("SURVEY_FORCE_NO_OPENALEX") == "1" else openalex()
+if results is None:
+    time.sleep(1)   # a moment's politeness before switching backend
+    results = semanticscholar()
+for r in results:
+    print(json.dumps(r, ensure_ascii=False))
 ```
 
 ## Phase-timing helper (used across the whole survey)
@@ -134,9 +206,15 @@ import sys, time, re, os
 name, when = sys.argv[1], sys.argv[2]
 log = "search_log.md"
 now = time.time()
+CAP_REMINDERS = {
+    "reading": "cap reminder: standard depth reads AT MOST 15 papers in full (quick 8, deep 25; 8 flat with no "
+               "sub-agent tool) — every other screened-in paper goes to \"Also relevant, not read\", not an extra pass.",
+}
 if when == "start":
     open(log, "a", encoding="utf8").write(f"PHASE {name} START {now:.0f}\n")
-    print(f"{name}: started")
+    msg = f"{name}: started"
+    if name in CAP_REMINDERS: msg += "\n" + CAP_REMINDERS[name]
+    print(msg)
 elif when == "end":
     budget = float(sys.argv[3])
     text = open(log, encoding="utf8").read() if os.path.exists(log) else ""
@@ -274,7 +352,7 @@ else:
 ## Guardrails
 - Never add a paper you did not see in a search result.
 - A failed search is reported as such, never as "nothing exists".
-- OpenAlex and arXiv are the main sources; Exa is a narrow, metered supplement (semantic queries, venue-restricted queries, official code) — never run it as a general second search engine, and never skip it when it is genuinely the only way to reach a venue or phrase a query.
+- OpenAlex and arXiv are the main sources; Exa is a narrow, metered supplement (semantic queries, venue-restricted queries, official code) — never run it as a general second search engine. "Free first" is not "free only": when Exa is connected, never skip its always-2 (standard)/always-1 (quick) semantic queries, and never let a quiet OpenAlex outage or a thin pool go unanswered when Exa budget remains — spend it, and say so in `search_log.md`.
 - Never call a Composio remote sandbox/file tool (`COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`) or set `sync_response_to_workbench`; read every result with your own tools, and split an oversized batch into smaller ones instead of reaching for a remote tool to read it.
 - Never write a prose `keep_reason` for every candidate; a decision line is at most 8 words, and a drop needs no reason at all (except the 10 highest-cited, for one Method sentence).
 - Never exceed a depth's query/candidate/shortlist caps "just to be thorough" — the caps exist so this phase finishes inside its time budget by construction; a thin result is reported as such, not papered over with more searching.

@@ -116,7 +116,7 @@ All working files live in `research/<topic-slug>/` (slug = 2–4 words from the 
    | Audit / improve / update / re-check an existing survey | **Do not start over.** Read the existing `research/<topic-slug>/survey/SURVEY.md`, `review.md`, `audit_claims.md` and `search_log.md` first (ask for the slug or the folder path if it is not given). Then run `review-survey`'s audit loop directly on what is there. For an **update** specifically: before auditing, read `last_searched` from `search_log.md`, run find-papers for papers newer than that date only, and snowball forward from the existing top VERIFIED papers (`snowball-citations`) — then audit. Revise `SURVEY.md` **in place**: add a version line as its very first line, `Version <N> — <date> — audited <rounds> round(s)`, and a `### Changes since the previous version` section right after the three-sentence summary. Never silently drop earlier content — list every claim moved or removed there, with why. |
 
 2. **Stop and ask** after find-papers when the field is broad (show the query plan and scope), and when fewer than 10 relevant papers survive screening (say so and propose widening).
-3. **Read gate.** Run `grep -l "depth: full-text" research/<topic-slug>/cards/*.md | wc -l` (and, if `read-paper`'s parallel path ran, `python3 check_cards.py research/<topic-slug>` — only its PASSing cards count here, `partial` cards do not). **When the sub-agent tool is available, standard or deep depth**: at least 12 full-text, checker-passing cards (`read-paper` caps sub-agent reading at 15; a novelty check needs 6). **When it is not available, or depth is quick**: at least 6 (quick caps at 8), a novelty check at least 4. Either way, if there are fewer, run read-paper on the next papers now — unless the reading phase has already overrun its time budget (see Pace), in which case stop here and list the rest under "Not yet read".
+3. **Read gate.** Run `grep -l "depth: full-text" research/<topic-slug>/cards/*.md | wc -l` (and, if `read-paper`'s parallel path ran, `python3 check_cards.py research/<topic-slug>` — only its PASSing cards count, `partial` does not). `read-paper` enforces its own hard cap (15/8/25, or 8 with no sub-agent tool — never more); this gate is the **minimum**: 12 standard/deep, 8 quick, 6 novelty with the sub-agent tool, else 6/4/4. Short of it: run read-paper again now, unless the reading phase already overran (see Pace) — then stop and list the rest under "Not yet read".
    *Check:* this is the most common way an answer goes wrong — numbers quoted from abstracts or memory.
 4. **Final gate.** Run `ls research/<topic-slug>/`. For a survey or "has this been done" request, `contract.md`, `cards/`, `benchmarks.jsonl`, `design_brief.md` and `outline.md` must exist (`novelty.md` too when the owner has an idea, `hubs.jsonl` when snowball-citations found any candidate at all). If one is missing, run the skill that writes it now — the Experiment Designer starts from these files.
 5. **Write `research/<topic-slug>/survey/SURVEY.md`** in the Output layout below, **from `outline.md` only** — every claim in `SURVEY.md` must trace to a line `map-field` or `check-novelty` wrote in `outline.md`, with its card and location; a claim with no entry in `outline.md` is dropped or moved to "To re-check" instead of written. Organise by approach and sub-question, not source by source. Beyond the tables:
@@ -142,7 +142,7 @@ survey beats an unfinished thorough one.
 | Phase | Standard / quick | Deep | Notes |
 |---|---|---|---|
 | Search + verify + snowball | 12 min | 18 min | quick skips the forward snowball pass; `find-papers`' own caps: ≤12 queries total std/≤6 quick (mostly OpenAlex+arXiv, free), Exa only ≤6 searches std/≤3 quick/≤12 deep, candidates ≤120 std/≤60 quick, shortlist ≤40 std/≤20 quick, snowball seeds 6 std/8 deep |
-| Reading (`read-paper`) | 10 min | 15 min | the parallel path is what makes this fit — see its own pacing rules |
+| Reading (`read-paper`) | 10 min | 15 min | hard cap 15 papers std/8 quick/25 deep (8 flat with no sub-agent tool) — never more, whatever time remains; log this phase with `phase.py` too |
 | Map + outline | 6 min | 8 min | 15+ cards: build `cards_digest.md` first (see `map-field`), don't re-`Read` every card |
 | Write `SURVEY.md` | 7 min | 9 min | |
 | Audit (`review-survey`) | 10 min: 1 round, +1 more only if a `GATES` name still fails and total elapsed < 40 min (quick: always exactly 1) | 12 min, up to 3 rounds | |
@@ -170,7 +170,11 @@ running.
 <What is in scope and out of scope; key terms defined; the years covered.>
 
 ### Method
-<Depth: standard or quick, and why. Sources searched (OpenAlex, arXiv, and Exa — or "Exa not used", with what connecting it would have added) and why; inclusion/exclusion rules; snowballing (seeds, backward/forward, hubs found); counts: found N → deduplicated N → screened N → verified N; snowball: seen N → kept N → verified N; read N, by the parallel sub-agent path or the single-context path.>
+<Depth and why. Which backends actually returned results — the `BACKEND STATUS:` line from `search_log.md`
+(openalex/arxiv/semanticscholar/exa, each ok/quota/error/not_connected/not_used, with hits) — not just which were
+tried; "Exa not used" and what connecting it would add, if so. Inclusion/exclusion rules; snowballing (seeds,
+backward/forward, hubs found); counts: found N → deduplicated N → screened N → verified N; snowball: seen N →
+kept N → verified N; read N (capped list, by the parallel sub-agent path or single-context).>
 
 ### Taxonomy
 <One or two sentences: the organising principle behind the Approaches table below.>
@@ -215,7 +219,7 @@ paper that was read, numbered, then "Also relevant, not read" for every one that
 - [ ] References + "Also relevant, not read" came from `refs_block.py` and cover every screened-in VERIFIED paper (`coverage_listed_pct` gate); no cited paper falls outside `contract.md`'s year range without being an allowed exception (`scope_years` gate).
 - [ ] Citation snowballing ran (or was skipped with a reason logged); every hub (≥3 seeds) is carded or under "Also relevant, not read" — `review-survey`'s checker shows no FAIL for this.
 - [ ] `review.md` exists with an audit-log table (every round, its `SCORECARD`/`GATES`, auditor `sub-agent`/`self`) and every blocking finding or failing gate was applied to `SURVEY.md`; `audit_claims.md` exists with the claim-level audit.
-- [ ] Method shows the depth, per-source search counts (OpenAlex + arXiv + Exa, or "Exa not used") and the snowball counts; `search_log.md` has `exa_searches: N/cap` and `exa_contents: N/cap`; SUSPICIOUS papers are under "To re-check".
+- [ ] Method states depth and `BACKEND STATUS:`; `exa_searches`/`exa_contents` logged; `GATES` `sources_used` passes (or "thin search" stated), no unexplained `exa_searches=0`; SUSPICIOUS papers under "To re-check".
 - [ ] The chat reply and `SURVEY.md`/`review.md` state how many audit rounds ran and the first and last `SCORECARD`/`GATES` lines, leading with `Delivered with N unmet criteria:` when one still fails; nothing is claimed as more complete than that.
 - [ ] Every phase's start time was logged to `search_log.md`; any phase cut short by the time budget is listed under "Limitations of this survey" and "Not yet read", not silently dropped.
 

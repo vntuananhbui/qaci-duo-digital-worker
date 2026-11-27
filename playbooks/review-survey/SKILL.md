@@ -78,8 +78,9 @@ exists.
    - **d. Read what came back** and group every finding by the remedy it needs — **a failing `GATES` name counts
      as a blocking finding** on top of whatever the checklist and claim audit found:
      - **SEARCH** — a missing approach family, an uncovered `hubs.jsonl` hub, nothing from the last 12 months, only
-       one database used, or a failing `sub_question_cards` gate (a contract sub-question with too little
-       evidence).
+       one database used, a failing `sub_question_cards` gate (a contract sub-question with too little evidence),
+       or a failing `sources_used` gate (fewer than 2 backends returned results and the shortlist is thin — try the
+       next free backend or, within cap, Exa; if nothing more is available, state "thin search" honestly instead).
      - **READ** — a claim rests on an abstract-only card, a number has no location, or a hub has no card, or a
        failing `numbers_located_pct` gate.
      - **REWRITE** — an unsupported or overstated claim, papers listed one by one instead of compared,
@@ -414,6 +415,24 @@ if year_min or year_max:
         if out_of_range and not any(nt and (nt in ae or ae in nt) for ae in allowed_exceptions):
             scope_violations.append(f"{title} ({y})")
 
+# --- sources_used: at least 2 independent search backends returned results, UNLESS the shortlist is already >=15 --
+# (a thin search from only one working backend is a real risk even if that one backend alone filled the shortlist;
+# conversely a single very productive backend with a healthy shortlist is not itself a problem).
+# "## BACKEND STATUS" is a line find-papers/snowball-citations write to search_log.md: backend=status(hits), one
+# token per backend tried (status one of ok/quota/error/not_connected/not_used).
+backend_status = {}
+bm = re.search(r"BACKEND STATUS:\s*(.+)", search_log)
+if bm:
+    for part in bm.group(1).split():
+        pm = re.match(r"([a-z_]+)=([a-z_]+)\((\d+)\)", part)
+        if pm: backend_status[pm.group(1)] = (pm.group(2), int(pm.group(3)))
+sources_returned = sum(1 for status, count in backend_status.values() if status == "ok" and count > 0)
+sources_used_ok = not (sources_returned < 2 and len(shortlist) < 15)
+
+exa_status = backend_status.get("exa")
+exa_n = int(exa_m.group(1)) if exa_m else 0
+exa_connected_but_unused = exa_status is not None and exa_status[0] != "not_connected" and exa_n == 0
+
 gates = [
     ("refs_verified_pct", refs_verified_pct >= gate_cfg["refs_verified_pct"]),
     ("numbers_located_pct", numbers_located_pct >= gate_cfg["numbers_located_pct"]),
@@ -422,6 +441,7 @@ gates = [
     ("sub_question_cards", not failing_subqs),
     ("coverage_listed_pct", coverage_listed_pct >= gate_cfg["coverage_listed_pct"] and not coverage_section_missing),
     ("scope_years", not scope_violations),
+    ("sources_used", sources_used_ok),
 ]
 gate_fail_names = [name for name, ok in gates if not ok]
 print(f"GATES passed={sum(1 for _, ok in gates if ok)}/{len(gates)} failed=" + (",".join(gate_fail_names) if gate_fail_names else "none"))
@@ -436,6 +456,10 @@ elif coverage_listed_pct < gate_cfg["coverage_listed_pct"]:
           "; ".join(((r.get("resolved_title") or r.get("title")) or "")[:60] for r in not_listed[:5]))
 if scope_violations:
     print("GATES detail: scope_years: outside [" + f"{year_min or '-inf'}, {year_max or 'inf'}" + "] and not an allowed exception: " + "; ".join(scope_violations[:5]))
+if not sources_used_ok:
+    print(f"GATES detail: sources_used: only {sources_returned} backend(s) returned results and the shortlist has only {len(shortlist)} rows (<15) — state \"thin search\" in Limitations and in the delivered summary")
+if exa_connected_but_unused:
+    print(f"WARNING: exa_searches=0 while Exa was connected ({exa_status[0]}) — confirm this was a deliberate free-sources-sufficed decision, logged in search_log.md, not an oversight")
 
 sys.exit(1 if not all(results) or gate_fail_names else 0)
 ```

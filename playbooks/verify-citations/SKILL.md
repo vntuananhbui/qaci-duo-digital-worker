@@ -33,7 +33,7 @@ compatibility: Python 3 with network access to arXiv, CrossRef and OpenAlex
 #        python3 verify.py verified.jsonl --only-failed [seconds, default 150] > verified.jsonl
 #        (second form: rereads a previous run's own output, retries only its LOOKUP FAILED rows, reprints everyone)
 # Each input line: {"title", optional "arxiv", "doi", and the venue/year the citation CLAIMS as "claimed_venue", "claimed_year"}
-import sys, json, re, time, difflib, threading, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+import sys, os, json, re, time, difflib, threading, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -90,20 +90,27 @@ ALIASES = {"neurips": ["neural information processing systems", "nips"], "iclr":
     "miccai": ["medical image computing and computer assisted intervention"], "tmlr": ["transactions on machine learning research"]}
 NONPEER = r"arxiv|biorxiv|medrxiv|repository|pubmed|zenodo|ssrn|semantic scholar|university|research square"
 VENUE_SRC = {"openalex": True}
+OA_PARAMS = {}
+if os.environ.get("OPENALEX_API_KEY"): OA_PARAMS["api_key"] = os.environ["OPENALEX_API_KEY"]
+if os.environ.get("OPENALEX_MAILTO"): OA_PARAMS["mailto"] = os.environ["OPENALEX_MAILTO"]
 def venue_names(title, year=None, author=""):
-    """Peer-reviewed venues and year for a title: OpenAlex (no key, small shared daily budget; switched off after a 429), then CrossRef."""
+    """Peer-reviewed venues and year for a title: OpenAlex (no key, small shared daily budget; switched off after
+    a 429, with an optional OPENALEX_API_KEY/OPENALEX_MAILTO env var to lift that shared budget), then CrossRef."""
     ok_year = lambda y: not year or not y or abs(int(y) - int(year)) <= 1
     if VENUE_SRC["openalex"]:
         try:
+            params = dict(OA_PARAMS, search=title[:250], per_page=5, select="title,publication_year,locations")
             d = urllib.request.urlopen(urllib.request.Request("https://api.openalex.org/works?" + urllib.parse.urlencode(
-                {"search": title[:250], "per_page": 5, "select": "title,publication_year,locations"}), headers=UA), timeout=max(3, min(15, left()))).read()
+                params), headers=UA), timeout=max(3, min(15, left()))).read()
             for w in json.loads(d).get("results", []):
                 if norm(title) == norm(w.get("title") or "") and ok_year(w.get("publication_year")):
                     names = [(l.get("source") or {}).get("display_name") or "" for l in w.get("locations", [])]
                     names = [n for n in dict.fromkeys(names) if n and not re.search(NONPEER, n, re.I)]
                     if names: return names, w.get("publication_year")
         except urllib.error.HTTPError as e:
-            if e.code == 429: VENUE_SRC["openalex"] = False
+            if e.code == 429:
+                if VENUE_SRC["openalex"]: print("OPENALEX_QUOTA_EXHAUSTED", file=sys.stderr)
+                VENUE_SRC["openalex"] = False
         except Exception: pass
     d = get("https://api.crossref.org/works?rows=5&select=title,container-title,issued,type&query.bibliographic=" + urllib.parse.quote((title[:300] + " " + author).strip()))
     for m in (json.loads(d)["message"]["items"] if d else []):

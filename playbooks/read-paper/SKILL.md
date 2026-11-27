@@ -12,9 +12,14 @@ compatibility: Python 3, network to arxiv.org/OpenAlex; Exa optional, last resor
 # Read papers
 
 ## Inputs
-The VERIFIED entries to read (from `verified.jsonl`), usually the top 6–20 for a survey (up to 15 through
-sub-agents, more only in the single-context path — see the playbook's Read gate) or the closest 4–5 for a novelty
-check, or 1–4 to fill one missing baseline number (`design-experiments`). Read them as one batch.
+The VERIFIED, screened-in entries from `verified.jsonl` ∩ `shortlist.jsonl`; `contract.md` and `hubs.jsonl` if
+they exist (used to pick *which* papers, below); or the closest 4–5 for a novelty check, or 1–4 to fill one
+missing baseline number (`design-experiments`). Read them as one batch.
+
+**This is a hard cap on the whole phase, not a target** — standard depth reads **at most 15** papers in full,
+quick **8**, deep **25**; **without the sub-agent tool, the cap is 8 regardless of depth**. There is no "read more
+later if the time budget allows": every other screened-in VERIFIED paper goes to "Also relevant, not read" (via
+`map-field`'s `refs_block.py`), not read — that is by design, not a shortfall.
 
 **A real note on the sub-agent tool, before you rely on it**: it is always synchronous and this engine offers no
 way to cancel or time-box one call once it is launched — an ordinary-looking call can occasionally take far
@@ -24,7 +29,13 @@ and what happens when one is slow, so one bad call costs minutes of one paper, n
 
 ## Procedure
 
-1. **Fetch all full texts in one command**, however many papers there are — this step never changes. Save the
+0. **Pick the capped reading list, with a diversity rule, before fetching anything.** From the VERIFIED,
+   screened-in papers, apply the cap from Inputs above. Fill it in this order: (a) every hub in `hubs.jsonl`
+   (`n_seeds >= 3`) that is screened-in; (b) the highest-scoring screened-in paper for each approach/sub-question
+   named in `contract.md` (1–2 each — so no approach ends up with zero full-text evidence); (c) fill whatever cap
+   remains by score. Papers never selected are not a failure — they are exactly what "Also relevant, not read" is
+   for. For a novelty check: the closest 4–5 by the comparison itself, no diversity rule needed.
+1. **Fetch all full texts in one command**, for the capped list from step 0 only. Save the
    helper below once as `paper_text.py` (exactly as written), then run it on every arXiv ID in the batch:
    `python3 paper_text.py 2401.15077 2211.17192 ...` (foreground, Bash timeout at least 360000 ms; it stops itself
    after 5 minutes)
@@ -56,17 +67,21 @@ and what happens when one is slow, so one bad call costs minutes of one paper, n
    whichever path you take, you wait for every result before writing anything else.
    - **4 or fewer eligible papers** (for example `design-experiments` filling one missing baseline number): always
      use the **single-context path** below — a handful of papers does not need delegation.
-   - **More than 4 eligible papers, and the sub-agent tool is available:** use the **parallel path** below, for at
-     most the first **15** (by score) — see the cap in step 3 below. Read any more only if the time budget
-     (`survey-literature`'s Pace) allows, in the single-context path; otherwise list them under "Not yet read".
-   - **More than 4 eligible papers, no sub-agent tool:** use the single-context path below for all of them,
-     unchanged — this is the full fallback, no new code needed.
+   - **More than 4 eligible papers, and the sub-agent tool is available:** use the **parallel path** below, for the
+     whole capped list from step 0 (standard 15 / quick 8 / deep 25). **This is the full cap for the phase** —
+     once it is done (including any replacement reading in step 5, itself capped at 3), stop; do not read
+     additional papers "because there is time left." Anything beyond the cap was never selected in step 0 and goes
+     to "Also relevant, not read," not into a later single-context pass.
+   - **More than 4 eligible papers, no sub-agent tool:** use the single-context path below, capped at **8** papers
+     regardless of depth (pick them the same way as step 0: hubs first, then 1–2 per approach, then by score).
 
-### Parallel path (more than 4 eligible papers, sub-agent tool available, at most 15 of them)
+### Parallel path (more than 4 eligible papers, sub-agent tool available, the capped list from step 0)
 
-4. **Launch readers in batches of 3** (one sub-agent per paper), **5 batches at most (15 papers)** — 3 concurrent
-   sub-agents is what was actually measured safe on this engine; send all 3 `Agent` calls in the same turn so they
-   run concurrently, wait for all 3 to return, then launch the next batch of 3.
+4. **Launch readers in batches of 3** (one sub-agent per paper) until the step 0 list is exhausted — 5 batches for
+   standard (15), 3 for quick (8, last batch of 2), 9 for deep (25, last batch of 1) — 3 concurrent sub-agents is
+   what was actually measured safe on this engine; send all 3 `Agent` calls in the same turn so they run
+   concurrently, wait for all 3 to return, then launch the next batch of 3. **Never launch a batch beyond the step
+   0 list** — there is no "keep going" once it is exhausted.
    - **Sub-agents share your own working directory** — they can read `fulltext/<id>.txt` and write `cards/<key>.md`
      directly, no files need to be copied in or out. They do **not** get your full toolset here: the brief below
      explicitly restricts them to `Read`, `Grep` and `Write` on the two named files only — no network tool of any
@@ -122,9 +137,11 @@ and what happens when one is slow, so one bad call costs minutes of one paper, n
      4. Return only one line, nothing else: `{key}, depth=<full-text|abstract-only|partial>, numbers=<N>, card={absolute_path_to_card_file}`
      ```
 5. **After the batch returns, check what actually exists** — `ls cards/` (or test each of the 3 expected paths).
-   **A paper whose card file does not exist is not relaunched.** Read it yourself right now, single-context, in the
-   time you have left, or — if the time budget is tight — list it under "Not yet read" and move to the next batch.
-   Never spend a second sub-agent call recovering the first one's miss.
+   **A paper whose card file does not exist is not relaunched.** You may read it yourself right now, single-context,
+   to replace the missing card — **at most 3 such replacements across the whole phase** (a running count, not per
+   batch); past that, or if the time budget is tight, list it under "Not yet read" instead. Never spend a second
+   sub-agent call recovering the first one's miss, and never treat a replacement read as licence to read an
+   **additional, never-selected** paper — it replaces one of the step 0 fifteen, it does not add a sixteenth.
 6. **Verify mechanically before trusting a single card.** Save the helper below once as `check_cards.py` (exactly
    as written), then run `python3 check_cards.py research/<topic-slug>` and read every PASS/FAIL line: it checks,
    per card, that every number tagged with a location actually occurs in that paper's `fulltext/` file (thousands
@@ -139,10 +156,10 @@ and what happens when one is slow, so one bad call costs minutes of one paper, n
    `benchmarks.jsonl`** — treat it exactly like an unlocated number.
 8. Run `ls cards | wc -l` and `python3 check_cards.py research/<topic-slug>`'s own summary line, and report how
    many cards are full-text, how many are `partial` (these do **not** count toward the read gate's full-text
-   minimum — re-read one yourself if time allows, otherwise it stays `partial` and goes under "Limitations of this
-   survey"), and how many passed the check.
+   minimum — re-reading one yourself counts against the same 3-replacement budget as step 5; past that it stays
+   `partial` and goes under "Limitations of this survey"), and how many passed the check.
 
-### Single-context path (4 or fewer eligible papers, or no sub-agent tool)
+### Single-context path (4 or fewer eligible papers, or no sub-agent tool — capped at 8 either way)
 
 9. **Locate, then read.** For each file:
    `grep -n -E "^## |\[CAPTION\]" fulltext/<id>.txt` gives the map. Read the abstract, the main results table(s)
@@ -226,7 +243,9 @@ for aid in sys.argv[1:]:
 # locations are literally a PDF binary, not HTML, so a second HTML-shaped location is worth trying before giving up).
 # If one is HTML, extracts text the same way paper_text.py does and writes fulltext/<key>.txt.
 # Prints one status line: OK <chars> <path> | NO_OA <why> | NOT_HTML <url> (fall back to EXA_GET_CONTENTS_ACTION, within its cap)
-import sys, os, re, html, json, urllib.parse, urllib.request
+# Optional env OPENALEX_API_KEY / OPENALEX_MAILTO (never hard-coded, never asked for in chat) lift OpenAlex's
+# shared keyless quota when an operator has set them on the server; OPENALEX_QUOTA_EXHAUSTED (stderr) once it is.
+import sys, os, re, html, json, urllib.parse, urllib.request, urllib.error
 UA = {"User-Agent": "literature-read/0.2 (mailto:literature-read@example.org)"}
 doi = sys.argv[1].strip()
 key = sys.argv[2] if len(sys.argv) > 2 else re.sub(r"[^a-z0-9]+", "-", doi.lower()).strip("-")
@@ -245,9 +264,18 @@ def to_text(raw):
     t = re.sub(r"[ \t\r\f\v]+", " ", t)
     return re.sub(r"\n\s*\n+", "\n\n", t).strip()
 
+oa_params = {}
+if os.environ.get("OPENALEX_API_KEY"): oa_params["api_key"] = os.environ["OPENALEX_API_KEY"]
+if os.environ.get("OPENALEX_MAILTO"): oa_params["mailto"] = os.environ["OPENALEX_MAILTO"]
+oa_url_lookup = "https://api.openalex.org/works/doi:" + urllib.parse.quote(doi)
+if oa_params: oa_url_lookup += "?" + urllib.parse.urlencode(oa_params)
 try:
-    d = json.loads(urllib.request.urlopen(urllib.request.Request(
-        "https://api.openalex.org/works/doi:" + urllib.parse.quote(doi), headers=UA), timeout=20).read())
+    d = json.loads(urllib.request.urlopen(urllib.request.Request(oa_url_lookup, headers=UA), timeout=20).read())
+except urllib.error.HTTPError as e:
+    if e.code == 429:
+        print("OPENALEX_QUOTA_EXHAUSTED", file=sys.stderr)
+        print(f"{doi}\tNO_OA\tOpenAlex quota exhausted"); sys.exit(0)
+    print(f"{doi}\tNO_OA\tOpenAlex lookup failed: HTTP {e.code}"); sys.exit(0)
 except Exception as e:
     print(f"{doi}\tNO_OA\tOpenAlex lookup failed: {e}"); sys.exit(0)
 
@@ -368,6 +396,10 @@ sys.exit(1 if not all(results) else 0)
   more than its ~12-call budget's worth of work — these exist so one stuck or slow call costs as little as possible.
 - Never relaunch a sub-agent whose card did not appear after its batch returned; read that one paper yourself or
   list it under "Not yet read" — never spend a second delegated call recovering the first one's miss.
+- Never read more than the depth's cap (15/8/25, or 8 with no sub-agent tool) in full, "because the time budget
+  allows it" or any other reason — a paper past the cap goes to "Also relevant, not read," not into an extra
+  single-context pass; the parent's own replacement reading (step 5) is capped at 3 and replaces a missing card,
+  it never adds a paper beyond the cap.
 - Never fill a field you did not read; write "not reported".
 - A number with no location does not go into the card; a number `check_cards.py` could not verify never enters
   `benchmarks.jsonl` either, even if a card otherwise looks fine.
