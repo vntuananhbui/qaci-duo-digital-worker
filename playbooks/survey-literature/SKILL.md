@@ -31,22 +31,27 @@ Ask once, all questions together, before searching. When nobody can answer (one-
 
 ## Before you start: app access
 
-Searching needs the **Exa** app connected and enabled for you (a bot installed from a package starts with app access off).
-- No app tools at all in your turn: tell the owner in one sentence that app access needs to be turned on (Settings of this bot → Apps) and Exa connected, then end the turn.
-- App tools present but Exa not connected: send a **Connect Exa** card, one sentence on why, then end the turn.
-- Load the tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call `COMPOSIO_SEARCH_TOOLS` once for the toolkits below, then execute their tools through `COMPOSIO_MULTI_EXECUTE_TOOL`, batching calls. Never guess a tool name or its parameters.
-- **Everything else runs locally, on your own tools, always.** Every helper script (`openalex_search.py`, `verify.py`, `snowball.py`, `paper_text.py`, `check_survey.py`, …) and every file read or write happens with your own Bash/Read/Write tools, never a Composio tool. Never call `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool, and never add `sync_response_to_workbench` (or any option that asks Composio to save a result to a remote sandbox file) to a `COMPOSIO_MULTI_EXECUTE_TOOL` call — a result saved there can only be read back through those same remote tools, and QACI Duo treats that as sending something on your behalf: it raises an **Allow/Deny** approval card, and a one-shot run with nobody to answer it stalls with no survey delivered. If a batch's response says anywhere that it was saved, synced or stored outside this reply, do not open it with a remote tool: re-run the same queries as two or more smaller `COMPOSIO_MULTI_EXECUTE_TOOL` calls instead (see Pace) so each comes back inline.
+**Searching never needs an app.** OpenAlex, arXiv and citation snowballing are the main sources and need no key or
+app at all — a survey runs on these alone. **Exa is an optional, paid, metered supplement** (`find-papers`' own
+caps and order) for what the free sources cannot do: semantic queries, non-arXiv security/systems venues, and
+official code.
+- **No Exa connection** (app tools absent, or present but Exa not connected): proceed anyway on OpenAlex + arXiv +
+  snowballing — never end the turn for this. State "Exa not used" in `SURVEY.md`'s Method and Limitations, and
+  tell the owner in one line what connecting Exa would add (semantic/venue/code coverage); offer a **Connect Exa**
+  card as an optional suggestion **at the end** of your reply, not a blocking step. The only thing that actually
+  stops a survey is the shell or network itself being unavailable (even OpenAlex/arXiv unreachable) — say so
+  plainly and stop only then.
+- When Exa is connected: load the tools once (tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`), call `COMPOSIO_SEARCH_TOOLS` once, then run `EXA_SEARCH`/`EXA_GET_CONTENTS_ACTION` through `COMPOSIO_MULTI_EXECUTE_TOOL` within `find-papers`' caps. Never guess a tool name or its parameters.
+- **Everything else runs locally, on your own tools, always.** Every helper script (`openalex_search.py`, `arxiv_search.py`, `verify.py`, `snowball.py`, `paper_text.py`, `check_survey.py`, …) and every file read or write happens with your own Bash/Read/Write tools, never a Composio tool. Never call `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool, and never add `sync_response_to_workbench` (or any option that asks Composio to save a result to a remote sandbox file) to a `COMPOSIO_MULTI_EXECUTE_TOOL` call — a result saved there can only be read back through those same remote tools, and QACI Duo treats that as sending something on your behalf: it raises an **Allow/Deny** approval card, and a one-shot run with nobody to answer it stalls with no survey delivered. If a batch's response says anywhere that it was saved, synced or stored outside this reply, do not open it with a remote tool: re-run the same queries as two or more smaller `COMPOSIO_MULTI_EXECUTE_TOOL` calls instead (see Pace) so each comes back inline.
 - **A legitimate approval card is different:** if one appears for something you actually need (not a search or a helper script — for example the owner asked you to send or publish something), tell the owner in one sentence what is being approved and why, then continue once they answer. Never do anything that triggers a card for convenience, such as moving a result to a remote file instead of batching it smaller.
 
 | Need | Tool |
 |---|---|
-| Find papers | `EXA_SEARCH` with `category: "research paper"`; for security and systems topics add queries with `includeDomains: ["usenix.org", "ndss-symposium.org", "dl.acm.org", "ieeexplore.ieee.org"]` (top security venues are often not on arXiv) |
-| Official code of a method | `EXA_SEARCH` with `category: "github"` and the method name |
-| Full text of a non-arXiv paper | `EXA_GET_CONTENTS_ACTION`, one URL per call |
+| Find papers (free, primary) | `openalex_search.py`, `arxiv_search.py` — see `find-papers` |
+| A semantic query, or a non-arXiv security/systems venue, or official code — Exa only, within its cap | `EXA_SEARCH`, `category: "research paper"` (`"github"` for code); venues via `includeDomains: ["usenix.org", "ndss-symposium.org", "dl.acm.org", "ieeexplore.ieee.org"]` |
+| Full text of a non-arXiv paper | an open-access location from OpenAlex first (see `read-paper`), `EXA_GET_CONTENTS_ACTION` only if that fails, within its cap |
 | What a repository really does (recipe, data, hyperparameters, compute), optional | `DEEPWIKI_MCP_ASK_WIKI_QUESTION` with the repo `owner/name` |
 | Facts about a CVE (affected versions, CWE, known exploited), optional | `CVE_NOW_MCP_GET_VULNERABILITY` |
-
-OpenAlex (the second search source, and citation snowballing) needs no key or app — the Composio tools above are not involved in those two steps.
 
 If a tool is missing or fails, say so in the search log and use the next source; never fill the gap from memory.
 
@@ -56,7 +61,7 @@ At every step, **open that skill first: read its SKILL.md (the exact path is in 
 
 | Skill | Job |
 |---|---|
-| `find-papers` | query plan → search Exa and OpenAlex → dedup → screen → `shortlist.jsonl`, `search_log.md` |
+| `find-papers` | query plan → OpenAlex + arXiv, Exa only for gaps → dedup → screen → `shortlist.jsonl`, `search_log.md` |
 | `verify-citations` | resolve every paper against arXiv / CrossRef → `verified.jsonl` |
 | `snowball-citations` | backward + forward citation search on the top seeds via OpenAlex → more `verified.jsonl` rows, `hubs.jsonl` |
 | `read-paper` | fetch full texts, close-read a batch of papers into `cards/<key>.md` (in parallel, one sub-agent per paper, when available — mechanically checked by `check_cards.py`) |
@@ -136,18 +141,18 @@ survey beats an unfinished thorough one.
 
 | Phase | Standard / quick | Deep | Notes |
 |---|---|---|---|
-| Search + verify + snowball | 12 min | 18 min | quick skips the forward snowball pass; `find-papers`' own caps: ≤12 Exa queries std/≤6 quick, ≤4 OpenAlex std/≤2 quick, candidates ≤120 std/≤60 quick, shortlist ≤40 std/≤20 quick, snowball seeds 6 std/8 deep |
+| Search + verify + snowball | 12 min | 18 min | quick skips the forward snowball pass; `find-papers`' own caps: ≤12 queries total std/≤6 quick (mostly OpenAlex+arXiv, free), Exa only ≤6 searches std/≤3 quick/≤12 deep, candidates ≤120 std/≤60 quick, shortlist ≤40 std/≤20 quick, snowball seeds 6 std/8 deep |
 | Reading (`read-paper`) | 10 min | 15 min | the parallel path is what makes this fit — see its own pacing rules |
 | Map + outline | 6 min | 8 min | 15+ cards: build `cards_digest.md` first (see `map-field`), don't re-`Read` every card |
 | Write `SURVEY.md` | 7 min | 9 min | |
 | Audit (`review-survey`) | 10 min: 1 round, +1 more only if a `GATES` name still fails and total elapsed < 40 min (quick: always exactly 1) | 12 min, up to 3 rounds | |
 
-Keep every tool batch small enough to come back inline: **at most 5 Exa queries per `COMPOSIO_MULTI_EXECUTE_TOOL`
-call, `numResults` at most 10, never page text in a search batch** (`EXA_GET_CONTENTS_ACTION` is for that, one URL
-per call). A 20-query plan is 4 batches, never one call of 20 — an oversized batch is what overflows the inline
-response and makes Composio fall back to a remote sandbox file (see "Before you start"). One helper run for all
-verifications, one for all full texts. Never `sleep` to wait out a rate limit; mark the item and move on. Run
-every helper and every sub-agent in the foreground: never end your turn while one is still running.
+Keep every Exa batch small enough to come back inline: **at most 5 queries per `COMPOSIO_MULTI_EXECUTE_TOOL` call,
+`numResults` at most 10, never page text in a search batch** (`EXA_GET_CONTENTS_ACTION` is for that, one URL per
+call, within its own cap) — an oversized batch overflows into a remote sandbox file (see "Before you start"). One
+helper run for all verifications, one for all full texts. Never `sleep` to wait out a rate limit; mark the item
+and move on. Run every helper and every sub-agent in the foreground: never end your turn while one is still
+running.
 
 ## Output
 
@@ -165,7 +170,7 @@ every helper and every sub-agent in the foreground: never end your turn while on
 <What is in scope and out of scope; key terms defined; the years covered.>
 
 ### Method
-<Depth: standard or quick, and why. Sources searched (Exa, arXiv, OpenAlex) and why; inclusion/exclusion rules; snowballing (seeds, backward/forward, hubs found); counts: found N → deduplicated N → screened N → verified N; snowball: seen N → kept N → verified N; read N, by the parallel sub-agent path or the single-context path.>
+<Depth: standard or quick, and why. Sources searched (OpenAlex, arXiv, and Exa — or "Exa not used", with what connecting it would have added) and why; inclusion/exclusion rules; snowballing (seeds, backward/forward, hubs found); counts: found N → deduplicated N → screened N → verified N; snowball: seen N → kept N → verified N; read N, by the parallel sub-agent path or the single-context path.>
 
 ### Taxonomy
 <One or two sentences: the organising principle behind the Approaches table below.>
@@ -210,7 +215,7 @@ paper that was read, numbered, then "Also relevant, not read" for every one that
 - [ ] References + "Also relevant, not read" came from `refs_block.py` and cover every screened-in VERIFIED paper (`coverage_listed_pct` gate); no cited paper falls outside `contract.md`'s year range without being an allowed exception (`scope_years` gate).
 - [ ] Citation snowballing ran (or was skipped with a reason logged); every hub (≥3 seeds) is carded or under "Also relevant, not read" — `review-survey`'s checker shows no FAIL for this.
 - [ ] `review.md` exists with an audit-log table (every round, its `SCORECARD`/`GATES`, auditor `sub-agent`/`self`) and every blocking finding or failing gate was applied to `SURVEY.md`; `audit_claims.md` exists with the claim-level audit.
-- [ ] Method shows the depth, per-source search counts (Exa + OpenAlex) and the snowball counts; SUSPICIOUS papers are under "To re-check".
+- [ ] Method shows the depth, per-source search counts (OpenAlex + arXiv + Exa, or "Exa not used") and the snowball counts; `search_log.md` has `exa_searches: N/cap` and `exa_contents: N/cap`; SUSPICIOUS papers are under "To re-check".
 - [ ] The chat reply and `SURVEY.md`/`review.md` state how many audit rounds ran and the first and last `SCORECARD`/`GATES` lines, leading with `Delivered with N unmet criteria:` when one still fails; nothing is claimed as more complete than that.
 - [ ] Every phase's start time was logged to `search_log.md`; any phase cut short by the time budget is listed under "Limitations of this survey" and "Not yet read", not silently dropped.
 
@@ -223,7 +228,7 @@ paper that was read, numbered, then "Also relevant, not read" for every one that
 - Conclude "no overlap" from a thin search: the verdict is then "insufficient search".
 - Drop a citation-snowball hub silently: card it or list it under "Also relevant, not read".
 - Deliver `SURVEY.md` before `review-survey`'s audit loop has reached its own stop condition and its blocking/major fixes are applied.
-- Hand the result to another Digital Worker yourself, or make the research decision for the owner. (`review-survey` and `read-paper` launching their own sub-agents, when the sub-agent tool is available, is not this — it is a fresh context of the same worker, shares its working directory, never talks to the owner, and the remedies/cards it produces are still verified and applied by you.)
+- Hand the result to another Digital Worker yourself, or make the research decision for the owner. (`review-survey`/`read-paper` launching their own sub-agents is not this — a fresh context of the same worker, never talking to the owner; you still verify and apply what it produces.)
 - Claim a survey audited more rounds, or a better `SCORECARD`/`GATES` line, than `review.md` actually shows; claim a sub-agent ran the audit when it did not (record `auditor: self` honestly instead).
 - Hand a paper with no local full text, or only a short stub one, to a reader sub-agent — write that card yourself.
 - Pick **deep** depth yourself; it is costlier and slower, so only the owner's own explicit ask selects it.
@@ -237,4 +242,11 @@ paper that was read, numbered, then "Also relevant, not read" for every one that
 
 **Request:** "Has anyone trained a verifier on execution traces to rerank SWE-bench patches? Survey the area too."
 
-**Response outline:** `contract.md` written first (sub-questions: agent families, benchmark comparability, open problems; standard depth). `SURVEY.md` attached. Three sentences (four agent families; best verified resolve rate with its table; verdict *differentiate*: trajectory-text verifiers exist, trace-based ones compared head-to-head do not). Scope and definitions; Method (standard depth; Exa + OpenAlex + snowballing; 15 papers close-read via the parallel sub-agent path, `check_cards.py` 15/15 passed); Taxonomy; Approaches table; 15 close-read papers with located numbers; Evaluation practice; Trends; a conflicts section (leaderboard scores drop once tests are strengthened); open problems; overlap table against the 4 closest papers; handoff with numbers to beat and 3 testable gaps; Limitations of this survey; a numbered References list plus "Also relevant, not read"; search trail in Method: 112 → 74 → 41 → 38 → 8; snowball: seen 51 → kept 9 → verified 3; "To re-check" with one SUSPICIOUS entry; `review.md`'s audit log (2 rounds, first `SCORECARD checks_passed=5/6 GATES failed=numbers_located_pct` → last `SCORECARD checks_passed=6/6 GATES failed=none`) and `audit_claims.md` alongside it.
+**Response outline:** `contract.md` first (sub-questions, year range, standard depth). `SURVEY.md` attached: three
+sentences (four agent families; best resolve rate with its table; verdict *differentiate*). Scope; Method (OpenAlex
++ arXiv, 2 Exa queries for venue coverage, snowballing; "Exa not used beyond that" if it was ever disconnected; 15
+papers via the parallel path, `check_cards.py` 15/15); Taxonomy; Approaches; 15 close-read papers; Evaluation
+practice; Trends; conflicts; open problems; overlap table; handoff with 3 testable gaps; Limitations; References
++ "Also relevant, not read" from `refs_block.py`; search trail 112 → 74 → 41 → 38 → 8; snowball 51 → 9 → 3;
+`exa_searches: 2/6`; "To re-check" with one SUSPICIOUS entry; `review.md`'s audit log (2 rounds, first `SCORECARD
+checks_passed=5/6 GATES failed=numbers_located_pct` → last `…=6/6 GATES failed=none`) and `audit_claims.md`.

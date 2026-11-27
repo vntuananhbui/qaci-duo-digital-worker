@@ -1,12 +1,12 @@
 ---
 name: read-paper
 title: Close-read papers into evidence cards
-description: Close-read verified papers from their full text (arXiv HTML with tables, or Exa contents) into cards whose every number carries its table or section, so later answers never quote numbers from memory or abstracts.
+description: Close-read verified papers from their full text (arXiv HTML with tables, a free open-access location, or Exa contents as a last, capped resort) into cards whose every number carries its table or section.
 triggers: read this paper, summarise this paper, extract results table, paper card
 tags: research, literature, reading
 license: Unspecified
 author: QACI Duo
-compatibility: Python 3 with network access to arxiv.org; Exa app for papers not on arXiv; optional sub-agent tool (Agent or Task) for parallel reading, with a single-context fallback
+compatibility: Python 3, network to arxiv.org/OpenAlex; Exa optional, last resort; sub-agent tool optional too
 ---
 
 # Read papers
@@ -31,9 +31,14 @@ and what happens when one is slow, so one bad call costs minutes of one paper, n
    Run it from the topic folder (`cd research/<slug>`) so `fulltext/` sits next to `cards/` and travels with them to
    the next step. It writes `fulltext/<id>.txt` with section headings (`## 4 Experiments`), table captions
    (`[CAPTION] Table 1 : ...`) and table rows (`| V 7B | 3.33x | ...`).
-   - Papers with no arXiv ID, or a `NO_HTML` line: get the text with `EXA_GET_CONTENTS_ACTION` through
-     `COMPOSIO_MULTI_EXECUTE_TOOL` (one URL per call, `text: true`) and save it to `fulltext/<key>.txt`; if that
-     fails too, the card is `depth: abstract-only`.
+   - **Papers with no arXiv ID, or a `NO_HTML` line: try a free open-access location first, Exa only if that
+     fails.** Save `oa_fulltext.py` below once, then `python3 oa_fulltext.py <doi> [key]` per paper (no key, no
+     app — it asks OpenAlex for `best_oa_location`/`open_access.oa_url`). `OK`: done, `fulltext/<key>.txt` written
+     (still run it through the step 2 stub check below — some open-access locations are an abstract page, not the
+     real paper). `NO_OA` or `NOT_HTML`: **then** get the text with `EXA_GET_CONTENTS_ACTION` through
+     `COMPOSIO_MULTI_EXECUTE_TOOL` (one URL per call, `text: true`, within `find-papers`' Exa-contents cap) and
+     save it to `fulltext/<key>.txt`; if that fails too, or the cap is already used up, the card is `depth:
+     abstract-only`.
 2. **Screen for sub-agent eligibility before picking a path.** A paper is eligible for a sub-agent only if
    `fulltext/<id>.txt` **exists and is substantial** — run `wc -c fulltext/*.txt`; a file under **~3,000
    characters** is a stub (a bare title/DOI/abstract record Exa could fetch, not real full text — the same shape as
@@ -210,6 +215,66 @@ for aid in sys.argv[1:]:
     caps = len(re.findall(r"\[CAPTION\] *Table", text))
     print(f"{aid}\tOK\t{len(text)} chars\t{caps} table captions\tfulltext/{aid}.txt")
     time.sleep(1)
+```
+
+## Helper: oa_fulltext.py (free open-access text, before Exa)
+
+```python
+# usage: python3 oa_fulltext.py <doi> [key]
+# Tries an open-access location from OpenAlex (no key needed: best_oa_location / open_access.oa_url), in order
+# (pdf_url, then landing_page_url, then oa_url, stopping at the first that is genuine HTML — many OA "pdf_url"
+# locations are literally a PDF binary, not HTML, so a second HTML-shaped location is worth trying before giving up).
+# If one is HTML, extracts text the same way paper_text.py does and writes fulltext/<key>.txt.
+# Prints one status line: OK <chars> <path> | NO_OA <why> | NOT_HTML <url> (fall back to EXA_GET_CONTENTS_ACTION, within its cap)
+import sys, os, re, html, json, urllib.parse, urllib.request
+UA = {"User-Agent": "literature-read/0.2 (mailto:literature-read@example.org)"}
+doi = sys.argv[1].strip()
+key = sys.argv[2] if len(sys.argv) > 2 else re.sub(r"[^a-z0-9]+", "-", doi.lower()).strip("-")
+
+def to_text(raw):
+    raw = re.sub(r"(?is)<(script|style|nav|header|footer|math)[^>]*>.*?</\1>", " ", raw)
+    def table(m):
+        rows = re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", m.group(0))
+        cells = lambda r: [re.sub(r"\s+", " ", html.unescape(re.sub(r"(?s)<[^>]+>", " ", c))).strip() for c in re.findall(r"(?is)<t[dh][^>]*>(.*?)</t[dh]>", r)]
+        return "\n[TABLE]\n" + "\n".join("| " + " | ".join(cells(r)) + " |" for r in rows) + "\n[/TABLE]\n"
+    raw = re.sub(r"(?is)<table[^>]*>.*?</table>", table, raw)
+    raw = re.sub(r"(?i)<h[1-6][^>]*>", "\n\n## ", raw)
+    raw = re.sub(r"(?i)<(figcaption|caption)[^>]*>", "\n[CAPTION] ", raw)
+    raw = re.sub(r"(?i)</(p|div|li|tr|h[1-6]|figcaption|caption|table)>", "\n", raw)
+    t = html.unescape(re.sub(r"(?s)<[^>]+>", " ", raw))
+    t = re.sub(r"[ \t\r\f\v]+", " ", t)
+    return re.sub(r"\n\s*\n+", "\n\n", t).strip()
+
+try:
+    d = json.loads(urllib.request.urlopen(urllib.request.Request(
+        "https://api.openalex.org/works/doi:" + urllib.parse.quote(doi), headers=UA), timeout=20).read())
+except Exception as e:
+    print(f"{doi}\tNO_OA\tOpenAlex lookup failed: {e}"); sys.exit(0)
+
+boa = d.get("best_oa_location") or {}
+candidates = [u for u in (boa.get("pdf_url"), boa.get("landing_page_url"), (d.get("open_access") or {}).get("oa_url")) if u]
+if not candidates:
+    print(f"{doi}\tNO_OA\tno open-access location in OpenAlex"); sys.exit(0)
+
+tried = []
+for url in dict.fromkeys(candidates):   # dedup, keep order
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20)
+        ctype = (r.headers.get("Content-Type") or "").lower()
+        raw = r.read()
+    except Exception as e:
+        tried.append(f"{url} -> fetch failed: {e}"); continue
+    is_html = "html" in ctype or raw[:200].lower().lstrip().startswith(b"<!doctype html") or b"<html" in raw[:500].lower()
+    if is_html:
+        text = to_text(raw.decode("utf8", "ignore"))[:250000]
+        os.makedirs("fulltext", exist_ok=True)
+        path = f"fulltext/{key}.txt"
+        open(path, "w").write(f"SOURCE: {url}\n\n{text}")
+        print(f"{doi}\tOK\t{len(text)} chars\t{path}")
+        sys.exit(0)
+    tried.append(f"{url} -> not HTML (Content-Type: {ctype or 'unknown'})")
+
+print(f"{doi}\tNOT_HTML\t" + " | ".join(tried) + "\tuse EXA_GET_CONTENTS_ACTION instead, within its cap")
 ```
 
 ## Helper: check_cards.py (parallel path only)

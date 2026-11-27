@@ -15,7 +15,11 @@ The idea in 2–5 sentences (required); `verified.jsonl` and `cards/` if a surve
 
 ## Procedure
 
-1. **Targeted search.** Write 3–5 queries that describe the idea itself (mechanism + task), plus the idea's paragraph as one descriptive `EXA_SEARCH` query (Exa matches meaning, so a full sentence works well). Run them through `find-papers` steps 2–5 (Exa, the OpenAlex second source, dedup, screen) and `verify-citations`; append to the same files.
+1. **Targeted search, OpenAlex first.** Write 3–5 keyword queries that describe the idea itself (mechanism + task)
+   and run them through `find-papers`' OpenAlex step (free) — this does most of the work. **Exa adds at most 2
+   searches on top** (only if connected; skip entirely otherwise): the idea's own paragraph as one natural-language
+   query, plus at most one variant — never more, and never repeat a query `find-papers` already ran this run. Then
+   run `find-papers`' merge/screen step and `verify-citations`; append to the same files.
 2. **Pick the closest 4–5** VERIFIED papers and run `read-paper` on them as one batch; the comparison below uses only their cards.
 3. **Compare** on four axes — problem, method, data, evaluation — as a table: same / partly / different, with the location in the paper.
 4. **Verdict:**

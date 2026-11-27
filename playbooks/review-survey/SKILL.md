@@ -316,6 +316,12 @@ print(f"INFO: newest publication year among cited papers: {newest if newest else
 
 print(f"\n{sum(results)}/{len(results)} checks passed")
 
+search_log = read(f"{folder}/search_log.md") or ""
+exa_m = re.search(r"exa_searches:\s*(\d+)\s*/\s*(\d+)", search_log)
+exc_m = re.search(r"exa_contents:\s*(\d+)\s*/\s*(\d+)", search_log)
+exa_searches = f"{exa_m.group(1)}/{exa_m.group(2)}" if exa_m else "0/0 (not used)"
+exa_contents = f"{exc_m.group(1)}/{exc_m.group(2)}" if exc_m else "0/0 (not used)"
+
 scorecard = (
     f"SCORECARD checks_passed={sum(results)}/{len(results)} "
     f"fulltext_cards={full_text} "
@@ -323,7 +329,8 @@ scorecard = (
     f"numbers_located={scanned_numbers - len(unlocated)}/{scanned_numbers} "
     f"hubs_covered={(str(hubs_covered) + '/' + str(hubs_total)) if hubs_total is not None else 'n/a'} "
     f"newest_year={newest if newest else 'unknown'} "
-    f"abstract_only_claims={abstract_only_cards}"
+    f"abstract_only_claims={abstract_only_cards} "
+    f"exa_searches={exa_searches} exa_contents={exa_contents}"
 )
 print(scorecard)
 

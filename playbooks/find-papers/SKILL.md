@@ -1,12 +1,12 @@
 ---
 name: find-papers
 title: Find papers for a research question
-description: Plan queries from several angles, search Exa plus a second database (OpenAlex), merge and dedup candidates mechanically, and screen with compact decision lines (not prose) into shortlist.jsonl and a search log.
+description: Plan queries from several angles, search the free sources (OpenAlex, arXiv) first and Exa only for what they miss, merge and dedup candidates mechanically, and screen with compact decision lines (not prose) into shortlist.jsonl and a search log.
 triggers: find papers, search the literature, query plan, shortlist papers
 tags: research, literature, search
 license: Unspecified
 author: QACI Duo
-compatibility: Python 3 with network access; Exa app connection recommended
+compatibility: Python 3 with network access; Exa app connection optional, for what OpenAlex/arXiv cannot do
 ---
 
 # Find papers
@@ -22,26 +22,45 @@ Topic or question (required); the user's idea; seed papers; scope (default: last
    it, not just this skill) — save it once here, at the first opportunity, and reuse the same file everywhere
    after: `python3 phase.py <phase-name> start` / `python3 phase.py <phase-name> end <budget-minutes>` appends a
    timestamped line to `search_log.md` and prints elapsed vs. budget — mechanical, not a free-form note.
-1. **Plan queries.** Write 3–4 angles (core problem, method family, benchmarks/datasets, foundations or
-   applications). **Standard depth: at most 12 queries total (3 batches of at most 4); quick depth: at most 6 (2
-   batches of 3).** Each query 3–8 words, no filler words; include one "survey" and one "benchmark" variant of the
-   core query. Write them to `search_log.md`.
+1. **Plan queries, and sort them by which source handles them.** Write 3–4 angles (core problem, method family,
+   benchmarks/datasets, foundations or applications). **Standard depth: at most 12 queries total (3 batches of at
+   most 4); quick depth: at most 6 (2 batches of 3); deep: at most 16.** Each query 3–8 words, no filler words;
+   include one "survey" and one "benchmark" variant of the core query. Mark, as you write them: which are plain
+   **keyword** queries (OpenAlex/arXiv's job), which (at most 1–2) are better asked as a **natural-language
+   sentence** — the idea paragraph, or a sub-question keywords cannot express — and whether this is a security,
+   systems or software-engineering topic needing **venue-restricted** queries. Write the plan to `search_log.md`.
    - *Check:* queries are not near-duplicates.
-2. **Search — Exa first.** Exa is your primary search engine, through the Composio tools.
-   - If the Composio tools are not loaded yet, load them first (tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`).
-   - Call `COMPOSIO_SEARCH_TOOLS` once to get `EXA_SEARCH`, then run `EXA_SEARCH` through `COMPOSIO_MULTI_EXECUTE_TOOL` in batches of **at most 5 queries, `numResults` at most 10 each** (never more than the step 1 total), with `category: "research paper"` and a start published date from the scope — never request page text (`contents`/`text`) inside a search batch. A single call that tries to carry every query risks a response too large to return inline, which Composio then saves to a remote sandbox file you can only read with an approval-triggering remote tool (see `survey-literature`'s "Before you start" and Pace sections) — never fetch it that way. If a batch's response says it was saved or synced outside this reply, re-run the same queries as smaller batches instead.
-   - **Write every Exa hit to `candidates_exa.jsonl`** (one JSON line per result: `title`, `authors` if given, `year`/`arxiv`/`url`, `found_by` = the query, `source: "exa"`) — this is data transcription, not prose, and it is what `screen_merge.py` reads next.
-   - Run every helper script and file operation yourself, with your own local Bash/Read/Write tools — never `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool.
-   - Security, systems or software-engineering topics: also run 3–5 queries restricted to the venue domains in the playbook's Connectors table (counts toward the step 1 total).
-   - Use the arXiv helper below only for queries where Exa returned too little, or if Exa fails; say which in `search_log.md`; its output also goes to `candidates_exa.jsonl` (`>>`, same shape).
-   - Seed papers: also search their titles to find close neighbours.
-3. **Search — a second database.** Relying on one source misses what that source's index misses. Run
-   `openalex_search.py` for **at most 4 core queries standard / 2 quick** (not every angle — a cross-check, not a
-   second full search): `python3 openalex_search.py "query words" 20 >> candidates_openalex.jsonl`, one call per
-   query, in the foreground (each is a single quick HTTPS request).
+2. **Search — OpenAlex first; it is the main source (free, no key).** Run `openalex_search.py` (below) for
+   **every core query, up to 8 standard / 4 quick / 12 deep**: `python3 openalex_search.py "query words" 20 >>
+   candidates_openalex.jsonl`, one call per query, in the foreground (each is a single quick HTTPS request).
    - If a call errors or returns nothing, say so in `search_log.md` and move to the next query; never block on it.
-   - Log **hits per source** in `search_log.md`: `Exa N, arXiv helper N, OpenAlex N`.
-4. **Merge and screen — mechanically, with a compact decision, not a prose reason per paper.**
+3. **Search — arXiv, where it helps.** Run the arXiv helper (below) for queries OpenAlex covered thinly, or for
+   arXiv-specific coverage (a very recent preprint, a known arXiv-only venue): `python3 arxiv_search.py "query
+   words" 25 >> candidates_openalex.jsonl` (same file — both are free keyword sources feeding the same merge).
+   Seed papers: also search their titles to find close neighbours. Log **hits per source** in `search_log.md`:
+   `OpenAlex N, arXiv helper N`.
+4. **Search — Exa, last, only for what steps 2–3 cannot do, and only if the Exa app is connected (see
+   `survey-literature`'s "Before you start" — this step is skipped entirely, not a blocker, when it is not).**
+   Exa is a paid, metered connection: use it narrowly, never as a general second search engine.
+   - **What it is for, nothing else:** (a) the 1–2 natural-language queries from step 1 that keyword search cannot
+     express; (b) venue-restricted queries for security/systems venues not on arXiv (`includeDomains:
+     ["usenix.org", "ndss-symposium.org", "dl.acm.org", "ieeexplore.ieee.org"]`); (c) official code, one query per
+     key method, `category: "github"`.
+   - **Hard caps, as numbers**: standard **≤ 6 searches in ≤ 2 batches**, quick **≤ 3 searches, 0 EXA_GET_CONTENTS**,
+     deep **≤ 12 searches, ≤ 6 EXA_GET_CONTENTS** (standard: **≤ 3** `EXA_GET_CONTENTS` pages, only for a key paper
+     with no arXiv HTML *and* no open-access text — see `read-paper`'s OA-first step). `numResults` at most 10,
+     and **never** request inline `text`/`highlights`/a summary in a search call — that is what makes a batch
+     overflow into a remote-sandbox file (see "Before you start"). At the cap: log it in `search_log.md` and
+     continue with the free sources — never ask the owner to raise it mid-run.
+   - **Never repeat a query already in `candidates_exa.jsonl`** (grep its `found_by` values first) — if you already
+     asked it this run, do not ask again.
+   - If the Composio tools are not loaded yet, load them first (tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`). Call `COMPOSIO_SEARCH_TOOLS` once to get `EXA_SEARCH`, then run it through `COMPOSIO_MULTI_EXECUTE_TOOL` in the capped batches above, with `category: "research paper"` (`"github"` for code) and a start published date from the scope. A batch that tries to carry too much risks a response too large to return inline, which Composio then saves to a remote sandbox file you can only read with an approval-triggering remote tool — never fetch it that way; re-run as a smaller batch instead.
+   - **Write every Exa hit to `candidates_exa.jsonl`** (one JSON line per result: `title`, `authors` if given, `year`/`arxiv`/`url`, `found_by` = the query, `source: "exa"`) — data transcription, not prose.
+   - Run every helper script and file operation yourself, with your own local Bash/Read/Write tools — never `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool.
+   - **Log it**: append `exa_searches: N / <cap>` and `exa_contents: N / <cap>` to `search_log.md` (you know your
+     own counts — write them directly; `screen_merge.py`'s merge step also prints a derived count from
+     `candidates_exa.jsonl` as a cross-check).
+5. **Merge and screen — mechanically, with a compact decision, not a prose reason per paper.**
    - `python3 screen_merge.py merge candidates_exa.jsonl candidates_openalex.jsonl [snowball.jsonl if it exists] --cap 120` (`--cap 60` quick) writes deduped (by DOI/arXiv/normalised title) `candidates_merged.jsonl` and prints a numbered compact list: `n | year | cited_by | title (≤90 chars) | sources`.
    - Read only that compact list (never reopen the raw candidate files one by one). Write **one line per paper you
      keep** to `screen_decisions.txt`: `<n> <score 1-5> <reason, at most 8 words>` — rules: shared keywords across
@@ -55,7 +74,7 @@ Topic or question (required); the user's idea; seed papers; scope (default: last
      `shortlist.jsonl` from your decisions and prints the **10 highest-cited dropped** papers to stderr — write one
      short sentence in `SURVEY.md`'s Method naming the pattern these fit (the exclusion rule), not one reason each;
      every other drop needs only the count.
-5. Add counts to `search_log.md`: `found → merged → kept`, the per-source hit counts from step 3, and a
+6. Add counts to `search_log.md`: `found → merged → kept`, the per-source hit counts from step 3, and a
    `last_searched: <YYYY-MM-DD>` line (today's date) — every run, not only the first: a later "update the survey"
    request reads this line to search only what is newer.
 
@@ -164,7 +183,7 @@ if "--cap" in sys.argv:
     cap = int(sys.argv[sys.argv.index("--cap") + 1])
 
 if mode == "merge":
-    seen, order, already = {}, [], set()
+    seen, order, already, exa_queries = {}, [], set(), set()
     if SEEN_FILE and os.path.exists(SEEN_FILE):
         for line in open(SEEN_FILE, encoding="utf8"):
             if not line.strip(): continue
@@ -179,6 +198,7 @@ if mode == "merge":
             try: r = json.loads(line)
             except Exception: continue
             if not r.get("title"): continue
+            if "exa" in src and r.get("found_by"): exa_queries.add(r["found_by"])
             key = row_key(r)
             if key in already: continue   # already decided in an earlier pass (--seen), never re-surfaced
             if key in seen:
@@ -206,6 +226,8 @@ if mode == "merge":
         title = (r.get("title") or "")[:90]
         print(f"{r['n']} | {r.get('year', '?')} | {r.get('cited_by', 0) or 0} | {title} | {','.join(r.get('sources', []))}")
     print(f"\n{len(merged)} candidates merged from {len(args)} file(s) -> candidates_merged.jsonl", file=sys.stderr)
+    if exa_queries:
+        print(f"(cross-check only, not authoritative) distinct Exa queries seen in candidates_exa.jsonl: {len(exa_queries)}", file=sys.stderr)
 
 elif mode == "apply":
     decisions_file, merged_file = args[0], args[1]
@@ -252,9 +274,10 @@ else:
 ## Guardrails
 - Never add a paper you did not see in a search result.
 - A failed search is reported as such, never as "nothing exists".
-- Exa stays the primary source; OpenAlex is a cross-check, not a replacement — never skip the Exa pass.
+- OpenAlex and arXiv are the main sources; Exa is a narrow, metered supplement (semantic queries, venue-restricted queries, official code) — never run it as a general second search engine, and never skip it when it is genuinely the only way to reach a venue or phrase a query.
 - Never call a Composio remote sandbox/file tool (`COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`) or set `sync_response_to_workbench`; read every result with your own tools, and split an oversized batch into smaller ones instead of reaching for a remote tool to read it.
 - Never write a prose `keep_reason` for every candidate; a decision line is at most 8 words, and a drop needs no reason at all (except the 10 highest-cited, for one Method sentence).
 - Never exceed a depth's query/candidate/shortlist caps "just to be thorough" — the caps exist so this phase finishes inside its time budget by construction; a thin result is reported as such, not papered over with more searching.
+- Never exceed the Exa search/`EXA_GET_CONTENTS` caps, repeat a query already in `candidates_exa.jsonl`, or ask the owner to raise the cap mid-run — log the cap being hit and continue with the free sources.
 
 **Next:** open the `verify-citations` skill (read its SKILL.md) now and run its helper on `shortlist.jsonl`. When the `design-experiments` playbook sent you here, go back to the step that needed it instead.
