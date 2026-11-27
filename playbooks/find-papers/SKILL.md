@@ -1,7 +1,7 @@
 ---
 name: find-papers
 title: Find papers for a research question
-description: Plan queries from several angles, search Exa plus a second database (OpenAlex), deduplicate and screen candidates with written reasons, and write shortlist.jsonl plus a search log with per-source counts.
+description: Plan queries from several angles, search Exa plus a second database (OpenAlex), merge and dedup candidates mechanically, and screen with compact decision lines (not prose) into shortlist.jsonl and a search log.
 triggers: find papers, search the literature, query plan, shortlist papers
 tags: research, literature, search
 license: Unspecified
@@ -16,28 +16,48 @@ Topic or question (required); the user's idea; seed papers; scope (default: last
 
 ## Procedure
 
-1. **Plan queries.** Write 3–4 angles (core problem, method family, benchmarks/datasets, foundations or applications) and 3–5 queries per angle, each 3–8 words, no filler words. Add one "survey" and one "benchmark" variant of the core query. Write them to `search_log.md`.
-   - *Check:* queries are not near-duplicates; at least 10 in total.
+0. **Save every helper once, in one step.** Before searching, save `arxiv_search.py`, `openalex_search.py`,
+   `screen_merge.py` and `phase.py` (all four below) — one combined setup, not a separate `Bash`/`Write` call per
+   helper. `phase.py` is used across the **whole** survey (every phase in `survey-literature`'s Pace table calls
+   it, not just this skill) — save it once here, at the first opportunity, and reuse the same file everywhere
+   after: `python3 phase.py <phase-name> start` / `python3 phase.py <phase-name> end <budget-minutes>` appends a
+   timestamped line to `search_log.md` and prints elapsed vs. budget — mechanical, not a free-form note.
+1. **Plan queries.** Write 3–4 angles (core problem, method family, benchmarks/datasets, foundations or
+   applications). **Standard depth: at most 12 queries total (3 batches of at most 4); quick depth: at most 6 (2
+   batches of 3).** Each query 3–8 words, no filler words; include one "survey" and one "benchmark" variant of the
+   core query. Write them to `search_log.md`.
+   - *Check:* queries are not near-duplicates.
 2. **Search — Exa first.** Exa is your primary search engine, through the Composio tools.
    - If the Composio tools are not loaded yet, load them first (tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`).
-   - Call `COMPOSIO_SEARCH_TOOLS` once to get `EXA_SEARCH`, then run `EXA_SEARCH` through `COMPOSIO_MULTI_EXECUTE_TOOL` in batches of **at most 5 queries, `numResults` at most 10 each**, with `category: "research paper"` and a start published date from the scope — never request page text (`contents`/`text`) inside a search batch. A plan of 15–20 queries is 3–4 separate batches, run one after another; a single call that tries to carry them all risks a response too large to return inline, which Composio then saves to a remote sandbox file you can only read with an approval-triggering remote tool (see `survey-literature`'s "Before you start" and Pace sections) — never fetch it that way. If a batch's response says it was saved or synced outside this reply, re-run the same queries as smaller batches instead.
+   - Call `COMPOSIO_SEARCH_TOOLS` once to get `EXA_SEARCH`, then run `EXA_SEARCH` through `COMPOSIO_MULTI_EXECUTE_TOOL` in batches of **at most 5 queries, `numResults` at most 10 each** (never more than the step 1 total), with `category: "research paper"` and a start published date from the scope — never request page text (`contents`/`text`) inside a search batch. A single call that tries to carry every query risks a response too large to return inline, which Composio then saves to a remote sandbox file you can only read with an approval-triggering remote tool (see `survey-literature`'s "Before you start" and Pace sections) — never fetch it that way. If a batch's response says it was saved or synced outside this reply, re-run the same queries as smaller batches instead.
+   - **Write every Exa hit to `candidates_exa.jsonl`** (one JSON line per result: `title`, `authors` if given, `year`/`arxiv`/`url`, `found_by` = the query, `source: "exa"`) — this is data transcription, not prose, and it is what `screen_merge.py` reads next.
    - Run every helper script and file operation yourself, with your own local Bash/Read/Write tools — never `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`, or any other Composio remote sandbox/file tool.
-   - Security, systems or software-engineering topics: also run 3–5 queries restricted to the venue domains in the playbook's Connectors table.
-   - Use the arXiv helper below only for queries where Exa returned too little, or if Exa fails; say which in `search_log.md`.
+   - Security, systems or software-engineering topics: also run 3–5 queries restricted to the venue domains in the playbook's Connectors table (counts toward the step 1 total).
+   - Use the arXiv helper below only for queries where Exa returned too little, or if Exa fails; say which in `search_log.md`; its output also goes to `candidates_exa.jsonl` (`>>`, same shape).
    - Seed papers: also search their titles to find close neighbours.
-   - Log hits per query and per source in `search_log.md`.
-3. **Search — a second database.** Relying on one source misses what that source's index misses. Save the helper
-   below once as `openalex_search.py` (exactly as written), then run it for the **4–6 core queries** from step 1
-   (not every angle — this is a cross-check, not a second full search):
-   `python3 openalex_search.py "query words" 20 >> candidates_openalex.jsonl`, one call per query, in the
-   foreground (each call is a single quick HTTPS request; no special timeout needed).
+3. **Search — a second database.** Relying on one source misses what that source's index misses. Run
+   `openalex_search.py` for **at most 4 core queries standard / 2 quick** (not every angle — a cross-check, not a
+   second full search): `python3 openalex_search.py "query words" 20 >> candidates_openalex.jsonl`, one call per
+   query, in the foreground (each is a single quick HTTPS request).
    - If a call errors or returns nothing, say so in `search_log.md` and move to the next query; never block on it.
-   - Merge `candidates_openalex.jsonl` into the same candidate pool as the Exa and arXiv results before deduping.
    - Log **hits per source** in `search_log.md`: `Exa N, arXiv helper N, OpenAlex N`.
-4. **Normalise and dedup.** One JSON line per paper: `{"key", "title", "authors", "year", "venue", "url", "arxiv", "doi", "found_by"}` taken from the search result, not from memory. When a result URL is `arxiv.org/abs/<id>` or `arxiv.org/pdf/<id>`, put `<id>` in `arxiv`; later skills depend on it. Dedup by DOI, then arXiv ID, then lower-cased title without punctuation.
-5. **Screen.** Keep a paper only if it addresses the topic's problem in the same domain. Rules: shared keywords across domains do not count; drop results with no abstract and no venue; prefer the scope's years but keep foundational papers. Write a one-line `keep_reason` for each kept paper and a `score` 1–5 for relevance.
-   - *Check:* 15–40 kept for a broad field, 8–20 for a narrow one; if fewer than 10, say so.
-6. **Write** `shortlist.jsonl` (kept, sorted by score) and add counts to `search_log.md`: `found → deduplicated → kept`, plus the per-source hit counts from step 3. Also write or update a `last_searched: <YYYY-MM-DD>` line in `search_log.md` (today's date) — every run, not only the first: a later "update the survey" request reads this line to search only what is newer.
+4. **Merge and screen — mechanically, with a compact decision, not a prose reason per paper.**
+   - `python3 screen_merge.py merge candidates_exa.jsonl candidates_openalex.jsonl [snowball.jsonl if it exists] --cap 120` (`--cap 60` quick) writes deduped (by DOI/arXiv/normalised title) `candidates_merged.jsonl` and prints a numbered compact list: `n | year | cited_by | title (≤90 chars) | sources`.
+   - Read only that compact list (never reopen the raw candidate files one by one). Write **one line per paper you
+     keep** to `screen_decisions.txt`: `<n> <score 1-5> <reason, at most 8 words>` — rules: shared keywords across
+     domains do not count; drop no-abstract/no-venue results; prefer the scope's years but keep foundational
+     papers (and respect `contract.md`'s `year_min`/`year_max` if the scope named one — a paper outside it needs
+     an explicit reason naming it foundational, or it is dropped). A paper you do **not** list is dropped — it
+     needs no reason.
+   - *Check:* 15–40 kept for a broad field, 8–20 for a narrow one (standard); half that in quick; if fewer than 10
+     survive, say so.
+   - `python3 screen_merge.py apply screen_decisions.txt candidates_merged.jsonl --cap 40` (`--cap 20` quick) writes
+     `shortlist.jsonl` from your decisions and prints the **10 highest-cited dropped** papers to stderr — write one
+     short sentence in `SURVEY.md`'s Method naming the pattern these fit (the exclusion rule), not one reason each;
+     every other drop needs only the count.
+5. Add counts to `search_log.md`: `found → merged → kept`, the per-source hit counts from step 3, and a
+   `last_searched: <YYYY-MM-DD>` line (today's date) — every run, not only the first: a later "update the survey"
+   request reads this line to search only what is newer.
 
 ## arXiv helper
 
@@ -84,10 +104,157 @@ for w in data.get("results", []):
         "abstract": reconstruct(w.get("abstract_inverted_index")), "found_by": q}))
 ```
 
+## Phase-timing helper (used across the whole survey)
+
+```python
+# usage: python3 phase.py <phase-name> start
+#        python3 phase.py <phase-name> end <budget-minutes>
+# Appends a timestamped line to search_log.md and, at "end", prints elapsed vs budget — mechanical, not a note
+# the bot writes by hand. Over 150% of budget: prints an explicit instruction to stop expanding this phase.
+import sys, time, re, os
+name, when = sys.argv[1], sys.argv[2]
+log = "search_log.md"
+now = time.time()
+if when == "start":
+    open(log, "a", encoding="utf8").write(f"PHASE {name} START {now:.0f}\n")
+    print(f"{name}: started")
+elif when == "end":
+    budget = float(sys.argv[3])
+    text = open(log, encoding="utf8").read() if os.path.exists(log) else ""
+    starts = re.findall(rf"PHASE {re.escape(name)} START (\d+)", text)
+    elapsed = (now - float(starts[-1])) / 60 if starts else None
+    over = elapsed is not None and elapsed > budget * 1.5
+    open(log, "a", encoding="utf8").write(
+        f"PHASE {name} END {now:.0f} elapsed={'%.1f' % elapsed if elapsed is not None else 'unknown'}min budget={budget}min {'OVER' if over else 'ok'}\n")
+    msg = f"{name}: {'%.1f' % elapsed if elapsed is not None else 'unknown'} min vs {budget} min budget"
+    if over:
+        msg += " — OVER BUDGET: skip optional steps for this phase now, log what was cut, move to the next phase"
+    print(msg)
+else:
+    print("usage: phase.py <name> start | phase.py <name> end <budget-minutes>", file=sys.stderr); sys.exit(2)
+```
+
+## Merge/screen helper
+
+```python
+# usage: python3 screen_merge.py merge <candidates1.jsonl> [more.jsonl ...] [--cap N] [--seen shortlist.jsonl]
+#          -> writes candidates_merged.jsonl (deduped, each row gets an "n", excluding anything already in
+#             --seen's file by the same dedup key); prints a numbered compact list to stdout:
+#             n | year | cited_by | title (<=90 chars) | sources
+#        python3 screen_merge.py apply <decisions.txt> <candidates_merged.jsonl> [--cap N] [--append]
+#          -> writes shortlist.jsonl from the bot's decision lines ("<n> <score> <reason up to 8 words>", one
+#             kept paper per line; anything not mentioned is dropped); --append adds to an existing shortlist.jsonl
+#             (for a later snowball pass) instead of overwriting it; prints counts and the highest-cited dropped
+#             papers (at most 10) to stderr, for a short Method exclusion note
+import sys, json, re, os
+norm = lambda s: re.sub(r"[^a-z0-9 ]", "", re.sub(r"\s+", " ", (s or "").lower())).strip()
+def row_key(r):
+    doi = (r.get("doi") or "").lower().strip()
+    arx = re.sub(r"v\d+$", "", str(r.get("arxiv") or ""))
+    if not arx:
+        m = re.match(r"10\.48550/arxiv\.(.+)$", doi)
+        if m: arx = re.sub(r"v\d+$", "", m.group(1))
+    return ("arxiv:" + arx) if arx else ("doi:" + doi) if doi else ("title:" + norm(r.get("title")))
+mode = sys.argv[1]
+APPEND = "--append" in sys.argv
+SEEN_FILE = sys.argv[sys.argv.index("--seen") + 1] if "--seen" in sys.argv else None
+args = [a for a in sys.argv[2:] if a not in ("--cap", "--seen", "--append") and a != str(SEEN_FILE) and not a.isdigit()]
+cap = None
+if "--cap" in sys.argv:
+    cap = int(sys.argv[sys.argv.index("--cap") + 1])
+
+if mode == "merge":
+    seen, order, already = {}, [], set()
+    if SEEN_FILE and os.path.exists(SEEN_FILE):
+        for line in open(SEEN_FILE, encoding="utf8"):
+            if not line.strip(): continue
+            try: already.add(row_key(json.loads(line)))
+            except Exception: continue
+    for fn in args:
+        if not os.path.exists(fn): continue
+        src = re.sub(r"\.jsonl?$", "", os.path.basename(fn))
+        for line in open(fn, encoding="utf8"):
+            line = line.strip()
+            if not line: continue
+            try: r = json.loads(line)
+            except Exception: continue
+            if not r.get("title"): continue
+            key = row_key(r)
+            if key in already: continue   # already decided in an earlier pass (--seen), never re-surfaced
+            if key in seen:
+                m = seen[key]
+                m["cited_by"] = max(m.get("cited_by") or 0, r.get("cited_by") or 0)
+                if src not in m["sources"]: m["sources"].append(src)
+                if not m.get("arxiv") and r.get("arxiv"): m["arxiv"] = r.get("arxiv")
+                if not m.get("doi") and r.get("doi"): m["doi"] = r.get("doi")
+                if not m.get("abstract") and r.get("abstract"): m["abstract"] = r.get("abstract")
+                fb, nfb = m.get("found_by") or "", r.get("found_by") or ""
+                if nfb and nfb not in fb: m["found_by"] = (fb + " | " + nfb).strip(" |")
+            else:
+                r["sources"] = [src]
+                seen[key] = r
+                order.append(key)
+    merged = [seen[k] for k in order]
+    if cap and len(merged) > cap:
+        merged.sort(key=lambda r: (-len(r.get("sources", [])), -(r.get("cited_by") or 0)))
+        merged = merged[:cap]
+    with open("candidates_merged.jsonl", "w", encoding="utf8") as f:
+        for i, r in enumerate(merged, 1):
+            r["n"] = i
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    for r in merged:
+        title = (r.get("title") or "")[:90]
+        print(f"{r['n']} | {r.get('year', '?')} | {r.get('cited_by', 0) or 0} | {title} | {','.join(r.get('sources', []))}")
+    print(f"\n{len(merged)} candidates merged from {len(args)} file(s) -> candidates_merged.jsonl", file=sys.stderr)
+
+elif mode == "apply":
+    decisions_file, merged_file = args[0], args[1]
+    merged = {}
+    for line in open(merged_file, encoding="utf8"):
+        if not line.strip(): continue
+        r = json.loads(line); merged[r["n"]] = r
+    kept = {}
+    for line in open(decisions_file, encoding="utf8"):
+        line = line.strip()
+        if not line or line.startswith("#"): continue
+        parts = line.split(None, 2)
+        if len(parts) < 2: continue
+        try: n = int(parts[0])
+        except ValueError: continue
+        if n not in merged: continue
+        score = int(parts[1]) if parts[1].isdigit() else 3
+        reason = parts[2] if len(parts) > 2 else ""
+        kept[n] = (score, reason)
+    shortlist = []
+    for n, (score, reason) in kept.items():
+        row = dict(merged[n]); row.pop("n", None)
+        row["score"] = score; row["keep_reason"] = reason
+        shortlist.append(row)
+    shortlist.sort(key=lambda r: -(r.get("score") or 0))
+    truncated = 0
+    if cap and len(shortlist) > cap:
+        truncated = len(shortlist) - cap
+        shortlist = shortlist[:cap]
+    with open("shortlist.jsonl", "a" if APPEND else "w", encoding="utf8") as f:
+        for row in shortlist:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    dropped = [r for n, r in merged.items() if n not in kept]
+    dropped.sort(key=lambda r: -(r.get("cited_by") or 0))
+    print(f"kept {len(shortlist)} / merged {len(merged)} -> shortlist.jsonl" +
+          (f" ({truncated} lower-score kept rows truncated by --cap)" if truncated else ""), file=sys.stderr)
+    print("highest-cited dropped (write a short Method exclusion note for these; the rest need only the count):", file=sys.stderr)
+    for r in dropped[:10]:
+        print(f"  n={r.get('n')} cited_by={r.get('cited_by', 0) or 0} {str(r.get('title'))[:80]}", file=sys.stderr)
+else:
+    print("usage: screen_merge.py merge|apply ...", file=sys.stderr); sys.exit(2)
+```
+
 ## Guardrails
 - Never add a paper you did not see in a search result.
 - A failed search is reported as such, never as "nothing exists".
 - Exa stays the primary source; OpenAlex is a cross-check, not a replacement — never skip the Exa pass.
 - Never call a Composio remote sandbox/file tool (`COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH`) or set `sync_response_to_workbench`; read every result with your own tools, and split an oversized batch into smaller ones instead of reaching for a remote tool to read it.
+- Never write a prose `keep_reason` for every candidate; a decision line is at most 8 words, and a drop needs no reason at all (except the 10 highest-cited, for one Method sentence).
+- Never exceed a depth's query/candidate/shortlist caps "just to be thorough" — the caps exist so this phase finishes inside its time budget by construction; a thin result is reported as such, not papered over with more searching.
 
 **Next:** open the `verify-citations` skill (read its SKILL.md) now and run its helper on `shortlist.jsonl`. When the `design-experiments` playbook sent you here, go back to the step that needed it instead.

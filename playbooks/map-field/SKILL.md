@@ -60,11 +60,100 @@ author: QACI Duo
 - <claim that had no card support, dropped from SURVEY.md>
 ```
 
+7. **Build the References and "Also relevant, not read" blocks mechanically — no model writing.** Save the helper
+   below once as `refs_block.py` (exactly as written), then `python3 refs_block.py research/<topic-slug> >
+   refs_block.md`. It reads `verified.jsonl`, `shortlist.jsonl` and `cards/` itself and prints both blocks ready
+   to paste: every VERIFIED, screened-in paper that has a card goes into **References**; every VERIFIED,
+   screened-in paper that does **not** have one goes into **Also relevant, not read**, with its own `keep_reason`
+   from `shortlist.jsonl` reused as the one-clause reason — so this costs no extra writing either. `survey-literature`'s write step pastes `refs_block.md` verbatim into those two parts of `SURVEY.md`; never retype or re-derive them by hand.
+
+## Helper: refs_block.py
+
+```python
+# usage: python3 refs_block.py <topic folder>   -> prints the References block and the "Also relevant, not read"
+#   block, ready to paste into SURVEY.md, built entirely from files (no model writing, no missed papers)
+import sys, os, re, json, glob
+folder = sys.argv[1].rstrip("/")
+norm = lambda s: re.sub(r"[^a-z0-9 ]", "", re.sub(r"\s+", " ", (s or "").lower())).strip()
+
+def read_jsonl(path):
+    if not os.path.exists(path): return []
+    return [json.loads(l) for l in open(path, encoding="utf8") if l.strip()]
+
+verified = [r for r in read_jsonl(f"{folder}/verified.jsonl") if str(r.get("status", "")).startswith("VERIFIED")]
+shortlist = read_jsonl(f"{folder}/shortlist.jsonl")
+
+def row_key(r):
+    arx = re.sub(r"v\d+$", "", str(r.get("resolved_arxiv") or r.get("arxiv") or ""))
+    doi = str(r.get("resolved_doi") or r.get("doi") or "").lower()
+    if arx: return "arxiv:" + arx
+    if doi: return "doi:" + doi
+    return "title:" + norm(r.get("resolved_title") or r.get("title"))
+
+screened_in = {row_key(r): r for r in shortlist}
+
+card_titles = []
+cards_dir = f"{folder}/cards"
+for cf in sorted(glob.glob(f"{cards_dir}/*.md")) if os.path.isdir(cards_dir) else []:
+    first = open(cf, encoding="utf8").readline()
+    card_titles.append(norm(first))
+
+def has_card(title):
+    nt = norm(title)
+    return any(nt and (nt in ct or ct in nt) for ct in card_titles)
+
+read_rows, not_read_rows, not_screened = [], [], 0
+for r in verified:
+    key = row_key(r)
+    short = screened_in.get(key)
+    if short is None:
+        not_screened += 1   # VERIFIED but never passed screening (e.g. a venue-check-only row) — not cited either way
+        continue
+    title = r.get("resolved_title") or r.get("title")
+    if has_card(title):
+        read_rows.append(r)
+    else:
+        not_read_rows.append((r, short))
+
+def fmt_link(r):
+    arx = r.get("resolved_arxiv") or r.get("arxiv")
+    doi = r.get("resolved_doi") or r.get("doi")
+    if arx: return f"https://arxiv.org/abs/{arx}"
+    if doi: return f"https://doi.org/{doi}"
+    return r.get("resolved_url") or r.get("url") or ""
+
+print("### References")
+for i, r in enumerate(read_rows, 1):
+    title = r.get("resolved_title") or r.get("title")
+    authors = ", ".join(r.get("resolved_authors") or r.get("authors") or []) or "authors not reported"
+    venue = (r.get("published_in") or [r.get("resolved_venue")] or ["arXiv"])[0] or "arXiv"
+    year = r.get("published_year") or r.get("resolved_year") or r.get("year") or "n.d."
+    print(f"{i}. **{title}** — {authors} ({venue} {year}) — {fmt_link(r)}")
+if not read_rows:
+    print("(no full-text-read VERIFIED paper yet)")
+
+print("\n**Also relevant, not read:**")
+if not not_read_rows:
+    print("None — every VERIFIED, screened-in paper was read.")
+for r, short in not_read_rows:
+    title = r.get("resolved_title") or r.get("title")
+    year = r.get("published_year") or r.get("resolved_year") or r.get("year") or "n.d."
+    reason = (short.get("keep_reason") or "screened in; not read").strip()
+    print(f"- **{title}** ({year}) — {fmt_link(r)} — {reason}")
+
+print(f"\n{len(read_rows)} read + {len(not_read_rows)} not-read = {len(read_rows) + len(not_read_rows)} screened-in "
+      f"VERIFIED papers covered; {not_screened} VERIFIED row(s) were never screened in (omitted from both blocks).",
+      file=sys.stderr)
+```
+
 ## Guardrails
 - Claims supported only by abstract-only cards are labelled "to re-check".
 - A gap is a gap in the literature you read, not a claim that nobody did it.
 - Every claim written into `outline.md` names the card(s) and location it rests on; an unsupported claim never
   reaches `SURVEY.md`.
+- Never hand-type `SURVEY.md`'s References or "Also relevant, not read" blocks, or drop a screened-in VERIFIED
+  paper from both — `refs_block.py` is the only source for them, and `review-survey`'s `coverage_listed_pct` gate
+  fails if either is incomplete or missing.
 
 **Next:** if the user has an idea or asked about novelty, open the `check-novelty` skill (read its SKILL.md) to
 append its claims to `outline.md`; otherwise go back to the playbook and write `SURVEY.md` from `outline.md`,

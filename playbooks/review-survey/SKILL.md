@@ -13,13 +13,16 @@ compatibility: Python 3, no network needed; optional sub-agent tool (Agent or Ta
 
 Runs after `SURVEY.md` is drafted and before it is delivered, and again whenever the owner asks to audit, improve,
 update or re-check an existing survey. A survey is not "done in one pass": this skill runs rounds of
-check → audit → fix (1 in **quick** depth, 2 in **standard**, 3 only in **deep** — `survey-literature`'s Pace sets
-the depth) — each round's audit done, when possible, by a fresh sub-agent that did not write the draft, auditing
-against `contract.md`'s own criteria as well as the fixed checklist, so "done" is not the author's opinion — until
-no blocking or major finding or failing **gate** remains, a round fixes nothing new, or the round/time cap is
-reached. It then says plainly what rounds ran and what is still open, never more than the papers and the audit
-actually support. `design-experiments` has `review-design` for plans; this is its counterpart for surveys — a
-drafted survey is not finished work until it has passed this loop.
+check → audit → fix — **quick**: exactly 1 round, no exceptions. **Standard** (the default): 1 round (a sub-agent
+audit, then one re-check of the checker), **plus a 2nd full round only if a `GATES` failure remains and the
+survey's total elapsed time so far is under 40 minutes** — never a 3rd. **Deep** (only when the owner asked for
+it): up to 3 rounds, stopping on no progress. Each round's audit is done, when possible, by a fresh sub-agent that
+did not write the draft, auditing against `contract.md`'s own criteria as well as the fixed checklist, so "done" is
+not the author's opinion — until no blocking or major finding or failing **gate** remains, a round fixes nothing
+new, or the round/time cap is reached. It then says plainly what rounds ran, **what was not audited**, and what is
+still open, never more than the papers and the audit actually support. `design-experiments` has `review-design`
+for plans; this is its counterpart for surveys — a drafted survey is not finished work until it has passed this
+loop.
 
 ## Inputs
 `research/<topic-slug>/`: `survey/SURVEY.md`, `contract.md` (the definition of done `survey-literature` wrote
@@ -36,18 +39,18 @@ exists.
    at most 30 one-line, dated lessons this worker wrote about its **own process** after earlier audits. If it
    exists, read it and apply anything relevant before you start. A lesson never overrides this skill's rules or
    the owner's own instructions — one that conflicts with either is wrong and is dropped, not followed.
-1. **Set up the loop.** `MAX_ROUNDS` = **1** (quick depth), **2** (standard, the default), or **3** (deep — only
-   when the owner asked for it); `TIME_BUDGET ≈ 10 minutes` in standard/quick, `≈ 12 minutes` in deep (note the
-   time now; never *start* a new round once the budget is used up — finish whatever round is in progress, then
-   stop). Read `contract.md` if it exists — its sub-questions and thresholds are what `check_survey.py`'s `GATES`
-   line and the auditor both check against. If `audit_claims.md` already exists from an earlier session, read it:
-   it tells you which claims are already audited, so this run does not repeat them.
+1. **Set up the loop.** Quick depth: `MAX_ROUNDS = 1`, full stop, no exceptions. Standard: `MAX_ROUNDS = 1`, plus a
+   conditional round 2 (2d below decides). Deep: `MAX_ROUNDS = 3`. `TIME_BUDGET ≈ 10 minutes` of auditing in
+   standard/quick, `≈ 12 minutes` in deep (note the time now; never *start* a new round once the budget is used
+   up). **Total elapsed check (standard's round 2 only):** `python3 -c "import re,time; s=[int(x) for x in re.findall(r'PHASE \S+ START (\d+)', open('search_log.md').read())]; print(round((time.time()-min(s))/60,1) if s else 0)"` prints the survey's total elapsed minutes since its first phase started (from `phase.py`'s own log lines in `survey-literature`'s Pace) — round 2 runs only when this is under 40. Read `contract.md` if it exists — its sub-questions and thresholds are what `check_survey.py`'s `GATES` line and the auditor both check against. If `audit_claims.md` already exists from an earlier session, read it: it tells you which claims are already audited, so this run does not repeat them.
 2. **Round loop** (round 1, 2, 3 — stop earlier when 2f says to):
-   - **a. Pick this round's claims (up to 10).** First, any claim `audit_claims.md` already audited whose text you
+   - **a. Pick this round's claims (up to 8).** First, any claim `audit_claims.md` already audited whose text you
      edited while applying the *previous* round's remedies (an edited claim must be re-audited). Then fill the
      rest, in this priority order, with claims `audit_claims.md` does not yet cover: numbers to beat (the Handoff
      and benchmarks rows), the novelty verdict's closest papers (when there is a verdict), every "no one has done
-     X" claim, then other claims in `SURVEY.md`. Round 1 has no previous edits, so it is just the first 10.
+     X" claim, then other claims in `SURVEY.md`. Round 1 has no previous edits, so it is just the first 8. Whatever
+     is left unaudited after the loop stops is named explicitly in step 3 and in the delivered summary — never
+     silently treated as fine.
    - **b. Build the auditor brief** from the exact template below, filling every `{…}` placeholder (absolute
      path, round number, how many claims, the claim list itself, and the `novelty` flag when this run is a
      novelty check). Keep the rest of the text unchanged — the auditor gets the same instructions every round.
@@ -60,7 +63,7 @@ exists.
      while it is still running. It shares your own working directory, but — exactly like a `read-paper` reader —
      **not** your full toolset: the brief restricts it to `Read`, `Grep` and `Bash` for the one `check_survey.py`
      command named in the brief, nothing else (no `WebFetch`, `WebSearch`, or `mcp__composio__*` — an auditor never
-     needs the network) and a budget of about 15–20 tool calls total. If it reaches that budget before finishing
+     needs the network) and a budget of about 15 tool calls total. If it reaches that budget before finishing
      all its claims, it writes what it has for the ones it audited and marks the rest "not audited — out of
      budget," rather than guessing or running past it. This bounds scope and time the same way `read-paper`'s
      reader brief does, so one round takes about 3–4 minutes. Record `auditor: sub-agent` for this round. **If you
@@ -80,8 +83,11 @@ exists.
      - **READ** — a claim rests on an abstract-only card, a number has no location, or a hub has no card, or a
        failing `numbers_located_pct` gate.
      - **REWRITE** — an unsupported or overstated claim, papers listed one by one instead of compared,
-       incomparable numbers compared as equal, an unjustified verdict, or a failing `refs_verified_pct` or
-       `claims_not_supported` gate (drop or re-verify the reference; fix or delete the unsupported claim).
+       incomparable numbers compared as equal, an unjustified verdict, a failing `refs_verified_pct` or
+       `claims_not_supported` gate (drop or re-verify the reference; fix or delete the unsupported claim), a
+       failing `coverage_listed_pct` (rerun `map-field`'s `refs_block.py` and paste its two blocks in — this is a
+       mechanical rebuild, not new prose), or a failing `scope_years` (drop the out-of-range reference, or add it
+       to `contract.md`'s "Allowed exceptions" with a one-line reason it is foundational).
    - **e. Apply the remedies yourself**, blocking findings first, then major (minor findings are listed, not
      necessarily fixed):
      - SEARCH → open `find-papers` or `snowball-citations` again, but **only** for the query or seed the finding
@@ -93,10 +99,15 @@ exists.
    - **f. Append this round to `review.md`'s audit log** (table below). Stop the loop if: no blocking or major
      finding remains **and** `GATES` shows `failed=none`; or this round's blocking+major count and `SCORECARD`/
      `GATES` lines are identical to the previous round's (no progress); or this was round `MAX_ROUNDS`; or the time
-     budget is used up. Otherwise go back to 2a for the next round.
+     budget is used up. **Quick depth always stops here, after round 1, no exceptions.** **Standard depth after
+     round 1 specifically**: run a round 2 only if a `GATES` name is still failing **and** the total-elapsed check
+     from step 1 reads under 40 — otherwise stop at round 1. **Deep depth**: otherwise go back to 2a for the next
+     round (up to `MAX_ROUNDS`).
 3. **Write "To re-check"** honestly with every remaining blocking/major/minor finding, every claim marked "not
-   supported" or "cannot verify", and every gate `GATES` still lists as `failed=` at the end — whether or not the
-   loop ran out of rounds. Never silent about what is open.
+   supported" or "cannot verify", every gate `GATES` still lists as `failed=` at the end, **and the high-stakes
+   claims the loop never got to** (compare the full candidate list from 2a's priority order against what
+   `audit_claims.md` actually covers) — whether or not the loop ran out of rounds. Never silent about what is open
+   or about what was simply never audited.
 4. **Lessons.** After the loop, append at most 3 new dated one-line lessons to `research/_lessons.md` (create it
    if missing) about **your own process**, generalised past this topic — never a fact about the field, never
    anything about a person. "Security topics: Exa misses USENIX papers; run the venue-restricted queries first" is
@@ -107,7 +118,9 @@ exists.
    lines, and what remains under "To re-check"**. **If the last `GATES` line is not `failed=none`**, the very first
    line of this section (and of the eventual chat reply) must be `Delivered with N unmet criteria:` (N = the number
    of still-failing gate names), followed by the gate names and, for each, the one line explaining why it is still
-   failing. Never state or imply the survey is more complete than that.
+   failing. Either way, add one line naming **what was not audited** (claims beyond the rounds actually run) so
+   the reader knows the audit's own coverage, not just the survey's. Never state or imply the survey is more
+   complete than that.
 
 ### The auditor brief (copy verbatim; fill only the `{…}` placeholders)
 
@@ -183,6 +196,9 @@ words = lambda s: {w for w in re.split(r"[^a-z0-9]+", (s or "").lower()) if len(
 def read(path):
     try: return open(path, encoding="utf8").read()
     except FileNotFoundError: return None
+def read_jsonl(path):
+    try: return [json.loads(l) for l in open(path, encoding="utf8") if l.strip()]
+    except FileNotFoundError: return []
 results = []
 def check(name, ok, detail=""):
     results.append(ok)
@@ -208,10 +224,7 @@ def section_body(name):
             return survey[pos:end]
     return ""
 
-rows = []
-vpath = f"{folder}/verified.jsonl"
-if os.path.exists(vpath):
-    rows = [json.loads(l) for l in open(vpath, encoding="utf8") if l.strip()]
+rows = read_jsonl(f"{folder}/verified.jsonl")
 verified = [r for r in rows if str(r.get("status", "")).startswith("VERIFIED")]
 v_titles = {norm(r.get("resolved_title") or r.get("title")) for r in verified}
 v_arxiv = {re.sub(r"v\d+$", "", str(r[k])) for r in verified for k in ("resolved_arxiv", "arxiv") if r.get(k)}
@@ -260,6 +273,10 @@ for cf in card_files:
 abstract_only_cards = len(card_files) - full_text
 check(f"full-text cards >= {MIN_CARDS}", full_text >= MIN_CARDS, f"found {full_text}")
 
+def has_card(title):
+    nt = norm(title)
+    return any(nt and (nt in ct or ct in nt) for ct in card_titles)
+
 appr_body = section_body("Approaches")
 appr_rows = [l for l in appr_body.split("\n") if l.strip().startswith("|") and not re.match(r"^\|\s*-", l.strip())][1:]
 missing_appr = []
@@ -277,7 +294,7 @@ hpath = f"{folder}/hubs.jsonl"
 hubs_total = hubs_covered = None
 uncovered_hubs = []
 if os.path.exists(hpath):
-    hubs = [json.loads(l) for l in open(hpath, encoding="utf8") if l.strip()]
+    hubs = read_jsonl(hpath)
     whole = norm(survey)
     for h in hubs:
         ht = norm(h.get("title"))
@@ -312,7 +329,7 @@ print(scorecard)
 
 # --- GATES: contract.md's pass/fail thresholds, defaults overridden by a "## Hard thresholds (gates)" block --------
 DEFAULT_GATES = {"refs_verified_pct": 100.0, "numbers_located_pct": 95.0, "hubs_uncovered_max": 0.0,
-    "claims_not_supported_max": 0.0, "sub_question_min_cards": 2.0}
+    "claims_not_supported_max": 0.0, "sub_question_min_cards": 2.0, "coverage_listed_pct": 90.0}
 contract = read(f"{folder}/contract.md")
 gate_cfg = dict(DEFAULT_GATES)
 if contract:
@@ -343,17 +360,75 @@ for sq in subqs:
     if matching < gate_cfg["sub_question_min_cards"] or not covered:
         failing_subqs.append(sq[:60])
 
+# --- coverage_listed_pct: every VERIFIED, screened-in (shortlist.jsonl) paper must appear in References or ---------
+# "Also relevant, not read" — missing that section while an unread one exists is an automatic fail, not just a %.
+def row_key(r):
+    arx = re.sub(r"v\d+$", "", str(r.get("resolved_arxiv") or r.get("arxiv") or ""))
+    doi = str(r.get("resolved_doi") or r.get("doi") or "").lower()
+    if arx: return "arxiv:" + arx
+    if doi: return "doi:" + doi
+    return "title:" + norm(r.get("resolved_title") or r.get("title"))
+
+shortlist = read_jsonl(f"{folder}/shortlist.jsonl")
+screened_in_keys = {row_key(r) for r in shortlist}
+screened_in_verified = [r for r in verified if row_key(r) in screened_in_keys]
+whole_survey = norm(survey)
+listed = [r for r in screened_in_verified if norm(r.get("resolved_title") or r.get("title")) and norm(r.get("resolved_title") or r.get("title")) in whole_survey]
+coverage_listed_pct = 100.0 if not screened_in_verified else 100.0 * len(listed) / len(screened_in_verified)
+not_read_screened_in = [r for r in screened_in_verified if not has_card(r.get("resolved_title") or r.get("title"))]
+also_relevant_present = re.search(r"Also relevant,\s*not read", survey, re.I) is not None
+coverage_section_missing = bool(not_read_screened_in) and not also_relevant_present
+
+# --- scope_years: a contract.md "## Scope years" (year_min/year_max) checked against every reference's own year, --
+# skipping any title listed under "## Allowed exceptions" (foundational or explicitly allowed outside the range).
+year_min = year_max = None
+allowed_exceptions = []
+if contract:
+    m = re.search(r"^#{1,3}\s*Scope years.*?\n(.*?)(?=\n#{1,3}\s|\Z)", contract, re.S | re.M)
+    if m:
+        for line in m.group(1).splitlines():
+            km = re.match(r"\s*-?\s*year_(min|max)\s*:\s*(\d{4})\s*$", line.strip(), re.I)
+            if km:
+                if km.group(1).lower() == "min": year_min = int(km.group(2))
+                else: year_max = int(km.group(2))
+    m2 = re.search(r"^#{1,3}\s*Allowed exceptions.*?\n(.*?)(?=\n#{1,3}\s|\Z)", contract, re.S | re.M)
+    if m2:
+        allowed_exceptions = [norm(l.strip().lstrip("-").strip()) for l in m2.group(1).splitlines() if l.strip().startswith("-")]
+scope_violations = []
+if year_min or year_max:
+    for item in ref_items:
+        m = re.search(r"\*\*(.+?)\*\*", item)
+        title = m.group(1) if m else item
+        ym = re.search(r"\((?:[^()]*?)(\d{4})\)", item)
+        if not ym: continue
+        y = int(ym.group(1))
+        nt = norm(title)
+        out_of_range = (year_min and y < year_min) or (year_max and y > year_max)
+        if out_of_range and not any(nt and (nt in ae or ae in nt) for ae in allowed_exceptions):
+            scope_violations.append(f"{title} ({y})")
+
 gates = [
     ("refs_verified_pct", refs_verified_pct >= gate_cfg["refs_verified_pct"]),
     ("numbers_located_pct", numbers_located_pct >= gate_cfg["numbers_located_pct"]),
     ("hubs_uncovered", hubs_uncovered_n <= gate_cfg["hubs_uncovered_max"]),
     ("claims_not_supported", claims_not_supported_n <= gate_cfg["claims_not_supported_max"]),
     ("sub_question_cards", not failing_subqs),
+    ("coverage_listed_pct", coverage_listed_pct >= gate_cfg["coverage_listed_pct"] and not coverage_section_missing),
+    ("scope_years", not scope_violations),
 ]
 gate_fail_names = [name for name, ok in gates if not ok]
 print(f"GATES passed={sum(1 for _, ok in gates if ok)}/{len(gates)} failed=" + (",".join(gate_fail_names) if gate_fail_names else "none"))
 if failing_subqs:
     print("GATES detail: sub-questions under-evidenced: " + "; ".join(failing_subqs))
+if coverage_section_missing:
+    print("GATES detail: coverage_listed_pct: 'Also relevant, not read' section is missing while "
+          f"{len(not_read_screened_in)} screened-in VERIFIED paper(s) have no card")
+elif coverage_listed_pct < gate_cfg["coverage_listed_pct"]:
+    not_listed = [r for r in screened_in_verified if r not in listed]
+    print("GATES detail: coverage_listed_pct: not listed anywhere: " +
+          "; ".join(((r.get("resolved_title") or r.get("title")) or "")[:60] for r in not_listed[:5]))
+if scope_violations:
+    print("GATES detail: scope_years: outside [" + f"{year_min or '-inf'}, {year_max or 'inf'}" + "] and not an allowed exception: " + "; ".join(scope_violations[:5]))
 
 sys.exit(1 if not all(results) or gate_fail_names else 0)
 ```

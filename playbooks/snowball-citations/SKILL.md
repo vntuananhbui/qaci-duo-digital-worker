@@ -20,8 +20,9 @@ both in one step, through OpenAlex (no key, a small shared daily budget), right 
 
 ## Procedure
 
-1. **Pick seeds.** Take the top 6–8 VERIFIED rows by `score` for a survey, or the top 4–6 for a narrow novelty
-   check; fewer if fewer than that are VERIFIED. These are the `seeds` argument to the helper.
+1. **Pick seeds.** Standard depth: the top **6** VERIFIED rows by `score` (deep: 8; a narrow novelty check: 4–6).
+   Quick depth skips this skill entirely (see `survey-literature`'s Pace) — if you are here, you are not in quick
+   depth. These are the `seeds` argument to the helper.
 2. **Run the helper.** Save the helper below once as `snowball.py` (exactly as written; do not rewrite it), then
    `python3 snowball.py verified.jsonl <seeds> 240 > snowball.jsonl` **in the foreground** with a Bash timeout of
    at least 300000 ms (never as a background task). It self-limits to 240 seconds and prints candidates ranked by
@@ -32,17 +33,20 @@ both in one step, through OpenAlex (no key, a small shared daily budget), right 
    A hub is a paper that at least 3 seeds point to (backward or forward); every row of `hubs.jsonl` must end up
    either carded (`read-paper`) or listed under `SURVEY.md`'s "Also relevant, not read" line — never dropped
    silently. `review-survey`'s checker fails the survey if a hub is missing from both.
-4. **Screen the candidates** in `snowball.jsonl` with the exact rules of `find-papers` step 5 (same-domain problem
-   match, drop no-abstract/no-venue results, foundational papers kept even if older than the scope): write a
-   `keep_reason` and a `score` 1–5 on each kept row.
-   - *Check:* a paper only 1 seed links to and that is off-topic is dropped; a hub (`n_seeds >= 3`) is never
-     dropped for being off-topic — read it instead, to confirm it really is unrelated, before excluding it.
-5. **Append** the kept, screened rows (same JSON shape as `find-papers`: `key`, `title`, `authors`, `year`, `venue`,
-   `url`, `arxiv`, `doi`, `found_by`, plus `keep_reason`, `score`) to `shortlist.jsonl`.
-6. **Verify only the new rows.** Write them to `snowball_shortlist.jsonl` and run
+4. **Merge and screen in the same two calls `find-papers` uses — no separate prose pass.** Save `screen_merge.py`
+   once if it is not already saved (it is the same helper `find-papers` uses; do not duplicate or rewrite it), then:
+   `python3 screen_merge.py merge snowball.jsonl --seen shortlist.jsonl --cap 40` prints a numbered compact list of
+   only the candidates **not already in `shortlist.jsonl`** (a paper 1 seed links to and that is off-topic is simply
+   left off your decisions file; a hub, `n_seeds >= 3`, is never dropped for being off-topic — read it first to
+   confirm it really is unrelated). Write one compact decision line per kept paper to
+   `snowball_decisions.txt` (`<n> <score 1-5> <reason, at most 8 words>`, same format as `find-papers`), then
+   `python3 screen_merge.py apply snowball_decisions.txt candidates_merged.jsonl --append` **appends** the kept
+   rows straight to `shortlist.jsonl` (never overwrites the existing one).
+5. **Verify only the new rows.** `apply`'s own stderr line (`kept N / merged M`) names `N`: `tail -n <N>
+   shortlist.jsonl > snowball_shortlist.jsonl` captures exactly the rows it just appended, then
    `python3 verify.py snowball_shortlist.jsonl > snowball_verified.jsonl` (the same `verify.py` already saved by
    `verify-citations`; do not re-save or edit it), then append its lines to `verified.jsonl`.
-7. **Log counts** in `search_log.md`: `snowball: seen N → kept N → verified N` (N = lines in `snowball.jsonl`,
+6. **Log counts** in `search_log.md`: `snowball: seen N → kept N → verified N` (N = lines in `snowball.jsonl`,
    kept rows, and VERIFIED rows among them), plus the hub titles from `hubs.jsonl`.
 
 ## Helper

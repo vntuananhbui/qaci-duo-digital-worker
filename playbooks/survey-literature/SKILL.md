@@ -81,12 +81,18 @@ All working files live in `research/<topic-slug>/` (slug = 2–4 words from the 
     <one line>
     ## Depth and time budget
     Depth: standard | quick | deep — <why>
+    ## Scope years
+    year_min: <from the owner's scope, if a year range was given, else omit>
+    year_max: <likewise>
+    ## Allowed exceptions (outside year range, foundational or otherwise explicit)
+    - <title, only if the owner's scope names one; usually empty>
     ## Hard thresholds (gates)
     refs_verified_pct: 100
     numbers_located_pct: 95
     hubs_uncovered_max: 0
     claims_not_supported_max: 0
     sub_question_min_cards: 2
+    coverage_listed_pct: 90
     ```
 
     In an interactive chat, show this as 5–8 lines alongside your intake questions (no extra round-trip). In a
@@ -112,7 +118,7 @@ All working files live in `research/<topic-slug>/` (slug = 2–4 words from the 
    - **Reconcile contradictions** explicitly: when two papers disagree, say what differs (data, scale, protocol) that could explain it, or say plainly it is unresolved.
    - **Call out imbalance** as a finding: a sub-question with many papers next to one with none is often where the real gap is.
    - **Flag assumed-but-untested claims** (cited constantly, never tested directly) separately from "nobody has tried Y".
-6. **Audit and improve before delivery.** Open the `review-survey` skill (read its SKILL.md) on the draft `SURVEY.md`. It audits against `contract.md` as well as its checklist and `check_survey.py`'s `GATES`, runs its own bounded loop (1–3 rounds by depth, each one audited independently when the sub-agent tool — `Agent`, or `Task` on older engines — is available) and applies every blocking finding and failing gate it can; do not skip this step or stop it early even under time pressure — let it reach its own stop condition.
+6. **Audit and improve before delivery.** Open the `review-survey` skill (read its SKILL.md) on the draft `SURVEY.md`. It audits against `contract.md` and `check_survey.py`'s `GATES` as well as its checklist (own round cap by depth — see Pace), each round independent when the sub-agent tool is available, and applies every blocking finding and failing gate it can; never skip this step or stop it early — let it reach its own stop condition.
 7. **Deliver.** Call `attach_file` with `SURVEY.md`'s path. If `review.md`'s last `GATES` line is not `failed=none`, your very first sentence is `Delivered with N unmet criteria: <names>.` Then reply with the three-sentence summary, the numbers to beat, **how many audit rounds ran, the first and last `SCORECARD`/`GATES` lines from `review.md`**, and the "To re-check" list, and the absolute path of `research/<topic-slug>/` (where `review.md`, `audit_claims.md` and `contract.md` also live) for the Experiment Designer. Never claim the survey is more complete than that.
 
 **Pace — budget: pick a depth and say so.** A real survey through this worker has cost as much as **$26** and run
@@ -122,18 +128,19 @@ Default depth is **standard**. "Quick"/"brief"/"nhanh" (or a request for a fast 
 the owner must explicitly ask for it — never pick it yourself. State the chosen depth once in your opening message
 and again in `SURVEY.md`'s Method.
 
-**Track the time budget.** At the start of each phase, append one line to `search_log.md`: `date -u +%H:%M` via
-Bash, with the phase name. **When a phase's own elapsed time passes 150% of its budget below, stop expanding that
-phase**: finish what is in flight, record what you cut under `SURVEY.md`'s "Limitations of this survey" and "Not
-yet read," and move to the next phase — a finished, honest survey beats an unfinished thorough one.
+**Track the time budget mechanically, not with free-form notes.** `phase.py <name> start` / `phase.py <name> end
+<budget>` (saved once from `find-papers`; reused everywhere) appends to `search_log.md` and prints elapsed vs.
+budget, with an explicit **OVER BUDGET** instruction past 150% — when you see it, stop expanding that phase, record
+what you cut under `SURVEY.md`'s "Limitations of this survey" and "Not yet read," and move on: a finished, honest
+survey beats an unfinished thorough one.
 
 | Phase | Standard / quick | Deep | Notes |
 |---|---|---|---|
-| Search + verify + snowball | 12 min | 18 min | quick skips the forward snowball pass |
+| Search + verify + snowball | 12 min | 18 min | quick skips the forward snowball pass; `find-papers`' own caps: ≤12 Exa queries std/≤6 quick, ≤4 OpenAlex std/≤2 quick, candidates ≤120 std/≤60 quick, shortlist ≤40 std/≤20 quick, snowball seeds 6 std/8 deep |
 | Reading (`read-paper`) | 10 min | 15 min | the parallel path is what makes this fit — see its own pacing rules |
 | Map + outline | 6 min | 8 min | 15+ cards: build `cards_digest.md` first (see `map-field`), don't re-`Read` every card |
 | Write `SURVEY.md` | 7 min | 9 min | |
-| Audit (`review-survey`) | 10 min, max 2 rounds (1 in quick) | 12 min, max 3 rounds | |
+| Audit (`review-survey`) | 10 min: 1 round, +1 more only if a `GATES` name still fails and total elapsed < 40 min (quick: always exactly 1) | 12 min, up to 3 rounds | |
 
 Keep every tool batch small enough to come back inline: **at most 5 Exa queries per `COMPOSIO_MULTI_EXECUTE_TOOL`
 call, `numResults` at most 10, never page text in a search batch** (`EXA_GET_CONTENTS_ACTION` is for that, one URL
@@ -185,9 +192,9 @@ Numbers to beat (benchmark, metric, method, value, source with location), the st
 <What was not searched or not read in full; abstract-only evidence used anywhere; databases not covered.>
 
 ### References
-1. **<resolved title>** — <authors> (<venue> <year>) — <link>   ← one numbered entry per VERIFIED paper cited above
-...
-**Also relevant, not read:** <one line per VERIFIED, screened-in paper with no card, including any uncarded snowball hub>
+<Paste `map-field`'s `refs_block.py` output verbatim — both blocks, never hand-typed: every VERIFIED screened-in
+paper that was read, numbered, then "Also relevant, not read" for every one that was not, each with its own
+`keep_reason`.>
 
 ### To re-check
 ### Files
@@ -200,6 +207,7 @@ Numbers to beat (benchmark, metric, method, value, source with location), the st
 - [ ] Every number carries its location — (Table N), (Fig. N), (Sec. N) or (abstract) — and comes from a card.
 - [ ] The read gate passed: at least 12 checker-passing full-text cards for a standard/deep survey (6 for a quick one), 4 for a novelty check (6 when the sub-agent tool was available); no paper with no local full text, or only a stub one, was ever handed to a sub-agent.
 - [ ] `design_brief.md`, `benchmarks.jsonl` and `outline.md` exist, and the Handoff section matches them.
+- [ ] References + "Also relevant, not read" came from `refs_block.py` and cover every screened-in VERIFIED paper (`coverage_listed_pct` gate); no cited paper falls outside `contract.md`'s year range without being an allowed exception (`scope_years` gate).
 - [ ] Citation snowballing ran (or was skipped with a reason logged); every hub (≥3 seeds) is carded or under "Also relevant, not read" — `review-survey`'s checker shows no FAIL for this.
 - [ ] `review.md` exists with an audit-log table (every round, its `SCORECARD`/`GATES`, auditor `sub-agent`/`self`) and every blocking finding or failing gate was applied to `SURVEY.md`; `audit_claims.md` exists with the claim-level audit.
 - [ ] Method shows the depth, per-source search counts (Exa + OpenAlex) and the snowball counts; SUSPICIOUS papers are under "To re-check".
