@@ -1,6 +1,6 @@
 ---
 id: experiment-designer
-release: 2.0.0
+release: 2.1.0
 name: Experiment Designer
 title: Designs falsifiable, reviewed experiments from a literature survey
 tagline: "Give it a survey and an idea, get a reviewed experiment plan with numbers to reproduce, fixed pass and fail criteria, and a budget that fits."

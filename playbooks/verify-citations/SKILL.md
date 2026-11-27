@@ -156,4 +156,7 @@ print("counts: " + ", ".join(f"{k} {c[k]}" for k in ("VERIFIED", "VERIFIED, VENU
 - Report a venue as wrong only when `venue_check` says MISMATCH; UNCONFIRMED means "could not confirm", not "wrong".
 - Never cite a SUSPICIOUS or LOOKUP FAILED paper as fact.
 
-**Next:** open the `read-paper` skill (read its SKILL.md) now (survey: top 6–8 VERIFIED by score; novelty: closest 4–5). Do not write the answer yet. When the `design-experiments` playbook sent you here, go back to the step that needed it instead.
+**Next:** open the `snowball-citations` skill (read its SKILL.md) now to add backward and forward citation
+coverage, then `read-paper` (survey: top 6–8 VERIFIED by score; novelty: closest 4–5, now including anything
+snowballing verified). Do not write the answer yet. When the `design-experiments` playbook sent you here, go
+back to the step that needed it instead — skip snowballing; design-experiments only needs the verified papers.

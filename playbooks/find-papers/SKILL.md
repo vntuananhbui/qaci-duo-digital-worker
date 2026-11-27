@@ -1,7 +1,7 @@
 ---
 name: find-papers
 title: Find papers for a research question
-description: Plan queries from several angles, search scholarly sources, deduplicate and screen candidates with written reasons, and write shortlist.jsonl plus a search log with counts.
+description: Plan queries from several angles, search Exa plus a second database (OpenAlex), deduplicate and screen candidates with written reasons, and write shortlist.jsonl plus a search log with per-source counts.
 triggers: find papers, search the literature, query plan, shortlist papers
 tags: research, literature, search
 license: Unspecified
@@ -25,10 +25,18 @@ Topic or question (required); the user's idea; seed papers; scope (default: last
    - Use the arXiv helper below only for queries where Exa returned too little, or if Exa fails; say which in `search_log.md`.
    - Seed papers: also search their titles to find close neighbours.
    - Log hits per query and per source in `search_log.md`.
-3. **Normalise and dedup.** One JSON line per paper: `{"key", "title", "authors", "year", "venue", "url", "arxiv", "doi", "found_by"}` taken from the search result, not from memory. When a result URL is `arxiv.org/abs/<id>` or `arxiv.org/pdf/<id>`, put `<id>` in `arxiv`; later skills depend on it. Dedup by DOI, then arXiv ID, then lower-cased title without punctuation.
-4. **Screen.** Keep a paper only if it addresses the topic's problem in the same domain. Rules: shared keywords across domains do not count; drop results with no abstract and no venue; prefer the scope's years but keep foundational papers. Write a one-line `keep_reason` for each kept paper and a `score` 1–5 for relevance.
+3. **Search — a second database.** Relying on one source misses what that source's index misses. Save the helper
+   below once as `openalex_search.py` (exactly as written), then run it for the **4–6 core queries** from step 1
+   (not every angle — this is a cross-check, not a second full search):
+   `python3 openalex_search.py "query words" 20 >> candidates_openalex.jsonl`, one call per query, in the
+   foreground (each call is a single quick HTTPS request; no special timeout needed).
+   - If a call errors or returns nothing, say so in `search_log.md` and move to the next query; never block on it.
+   - Merge `candidates_openalex.jsonl` into the same candidate pool as the Exa and arXiv results before deduping.
+   - Log **hits per source** in `search_log.md`: `Exa N, arXiv helper N, OpenAlex N`.
+4. **Normalise and dedup.** One JSON line per paper: `{"key", "title", "authors", "year", "venue", "url", "arxiv", "doi", "found_by"}` taken from the search result, not from memory. When a result URL is `arxiv.org/abs/<id>` or `arxiv.org/pdf/<id>`, put `<id>` in `arxiv`; later skills depend on it. Dedup by DOI, then arXiv ID, then lower-cased title without punctuation.
+5. **Screen.** Keep a paper only if it addresses the topic's problem in the same domain. Rules: shared keywords across domains do not count; drop results with no abstract and no venue; prefer the scope's years but keep foundational papers. Write a one-line `keep_reason` for each kept paper and a `score` 1–5 for relevance.
    - *Check:* 15–40 kept for a broad field, 8–20 for a narrow one; if fewer than 10, say so.
-5. **Write** `shortlist.jsonl` (kept, sorted by score) and add counts to `search_log.md`: `found → deduplicated → kept`.
+6. **Write** `shortlist.jsonl` (kept, sorted by score) and add counts to `search_log.md`: `found → deduplicated → kept`, plus the per-source hit counts from step 3.
 
 ## arXiv helper
 
@@ -46,8 +54,38 @@ for e in root.findall("a:entry", ns):
         "abstract": " ".join(e.find("a:summary", ns).text.split())[:600], "found_by": q}))
 ```
 
+## OpenAlex helper (second source)
+
+```python
+# save as openalex_search.py; usage: python3 openalex_search.py "query words" 20 >> candidates_openalex.jsonl
+import sys, json, re, urllib.parse, urllib.request
+q, n = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 25
+UA = {"User-Agent": "literature-search/0.1 (mailto:literature-search@example.org)"}
+def reconstruct(inv):
+    if not inv: return ""
+    pos = {}
+    for word, idxs in inv.items():
+        for i in idxs: pos[i] = word
+    return " ".join(pos[i] for i in sorted(pos))[:600]
+url = "https://api.openalex.org/works?" + urllib.parse.urlencode({"search": q, "per_page": n,
+    "select": "id,title,authorships,publication_year,doi,cited_by_count,locations,abstract_inverted_index"})
+data = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())
+for w in data.get("results", []):
+    arx = None
+    for loc in w.get("locations") or []:
+        m = re.search(r"arxiv\.org/(?:abs|pdf)/([0-9]{4}\.[0-9]{4,5})", (loc.get("landing_page_url") or "") + " " + (loc.get("pdf_url") or ""))
+        if m: arx = m.group(1); break
+    doi = (w.get("doi") or "").replace("https://doi.org/", "") or None
+    authors = [a.get("author", {}).get("display_name") for a in (w.get("authorships") or [])]
+    print(json.dumps({"title": w.get("title"), "authors": [a for a in authors if a][:6], "year": w.get("publication_year"),
+        "arxiv": arx, "doi": doi, "cited_by": w.get("cited_by_count") or 0,
+        "url": ("https://arxiv.org/abs/" + arx) if arx else ("https://doi.org/" + doi if doi else w.get("id")),
+        "abstract": reconstruct(w.get("abstract_inverted_index")), "found_by": q}))
+```
+
 ## Guardrails
 - Never add a paper you did not see in a search result.
 - A failed search is reported as such, never as "nothing exists".
+- Exa stays the primary source; OpenAlex is a cross-check, not a replacement — never skip the Exa pass.
 
 **Next:** open the `verify-citations` skill (read its SKILL.md) now and run its helper on `shortlist.jsonl`. When the `design-experiments` playbook sent you here, go back to the step that needed it instead.
