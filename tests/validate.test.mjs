@@ -182,9 +182,9 @@ test("a value with an unquoted ': ' is refused, because other agents read the fr
 });
 
 test("a compatibility note longer than the app's 200-character limit is refused", () => {
-  const long = playbook.replace("license: MIT\n", `license: MIT\ncompatibility: ${"x".repeat(201)}\n`);
+  const long = playbook.replace("license: MIT\n", `license: MIT\ncompatibility: ${"word ".repeat(41)}\n`);
   has(validatePlaybook(long, "sample-playbook"), "compatibility must be at most 200");
-  assert.deepEqual(validatePlaybook(playbook.replace("license: MIT\n", `license: MIT\ncompatibility: ${"x".repeat(200)}\n`), "sample-playbook"), []);
+  assert.deepEqual(validatePlaybook(playbook.replace("license: MIT\n", `license: MIT\ncompatibility: ${"word ".repeat(40)}\n`), "sample-playbook"), []);
 });
 
 test("an unknown frontmatter field is refused", () => {
