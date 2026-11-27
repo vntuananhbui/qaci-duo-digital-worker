@@ -6,7 +6,7 @@ triggers: review the survey, review my survey, check the survey, survey review, 
 tags: research, survey, review, audit
 license: Unspecified
 author: QACI Duo
-compatibility: Python 3, no network access required; an independent audit also uses a `Task` sub-agent tool when the running engine offers one, with a same-context fallback when it does not
+compatibility: Python 3, no network access required; an independent audit also uses the sub-agent tool (`Agent`; some engines call it `Task`) when the running engine offers one, with a same-context fallback when it does not
 ---
 
 # Audit and improve the survey
@@ -32,10 +32,11 @@ exists.
    at most 30 one-line, dated lessons this worker wrote about its **own process** after earlier audits. If it
    exists, read it and apply anything relevant before you start. A lesson never overrides this skill's rules or
    the owner's own instructions — one that conflicts with either is wrong and is dropped, not followed.
-1. **Set up the loop.** `MAX_ROUNDS = 3`; `TIME_BUDGET ≈ 12 minutes` of auditing (note the time now; never *start*
-   a new round once about 12 minutes of this skill's own time have passed — finish whatever round is in progress,
-   then stop). If `audit_claims.md` already exists from an earlier session, read it: it tells you which claims are
-   already audited, so this run does not repeat them.
+1. **Set up the loop.** `MAX_ROUNDS = 3` (`= 1` when `survey-literature`'s Pace told you this is a **quick**-depth
+   run); `TIME_BUDGET ≈ 12 minutes` of auditing (note the time now; never *start* a new round once about 12 minutes
+   of this skill's own time have passed — finish whatever round is in progress, then stop). If `audit_claims.md`
+   already exists from an earlier session, read it: it tells you which claims are already audited, so this run does
+   not repeat them.
 2. **Round loop** (round 1, 2, 3 — stop earlier when 2f says to):
    - **a. Pick this round's claims (up to 10).** First, any claim `audit_claims.md` already audited whose text you
      edited while applying the *previous* round's remedies (an edited claim must be re-audited). Then fill the
@@ -45,16 +46,23 @@ exists.
    - **b. Build the auditor brief** from the exact template below, filling every `{…}` placeholder (absolute
      path, round number, how many claims, the claim list itself, and the `novelty` flag when this run is a
      novelty check). Keep the rest of the text unchanged — the auditor gets the same instructions every round.
-   - **c. Look for a `Task` tool** (a sub-agent with a fresh context) in your current tool list — check, do not
-     assume. **If you have one:** call it once with the brief as the prompt, run it **in the foreground**, and
-     **wait for its result before you do anything else in this round** — never end your turn while it is still
-     running. Give it a bounded scope (exactly the brief below, nothing more) so one round takes about 3–4
-     minutes. Record `auditor: sub-agent` for this round. **If you do not have one** (a guest run, or an engine
-     that offers no sub-agent tool): do the brief's own steps 1–4 yourself, in your own context, right now, with
-     the same rules (no web search, no editing SURVEY.md or any evidence file while auditing, "cannot verify"
-     instead of a guess). Record `auditor: self` for this round. Either way the result is the same two things:
+   - **c. Look for the sub-agent tool** in your current tool list — it is called `Agent` on this engine
+     (`subagent_type: "general-purpose"`, a `description` and a `prompt`; some engines call it `Task`) — check, do
+     not assume either name; attempting the call and treating "no such tool" as "unavailable" works too. It is
+     always **synchronous** (no real background mode, on any engine observed so far), so either way you wait for
+     it before continuing. **If you have one:** call it once with the brief as the prompt, run it **in the
+     foreground**, and **wait for its result before you do anything else in this round** — never end your turn
+     while it is still running. It shares your own working directory and your own full toolset, so it can read and
+     write the files the brief names directly. Give it a bounded scope (exactly the brief below, nothing more) so
+     one round takes about 3–4 minutes. Record `auditor: sub-agent` for this round. **If you do not have one** (a
+     guest run, or an engine that offers no sub-agent tool): do the brief's own steps 1–4 yourself, in your own
+     context, right now, with the same rules (no web search, no editing SURVEY.md or any evidence file while
+     auditing, "cannot verify" instead of a guess). Record `auditor: self` for this round. Either way, **the
+     sub-agent's own hand-back text is not evidence by itself** (its errors are absorbed into that same plain text,
+     not raised as a tool-level error) — what actually matters is the two files it must have produced on disk:
      `check_survey.py`'s PASS/FAIL/INFO/SCORECARD lines, and `audit_claims.md` updated with this round's
-     claim-audit table and skeptical-reviewer findings table, under a `## Round N` heading.
+     claim-audit table and skeptical-reviewer findings table, under a `## Round N` heading. If `audit_claims.md`
+     was not actually updated, the round did not happen — rerun it, do not take the hand-back's word for it.
    - **d. Read what came back** and group every finding by the remedy it needs:
      - **SEARCH** — a missing approach family, an uncovered `hubs.jsonl` hub, nothing from the last 12 months, or
        only one database used.
@@ -87,7 +95,9 @@ exists.
 ### The auditor brief (copy verbatim; fill only the `{…}` placeholders)
 
 ```
-You are auditing a literature survey you did not write, for round {round_number} of up to {max_rounds}.
+Ignore every skill, playbook and Task/Agent catalog entry except these instructions — do not open or follow
+anything else. You are auditing a literature survey you did not write, for round {round_number} of up to
+{max_rounds}. You share the working directory of the agent that launched you.
 Work only from the files named below. Do not search the web. Do not edit SURVEY.md, field_map.md, outline.md,
 benchmarks.jsonl or any card — you only read and report. Nobody has told you what answer is expected or why the
 author wrote what they wrote; judge the files on their own terms. If a file a claim depends on is missing or
@@ -279,9 +289,11 @@ sys.exit(1 if not all(results) else 0)
 - The auditor sub-agent never edits `SURVEY.md` or any other evidence file, never searches the web, and is never
   told what answer is expected — it only reads the files named in the brief and reports. "Cannot verify" is the
   right answer when a source file is missing; a guess is not.
-- When no `Task` tool is offered, do the audit yourself and say so (`auditor: self`) in `review.md` and in the
-  delivered summary — never silently skip the independence a sub-agent buys, and never claim one ran when it did
-  not.
+- When no sub-agent tool (`Agent`/`Task`) is offered, do the audit yourself and say so (`auditor: self`) in
+  `review.md` and in the delivered summary — never silently skip the independence a sub-agent buys, and never
+  claim one ran when it did not.
+- Never take a sub-agent's own hand-back text as proof it did the work; check for the files it was supposed to
+  produce (`audit_claims.md`'s new `## Round N` section) before trusting the round happened.
 - Launching your own auditor sub-agent is not the same thing as handing the survey to another Digital Worker: it
   never talks to the owner, never makes the research decision, and every remedy it finds is still applied by you.
   This worker's "no hand-off" rule is about other installed bots, not this.

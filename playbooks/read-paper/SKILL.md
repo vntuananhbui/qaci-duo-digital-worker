@@ -6,23 +6,115 @@ triggers: read this paper, summarise this paper, extract results table, paper ca
 tags: research, literature, reading
 license: Unspecified
 author: QACI Duo
-compatibility: Python 3 with network access to arxiv.org; Exa app connection for papers not on arXiv
+compatibility: Python 3 with network access to arxiv.org; Exa app connection for papers not on arXiv; the sub-agent tool (`Agent`; some engines call it `Task`) for parallel reading of more than 4 papers, with a single-context fallback when it is not available
 ---
 
 # Read papers
 
 ## Inputs
-The VERIFIED entries to read (from `verified.jsonl`), usually the top 5–8 for a survey or the closest 3–5 for a novelty check. Read them as one batch.
+The VERIFIED entries to read (from `verified.jsonl`), usually the top 6–20 for a survey (more when the sub-agent
+tool below is available — see the playbook's Read gate) or the closest 4–5 for a novelty check, or 1–4 to fill one
+missing baseline number (`design-experiments`). Read them as one batch.
 
 ## Procedure
 
-1. **Fetch all full texts in one command.** Save the helper below once as `paper_text.py` (exactly as written), then run it on every arXiv ID in the batch:
-   `python3 paper_text.py 2401.15077 2211.17192 ...` (foreground, Bash timeout at least 360000 ms; it stops itself after 5 minutes)
-   Run it from the topic folder (`cd research/<slug>`) so `fulltext/` sits next to `cards/` and travels with them to the next step. It writes `fulltext/<id>.txt` with section headings (`## 4 Experiments`), table captions (`[CAPTION] Table 1 : ...`) and table rows (`| V 7B | 3.33x | ...`).
-   - Papers with no arXiv ID, or a `NO_HTML` line: get the text with `EXA_GET_CONTENTS_ACTION` through `COMPOSIO_MULTI_EXECUTE_TOOL` (one URL per call, `text: true`) and save it to `fulltext/<key>.txt`; if that fails too, the card is `depth: abstract-only`.
-2. **Locate, then read.** For each file:
-   `grep -n -E "^## |\[CAPTION\]" fulltext/<id>.txt` gives the map. Read the abstract, the main results table(s) and the section that discusses limitations or conclusion (use Read with offset/limit on those line ranges). Do not read whole files.
-3. **Write one card per paper**, `cards/<key>.md`, **immediately after reading that paper and before opening the next one** (cards written at the end get lost when the context fills up):
+1. **Fetch all full texts in one command**, however many papers there are — this step never changes. Save the
+   helper below once as `paper_text.py` (exactly as written), then run it on every arXiv ID in the batch:
+   `python3 paper_text.py 2401.15077 2211.17192 ...` (foreground, Bash timeout at least 360000 ms; it stops itself
+   after 5 minutes)
+   Run it from the topic folder (`cd research/<slug>`) so `fulltext/` sits next to `cards/` and travels with them to
+   the next step. It writes `fulltext/<id>.txt` with section headings (`## 4 Experiments`), table captions
+   (`[CAPTION] Table 1 : ...`) and table rows (`| V 7B | 3.33x | ...`).
+   - Papers with no arXiv ID, or a `NO_HTML` line: get the text with `EXA_GET_CONTENTS_ACTION` through
+     `COMPOSIO_MULTI_EXECUTE_TOOL` (one URL per call, `text: true`) and save it to `fulltext/<key>.txt`; if that
+     fails too, the card is `depth: abstract-only`.
+2. **Pick your path.** Check your current tool list for **the sub-agent tool** (it is called `Agent` on this
+   engine — `subagent_type: "general-purpose"`, a `description` and a `prompt`; some engines call it `Task`; either
+   name, or just attempting one call and treating "no such tool" as "unavailable," is fine — do not assume one
+   name only). It is always **synchronous**: there is no real background mode for it, so whichever path you take,
+   you wait for every result before writing anything else.
+   - **4 or fewer papers in this batch** (for example `design-experiments` filling one missing baseline number):
+     always use the **single-context path** below — a handful of papers does not need delegation.
+   - **More than 4 papers, and the sub-agent tool is available:** use the **parallel path** below.
+   - **More than 4 papers, no sub-agent tool:** use the single-context path below, unchanged — this is the full
+     fallback, no new code needed.
+
+### Parallel path (more than 4 papers, sub-agent tool available)
+
+3. **Launch readers in batches of 3** (one sub-agent per paper) — 3 concurrent sub-agents is what was actually
+   measured safe on this engine; send all 3 `Agent` calls in the same turn so they run concurrently, wait for all 3
+   to return, then launch the next batch of 3, until every paper in this read batch has a result. (A larger batch
+   may well work — the per-launch overhead measured small — but it was not tested; if you try one, watch wall-clock
+   and cost before trusting it on a bigger run.)
+   - **Sub-agents share your own working directory and your own full toolset** (including `mcp__composio__*`) —
+     they can read `fulltext/<id>.txt` and write `cards/<key>.md` directly, no files need to be copied in or out.
+   - **A sub-agent's errors come back as plain text inside its own hand-back, not as a tool-level error**, and its
+     hand-back is not evidence by itself — step 5 below (`check_cards.py`) is what actually verifies its work, not
+     its own claim of success.
+   - **Optional, cost only:** if the sub-agent tool accepts a model choice, reader sub-agents may ask for the
+     smallest/cheapest model this engine offers (the mechanical check in step 5 verifies every number regardless of
+     which model wrote it, so a weaker reader is an acceptable, checked risk here). If a model choice is rejected or
+     there is no such field, just omit it and let the sub-agent run on the bot's own default model — never block on
+     this. The auditor (`review-survey`) and every judgement call always stay on the default model; this optional
+     cheaper choice is for mechanical card-writing only.
+   - Give each sub-agent **this exact brief**, filling only the `{…}` placeholders (one paper, one card, nothing
+     shared between sub-agents in the same batch so none of them duplicate another's work):
+
+     ```
+     Ignore every skill, playbook and Task/Agent catalog entry except these instructions — do not open or follow
+     anything else. You share this working directory with the agent that launched you.
+
+     Full text to read (already fetched — do not re-fetch it): {absolute_path_to_fulltext_file}
+     Write your card to exactly this path, nothing else: {absolute_path_to_card_file}
+
+     1. Run `grep -n -E "^## |\[CAPTION\]" {absolute_path_to_fulltext_file}` to get the section/caption map.
+     2. Read only the abstract, the main results table(s), and the section discussing limitations or conclusion
+        (Read with offset/limit on the line ranges the grep map gave you) — do not read the whole file.
+     3. Write the card to the exact path above, in exactly this template:
+
+     # <resolved title> (<venue> <year>)  <url>
+     depth: full-text | abstract-only        source read: {relative_path_to_fulltext_file}
+     - Problem:
+     - Method (core idea in 2 sentences):
+     - Data and split:
+     - Metrics and baselines:
+     - Headline results: <number, setting> (Table N) ; <number> (Sec. N)
+     - Code / data release: <url> | "not reported"
+     - Compute reported: <GPUs, hours> (Sec. N) | "not reported"
+     - Limitations stated by the authors: <...> (Sec. N) | "none stated"
+     - Relevance to the user's topic or idea:
+
+     Copy every number verbatim from the text you just read, with its (Table N)/(Fig. N)/(Sec. N)/(abstract)
+     location in the same line — never round it, never paraphrase it. Write "not reported" rather than guess at a
+     field you did not find. Never invent a number, a venue, or a limitation the text does not state.
+
+     4. Return only one line, nothing else: `{key}, depth=<full-text|abstract-only>, numbers=<N>, card={absolute_path_to_card_file}`
+     ```
+   - **A sub-agent's one-line result never arrives** (its turn times out): that one paper falls back to
+     `depth: abstract-only` from whatever `find-papers` already has — exactly like the existing `NO_HTML` path —
+     and you move on; never block the rest of the batch on one stuck reader.
+4. **Verify mechanically before trusting a single card.** Save the helper below once as `check_cards.py` (exactly
+   as written), then run `python3 check_cards.py research/<topic-slug>` and read every PASS/FAIL line: it checks,
+   per card, that every number tagged with a location actually occurs in that paper's `fulltext/` file (thousands
+   separators and a trailing `%` normalised away; years, ids and bare table/section numbers are never treated as
+   claims), that the location itself exists in the fulltext (a `[CAPTION] Table N`/`Fig. N`, or a `## N` heading for
+   `Sec. N`), and that every template field is present.
+5. **Fix every FAIL yourself — never with another sub-agent.** Re-open that one paper's `fulltext/<id>.txt` and
+   rewrite its card from what you actually read (the same locate-then-read steps as the single-context path
+   below); if you cannot resolve it quickly, downgrade the card to `depth: abstract-only` and note it under
+   "To re-check" instead of deleting it. **A number `check_cards.py` could not verify never enters
+   `benchmarks.jsonl`** — treat it exactly like an unlocated number.
+6. Run `ls cards | wc -l` and `python3 check_cards.py research/<topic-slug>`'s own summary line, and report how
+   many cards are full-text and how many passed the check.
+
+### Single-context path (4 or fewer papers, or no sub-agent tool)
+
+7. **Locate, then read.** For each file:
+   `grep -n -E "^## |\[CAPTION\]" fulltext/<id>.txt` gives the map. Read the abstract, the main results table(s)
+   and the section that discusses limitations or conclusion (use Read with offset/limit on those line ranges). Do
+   not read whole files.
+8. **Write one card per paper**, `cards/<key>.md`, **immediately after reading that paper and before opening the
+   next one** (cards written at the end get lost when the context fills up), in exactly this template:
 
 ```markdown
 # <resolved title> (<venue> <year>)  <url>
@@ -38,10 +130,12 @@ depth: full-text | abstract-only        source read: <fulltext file or url>
 - Relevance to the user's topic or idea:
 ```
 
-   - *Check:* every number in the card was copied from a table row or sentence you just read and has `(Table N)`, `(Fig. N)`, `(Sec. N)` or `(abstract)` next to it.
-4. Run `ls cards | wc -l` and report how many cards are full-text.
+   - *Check:* every number in the card was copied from a table row or sentence you just read and has `(Table N)`,
+     `(Fig. N)`, `(Sec. N)` or `(abstract)` next to it.
+9. Run `ls cards | wc -l` and report how many cards are full-text. (`check_cards.py` from step 4 is also safe to
+   run here and is a good habit, but this path's cards were never written by a sub-agent, so it is optional.)
 
-## Helper
+## Helper: paper_text.py
 
 ```python
 # usage: python3 paper_text.py <arxiv_id> [more ids...]   -> writes fulltext/<id>.txt, prints one status line per id
@@ -88,13 +182,97 @@ for aid in sys.argv[1:]:
     time.sleep(1)
 ```
 
+## Helper: check_cards.py (parallel path only)
+
+```python
+# usage: python3 check_cards.py <topic folder>   -> prints PASS/FAIL per card, then one summary line; exit 1 if any FAIL
+import sys, os, re, glob
+folder = sys.argv[1].rstrip("/")
+cards_dir = f"{folder}/cards"
+FIELDS = ["Problem:", "Method (core idea in 2 sentences):", "Data and split:", "Metrics and baselines:",
+    "Headline results:", "Code / data release:", "Compute reported:",
+    "Limitations stated by the authors:", "Relevance to the user's topic or idea:"]
+NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?%|\d+\.\d+)(?![\w.])")
+LOCATION = re.compile(r"\((Table|Fig\.|Sec\.)\s*(\d+)\)|\((abstract)\)")
+denoise = lambda text: re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)   # "1,234" -> "1234" (thousands separator)
+bare = lambda num: num.rstrip("%")                                 # compare the numeric core; a table cell may drop the "%"
+
+results = []
+def report(card, ok, detail):
+    results.append(ok)
+    print(("PASS: " if ok else "FAIL: ") + card + ((" — " + detail) if detail and not ok else ""))
+
+card_files = sorted(glob.glob(f"{cards_dir}/*.md"))
+if not card_files:
+    print(f"FAIL: no cards found in {cards_dir}"); sys.exit(1)
+
+for cf in card_files:
+    key = os.path.splitext(os.path.basename(cf))[0]
+    txt = open(cf, encoding="utf8").read()
+    issues = []
+
+    missing_fields = [f for f in FIELDS if f not in txt]
+    if missing_fields:
+        issues.append("missing field(s): " + ", ".join(missing_fields))
+
+    is_full_text = bool(re.search(r"depth:\s*full-text", txt))
+    m = re.search(r"source read:\s*(\S+)", txt)
+    source = m.group(1) if m else None
+
+    fulltext_text = None
+    if is_full_text:
+        if not source or source.startswith("http"):
+            issues.append(f"full-text card has no local fulltext/ path in 'source read:' ({source}) — cannot verify")
+        else:
+            path = source if os.path.isabs(source) else os.path.join(folder, source)
+            if os.path.exists(path):
+                fulltext_text = denoise(open(path, encoding="utf8").read())
+            else:
+                issues.append(f"source fulltext file not found: {path} — cannot verify")
+
+    if is_full_text and fulltext_text is not None:
+        offending = []
+        for line in txt.split("\n"):
+            locm = LOCATION.search(line)
+            if not locm:
+                continue
+            clean = denoise(line)
+            for num in NUMBER.findall(clean):
+                if bare(num) not in fulltext_text:
+                    offending.append(f"number {num} not found verbatim in fulltext")
+            kind, n = locm.group(1), locm.group(2)
+            if kind == "Table":
+                ok_loc = bool(re.search(r"\[CAPTION\][^\n]*\bTable\s*" + re.escape(n) + r"\b", fulltext_text, re.I))
+            elif kind == "Fig.":
+                ok_loc = bool(re.search(r"\[CAPTION\][^\n]*\bFig(?:ure)?\.?\s*" + re.escape(n) + r"\b", fulltext_text, re.I))
+            elif kind == "Sec.":
+                ok_loc = bool(re.search(r"^##\s*" + re.escape(n) + r"(?:[.\s]|$)", fulltext_text, re.M))
+            else:
+                ok_loc = True   # (abstract) — no specific marker to check
+            if not ok_loc:
+                offending.append(f"location ({kind or 'abstract'} {n or ''}) not found in fulltext".strip())
+        if offending:
+            issues.append("unverified: " + "; ".join(sorted(set(offending))))
+
+    report(key, not issues, "; ".join(issues))
+
+print(f"\n{sum(results)}/{len(results)} cards passed")
+sys.exit(1 if not all(results) else 0)
+```
+
 ## Guardrails
-- Writing a card is your own work, not a hand-off: read the saved text yourself (grep + Read) and write the card's
-  fields and numbers yourself. Do not have a sub-agent or a WebFetch summary produce them for you — a summary loses
-  the table rows, so its numbers cannot be located. (This is about *producing* cards and numbers; it does not
-  forbid `review-survey`'s independent auditor sub-agent, which only re-reads a card or `fulltext/` lines to check
-  a claim already written — it never writes a card or a number into the survey.)
+- Writing a card is your own work, not a casual hand-off: in the single-context path, read the saved text yourself
+  (grep + Read) and write the card's fields and numbers yourself; in the parallel path, a sub-agent may write a
+  card **only** under the exact brief above, followed immediately by `check_cards.py` — never accept a prose
+  summary of a paper (from a sub-agent, `WebFetch`, or anything else) as evidence on its own. (This does not forbid
+  `review-survey`'s independent auditor sub-agent, which only re-reads a card or `fulltext/` lines to check a claim
+  already written — it never writes a card or a number into the survey.)
 - Never fill a field you did not read; write "not reported".
-- A number with no location does not go into the card.
+- A number with no location does not go into the card; a number `check_cards.py` could not verify never enters
+  `benchmarks.jsonl` either, even if a card otherwise looks fine.
+- Never trust a sub-agent's own hand-back line as proof its card is correct — `check_cards.py` is what verifies it,
+  every time, regardless of which model or path wrote the card.
+- Never give two readers in the same batch overlapping work (the same paper, or a shared file to both write) —
+  each sub-agent gets exactly one paper and one card path.
 
 **Next:** check the read gate in the playbook, then open the `map-field` skill (read its SKILL.md) (always), then the `check-novelty` skill if the user has an idea or asks "has this been done". When the `design-experiments` playbook sent you here, go back to the step that needed it instead.
