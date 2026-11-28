@@ -39,7 +39,8 @@ sources. **Exa is optional, paid, metered** — never a blocker: with none conne
 write "Exa not used" in `SURVEY.md`'s Method, and offer a **Connect Exa** card at the end of your reply, never
 mid-run. Only the shell or network itself being unreachable actually stops a survey.
 
-When Exa **is** connected: tool-search `COMPOSIO_SEARCH_TOOLS`/`COMPOSIO_MULTI_EXECUTE_TOOL` once, call
+**Never assume Exa is missing.** Before `collect`, tool-search `composio` once: only if no `COMPOSIO_*` tool comes
+back, or the Exa search itself answers "not connected", is Exa absent. When Exa **is** connected: tool-search `COMPOSIO_SEARCH_TOOLS`/`COMPOSIO_MULTI_EXECUTE_TOOL` once, call
 `COMPOSIO_SEARCH_TOOLS`, then run `EXA_SEARCH` (`category: "research paper"`, `"github"` for code; `includeDomains`
 for a non-arXiv venue) through `COMPOSIO_MULTI_EXECUTE_TOOL` — **≤5 queries/call, `numResults` ≤10, never inline
 `text`/`highlights`** (that overflow is what triggers a remote-sandbox save). Standard: 2 always, up to 6 total
@@ -83,7 +84,8 @@ smaller instead. A real approval card for something the owner actually asked for
    This writes `research/<slug>/_tools/survey_pipeline.py` byte-for-byte from the skill text — never read, retype
    or hand-copy a helper. Every command below is `python3 _tools/survey_pipeline.py <subcommand> ...` run from
    `research/<topic-slug>/`; safe to re-run, never hangs (hard deadlines), and logs its own phase start/end to
-   `search_log.md` automatically.
+   `search_log.md` automatically. Each command's printed output is all you need to decide the next step: **never
+   open, grep or import `survey_pipeline.py`**, and never re-derive its lists with your own scripts.
 0a. **Write `contract.md`** — the definition of done, so "done" is judged against it later, not opinion:
 
     ```markdown
@@ -95,7 +97,7 @@ smaller instead. A real approval card for something the owner actually asked for
     ## Depth and time budget
     Depth: standard | quick | deep — <why>
     ## Scope years
-    year_min: <if the owner gave one>
+    year_min: <a bare 4-digit year and nothing else on the line, if the owner gave one>
     year_max: <likewise>
     ## Allowed exceptions (outside year range, foundational)
     - <title, only if named; usually empty>
@@ -116,7 +118,10 @@ smaller instead. A real approval card for something the owner actually asked for
 1. **Decision 1 — route and collect.** Pick the route below, then `python3 _tools/survey_pipeline.py collect
    queries.txt <depth>`: numbered candidate list (cap 120/60/120), each flagged `OUT-OF-SCOPE-YEAR` against
    `contract.md`, plus `BACKEND STATUS:` (OpenAlex → auto Semantic Scholar on quota, arXiv always, Exa merged in
-   when `candidates_exa.jsonl` exists).
+   when `candidates_exa.jsonl` exists). **Run `collect` once.** One re-run is allowed, only when a whole
+   sub-question has no candidates; a missing landmark paper is the snowball step's job, not a reason to re-collect.
+   The year flag uses the earlier of the registry year and the arXiv posting year, so a 2023 preprint with a 2024
+   venue is in scope for "up to 2023".
 
    | The owner wants… | Then run |
    |---|---|
@@ -128,14 +133,16 @@ smaller instead. A real approval card for something the owner actually asked for
 
 2. **Decision 2 — screening.** Write one line per paper you keep to `screen_decisions.txt`: `<n> <score 1–5>
    <reason ≤8 words>` (shared keywords across domains don't count; an `OUT-OF-SCOPE-YEAR` paper needs a reason
-   naming it foundational or it stays dropped). A paper you omit is dropped, no reason needed. Then
+   naming it foundational; `shortlist` then records it as a scope exception by itself — do not edit `contract.md`
+   or re-collect for it, and keep such papers to a handful). A paper you omit is dropped, no reason needed. Then
    `python3 _tools/survey_pipeline.py shortlist screen_decisions.txt <depth>`.
    *Check:* 15–40 kept for a broad field, 8–20 narrow (half that in quick); fewer than 10 survived — **ask** before widening.
 3. **Decision 3 — snowball and re-screen.** `python3 _tools/survey_pipeline.py prepare snowball <depth>` verifies
    the shortlist, snowballs backward+forward from the top seeds (OpenAlex → Semantic Scholar), and prints new
    candidates not already shortlisted (a hub, `n_seeds≥3`, is never dropped for being off-topic — screen it, don't
    skip it). Write `snowball_decisions.txt` the same way as step 2, then `python3 _tools/survey_pipeline.py
-   shortlist snowball_decisions.txt --append <depth>`. Quick depth skips this decision entirely.
+   shortlist snowball_decisions.txt --append <depth>`; the new rows are verified by `prepare reading` in step 4, not
+   by you. Quick depth skips this decision entirely.
 4. **Decision 4 — read.** Open the `read-paper` skill (read its SKILL.md). It runs `prepare reading <depth>`,
    launches one reader sub-agent per eligible paper (batches of 3, the one card template and bounded brief defined
    there — never redefine it here), writes any stub/ineligible paper's card itself, then runs `cards-check` (fixing

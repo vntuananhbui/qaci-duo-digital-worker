@@ -157,7 +157,7 @@ def read_contract(path="contract.md"):
         return m.group(1) if m else ""
     out["subqs"] = [l.strip().lstrip("-").strip() for l in block("Sub-questions").splitlines() if l.strip().startswith("-")]
     for line in block("Scope years").splitlines():
-        km = re.match(r"\s*-?\s*year_(min|max)\s*:\s*(\d{4})\s*$", line.strip(), re.I)
+        km = re.match(r"\s*-?\s*year_(min|max)\s*:\s*(\d{4})\b", line.strip(), re.I)
         if km:
             out["year_min" if km.group(1).lower() == "min" else "year_max"] = int(km.group(2))
     out["exceptions"] = [norm(l.strip().lstrip("-").strip()) for l in block("Allowed exceptions").splitlines() if l.strip().startswith("-")]
@@ -166,6 +166,17 @@ def read_contract(path="contract.md"):
         if kv and kv.group(1).lower() in DEFAULT_GATES:
             out["gates"][kv.group(1).lower()] = float(kv.group(2))
     return out
+
+def scope_year(r):
+    """Year used for scope: the earlier of the registry year and the arXiv posting year (a 2023 preprint
+    published at a 2024 venue counts as 2023)."""
+    ys = []
+    try:
+        if r.get("year"): ys.append(int(r.get("year")))
+    except (TypeError, ValueError): pass
+    m = re.match(r"(\d{2})(\d{2})\.\d{4,5}", str(r.get("resolved_arxiv") or r.get("arxiv") or ""))
+    if m and 1 <= int(m.group(2)) <= 12: ys.append(2000 + int(m.group(1)))
+    return min(ys) if ys else None
 
 def in_scope_year(y, contract):
     if not y: return True
@@ -365,8 +376,7 @@ def merge_candidates(sources, cap, seen_file, contract):
                 r = dict(r); r["sources"] = [src]; seen[key] = r; order.append(key)
     merged = [seen[k] for k in order]
     for r in merged:
-        y = r.get("year")
-        r["in_scope"] = in_scope_year(int(y), contract) if y else True
+        r["in_scope"] = in_scope_year(scope_year(r), contract)
     if cap and len(merged) > cap:
         merged.sort(key=lambda r: (-len(r.get("sources", [])), -(r.get("cited_by") or 0)))
         merged = merged[:cap]
@@ -397,6 +407,7 @@ def apply_decisions(decisions_file, merged_file, cap, append):
     for n, (score, reason) in kept.items():
         row = dict(merged[n]); row.pop("n", None)
         row["score"] = score; row["keep_reason"] = reason
+        if row.get("in_scope") is False: row["scope_exception"] = True
         shortlist.append(row)
     shortlist.sort(key=lambda r: -(r.get("score") or 0))
     truncated = 0
@@ -410,6 +421,13 @@ def apply_decisions(decisions_file, merged_file, cap, append):
     print("highest-cited dropped (one Method sentence for these; the rest need only the count):", file=sys.stderr)
     for r in dropped[:10]:
         print(f"  n={r.get('n')} cited_by={r.get('cited_by', 0) or 0} {str(r.get('title'))[:80]}", file=sys.stderr)
+    exc = [r for r in shortlist if r.get("scope_exception")]
+    if exc:
+        print(f"{len(exc)} kept row(s) are outside the year scope and are recorded as scope exceptions automatically "
+              "(no contract.md edit, no re-collect; keep these to a handful of foundational papers):", file=sys.stderr)
+        for r in exc[:8]: print(f"  {r.get('year')} {str(r.get('title'))[:80]}", file=sys.stderr)
+    if append:
+        print("next: `prepare reading <depth>` verifies these new rows itself; do not run `prepare verify` by hand", file=sys.stderr)
 
 # --------------------------------------------------------------------------------------------------------------
 # Verify (arXiv/CrossRef/OpenAlex resolution, venue check)
@@ -770,7 +788,7 @@ def check_cards(folder="."):
         key = os.path.splitext(os.path.basename(cf))[0]
         txt = open(cf, encoding="utf8").read()
         issues = []
-        missing_fields = [f for f in FIELDS if f not in txt]
+        missing_fields = [f for f in FIELDS if f not in txt and not (f.startswith("Method") and re.search(r"Method[^\n:]*:", txt))]
         if missing_fields: issues.append("missing field(s): " + ", ".join(missing_fields))
         is_full_text = bool(re.search(r"depth:\s*(full-text|partial)", txt))
         m = re.search(r"source read:\s*(\S+)", txt)
@@ -1098,6 +1116,11 @@ def run_check(folder=".", mode="survey", depth="standard"):
     coverage_section_missing = bool(not_read_screened_in) and not also_relevant_present
 
     scope_violations = []
+    scope_ok_titles = set()
+    for r in read_jsonl(f"{folder}/shortlist.jsonl") + read_jsonl(f"{folder}/verified.jsonl"):
+        if r.get("scope_exception") or (scope_year(r) and in_scope_year(scope_year(r), contract)):
+            for t in (r.get("title"), r.get("resolved_title")):
+                if t: scope_ok_titles.add(norm(t))
     if contract["year_min"] or contract["year_max"]:
         for item in ref_items:
             m = re.search(r"\*\*(.+?)\*\*", item)
@@ -1107,6 +1130,7 @@ def run_check(folder=".", mode="survey", depth="standard"):
             y = int(ym.group(1))
             nt = norm(title)
             out_of_range = (contract["year_min"] and y < contract["year_min"]) or (contract["year_max"] and y > contract["year_max"])
+            if out_of_range and nt in scope_ok_titles: continue
             if out_of_range and not any(nt and (nt in ae or ae in nt) for ae in contract["exceptions"]):
                 scope_violations.append(f"{title} ({y})")
 
@@ -1120,7 +1144,7 @@ def run_check(folder=".", mode="survey", depth="standard"):
     sources_used_ok = not (sources_returned < 2 and len(shortlist) < 15)
     exa_status = backend_status.get("exa")
     exa_n = int(exa_m.group(1)) if exa_m else 0
-    exa_connected_but_unused = exa_status is not None and exa_status[0] != "not_connected" and exa_n == 0
+    exa_connected_but_unused = exa_status is not None and exa_status[0] != "no_exa_file" and exa_n == 0
 
     gates = [
         ("refs_verified_pct", refs_verified_pct >= gate_cfg["refs_verified_pct"]),
@@ -1206,7 +1230,7 @@ def cmd_collect(args):
             sources.append(("exa", exa_rows))
             backend_status["exa"] = ("ok" if exa_rows else "not_used", len(exa_rows))
         else:
-            backend_status.setdefault("exa", ("not_connected", 0))
+            backend_status.setdefault("exa", ("no_exa_file", 0))
         merged = merge_candidates(sources, caps["candidates"], None, contract)
         print_compact_list(merged)
         status_line = "BACKEND STATUS: " + " ".join(f"{k}={v[0]}({v[1]})" for k, v in backend_status.items())
@@ -1215,6 +1239,12 @@ def cmd_collect(args):
         log_line(f"last_searched: {time.strftime('%Y-%m-%d')}")
         print(f"\n{len(merged)} candidates -> candidates_merged.jsonl", file=sys.stderr)
         print(status_line, file=sys.stderr)
+        if backend_status.get("exa", ("",))[0] == "no_exa_file":
+            print("exa=no_exa_file means only that candidates_exa.jsonl was not written; it says nothing about whether Exa is connected", file=sys.stderr)
+        n_runs = len(re.findall(r"^found->merged:", open("search_log.md", encoding="utf8").read(), re.M)) if os.path.exists("search_log.md") else 1
+        if n_runs >= 2:
+            print(f"NOTE: collect has now run {n_runs} times. Do not run it again: screen this list; a landmark paper still missing "
+                  "will come in through the snowball step.", file=sys.stderr)
 
 def cmd_shortlist(args):
     decisions_file = args[0]
