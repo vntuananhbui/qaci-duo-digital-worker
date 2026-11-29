@@ -161,7 +161,9 @@ smaller instead. A real approval card for something the owner actually asked for
    `check` output + ≤8 highest-stakes claims + `contract.md`'s criteria, no network), fixes applied, then a short
    confirm pass by a **new** fresh sub-agent on only the edited claims/new sources (≤8 claims, ≤10 calls). A second
    full round only when a gate still fails, or round 1 had a blocking finding/≥2 major findings/changed a
-   number-verdict-taxonomy — and elapsed < 40 min. Never skip this step or stop it early.
+   number-verdict-taxonomy — and elapsed < 40 min. Run `python3 _tools/survey_pipeline.py check` (no arguments
+   for a survey) before the audit: each `FAIL` names its fix after `DO:` — apply exactly that, once. **When `check`
+   prints `DELIVER NOW`, stop auditing and go to step 8 in the same reply**; otherwise never skip this step.
 8. **Decision 8 — deliver.** Call `attach_file` with `SURVEY.md`'s path. If the last `GATES` line is not
    `failed=none`, your first sentence is `Delivered with N unmet criteria: <names>.` Then: the three-sentence
    summary, how many audit rounds ran, the first and last `SCORECARD`/`GATES` lines, the "To re-check" list, what

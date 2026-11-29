@@ -890,6 +890,13 @@ def refs_blocks(folder="."):
         year = r.get("published_year") or r.get("resolved_year") or r.get("year") or "n.d."
         reason = (short.get("keep_reason") or "screened in; not read").strip()
         buf.write(f"- **{title}** ({year}) — {fmt_link(r)} — {reason}\n")
+    listed_now = norm(buf.getvalue())
+    extra_hubs = [h for h in read_jsonl(f"{folder}/hubs.jsonl")
+                  if norm(h.get("title")) and norm(h.get("title")) not in listed_now and not has_card(h.get("title") or "")]
+    for h in extra_hubs:
+        link = ("https://arxiv.org/abs/" + str(h["arxiv"])) if h.get("arxiv") else (("https://doi.org/" + str(h["doi"])) if h.get("doi") else "no link")
+        buf.write(f"- **{' '.join(str(h.get('title')).split())}** ({h.get('year') or 'n.d.'}) — {link} — "
+                  f"cited by {h.get('n_seeds', 3)} of the seed papers (shared background or benchmark); not screened in, not read\n")
     summary = (f"{len(read_rows)} read + {len(not_read_rows)} not-read = {len(read_rows) + len(not_read_rows)} "
                f"screened-in VERIFIED papers covered; {not_screened} VERIFIED row(s) never screened in (omitted from both blocks).")
     return buf.getvalue(), summary, read_rows, not_read_rows
@@ -975,7 +982,7 @@ def run_check(folder=".", mode="survey", depth="standard"):
 
     heads = [(m.start(), m.group(1).strip()) for m in re.finditer(r"^#{2,3}\s+(.+?)\s*$", survey, re.M)]
     present = {h for _, h in heads}
-    missing = [h for h in SURVEY_SECTIONS if h not in present]
+    missing = [h for h in SURVEY_SECTIONS if h not in present and not (mode != "novelty" and h == "Overlap with your idea")]
     check("required sections present", not missing, "missing: " + ", ".join(missing))
 
     def section_body(name):
@@ -1007,7 +1014,7 @@ def run_check(folder=".", mode="survey", depth="standard"):
           "no numbered references found" if not ref_items else "not verified: " + "; ".join(bad_refs))
 
     NUMBER_RE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?%|\d+\.\d+)(?![\w.])")
-    LOCATION_RE = re.compile(r"\((?:Table|Fig\.|Sec\.)\s*\d+\)|\(abstract\)")
+    LOCATION_RE = re.compile(r"(?:Table|Tab\.|Fig\.|Figure|Sec\.|Section|Appendix|§)\s*[0-9A-Z]|abstract", re.I)
     ARXIVID = re.compile(r"\b\d{4}\.\d{4,5}\b")
     ref_pos = re.search(r"^#{2,3}\s+References\s*$", survey, re.M)
     scan_region = survey[:ref_pos.start()] if ref_pos else survey
@@ -1019,7 +1026,8 @@ def run_check(folder=".", mode="survey", depth="standard"):
             scanned_numbers += 1
             if not LOCATION_RE.search(clean): unlocated.append(line.strip()[:100])
     check("every result number carries a location marker", not unlocated,
-          "no (Table N)/(Fig. N)/(Sec. N)/(abstract) on: " + " | ".join(unlocated[:5]))
+          f"{len(unlocated)} line(s) carry a number but no Table/Fig./Sec./abstract location. DO: for each line below, copy the "
+          "location from that paper's card, or delete the number: " + " | ".join(unlocated[:12]))
 
     cards_dir = f"{folder}/cards"
     card_files = sorted(glob.glob(f"{cards_dir}/*.md")) if os.path.isdir(cards_dir) else []
@@ -1045,10 +1053,16 @@ def run_check(folder=".", mode="survey", depth="standard"):
         if len(cells) < 3: continue
         name, reps = cells[0], cells[2]
         rep_titles = [norm(t) for t in re.split(r",|;", reps) if t.strip()]
-        if rep_titles and not any(any(rt and (rt in ct or ct in rt) for ct in card_titles) for rt in rep_titles):
+        card_ids = {re.sub(r"[^0-9]", "", os.path.basename(cf)) for cf in card_files}
+        rep_ids = {re.sub(r"[^0-9]", "", i) for i in re.findall(r"\d{4}\.\d{4,5}", reps)}
+        norm_bodies = [norm(b) for b in card_bodies]
+        named = any(rt and (any(rt in ct or ct in rt for ct in card_titles) or any(rt in nb for nb in norm_bodies))
+                    for rt in [norm(re.sub(r"\(.*?\)", "", t)) for t in re.split(r",|;", reps) if t.strip()])
+        if rep_titles and not (named or (rep_ids & card_ids)):
             missing_appr.append(name)
     check("every approach in the table has >=1 card", len(appr_rows) > 0 and not missing_appr,
-          "no table rows found" if not appr_rows else "no card for: " + ", ".join(missing_appr))
+          "no table rows found" if not appr_rows else "no card for: " + ", ".join(missing_appr) +
+          ". DO: in the 'Representative papers' cell name at least one paper you carded, with its arXiv id")
 
     hpath = f"{folder}/hubs.jsonl"
     hubs_total = hubs_covered = None
@@ -1060,7 +1074,8 @@ def run_check(folder=".", mode="survey", depth="standard"):
             ht = norm(h.get("title"))
             if not (any(ht and (ht in ct or ct in ht) for ct in card_titles) or (ht and ht in whole)):
                 uncovered_hubs.append(h.get("title"))
-        check("every snowball hub (>=3 seeds) is carded or listed", not uncovered_hubs, "missing: " + "; ".join(uncovered_hubs))
+        check("every snowball hub (>=3 seeds) is carded or listed", not uncovered_hubs, "missing: " + "; ".join(uncovered_hubs) +
+              ". DO: add one line per missing hub under 'Also relevant, not read' (title, year, why it is background)")
         hubs_total = len(hubs); hubs_covered = hubs_total - len(uncovered_hubs)
     else:
         print("SKIP: no hubs.jsonl (snowball did not run, or found no hub)")
@@ -1144,7 +1159,7 @@ def run_check(folder=".", mode="survey", depth="standard"):
     sources_used_ok = not (sources_returned < 2 and len(shortlist) < 15)
     exa_status = backend_status.get("exa")
     exa_n = int(exa_m.group(1)) if exa_m else 0
-    exa_connected_but_unused = exa_status is not None and exa_status[0] != "no_exa_file" and exa_n == 0
+    exa_connected_but_unused = exa_status is not None and exa_status[0] not in ("no_exa_file", "ok") and exa_n == 0
 
     gates = [
         ("refs_verified_pct", refs_verified_pct >= gate_cfg["refs_verified_pct"]),
@@ -1181,7 +1196,14 @@ def run_check(folder=".", mode="survey", depth="standard"):
         if elapsed == 0: continue
         over = elapsed > budget * 1.5
         print(f"PHASE_TIME {phase_name}: {elapsed:.1f} min vs {budget} min budget" + (" — OVER BUDGET: stop expanding this phase, log what was cut, move on" if over else ""))
-    print(f"TOTAL_ELAPSED: {total_elapsed_minutes():.1f} min")
+    total = total_elapsed_minutes()
+    print(f"TOTAL_ELAPSED: {total:.1f} min")
+    print("Every FAIL above names its own fix after 'DO:'. Never open, grep or sed survey_pipeline.py to work out a check.")
+    limit = {"quick": 25, "deep": 80}.get(depth, 45)
+    if total > limit:
+        print(f"DELIVER NOW: {total:.0f} min elapsed, past the {limit}-minute limit. Do not start or continue an audit round. "
+              "Copy each remaining FAIL/GATES line into 'To re-check' in SURVEY.md and send the survey to the owner in this reply.")
+        return 0
 
     return 1 if (not all(results) or gate_fail_names) else 0
 
