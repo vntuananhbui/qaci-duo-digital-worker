@@ -356,6 +356,8 @@ export function validatePlaybook(raw, folder) {
   if (field("name") !== folder) fail(`name must match the folder name: \`name: ${folder}\``);
   if (!text(field("title"), 100)) fail("title is required (the display name, at most 100 characters)");
   if (!text(field("description"), 300)) fail("description is required (one sentence, at most 300 characters)");
+  // QACI Duo's package schema caps a skill's compatibility at 200 characters and refuses the whole package above it.
+  if ((field("compatibility") ?? "").trim().length > 200) fail("compatibility must be at most 200 characters");
   const triggers = commaList(field("triggers"));
   if (triggers.length === 0 || triggers.length > 30 || triggers.some((trigger) => trigger.length > 100)) {
     fail("triggers needs 1-30 comma-separated phrases of at most 100 characters");

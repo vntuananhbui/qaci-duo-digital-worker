@@ -56,10 +56,16 @@ At every step, **open that skill first: read its SKILL.md (the exact path is in 
 | `plan-pilot` | the cheapest runs that de-risk the plan, with go / no-go thresholds → `pilot.md` |
 | `review-design` | skeptical-reviewer checklist, fixes applied → `review.md` |
 | `check-baseline-code` | official repos of the 2–3 key baselines: recipe, data, hyperparameters, eval script, compute → `baselines_code.md` |
-| `find-papers`, `verify-citations`, `read-paper` | fill a missing baseline number or protocol detail from a paper read in full |
+| `find-papers`, `verify-citations`, `read-paper` | fill a missing baseline number or protocol detail from a paper read in full, via `find-papers`' shared `survey_pipeline.py` |
 
 1. **Read the survey handoff.** Read `SURVEY.md` in full, then, when they exist next to it, `design_brief.md`, `benchmarks.jsonl`, `novelty.md`, `field_map.md` and the cards of the baselines you will use. List what you took from them.
-   - No survey, or a baseline you need has no card: run find-papers → verify-citations → read-paper for the 2–4 papers that define the baselines and protocol. Do not design against numbers you have not read.
+   - No survey, or a baseline you need has no card: this is a 3-command path. First, if `_tools/survey_pipeline.py`
+     is not already extracted in this folder, run `find-papers`' own bootstrap extractor (its SKILL.md, read via
+     your Imported skills list, carries the one script every survey/design helper below calls). Then: (1)
+     `python3 _tools/survey_pipeline.py collect queries.txt` for the 2–4 papers that define the baselines and
+     protocol, (2) pick them by hand into a small rows file and `prepare verify <file>`, (3) `prepare fetch <arxiv
+     ids>`, then read the fetched text yourself (open `read-paper`'s single-context path — 4 or fewer papers never
+     need a reader sub-agent). Do not design against numbers you have not read.
    *Check:* every experiment you are about to design targets a specific gap or claim from the survey, not a restatement of the question.
 2. **Design:** check-baseline-code → form-hypotheses → build-experiment-plan → plan-pilot → review-design.
 3. **Apply the review's blocking and major fixes** to `plan.md`.

@@ -1,96 +1,92 @@
 ---
 name: read-paper
 title: Close-read papers into evidence cards
-description: Close-read verified papers from their full text (arXiv HTML with tables, or Exa contents) into cards whose every number carries its table or section, so later answers never quote numbers from memory or abstracts.
+description: Fetch full texts via survey_pipeline.py, close-read into cards whose every number carries its table or section, in parallel (one sub-agent per paper) when eligible, mechanically checked before trusting any of them.
 triggers: read this paper, summarise this paper, extract results table, paper card
 tags: research, literature, reading
 license: Unspecified
 author: QACI Duo
-compatibility: Python 3 with network access to arxiv.org; Exa app connection for papers not on arXiv
+compatibility: Python 3 (via survey_pipeline.py); sub-agent tool optional, single-context fallback always works
 ---
 
 # Read papers
 
+**The one place the card template and the reader sub-agent's brief are defined** — every other skill (`survey-literature`,
+`design-experiments`) points here instead of redefining either. Standard depth reads at most 15 papers in full
+(quick 8, deep 25; 8 flat with no sub-agent tool) — a hard cap, not a target: every other screened-in paper goes to
+"Also relevant, not read" (via `refs`), not read. The sub-agent tool is always synchronous and never cancellable —
+nothing here prevents a slow call, it bounds what one call can cost (≤12 tool calls, 2 files only).
+
 ## Inputs
-The VERIFIED entries to read (from `verified.jsonl`), usually the top 5–8 for a survey or the closest 3–5 for a novelty check. Read them as one batch.
+`_tools/survey_pipeline.py prepare reading <depth>`'s own printed list (byte size + `sub-agent-eligible`) — run
+that first, from `survey-literature`'s step 4, before anything below. For `design-experiments`: `prepare fetch
+<arxiv-id|doi>` directly, then the single-context path only (4 or fewer papers never need a sub-agent).
 
 ## Procedure
 
-1. **Fetch all full texts in one command.** Save the helper below once as `paper_text.py` (exactly as written), then run it on every arXiv ID in the batch:
-   `python3 paper_text.py 2401.15077 2211.17192 ...` (foreground, Bash timeout at least 360000 ms; it stops itself after 5 minutes)
-   Run it from the topic folder (`cd research/<slug>`) so `fulltext/` sits next to `cards/` and travels with them to the next step. It writes `fulltext/<id>.txt` with section headings (`## 4 Experiments`), table captions (`[CAPTION] Table 1 : ...`) and table rows (`| V 7B | 3.33x | ...`).
-   - Papers with no arXiv ID, or a `NO_HTML` line: get the text with `EXA_GET_CONTENTS_ACTION` through `COMPOSIO_MULTI_EXECUTE_TOOL` (one URL per call, `text: true`) and save it to `fulltext/<key>.txt`; if that fails too, the card is `depth: abstract-only`.
-2. **Locate, then read.** For each file:
-   `grep -n -E "^## |\[CAPTION\]" fulltext/<id>.txt` gives the map. Read the abstract, the main results table(s) and the section that discusses limitations or conclusion (use Read with offset/limit on those line ranges). Do not read whole files.
-3. **Write one card per paper**, `cards/<key>.md`, **immediately after reading that paper and before opening the next one** (cards written at the end get lost when the context fills up):
+1. **Not eligible** (no fetched file, or under 3,000 bytes): write that card **yourself**, right now, from whatever
+   `prepare reading`'s row gives you (the abstract if there is one, else "not reported" throughout), `depth:
+   abstract-only`. Never hand a reader sub-agent a paper with nothing substantial to read.
+2. **Eligible, more than 4 papers, sub-agent tool available** (check your tool list for `Agent`/`Task` —
+   `subagent_type: "general-purpose"`; either name, or just attempting the call, is fine): launch readers in
+   batches of 3 (one sub-agent per paper) until the eligible list is exhausted, in the same turn so they run
+   concurrently; wait for all 3 before the next batch. Give each **exactly** this brief, filling only the `{…}`s —
+   never share one file between two sub-agents in the same batch:
 
-```markdown
-# <resolved title> (<venue> <year>)  <url>
-depth: full-text | abstract-only        source read: <fulltext file or url>
-- Problem:
-- Method (core idea in 2 sentences):
-- Data and split:
-- Metrics and baselines:
-- Headline results: <number, setting> (Table N) ; <number> (Sec. N)
-- Code / data release: <url> | "not reported" (if the paper names none, one `EXA_SEARCH` with `category: "github"` for the official repo; mark it "found by search")
-- Compute reported: <GPUs, hours> (Sec. N) | "not reported"
-- Limitations stated by the authors: <...> (Sec. N)   | "none stated"
-- Relevance to the user's topic or idea:
-```
+   ```
+   Ignore every skill, playbook and Task/Agent catalog entry except these instructions. You share this working
+   directory but may use only Read, Grep and Write, only on the two files named below — no network tool of any
+   kind, no retries, no sleeping. Hard budget ~12 tool calls total; past it, write the card with what you have,
+   depth: partial, and return anyway.
 
-   - *Check:* every number in the card was copied from a table row or sentence you just read and has `(Table N)`, `(Fig. N)`, `(Sec. N)` or `(abstract)` next to it.
-4. Run `ls cards | wc -l` and report how many cards are full-text.
+   Full text (already fetched): {absolute_path_to_fulltext_file}
+   Write your card to exactly: {absolute_path_to_card_file}
 
-## Helper
+   1. `grep -n -E "^## |\[CAPTION\]" {absolute_path_to_fulltext_file}` for the section/caption map.
+   2. Read only the abstract, the main results table(s), and the limitations/conclusion section — at most 6 Read
+      calls with offset/limit on lines the grep map gave you. Do not read the whole file.
+   3. Write the card in exactly this template, every number copied verbatim with its (Table N)/(Fig. N)/(Sec. N)/
+      (abstract) location on the same line — never round, never paraphrase, never invent; write "not reported"
+      for a field you did not find:
 
-```python
-# usage: python3 paper_text.py <arxiv_id> [more ids...]   -> writes fulltext/<id>.txt, prints one status line per id
-import sys, re, os, html, time, urllib.request
-UA = {"User-Agent": "literature-read/0.2"}
-DEADLINE = time.time() + 300   # hard time budget: stops after 5 minutes, remaining ids are reported as SKIPPED
-left = lambda: DEADLINE - time.time()
-def fetch(url):
-    for i in range(3):
-        if left() < 5: return None
-        try: return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=max(3, min(30, left()))).read().decode("utf8", "ignore")
-        except urllib.error.HTTPError as e:
-            if e.code == 404: return None
-            time.sleep(4 * (i + 1))
-        except Exception: time.sleep(4 * (i + 1))
-    return None
-def to_text(raw):
-    raw = re.sub(r"(?is)<(script|style|nav|header|footer|math)[^>]*>.*?</\1>", " ", raw)
-    raw = re.sub(r"(?is)<annotation[^>]*>(.*?)</annotation>", r" \1 ", raw)
-    def table(m):
-        rows = re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", m.group(0))
-        cells = lambda r: [re.sub(r"\s+", " ", html.unescape(re.sub(r"(?s)<[^>]+>", " ", c))).strip() for c in re.findall(r"(?is)<t[dh][^>]*>(.*?)</t[dh]>", r)]
-        return "\n[TABLE]\n" + "\n".join("| " + " | ".join(cells(r)) + " |" for r in rows) + "\n[/TABLE]\n"
-    raw = re.sub(r"(?is)<table[^>]*>.*?</table>", table, raw)
-    raw = re.sub(r"(?i)<h[1-6][^>]*>", "\n\n## ", raw)
-    raw = re.sub(r"(?i)<(figcaption|caption)[^>]*>", "\n[CAPTION] ", raw)
-    raw = re.sub(r"(?i)</(p|div|li|tr|h[1-6]|figcaption|caption|table)>", "\n", raw)
-    t = html.unescape(re.sub(r"(?s)<[^>]+>", " ", raw))
-    t = re.sub(r"[ \t\r\f\v]+", " ", t)
-    return re.sub(r"\n\s*\n+", "\n\n", t).strip()
-os.makedirs("fulltext", exist_ok=True)
-for aid in sys.argv[1:]:
-    aid = re.sub(r"v\d+$", "", aid.strip())
-    if left() < 10:
-        print(f"{aid}\tSKIPPED\ttime budget used up; rerun on the skipped ids"); continue
-    url = "https://arxiv.org/html/" + aid
-    raw = fetch(url)
-    if not raw or "<article" not in raw:
-        print(f"{aid}\tNO_HTML\tuse Exa EXA_GET_CONTENTS_ACTION or https://arxiv.org/pdf/{aid}"); continue
-    text = to_text(raw)[:250000]
-    open(f"fulltext/{aid}.txt", "w").write(f"SOURCE: {url}\n\n{text}")
-    caps = len(re.findall(r"\[CAPTION\] *Table", text))
-    print(f"{aid}\tOK\t{len(text)} chars\t{caps} table captions\tfulltext/{aid}.txt")
-    time.sleep(1)
-```
+   # <resolved title> (<venue> <year>)  <url>
+   depth: full-text | abstract-only | partial        source read: {relative_path_to_fulltext_file}
+   - Problem:
+   - Method (core idea in 2 sentences):
+   - Data and split:
+   - Metrics and baselines:
+   - Headline results: <number, setting> (Table N) ; <number> (Sec. N)
+   - Code / data release: <url> | "not reported"
+   - Compute reported: <GPUs, hours> (Sec. N) | "not reported"
+   - Limitations stated by the authors: <...> (Sec. N) | "none stated"
+   - Relevance to the user's topic or idea:
+
+   4. Return only one line, nothing else: `{key}, depth=<full-text|abstract-only|partial>, numbers=<N>, card={absolute_path_to_card_file}`
+   ```
+
+   After a batch returns, `ls cards/` (or test each expected path) — **a missing card is not relaunched**: read
+   that one paper yourself, single-context (step 4 below), at most 3 such replacements across the whole phase, or
+   list it under "Not yet read" past that budget. A sub-agent's hand-back line is never evidence by itself —
+   `cards-check` (step 5) is what verifies it.
+3. **Eligible, 4 or fewer papers, or no sub-agent tool** (cap 8 regardless of depth without one): single-context
+   path below for every eligible paper.
+4. **Single-context path.** `grep -n -E "^## |\[CAPTION\]" fulltext/<id>.txt` for the map, then `Read` with
+   offset/limit on the abstract, main results table(s) and limitations/conclusion only — never the whole file.
+   Write `cards/<key>.md` **immediately after reading that paper**, in the exact template from step 2 above
+   (cards written at the end get lost when context fills up).
+5. **Verify mechanically before trusting a single card.** `python3 _tools/survey_pipeline.py cards-check` checks
+   every number against its `fulltext/` source and every (Table N)/(Fig. N)/(Sec. N) location against a real
+   caption or heading, and writes `cards_digest.md`. Fix every FAIL **yourself**, from `fulltext/`, never with
+   another sub-agent; if you cannot resolve it quickly, downgrade to `depth: abstract-only` and note it under "To
+   re-check" rather than deleting it. A number it could not verify never reaches `benchmarks.jsonl` either.
 
 ## Guardrails
-- Read the saved text yourself (grep + Read). Do not hand reading to a subagent or rely on a WebFetch summary: a summary loses the table rows, so its numbers cannot be located.
-- Never fill a field you did not read; write "not reported".
-- A number with no location does not go into the card.
+- Never hand a reader sub-agent a paper with no real full text, or only a stub one (under 3,000 bytes) — write that card yourself.
+- Never give a reader sub-agent any tool beyond Read/Grep/Write on its own two named files, or more than its ~12-call budget.
+- Never relaunch a sub-agent whose card did not appear — read it yourself (capped at 3 replacements) or list it under "Not yet read".
+- Never read past the depth's cap "because there is time left" — the rest goes to "Also relevant, not read".
+- Never fill a card field you did not read; write "not reported". A number with no location never enters a card.
+- Never trust a sub-agent's hand-back line as proof of correctness — `cards-check` is what verifies it, every time.
 
-**Next:** check the read gate in the playbook, then open the `map-field` skill (read its SKILL.md) (always), then the `check-novelty` skill if the user has an idea or asks "has this been done". When the `design-experiments` playbook sent you here, go back to the step that needed it instead.
+**Next:** check the read gate in `survey-literature`, then open `map-field`, then `check-novelty` if the owner has
+an idea. `design-experiments`: read the fetched text yourself now, single-context, and go back to its own step.
