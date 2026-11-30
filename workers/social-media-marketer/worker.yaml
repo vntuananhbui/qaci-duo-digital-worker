@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 1.1.0
+release: 1.2.0
 name: Social Media Marketer
 title: Plans, drafts and reports on social media content
 tagline: "A month of sourced, on-brand posts, a daily post from fresh news, and a weekly report from real numbers, with nothing going public until you approve it."
@@ -59,6 +59,7 @@ playbooks:
   - daily-news-post
   - publish-social-post
   - write-video-script
+  - generate-video
   - social-weekly-report
   - triage-comments
 skills:
@@ -66,6 +67,7 @@ skills:
   - daily-news-post
   - publish-social-post
   - write-video-script
+  - generate-video
   - social-weekly-report
   - triage-comments
   - brand-facts
@@ -87,6 +89,7 @@ agents:
       - daily-news-post
       - publish-social-post
       - write-video-script
+      - generate-video
       - social-weekly-report
       - triage-comments
     skills:
@@ -94,6 +97,7 @@ agents:
       - daily-news-post
       - publish-social-post
       - write-video-script
+      - generate-video
       - social-weekly-report
       - triage-comments
       - brand-facts

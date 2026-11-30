@@ -27,7 +27,7 @@ on the exact text, and posts that text unchanged.
 | The calendar item or draft (`marketing/drafts/<post-id>.md`) | yes | — |
 | Channels | no | the item's channel |
 | Time | no | the item's suggested time |
-| Media file(s) | no | none; for Instagram an image or a video (Reels) is required, as a file in `marketing/` |
+| Media file(s) | no | none; for Instagram an image or a video (Reels) is required, as a file in `marketing/`; a video rendered by `generate-video` arrives as a login-gated link, not a file yet (see step 1) |
 
 ## Before you start: app access
 
@@ -69,6 +69,13 @@ deprecated them.
 
    *Check:* `[Owner fills` is not in any version; every claim is in `marketing/claims/<post-id>.json` (run
    `fact-check` if not).
+   - **Video from `generate-video`:** its result is a login-gated view/download link, not a local file yet, and it
+     is never reachable with `curl` (it requires a logged-in QACI Duo session). TikTok's and Instagram's upload
+     tools (`TIKTOK_UPLOAD_VIDEO`, `INSTAGRAM_POST_IG_USER_MEDIA`) need the actual file: call
+     `fetch_video_file(job_id, kind: "video")` to get the mp4 into your own workspace first (it only works for a job
+     from this conversation, or the same owner), then check its size against the channel's own upload limit. Too
+     large: ask `generate-video` to re-render at a lower quality instead of compressing it yourself. Delete the
+     downloaded copy once it is published.
 2. **Limits.** Max 1 post per channel per day (count published and approved items in `marketing/QUEUE.md`). Channel
    paused in `marketing/LOG.md`: do not post; say until when.
 3. **Preview and approval.** Show the owner, per channel: the exact text, the media, the time, and the claims

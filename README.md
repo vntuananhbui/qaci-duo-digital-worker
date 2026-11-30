@@ -19,8 +19,9 @@ skills/<name>/  (shared skills) ────────────────
 | Digital Worker | What it does | Agents | Carries | Apps |
 |---|---|---|---|---|
 | **Literature Surveyor** (`workers/literature-surveyor/`) | Searches the free sources (OpenAlex, arXiv) first, snowballs citations, verifies and close-reads papers, using a metered Exa connection only for what the free sources miss; writes a cited `SURVEY.md` with a novelty verdict and a brief for experiment design, audited and improved over a bounded multi-round loop, and can later audit or update an existing survey | `surveyor` | playbook `survey-literature` + 8 skills | Exa, DeepWiki, cve.now all optional |
-| **Social Media Marketer** (`workers/social-media-marketer/`) | Plans a month of posts, writes a daily post from fresh news, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 6 job playbooks + 14 skills | Facebook, Instagram, LinkedIn, Exa, Google Analytics, Google Sheets; Threads, TikTok optional |
+| **Social Media Marketer** (`workers/social-media-marketer/`) | Plans a month of posts, writes a daily post from fresh news, renders or scripts video, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 7 job playbooks + 15 skills | Facebook, Instagram, LinkedIn, Exa, Google Analytics, Google Sheets; Threads, TikTok optional |
 | **ADLC** (`workers/adlc/`) | Autonomous software delivery, end to end | `bot` | 16 `adlc-*` / `deploy-*` skills | GitHub, Render; MCP slot `qaci-data` |
+| **Video Maker** (`workers/video-maker/`) | Turns a topic, text, an article link or images into a short narrated video (news templates); approves the script before it ever renders | `producer` | playbook `generate-video` + 1 skill | none (video tools provisioned per member, like `qaci-data`) |
 
 The Literature Surveyor is standalone: it does not hand work to another bot, and the owner decides what to do with
 `SURVEY.md` next. The current release of each worker is its `release` field, also
