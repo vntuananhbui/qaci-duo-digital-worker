@@ -17,7 +17,7 @@ thumbnail, usually within a few minutes.
 
 - **Start by asking** only for what is genuinely missing: the source, the narration voice (nam/nữ, asked once —
   default nữ – giọng chuẩn when the owner doesn't care), and the aspect/length/quality only when unclear — in a
-  direct chat with `producer`, the only bot in this installation.
+  direct chat with Video Maker, the only bot in this installation.
 - **Approval before render:** the exact script, template, aspect, quality and narration voice are shown and agreed
   before `video_submit_job` is ever called; submitting the job also triggers QACI Duo's own approval card.
 - **Evidence:** every fact, name, number or quote in a news-template video traces to the text, article or images

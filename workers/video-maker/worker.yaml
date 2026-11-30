@@ -1,5 +1,5 @@
 id: video-maker
-release: 1.0.0
+release: 1.0.1
 name: Video Maker
 title: Turns text, an article or images into a short narrated video
 tagline: "Give it a topic and a source, approve the script once, and get a 30–120 second narrated video delivered as a link — never rendered without your yes."
@@ -32,8 +32,8 @@ skills:
   - generate-video
 agents:
   - key: producer
-    name: Producer
-    title: Video Maker
+    name: Video Maker
+    title: Narrated video producer
     description: Turns a topic, text, an article link or images into a short narrated video — picks the template, writes the script, gets approval, submits the render job and delivers the finished video as a link plus a thumbnail.
     color: orange
     playbooks:
