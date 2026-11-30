@@ -27,7 +27,7 @@ minutes: treat a merge to `main` as a release.
 | `templates/` | The starting files for contributors; they must stay valid (CI checks them) |
 | `scripts/lib.mjs` | **Source of truth** for every rule: validators, package builder, catalog, allowed files, secret scan |
 | `scripts/validate.mjs`, `scripts/build.mjs` | `npm test` and `npm run build` entry points |
-| `scripts/benchmark.mjs`, `scripts/benchmark-lib.mjs` | Benchmark `init` / `check` / `judge` (LLM judge), run by `.github/workflows/benchmark.yml` |
+| `scripts/benchmark.mjs`, `scripts/benchmark-lib.mjs` | Benchmark `init` / `check` / `judge` (LLM judge). The CI workflow that runs them is not switched on yet |
 | `scripts/import-from-qaci-duo.mjs` | One-off porter from the app's `docs/playbooks/*.json` |
 | `tests/validate.test.mjs` | Node test runner tests for `lib.mjs` |
 | `schema/*.schema.json` | JSON Schema mirror of `lib.mjs`, for editors only. If it disagrees with `lib.mjs`, the schema is wrong |

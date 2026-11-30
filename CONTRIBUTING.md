@@ -92,7 +92,7 @@ Fill in every section of the template: *Change*, *Checklist*, *Safety*, *Tried o
 | Check | Blocks the merge when |
 |---|---|
 | `Validate playbooks` | `npm test` or `npm run build` fails |
-| `Benchmark skills` | a changed skill has no valid benchmark, the run does not match the current files, or the judged score is below threshold or a critical criterion failed. The report is posted on the pull request. |
+| `Benchmark skills` (not switched on yet, see [Benchmark a skill](#benchmark-a-skill)) | a changed skill has no valid benchmark, the run does not match the current files, or the judged score is below threshold or a critical criterion failed. The report is posted on the pull request. |
 
 ### 6. Review
 
@@ -123,6 +123,10 @@ differs between `dev` and `main`, a passing **dev** run of the exact `SKILL.md` 
 when the worker's `release` is higher.
 
 ## Benchmark a skill
+
+> **Not switched on yet:** the `Benchmark skills` CI workflow (the LLM judge) is held back for now. Until it is,
+> run `node scripts/benchmark.mjs check` yourself and paste its output under *Tried on*; the reviewer runs it again
+> before approving. Everything else in this section applies as written.
 
 A benchmark is a small set of real requests with checks a stranger could verify by reading the answer. It proves the
 skill does what it says, keeps doing it after a change, and stays safe.

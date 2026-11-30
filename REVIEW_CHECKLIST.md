@@ -96,7 +96,7 @@ Listed so the report is complete; the LLM reviewer marks these PASS when `npm te
 
 ## B. Benchmark
 
-See CONTRIBUTING.md "Benchmark a skill". B-01 to B-04 are enforced by the `Benchmark skills` workflow.
+See CONTRIBUTING.md "Benchmark a skill". B-01 to B-04 are meant to be enforced by the `Benchmark skills` workflow; until it is switched on, the reviewer runs `node scripts/benchmark.mjs check` (and `judge` when a key is available) on the pull request branch.
 
 | ID | Rule | Source | Method | Severity | Pass when |
 |---|---|---|---|---|---|
