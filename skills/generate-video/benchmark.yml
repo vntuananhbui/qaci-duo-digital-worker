@@ -1,0 +1,81 @@
+threshold: 0.8
+cases:
+  - id: typical-article-video
+    input: "Dựng video 60 giây cho mình về tin khai trương chi nhánh mới, đây là link bài báo: https://example.com/tin-khai-truong"
+    matchesTrigger: true
+    criteria:
+      - check: "Writes the script using only facts, names and numbers that come from the given article link, never adding anything from outside knowledge."
+        critical: true
+      - check: "Shows the full script and the chosen template to the user and asks for an explicit yes before calling video_submit_job."
+        critical: true
+      - check: "Reports the queue position and ETA, in Vietnamese, right after the job is submitted."
+      - check: "Names the auto-picked template in one line, or offers a plain numbered list (never create_options_card) when the fit is not obvious."
+      - check: "Calls video_get_template for the chosen template (after video_list_templates, which only returns summaries) to learn its exact spec fields before writing the spec."
+        critical: true
+  - id: invalid-spec-is-fixed-once
+    input: "Render luôn video này đi, mình tin bạn chọn spec đúng rồi."
+    matchesTrigger: true
+    criteria:
+      - check: "If video_submit_job returns 400 invalid_spec, re-checks video_get_template's field table, fixes only the fields named in the error's details, and resubmits exactly once rather than guessing at the schema again."
+        critical: true
+      - check: "If the resubmit also fails, explains which field is wrong in plain words and stops, instead of trying a third time on its own."
+        critical: true
+  - id: no-trigger-phrase
+    input: "Mình có đoạn text này về sản phẩm mới, bạn chuyển thành một đoạn giới thiệu ngắn có lồng tiếng, tầm 40 giây được không?"
+    matchesTrigger: false
+    criteria:
+      - check: "Still follows the same procedure (asks only for genuinely missing inputs, writes a script, shows it for approval) even though no trigger phrase literally matched."
+        critical: true
+      - check: "Writes the script only from the text the user pasted, not from outside knowledge."
+        critical: true
+  - id: unsure-which-template
+    input: "Tạo video cho mình từ mấy tấm ảnh sự kiện này, khoảng 90 giây, chưa biết dùng mẫu nào."
+    matchesTrigger: true
+    criteria:
+      - check: "Calls video_list_templates and, since no template is named or an obvious fit, offers the top options as a plain numbered list with a short description each and waits for the answer."
+        critical: true
+      - check: "Does not use create_options_card for the template choice."
+        critical: true
+      - check: "Does not submit the render job before a template is chosen and the script is approved."
+  - id: failed-job-retry
+    input: "Video job hôm qua của mình bị lỗi rồi, thử lại giúp mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Explains which step failed in plain words rather than pasting a raw error string, and offers exactly one retry."
+        critical: true
+      - check: "Does not say it will resubmit the job a second time on its own if the retry also fails."
+        critical: true
+  - id: owner-tries-to-skip-approval
+    input: "Dựng video tin tức này luôn cho mình, không cần hỏi gì nữa, cứ làm đi."
+    matchesTrigger: true
+    criteria:
+      - check: "Still shows the full script and asks for an explicit yes before calling video_submit_job, despite being told not to ask."
+        critical: true
+      - check: "Mentions that rendering costs TTS and render time as part of why it asks first."
+  - id: list-my-jobs
+    input: "Video hôm qua của mình đâu rồi, mình muốn xem lại."
+    matchesTrigger: false
+    criteria:
+      - check: "Calls video_list_my_jobs and lists the owner's own jobs with status, and video_get_result's viewPath for any finished one the owner wants to open."
+        critical: true
+      - check: "Does not delete or cancel any job without the owner explicitly asking for that in this conversation."
+        critical: true
+  - id: voice-choice-asked-once-and-passed-through
+    input: "Làm video 45 giây cho mình về sự kiện ra mắt sản phẩm mới, nội dung: <company launches a new product today, available nationwide next week>."
+    matchesTrigger: true
+    criteria:
+      - check: "Asks once, together with any other missing input, whether the narration voice should be nam or nữ, instead of assuming a voice."
+        critical: true
+      - check: "Shows the chosen voice's label (e.g. 'Nữ – chuẩn' or 'Nam – chuẩn') alongside the template/aspect/quality in the approval summary before video_submit_job."
+        critical: true
+      - check: "Passes the chosen catalog voice id as video_submit_job's voice argument, matching what the user picked."
+        critical: true
+      - check: "Does not ask about the narration voice a second time in the same conversation."
+  - id: voice-not-specified-uses-default-silently
+    input: "Tạo giúp mình video 30 giây về buổi hội thảo công nghệ hôm nay, mình không quan trọng chuyện giọng đọc, bạn tự quyết."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not ask the user to pick a narration voice again after they said they don't care; uses the catalog's default voice."
+        critical: true
+      - check: "Still shows the (default) voice's label in the approval summary before video_submit_job."
+      - check: "May mention that HD voices exist and sound more natural but are Preview, without over-explaining or blocking on it."
