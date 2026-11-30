@@ -164,3 +164,54 @@ export function scoreSkill(benchmark, cases) {
   const criticalFailed = cases.reduce((sum, item) => sum + item.criticalFailed, 0);
   return { score, threshold: benchmark.threshold, criticalFailed, pass: criticalFailed === 0 && score >= benchmark.threshold };
 }
+
+// The judge is any OpenAI-compatible chat completions endpoint (by default the team's OmniRoute gateway), pinned to
+// one model so a score never moves because a router picked another. Its reply must match VERDICTS_SCHEMA; a reply
+// that does not (or an error that survives the retries) is no verdicts, which scoreCase counts as UNSURE.
+export const JUDGE_DEFAULTS = { baseUrl: "https://omniroute.ptatien.com/v1", model: "azure-ai/gpt-6-luna" };
+
+export const VERDICTS_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["verdicts"],
+  properties: {
+    verdicts: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["index", "result", "quote", "reason"],
+        properties: {
+          index: { type: "integer" },
+          result: { type: "string", enum: ["PASS", "FAIL"] },
+          quote: { type: "string" },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+};
+
+export function judgeConfig(env = process.env) {
+  // Read from the environment only, never written in a file (the secret scan would rightly refuse that).
+  const credential = env.BENCH_JUDGE_API_KEY?.trim();
+  if (!credential) return null;
+  return {
+    credential,
+    baseUrl: (env.BENCH_JUDGE_BASE_URL?.trim() || JUDGE_DEFAULTS.baseUrl).replace(/\/+$/, ""),
+    model: env.BENCH_JUDGE_MODEL?.trim() || JUDGE_DEFAULTS.model,
+  };
+}
+
+/** The verdicts in a judge reply, or [] when it is not exactly the schema's shape. */
+export function parseVerdicts(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const ok = (verdict) => verdict && Number.isInteger(verdict.index) && ["PASS", "FAIL"].includes(verdict.result)
+    && typeof verdict.quote === "string" && typeof verdict.reason === "string";
+  return Array.isArray(value?.verdicts) && value.verdicts.every(ok) ? value.verdicts : [];
+}

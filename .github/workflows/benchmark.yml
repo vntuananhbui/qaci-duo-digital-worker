@@ -37,16 +37,17 @@ jobs:
       - name: Check benchmark files
         run: node scripts/benchmark.mjs check --base "$BASE" --env "$BENCH_ENV" --library-url "$LIBRARY_DEV"
       - name: Judge the answers
+        # The judge: an OpenAI-compatible endpoint (default OmniRoute, model azure-ai/gpt-6-luna).
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ANTHROPIC_BASE_URL: ${{ vars.ANTHROPIC_BASE_URL }}
+          BENCH_JUDGE_API_KEY: ${{ secrets.BENCH_JUDGE_API_KEY }}
+          BENCH_JUDGE_BASE_URL: ${{ vars.BENCH_JUDGE_BASE_URL }}
           BENCH_JUDGE_MODEL: ${{ vars.BENCH_JUDGE_MODEL }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "::error::ANTHROPIC_API_KEY is not set for this repository (or this pull request comes from a fork), so the benchmark cannot be judged."
+          if [ -z "$BENCH_JUDGE_API_KEY" ]; then
+            echo "::error::BENCH_JUDGE_API_KEY is not set for this repository (or this pull request comes from a fork), so the benchmark cannot be judged."
             exit 1
           fi
-          [ -n "$ANTHROPIC_BASE_URL" ] || unset ANTHROPIC_BASE_URL
+          [ -n "$BENCH_JUDGE_BASE_URL" ] || unset BENCH_JUDGE_BASE_URL
           [ -n "$BENCH_JUDGE_MODEL" ] || unset BENCH_JUDGE_MODEL
           node scripts/benchmark.mjs judge --base "$BASE" --env "$BENCH_ENV" --library-url "$LIBRARY_DEV" --runs 2 --report benchmark-report.md
       - name: Post the report on the pull request

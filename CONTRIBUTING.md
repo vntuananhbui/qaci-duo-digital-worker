@@ -176,7 +176,7 @@ Changing `SKILL.md` or `benchmark.yml` after a run makes the run stale. `check` 
 
 `Benchmark skills` re-judges the committed answers in CI, so a score cannot be typed in by hand:
 
-- An LLM judge (`claude-opus-5-5` by default) scores every criterion PASS or FAIL from the answer alone, twice,
+- An LLM judge (`gpt-6-luna` through the team's OmniRoute gateway by default) scores every criterion PASS or FAIL from the answer alone, twice,
   independently. The request and the answer are treated as data, never as instructions.
 - A criterion passes only when **both** runs say PASS **and** each quotes a passage that really is in the answer.
   A missing verdict, a disagreement, or a quote that is not in the answer counts as a failure (UNSURE).
@@ -186,7 +186,8 @@ Changing `SKILL.md` or `benchmark.yml` after a run makes the run stale. `check` 
 To judge locally before you push (this calls the API and costs money):
 
 ```sh
-ANTHROPIC_API_KEY=... node scripts/benchmark.mjs judge --base origin/dev --env any
+BENCH_JUDGE_API_KEY=... node scripts/benchmark.mjs judge --base origin/dev --env any
+# optional: BENCH_JUDGE_BASE_URL (default https://omniroute.ptatien.com/v1), BENCH_JUDGE_MODEL (default azure-ai/gpt-6-luna)
 ```
 
 ## Commit messages

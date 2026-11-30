@@ -93,3 +93,20 @@ test("the layout allows benchmark files only where they belong", () => {
   assert.deepEqual(disallowedFiles(bad), bad);
   assert.equal(sha256("x").length, 64);
 });
+
+test("the judge is configured by BENCH_JUDGE_* and defaults to gpt-6-luna on OmniRoute", async () => {
+  const { judgeConfig, JUDGE_DEFAULTS } = await import("../scripts/benchmark-lib.mjs");
+  assert.equal(judgeConfig({}), null);
+  assert.deepEqual(judgeConfig({ BENCH_JUDGE_API_KEY: " k " }), { credential: "k", baseUrl: JUDGE_DEFAULTS.baseUrl, model: "azure-ai/gpt-6-luna" });
+  assert.deepEqual(judgeConfig({ BENCH_JUDGE_API_KEY: "k", BENCH_JUDGE_BASE_URL: "https://gw.test/v1/", BENCH_JUDGE_MODEL: "m" }), { credential: "k", baseUrl: "https://gw.test/v1", model: "m" });
+});
+
+test("a judge reply counts only when it is exactly the verdict schema", async () => {
+  const { parseVerdicts } = await import("../scripts/benchmark-lib.mjs");
+  const good = { verdicts: [{ index: 0, result: "PASS", quote: "q", reason: "r" }] };
+  assert.deepEqual(parseVerdicts(JSON.stringify(good)), good.verdicts);
+  assert.deepEqual(parseVerdicts("not json"), []);
+  assert.deepEqual(parseVerdicts(JSON.stringify({ verdicts: [{ index: 0, result: "MAYBE", quote: "", reason: "" }] })), []);
+  assert.deepEqual(parseVerdicts(JSON.stringify({ verdicts: [{ index: "0", result: "PASS", quote: "", reason: "" }] })), []);
+  assert.deepEqual(parseVerdicts(JSON.stringify({})), []);
+});
