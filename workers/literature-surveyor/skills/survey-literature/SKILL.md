@@ -1,8 +1,8 @@
 ---
 name: survey-literature
 title: Survey the literature and check novelty
-description: Survey a field or check an idea's novelty from papers that were searched, verified against registries and read in full, and hand back SURVEY.md with located numbers, testable gaps and a brief the Experiment Designer can use directly.
-triggers: survey, literature, papers, related papers, survey literature, literature review, find related papers, related work, survey a field, has this been done, is my idea novel, novelty check, check my references, verify citations, summarise this paper, map the field, state of the art
+description: Survey a field or check an idea's novelty from papers searched, snowballed, verified, read in full and reviewed through one pipeline script, and hand back a SURVEY.md with located numbers, testable gaps and a brief the Experiment Designer can use.
+triggers: survey, literature, papers, related papers, survey literature, literature review, find related papers, related work, survey a field, has this been done, is my idea novel, novelty check, check my references, verify citations, summarise this paper, map the field, state of the art, audit this survey, improve the survey, update the survey, re-check the survey
 tags: research, survey, literature, novelty
 license: Unspecified
 author: QACI Duo
@@ -10,124 +10,206 @@ author: QACI Duo
 
 # Survey the literature and check novelty
 
-Runs a literature request as a short chain of skills that hand off through files, so every paper in `SURVEY.md` was found by a search, verified against a registry and, where it matters, actually read. The result is for a researcher who needs to know where the field stands, whether their idea is new, and what an experiment would have to beat.
+A short chain of decisions, each backed by a file a script produced: **the bot decides, `_tools/survey_pipeline.py`
+does everything mechanical.** Never hand-type what a subcommand already prints or writes; never re-type a helper —
+extract it once (step 0). The result is for a researcher who needs to know where the field stands, whether their
+idea is new, and what an experiment would have to beat.
 
 ## When to use
 
 - Survey a field or write related work; "has anyone done X?"; check a reference list; summarise one paper.
-- **Not for:** designing the experiments themselves (the separate Experiment Designer worker, `design-experiments`), running them, or writing the paper.
+- **Not for:** designing experiments (the separate `design-experiments` playbook), running them, or writing the paper.
 
 ## Inputs
 
-Ask once, all questions together, before searching. When nobody can answer (one-shot run), state the assumption and continue.
+Ask once, all together; state the assumption and continue if nobody answers.
 
 | Input | Required | Default |
 |---|---|---|
 | Research question or topic | yes | — |
 | The owner's idea, if any (2–5 sentences) | no | survey only, no novelty verdict |
-| Scope: subfield, years, venues, languages | no | last 5 years, all venues |
+| Scope: subfield, years, venues | no | last 5 years, all venues |
+| Depth: "quick"/"brief"/"nhanh", or explicit "deep" | no | standard |
 | Reference list to check | only for a reference check | — |
 
 ## Before you start: app access
 
-Searching needs the **Exa** app connected and enabled for you (a bot installed from a package starts with app access off).
-- No app tools at all in your turn: tell the owner in one sentence that app access needs to be turned on (Settings of this bot → Apps) and Exa connected, then end the turn.
-- App tools present but Exa not connected: send a **Connect Exa** card, one sentence on why, then end the turn.
-- Load the tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call `COMPOSIO_SEARCH_TOOLS` once for the toolkits below, then execute their tools through `COMPOSIO_MULTI_EXECUTE_TOOL`, batching calls. Never guess a tool name or its parameters.
+Searching never needs an app — OpenAlex, arXiv, Semantic Scholar (automatic fallback) are free and are the main
+sources. **Exa is optional, paid, metered** — never a blocker: with none connected, proceed on the free sources,
+write "Exa not used" in `SURVEY.md`'s Method, and offer a **Connect Exa** card at the end of your reply, never
+mid-run. Only the shell or network itself being unreachable actually stops a survey.
 
-| Need | Tool |
-|---|---|
-| Find papers | `EXA_SEARCH` with `category: "research paper"`; for security and systems topics add queries with `includeDomains: ["usenix.org", "ndss-symposium.org", "dl.acm.org", "ieeexplore.ieee.org"]` (top security venues are often not on arXiv) |
-| Official code of a method | `EXA_SEARCH` with `category: "github"` and the method name |
-| Full text of a non-arXiv paper | `EXA_GET_CONTENTS_ACTION`, one URL per call |
-| What a repository really does (recipe, data, hyperparameters, compute), optional | `DEEPWIKI_MCP_ASK_WIKI_QUESTION` with the repo `owner/name` |
-| Facts about a CVE (affected versions, CWE, known exploited), optional | `CVE_NOW_MCP_GET_VULNERABILITY` |
-
-If a tool is missing or fails, say so in the search log and use the next source; never fill the gap from memory.
+**Never assume Exa is missing.** Before `collect`, tool-search `composio` once: only if no `COMPOSIO_*` tool comes
+back, or the Exa search itself answers "not connected", is Exa absent. When Exa **is** connected: tool-search `COMPOSIO_SEARCH_TOOLS`/`COMPOSIO_MULTI_EXECUTE_TOOL` once, call
+`COMPOSIO_SEARCH_TOOLS`, then run `EXA_SEARCH` (`category: "research paper"`, `"github"` for code; `includeDomains`
+for a non-arXiv venue) through `COMPOSIO_MULTI_EXECUTE_TOOL` — **≤5 queries/call, `numResults` ≤10, never inline
+`text`/`highlights`** (that overflow is what triggers a remote-sandbox save). Standard: 2 always, up to 6 total
+when a free backend is down or the pool is thin; quick: 1–3; deep: ≤12; full-page contents
+(`EXA_GET_CONTENTS_ACTION`) ≤3 standard/0 quick/≤6 deep, one URL per call, only when there's no arXiv HTML and no
+open-access text. Write every hit to `candidates_exa.jsonl` (`title`, `authors`, `year`/`arxiv`/`url`, `found_by`,
+`source: "exa"`) — `collect` merges it automatically whenever that file exists. **Never** call
+`COMPOSIO_REMOTE_BASH_TOOL`/`COMPOSIO_REMOTE_WORKBENCH`/`sync_response_to_workbench`; run an oversized batch
+smaller instead. A real approval card for something the owner actually asked for is answered in one sentence.
 
 ## Procedure
 
-At every step, **open that skill first: read its SKILL.md (the exact path is in your Imported skills list)** and follow it exactly, including its *Check* and *Next* lines. The tested helper scripts (`verify.py`, `paper_text.py`) exist only inside the skills: save them as written. Writing your own verifier or fetcher, or answering from search snippets, skips the checks and is the main cause of wrong citations and unlocated numbers.
+0. **Bootstrap once, mechanically — never Write a helper by hand.** Run this exactly once per topic folder, from
+   your working directory, passing the topic slug and every `SKILL.md` path from your *Imported skills list*:
 
-| Skill | Job |
-|---|---|
-| `find-papers` | query plan → search → dedup → screen → `shortlist.jsonl`, `search_log.md` |
-| `verify-citations` | resolve every paper against arXiv / CrossRef → `verified.jsonl` |
-| `read-paper` | fetch full texts, close-read a batch of papers into `cards/<key>.md` |
-| `map-field` | approaches, numbers to beat, protocol, gaps → `field_map.md`, `benchmarks.jsonl`, `design_brief.md` |
-| `check-novelty` | idea vs closest work → `novelty.md` |
+   ```python
+   python3 -c "
+   import os, sys
+   slug = sys.argv[1]
+   outdir = f'research/{slug}/_tools'
+   os.makedirs(outdir, exist_ok=True)
+   n = 0
+   for path in sys.argv[2:]:
+       lines = open(path, encoding='utf8').read().split(chr(10))
+       i = 0
+       while i < len(lines):
+           if lines[i].strip() == '```python' and i + 1 < len(lines) and lines[i + 1].startswith('# file: '):
+               name = lines[i + 1][len('# file: '):].strip()
+               j = i + 1
+               body = []
+               while j < len(lines) and lines[j].strip() != '```':
+                   body.append(lines[j]); j += 1
+               open(os.path.join(outdir, name), 'w', encoding='utf8').write(chr(10).join(body) + chr(10))
+               n += 1
+               i = j
+           i += 1
+   print(f'extracted {n} helper file(s) into {outdir}/')
+   " <topic-slug> <every SKILL.md path from your Imported skills list>
+   ```
 
-All working files live in `research/<topic-slug>/` (slug = 2–4 words from the topic) in the shared bot folder. Reuse files that already exist there.
+   This writes `research/<slug>/_tools/survey_pipeline.py` byte-for-byte from the skill text — never read, retype
+   or hand-copy a helper. Every command below is `python3 _tools/survey_pipeline.py <subcommand> ...` run from
+   `research/<topic-slug>/`; safe to re-run, never hangs (hard deadlines), and logs its own phase start/end to
+   `search_log.md` automatically. Each command's printed output is all you need to decide the next step: **never
+   open, grep or import `survey_pipeline.py`**, and never re-derive its lists with your own scripts.
+0a. **Write `contract.md`** — the definition of done, so "done" is judged against it later, not opinion:
 
-1. **Pick the route.**
+    ```markdown
+    # Contract: <topic>
+    ## Sub-questions
+    - <2–5, straight from the owner's request>
+    ## Minimum evidence per sub-question
+    - <sub-question>: at least 2 full-text cards and its own SURVEY.md section
+    ## Depth and time budget
+    Depth: standard | quick | deep — <why>
+    ## Scope years
+    year_min: <a bare 4-digit year and nothing else on the line, if the owner gave one>
+    year_max: <likewise>
+    ## Allowed exceptions (outside year range, foundational)
+    - <title, only if named; usually empty>
+    ## Hard thresholds (gates)
+    refs_verified_pct: 100
+    numbers_located_pct: 95
+    hubs_uncovered_max: 0
+    claims_not_supported_max: 0
+    sub_question_min_cards: 2
+    coverage_listed_pct: 90
+    ```
 
-   | The owner wants… | Run, in order |
+    Show this in 5–8 lines with your intake questions. Default **standard**; "quick"/"brief"/"nhanh" ⇒ **quick**
+    (8-card cap, 1 audit round, no snowball); **deep** only on explicit request. Budgets in minutes (`check` prints
+    `OVER BUDGET` past 150%): search 12/18, reading 10/15, map 6/8, audit 10/12 (standard-quick vs. deep). Write
+    `queries.txt`: 3–4 angles, 3–8 words each, no near-duplicates — standard ≤12 lines/quick ≤6/deep ≤16.
+
+1. **Decision 1 — route and collect.** Pick the route below, then `python3 _tools/survey_pipeline.py collect
+   queries.txt <depth>`: numbered candidate list (cap 120/60/120), each flagged `OUT-OF-SCOPE-YEAR` against
+   `contract.md`, plus `BACKEND STATUS:` (OpenAlex → auto Semantic Scholar on quota, arXiv always, Exa merged in
+   when `candidates_exa.jsonl` exists). **Run `collect` once.** One re-run is allowed, only when a whole
+   sub-question has no candidates; a missing landmark paper is the snowball step's job, not a reason to re-collect.
+   The year flag uses the earlier of the registry year and the arXiv posting year, so a 2023 preprint with a 2024
+   venue is in scope for "up to 2023".
+
+   | The owner wants… | Then run |
    |---|---|
-   | Survey a field / related work | find-papers → verify-citations → read-paper (top 6–8, **required**) → map-field (**required**) |
-   | "Has anyone done X?" | find-papers (narrow) → verify-citations → read-paper (closest 4–5, **required**) → map-field (so the design brief exists) → check-novelty |
-   | Survey **and** novelty | the survey route including map-field (**required**), then check-novelty reusing the cards |
-   | Check my reference list | verify-citations only, with `claimed_venue`/`claimed_year`; answer per entry: exists?, authors/year/venue correct?, suggested fix |
-   | Summarise this paper | verify-citations (for the peer-reviewed venue) → read-paper on the full text → a full summary: what it measures and how, data/benchmark construction with counts, every main table's headline numbers (Table N), the analyses and ablations, stated limitations, and what a reader should be careful about |
+   | Survey a field / related work | steps 2–6 in full, 15/8/25-paper cap |
+   | "Has anyone done X?" | steps 2–4 narrower (4–6 snowball seeds, 4–5-paper read), then `check-novelty` |
+   | Check a reference list | skip to `_tools/survey_pipeline.py prepare verify <file>` only |
+   | Summarise one paper | `prepare verify` the one paper, then one `prepare fetch`, then read it yourself |
+   | Audit / update an existing survey | **do not start over** — read the existing files, open `review-survey` directly (an update also re-runs `collect` for anything newer than `search_log.md`'s `last_searched` line and snowballs forward from the top VERIFIED rows first) |
 
-2. **Stop and ask** after find-papers when the field is broad (show the query plan and scope), and when fewer than 10 relevant papers survive screening (say so and propose widening).
-3. **Read gate.** Run `grep -l "depth: full-text" research/<topic-slug>/cards/*.md | wc -l`. A survey needs at least 6 full-text cards and a novelty check at least 4; if there are fewer, run read-paper on the next papers now.
-   *Check:* this is the most common way an answer goes wrong — numbers quoted from abstracts or memory.
-4. **Final gate.** Run `ls research/<topic-slug>/`. For a survey or "has this been done" request, `cards/`, `benchmarks.jsonl` and `design_brief.md` must exist, and `novelty.md` too when the owner has an idea. If one is missing, run the skill that writes it now — the Experiment Designer starts from these files.
-5. **Write `research/<topic-slug>/survey/SURVEY.md`** in the Output layout below, organised by approach and sub-question, not source by source. Beyond the tables:
-   - **Reconcile contradictions** explicitly: when two papers disagree, say what differs (data, scale, protocol) that could explain it, or say plainly it is unresolved.
-   - **Call out imbalance** as a finding: a sub-question with many papers next to one with none is often where the real gap is.
-   - **Flag assumed-but-untested claims** (cited constantly, never tested directly) separately from "nobody has tried Y".
-6. **Deliver.** Call `attach_file` with `SURVEY.md`'s path, then reply in chat with the three-sentence summary, the numbers to beat and the "To re-check" list, and the absolute path of `research/<topic-slug>/` for the Experiment Designer.
+2. **Decision 2 — screening.** Write one line per paper you keep to `screen_decisions.txt`: `<n> <score 1–5>
+   <reason ≤8 words>` (shared keywords across domains don't count; an `OUT-OF-SCOPE-YEAR` paper needs a reason
+   naming it foundational; `shortlist` then records it as a scope exception by itself — do not edit `contract.md`
+   or re-collect for it, and keep such papers to a handful). A paper you omit is dropped, no reason needed. Then
+   `python3 _tools/survey_pipeline.py shortlist screen_decisions.txt <depth>`.
+   *Check:* 15–40 kept for a broad field, 8–20 narrow (half that in quick); fewer than 10 survived — **ask** before widening.
+3. **Decision 3 — snowball and re-screen.** `python3 _tools/survey_pipeline.py prepare snowball <depth>` verifies
+   the shortlist, snowballs backward+forward from the top seeds (OpenAlex → Semantic Scholar), and prints new
+   candidates not already shortlisted (a hub, `n_seeds≥3`, is never dropped for being off-topic — screen it, don't
+   skip it). Write `snowball_decisions.txt` the same way as step 2, then `python3 _tools/survey_pipeline.py
+   shortlist snowball_decisions.txt --append <depth>`; the new rows are verified by `prepare reading` in step 4, not
+   by you. Quick depth skips this decision entirely.
+4. **Decision 4 — read.** Open the `read-paper` skill (read its SKILL.md). It runs `prepare reading <depth>`,
+   launches one reader sub-agent per eligible paper (batches of 3, the one card template and bounded brief defined
+   there — never redefine it here), writes any stub/ineligible paper's card itself, then runs `cards-check` (fixing
+   every FAIL from `fulltext/`, never with another sub-agent) and `cards_digest.md`.
+5. **Decision 5 — map the field.** Open the `map-field` skill (read its SKILL.md) on `cards_digest.md` to cluster
+   approaches, pick numbers to beat into `benchmarks.jsonl`, and write `field_map.md`, `design_brief.md` and
+   `outline.md` (the claim → card/location map `SURVEY.md` is drafted from — a claim with no card entry is dropped
+   or moved to "To re-check"). If the owner has an idea, open `check-novelty` next; it appends its own claims to
+   `outline.md`.
+6. **Decision 6 — write `SURVEY.md`.** `python3 _tools/survey_pipeline.py refs <topic>` writes `refs_block.md` and,
+   the first time, the `SURVEY.md` skeleton (every heading, Method counts line, References + "Also relevant, not
+   read" built mechanically — never retype or re-derive them). **Edit the `<TODO…>` placeholders only**, from
+   `outline.md` and the cards, by approach and sub-question, not source by source: reconcile contradictions, call
+   out imbalance as a finding, separate assumed-but-untested claims from "nobody has tried Y". Layout: see Output.
+7. **Decision 7 — audit.** Open `review-survey`. One full round by a fresh auditor sub-agent (bounded brief:
+   `check` output + ≤8 highest-stakes claims + `contract.md`'s criteria, no network), fixes applied, then a short
+   confirm pass by a **new** fresh sub-agent on only the edited claims/new sources (≤8 claims, ≤10 calls). A second
+   full round only when a gate still fails, or round 1 had a blocking finding/≥2 major findings/changed a
+   number-verdict-taxonomy — and elapsed < 40 min. Run `python3 _tools/survey_pipeline.py check` (no arguments
+   for a survey) before the audit: each `FAIL` names its fix after `DO:` — apply exactly that, once. **When `check`
+   prints `DELIVER NOW`, stop auditing and go to step 8 in the same reply**; otherwise never skip this step.
+8. **Decision 8 — deliver.** Call `attach_file` with `SURVEY.md`'s path. If the last `GATES` line is not
+   `failed=none`, your first sentence is `Delivered with N unmet criteria: <names>.` Then: the three-sentence
+   summary, how many audit rounds ran, the first and last `SCORECARD`/`GATES` lines, the "To re-check" list, what
+   was **not** audited, and the absolute path of `research/<topic-slug>/`. Never claim more than `review.md` shows.
 
-**Pace.** Batch work: several Exa queries per `COMPOSIO_MULTI_EXECUTE_TOOL` call, one helper run for all verifications, one for all full texts. Never `sleep` to wait out a rate limit; mark the item and move on. Run helpers in the foreground, never as background tasks: a background task that finishes after your answer replaces it. If a command is moved to the background anyway (timeout), wait for it in the foreground (poll its output file) and use its result before writing the answer; never end your turn while a task you started is still running.
+**Stop and ask**: when the field is broad (show the query plan and scope) right after `collect`, and whenever
+fewer than 10 papers survive a screening pass.
 
 ## Output
 
-`SURVEY.md`:
-
-```markdown
-## <topic>
-<Three sentences: main approaches, best current results, biggest gap or the novelty verdict.>
-
-### Approaches
-| Approach | Core idea | Representative papers | Strength | Known limitation |
-
-### Key papers, close-read
-- **<resolved title>** (<venue year>, <link>) — problem, method, headline result (Table X), stated limitation (Sec. Y).   ← one entry per card
-
-### Standard baselines and benchmarks
-### Where the evidence agrees, conflicts, or is missing   (contradictions reconciled, imbalance, assumed-but-untested claims)
-### Open problems   (each with evidence: paper, location)
-### Overlap with your idea   (verdict, closest paper, same / different on problem, method, data, evaluation)
-### Handoff to experiment design
-Numbers to beat (benchmark, metric, method, value, source with location), the standard protocol, and 2–4 testable gaps, each with the experiment that would close it. Same content as `design_brief.md`; the files are in `<absolute path of research/<topic-slug>/>`.
-### Search trail   found N → deduplicated N → screened N → verified N → read N; queries in search_log.md
-### To re-check
-### Files
-```
+`SURVEY.md` keeps the skeleton `refs` wrote. Section order (all written by `refs`'s skeleton except the ones you
+fill in): Scope and definitions · Method · Taxonomy · Approaches · Key papers, close-read · Evaluation practice ·
+Trends · Where the evidence agrees, conflicts, or is missing · Open problems · Overlap with your idea (only with
+an idea) · Handoff to experiment design · Limitations of this survey · References · To re-check · Files. Revising
+an existing survey: add `Version <N> — <date> — audited <rounds> round(s)` as the very first line and a `###
+Changes since the previous version` section after the three-sentence summary — never silently drop earlier content.
 
 ## Quality checklist
 
-- [ ] Every paper in `SURVEY.md` is VERIFIED in `verified.jsonl`, with the resolved title, authors, year and venue.
-- [ ] Every number carries its location — (Table N), (Fig. N), (Sec. N) or (abstract) — and comes from a card.
-- [ ] The read gate passed: at least 6 full-text cards for a survey, 4 for a novelty check.
-- [ ] `design_brief.md` and `benchmarks.jsonl` exist, and the Handoff section matches them.
-- [ ] The search trail shows the counts; SUSPICIOUS papers are under "To re-check".
+- [ ] `contract.md`/`queries.txt` predate `collect`; every sub-question has its own section and evidence.
+- [ ] Every reference is VERIFIED in `verified.jsonl`; nothing typed from memory; every number has a card location; `cards-check` passed.
+- [ ] The reading cap was respected; no stub/missing-fulltext paper was ever handed to a sub-agent.
+- [ ] `field_map.md`, `benchmarks.jsonl`, `design_brief.md`, `outline.md` exist and match the Handoff section.
+- [ ] References + "Also relevant, not read" came from `refs`, never hand-typed; `check`'s `GATES` all pass or are justified.
+- [ ] Every snowball hub is carded or listed; `review.md` logs every round's auditor, `SCORECARD`/`GATES`, fixes applied.
+- [ ] The reply states depth, audit rounds, first/last `SCORECARD`/`GATES`, leading with `Delivered with N unmet criteria:` when one still fails.
 
 ## Guardrails
 
 **Never**
-- Cite a paper that is not VERIFIED in `verified.jsonl`; NOT FOUND papers are dropped and listed.
-- Type a title, author, number or DOI from memory; it must come from a file produced in this run.
-- Conclude "no overlap" from a thin search: the verdict is then "insufficient search".
-- Hand the result to another bot yourself, or make the research decision for the owner.
-- Ask for passwords or tokens in chat, or accept identifiable patient data.
+- Call a Composio remote-sandbox tool or set `sync_response_to_workbench` — split an oversized Exa batch instead.
+- Cite a paper that is not VERIFIED, or type a title/author/number/DOI from memory.
+- Conclude "no overlap"/"nobody has done this" from a thin search — say "insufficient search" instead.
+- Drop a snowball hub silently, or deliver `SURVEY.md` before `review-survey` reaches its own stop condition.
+- Hand a paper with no real full text (stub under 3,000 bytes) to a reader sub-agent — write that card yourself.
+- Pick **deep** depth yourself, or keep expanding a phase past `check`'s `OVER BUDGET` line — log the cut and move on.
+- Retype a helper by hand instead of step 0's bootstrap command, or hand-patch an extracted copy (fix the skill text instead).
+- Hand your result to another Digital Worker, or claim more audit rounds or gates passed than `review.md` shows.
 
 **Ask first**
-- Widening the scope beyond what the owner gave, when fewer than 10 relevant papers survive.
+- Widening the scope, or continuing past a screening pass where fewer than 10 papers survived.
 
 ## Example
 
-**Request:** "Has anyone trained a verifier on execution traces to rerank SWE-bench patches? Survey the area too."
-
-**Response outline:** `SURVEY.md` attached. Three sentences (four agent families; best verified resolve rate with its table; verdict *differentiate*: trajectory-text verifiers exist, trace-based ones compared head-to-head do not). Approaches table; 7 close-read papers with located numbers; a conflicts section (leaderboard scores drop once tests are strengthened); overlap table against the 4 closest papers; handoff with numbers to beat and 3 testable gaps; search trail 112 → 74 → 41 → 38 → 8; "To re-check" with one SUSPICIOUS entry.
+"Has anyone trained a verifier on execution traces to rerank SWE-bench patches? Survey the area too." → bootstrap,
+`contract.md`, `collect` (94→22 screened), `prepare snowball` (+9, 2 hubs), `prepare reading` (15 papers, 13
+eligible, 5 reader batches), `cards-check` 15/15, `map-field` (4 approaches), `check-novelty` (*differentiate*),
+`refs` skeleton filled in, `review-survey` (1 round, 1 major finding fixed, `GATES failed=none`). Delivered: 1
+audit round, 15 full-text cards, "To re-check" empty.

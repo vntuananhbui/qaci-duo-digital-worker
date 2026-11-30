@@ -30,7 +30,7 @@ your branch ──PR──► dev ──Publish library──► library-dev ─
 
 A skill is **one procedure that produces a result**: "verify a reference list", "design the experiments". A worker
 is a **role** that carries several of them: "Literature Surveyor". If you are describing a role, you are writing a
-worker. In the research workflow each step is one standalone worker (Surveyor → Designer), and the owner carries the
+worker. A research worker such as the Literature Surveyor is standalone, and the owner carries the
 files from one to the next.
 
 ### Carried as a playbook, a skill, or both?
