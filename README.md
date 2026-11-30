@@ -18,12 +18,11 @@ workers/<id>.md ───────────┴─► pull request ─► C
 | Digital Worker | What it does | Agents | Carries | Apps |
 |---|---|---|---|---|
 | **Literature Surveyor** (`workers/literature-surveyor.md`) | Searches, verifies and close-reads papers; writes a cited `SURVEY.md` with a novelty verdict and a brief for experiment design | `surveyor` | playbook `survey-literature` + 6 skills | Exa; DeepWiki, cve.now optional |
-| **Experiment Designer** (`workers/experiment-designer.md`) | Turns an idea and a survey into a reviewed plan with pass and fail criteria: `DESIGN.md` + `DESIGN.html` | `designer` | playbook `design-experiments` + 9 skills | Exa; DeepWiki optional |
 | **Social Media Marketer** (`workers/social-media-marketer.md`) | Plans a month of posts, writes a daily post from fresh news, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 6 job playbooks + 14 skills | Facebook, Instagram, LinkedIn, Exa, Google Analytics, Google Sheets; Threads, TikTok optional |
 | **ADLC** (`workers/adlc.md`) | Autonomous software delivery, end to end | `bot` | 16 `adlc-*` / `deploy-*` skills | GitHub, Render; MCP slot `qaci-data` |
 
-The two research workers are standalone: neither hands work to another bot. The owner brings `SURVEY.md` from the
-Surveyor to the Designer. The current release of each worker is its `release` field, also
+The Literature Surveyor is standalone: it does not hand work to another bot, and the owner decides what to do with
+`SURVEY.md` next. The current release of each worker is its `release` field, also
 published in the library's `catalog.json` so QACI Duo can offer an in-place update.
 
 ## Use them in QACI Duo
