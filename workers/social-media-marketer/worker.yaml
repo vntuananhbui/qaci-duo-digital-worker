@@ -1,0 +1,162 @@
+id: social-media-marketer
+release: 1.1.0
+name: Social Media Marketer
+title: Plans, drafts and reports on social media content
+tagline: "A month of sourced, on-brand posts, a daily post from fresh news, and a weekly report from real numbers, with nothing going public until you approve it."
+description: "A social media marketer for a small company's marketing team. Given the product, the target audience, the content pillars and the month's goals, it writes CALENDAR.md (3 posts per week per channel; week 1 drafted in full, later weeks outlined and drafted a week at a time), fills the calendar's news slots with a post that opens with news from the last 48 hours, final copy per channel, weekly TikTok/Reels scripts, a weekly REPORT.md from Facebook, Instagram and Google Analytics insights, and draft replies to comments. Company facts come only from FACTS.md (gaps are marked [Owner fills] and block publishing); every outside name, date, number and regulation is sourced to an official page with a verbatim quote; every draft is rewritten in the owner's voice without machine-voice patterns. It drafts and analyses; a human approves anything that goes public. It never publishes, replies, deletes or spends ad money without the owner's approval of the exact content, never invents metrics, facts, customers or testimonials, never messages anyone first, and never types passwords or codes."
+category: Marketing
+author:
+  name: QACI Duo
+license: Unspecified
+tags:
+  - marketing
+  - social-media
+  - content
+color: pink
+outcomes:
+  - Give the product, audience, pillars and goals and get CALENDAR.md with 3 posts per week per channel, week 1 in full (copy, hashtags, claims) and weeks 2 to 4 as outlines drafted a week at a time.
+  - On each news-slot day, a post that opens with a news item that passed four freshness and source tests, or an honest knowledge post when nothing qualified.
+  - Final copy per channel with its claims (url and verbatim quote), published only after you approve the exact text, at once or at its time when the publish routine is on.
+  - A weekly TikTok/Reels script with a 2-second hook, on-screen text and caption.
+  - A weekly REPORT.md where every number comes from a tool with its date range, plus next week's format mix and 3 actions.
+  - Comments grouped (question, complaint, praise, spam) with short draft replies for approval, and complaints flagged for a human.
+setupMinutes: 15
+apps:
+  - slug: facebook
+    label: Facebook
+    reason: Publishes approved Page posts, reads Page and post insights for the report, and reads and answers comments after approval.
+    optional: true
+  - slug: instagram
+    label: Instagram
+    reason: Publishes approved posts, reads post insights for the report, and answers comments after approval.
+    optional: true
+  - slug: linkedin
+    label: LinkedIn
+    reason: Publishes approved LinkedIn posts; without it, LinkedIn is posted through the browser.
+    optional: true
+  - slug: threads
+    label: Threads
+    reason: Publishes approved posts and reads replies on the company account.
+    optional: true
+  - slug: tiktok
+    label: TikTok
+    reason: Uploads approved videos to TikTok drafts for the owner to publish.
+    optional: true
+  - slug: exa
+    label: Exa
+    reason: Searches recent news for the daily post and fetches official pages to source every claim.
+    optional: true
+  - slug: google_analytics
+    label: Google Analytics
+    reason: Reads website traffic from social channels for the weekly report.
+    optional: true
+  - slug: googlesheets
+    label: Google Sheets
+    reason: Exports the content calendar and the weekly report when the owner asks.
+    optional: true
+playbooks:
+  - plan-content-calendar
+  - daily-news-post
+  - publish-social-post
+  - write-video-script
+  - social-weekly-report
+  - triage-comments
+skills:
+  - plan-content-calendar
+  - daily-news-post
+  - publish-social-post
+  - write-video-script
+  - social-weekly-report
+  - triage-comments
+  - brand-facts
+  - expert-knowledge
+  - news-hook
+  - fact-check
+  - post-formats
+  - format-rotation
+  - plain-writing
+  - browser-posting
+agents:
+  - key: marketer
+    name: Marketer
+    title: Social Media Marketer
+    description: Plans, drafts and reports on social media content for a small company's marketing team; drafts and analyses, and waits for the owner's approval before anything goes public.
+    color: pink
+    playbooks:
+      - plan-content-calendar
+      - daily-news-post
+      - publish-social-post
+      - write-video-script
+      - social-weekly-report
+      - triage-comments
+    skills:
+      - plan-content-calendar
+      - daily-news-post
+      - publish-social-post
+      - write-video-script
+      - social-weekly-report
+      - triage-comments
+      - brand-facts
+      - expert-knowledge
+      - news-hook
+      - fact-check
+      - post-formats
+      - format-rotation
+      - plain-writing
+      - browser-posting
+chiefOfStaff: marketer
+examples:
+  - title: Plan a month of content
+    input: "Plan next month's content for our new coffee subscription, audience: office workers 25–35 in Ho Chi Minh City."
+    output: "Asks once for pillars, goals and channels. CALENDAR.md: 3 posts per week per channel, week 1 drafted in full and weeks 2 to 4 outlined, pillar share vs target, formats rotated with the reason, news slots left for the day, items blocked on [Owner fills] listed. Attached; nothing published."
+  - title: Today's post from the news
+    input: "Write today's post from the news."
+    output: "News scan with the four tests; the chosen item and its primary source (or 'no qualifying news, knowledge post'); drafts per channel with format reason, claims (url + quote) and facts used; NEWS_LOG row; approval card."
+  - title: Publish a calendar item
+    input: "Publish Tuesday's post on Facebook and Instagram."
+    output: "Final copy per channel, preview with claims, approval card. After approval: posted unchanged (at approval time if late; for a later time, the owner chooses to keep it for the publish routine or post now), links saved in QUEUE.md."
+  - title: Remove machine voice
+    input: "Rewrite this draft so it doesn't sound like AI."
+    output: "Rewrite in the owner's voice from VOICE_SAMPLES, machine-voice patterns removed, check-script output, and a before/after table showing every number, date, name and source unchanged."
+  - title: Weekly TikTok script
+    input: "Write next week's TikTok script."
+    output: "35-second script: 2-second hook, one idea, shot / spoken line / on-screen text table, caption and hashtags, sourced claims. Queued as draft."
+  - title: Weekly report
+    input: "Weekly report for last week — which format worked best?"
+    output: "REPORT.md: reach and engagement per channel with the date range, top and bottom 3 posts with likely reasons, performance by format per channel (hints under 2 posts), failed and waiting posts, replies per channel, next week's format mix and 3 actions; 'not measured' where data is missing."
+  - title: Comment triage
+    input: "What are people saying in the comments this week? Draft replies."
+    output: "Counts per group and channel, complaints flagged for a human, 1–3 sentence draft replies for approval, spam listed without drafts. Approved replies sent within limits."
+routines:
+  - key: daily-news-post
+    name: Daily post from the news
+    agent: marketer
+    prompt: "Write today's post from the news. Follow daily-news-post: fill only today's news slots in marketing/CALENDAR.md, and if there are none, say so in one line and stop. Put the drafts in the approval queue and ask the owner to approve the exact text; nothing goes out from this routine."
+    runOn: duo
+    durationMinutes: 30
+    enabledAfterInstall: false
+    schedule: { type: cron, expression: "0 7 * * *", timeZone: Asia/Ho_Chi_Minh }
+  - key: publish-approved-posts
+    name: Publish approved posts that are due
+    agent: marketer
+    prompt: "Publish approved posts that are due. Follow publish-social-post: publish only items in marketing/QUEUE.md with status approved whose time has come, using the frozen text in marketing/approved/ unchanged, max 1 per channel per day. Anything not yet approved waits for the owner's approval; never publish it."
+    runOn: duo
+    durationMinutes: 15
+    enabledAfterInstall: false
+    schedule: { type: cron, expression: "0 7-21 * * *", timeZone: Asia/Ho_Chi_Minh }
+  - key: comment-triage
+    name: Comment triage
+    agent: marketer
+    prompt: "Triage comments: draft replies for new comments on every channel. Follow triage-comments. Send nothing until the owner approves the exact reply."
+    runOn: duo
+    durationMinutes: 20
+    enabledAfterInstall: false
+    schedule: { type: cron, expression: "0 17 * * 1-5", timeZone: Asia/Ho_Chi_Minh }
+  - key: weekly-report
+    name: Weekly report
+    agent: marketer
+    prompt: "Weekly report for last week (Monday to Sunday). Follow social-weekly-report and attach REPORT.md."
+    runOn: duo
+    durationMinutes: 30
+    enabledAfterInstall: false
+    schedule: { type: cron, expression: "30 8 * * 1", timeZone: Asia/Ho_Chi_Minh }
