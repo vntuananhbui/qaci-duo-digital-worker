@@ -1,4 +1,4 @@
-A standalone, single-bot worker. The owner gives the Marketer the product, audience, pillars and goals; it keeps its files in marketing/ and hands back CALENDAR.md, daily drafts, final copy, video scripts, REPORT.md and draft replies.
+A standalone, single-bot worker. The owner gives Social Media Marketer the product, audience, pillars and goals; it keeps its files in marketing/ and hands back CALENDAR.md, daily drafts, final copy, video scripts, REPORT.md and draft replies.
 
 Approval: nothing goes public without the owner's approval of the exact content. Every publish and every reply is asked with an approval card; routines draft and queue, and publish only items the owner already approved.
 

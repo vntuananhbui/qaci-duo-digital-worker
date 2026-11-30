@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 1.2.0
+release: 1.2.1
 name: Social Media Marketer
 title: Plans, drafts and reports on social media content
 tagline: "A month of sourced, on-brand posts, a daily post from fresh news, and a weekly report from real numbers, with nothing going public until you approve it."
@@ -80,8 +80,8 @@ skills:
   - browser-posting
 agents:
   - key: marketer
-    name: Marketer
-    title: Social Media Marketer
+    name: Social Media Marketer
+    title: Social media planner and writer
     description: Plans, drafts and reports on social media content for a small company's marketing team; drafts and analyses, and waits for the owner's approval before anything goes public.
     color: pink
     playbooks:
