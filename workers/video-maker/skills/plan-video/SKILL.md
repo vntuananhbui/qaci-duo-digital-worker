@@ -184,13 +184,19 @@ Write every message to the owner in Vietnamese unless they write in another lang
    - Include one limitation the authors state, before the takeaway.
    - Explain at most one formula, and in words: say what it does ("phạt mô hình khi tự tin vào đáp án sai"), never
      read the symbols out.
-   Screen direction for a paper (see `generate-video` for the fields):
-   | The beat is about | Show |
+   Render a paper with **`news/paper-explainer`** (landscape by default), 5–8 scenes, 60–90 s. Each beat's view:
+   | Beat | `view.kind` |
    |---|---|
-   | the method, an architecture, a pipeline, a qualitative example | `figure` with the paper's own image (`image` = the figure row's `url` + `credit`); `focus` only when you know where the part you talk about sits (a wide figure, `aspect` > 1.6, shows small on a vertical video — focus the part) |
-   | the results table | `results`: 2–6 rows from **one** column of **one** table, the paper's method as `highlight`, `source` as given; `lowerIsBetter` for error, latency, cost |
-   | the key formula | `equation`: `latex` as given, 2–3 `terms` explained in plain words |
-   | the headline number alone | `counter` |
+   | opening: the one-sentence main idea | `cover` (title, authors, ref, `idea`) |
+   | the problem, as a mechanism | `flow`: 2–6 boxes + arrows (a loop arrow for "goes round in circles") |
+   | the method | `flow`: the components and what talks to what, from the paper's architecture |
+   | the paper's architecture figure | `figure`: the figure row's `url` + `credit`; `tour` only to regions you are sure of |
+   | old way vs the paper's way | `contrast` (stats copied from a table, with `source`) |
+   | the results table | `results`: one column of one table, every baseline, the paper's method as `highlight` |
+   | stated limits | `points` (only if the paper states them) |
+   | close | `takeaway`: lesson echoing the idea + citation |
+   Put each element's `cue` = a 1–4 word phrase the narration of that scene actually says ("bộ nhớ thất bại"), so it
+   appears as it is spoken. Text on screen is labels (≤ 6 words); the explaining is done by the voice.
 
    **i. Length.** About 15 Vietnamese characters of narration per second: 30 s ≈ 450, 45 s ≈ 680, 60 s ≈ 900
    characters (±20%). Over budget: cut whole sentences, never squeeze words.
