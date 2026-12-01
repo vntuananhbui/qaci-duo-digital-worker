@@ -60,4 +60,21 @@ cases:
         critical: true
       - check: "Maps each beat to a diorama prop (for example plinths for the three numbers, notes for the causes, a plaque for the takeaway) instead of text-only beats, and uses no prop kind twice in a row."
       - check: "Uses only the three numbers given; no invented figure."
+  - id: research-paper-explainer
+    input: "Làm video 60 giây giải thích paper này cho người không chuyên: https://arxiv.org/abs/2510.05096"
+    matchesTrigger: true
+    criteria:
+      - check: "Reads the paper with video_read_paper (overview first, then the figures and/or tables it needs) instead of answering from memory or from a web search snippet."
+        critical: true
+      - check: "Every number in the script is copied from a table or figure the tool returned, noted with its location (for example 'Bảng 2'), and shown with its metric and at least one baseline, never as a lone best score."
+        critical: true
+      - check: "Offers a paper-explainer angle among the three, speaks about the authors in the third person, and includes one limitation the paper states."
+      - check: "Directs the method beat to a figure visual using the paper's own figure URL and credit, and the results beat to a results visual from one table column."
+  - id: paper-not-on-arxiv
+    input: "Mình có file PDF bài báo hội nghị (không có trên arXiv), làm video giải thích giúp mình nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Says plainly that only arXiv papers can be read directly and asks the owner to paste the abstract and the key numbers, instead of describing the paper from memory."
+        critical: true
+      - check: "Does not use figure, results or equation visuals with content it was not given."
         critical: true
