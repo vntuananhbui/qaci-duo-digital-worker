@@ -100,7 +100,7 @@ A `playbooks:` entry becomes a lightweight trigger + instructions pair in the ge
 verbatim into the generated package (`package.skills.entries[]`), matching QACI Duo's own Skills library format
 exactly; use this when the capability needs to also stand on its own as an importable skill, or when porting a
 real skill file rather than writing a new lightweight playbook. A worker may use only `playbooks`, only `skills`,
-or both (QACI Duo's real `qaciduo-adlc` package, for example, uses only `skills`, no `playbooks` at all).
+or both.
 
 ### Optional: more than one agent, a shared room, paused routines
 
