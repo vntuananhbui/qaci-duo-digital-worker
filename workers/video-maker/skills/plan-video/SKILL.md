@@ -84,30 +84,90 @@ Write every message to the owner in Vietnamese unless they write in another lang
    Write each as one line: format, hook (the first sentence), and why it fits this audience. Plain numbered list,
    never `create_options_card`. Wait for the pick; on "tùy bạn", take the best fit and say why in one line.
 
-4. **Write the script.**
-   - Hook in the first 2 seconds (a question, a sharp number from the notes, a relatable moment); one main idea;
-     a clear ending (what to do next: try the product, remember the tip).
-   - **Characters and situations may be invented** for a story ("anh Nam, 32 tuổi, muốn mua xe trả góp…") and must
-     read as illustrative, never as a real customer or a testimonial. **Facts may not**: every number, feature,
-     price, rate, date or quote comes from the owner's brief or `research.md`.
-   - Finance, health, legal products: say conditions plainly when the brief gives them ("lãi suất từ …, tùy hồ sơ"),
-     never promise an outcome ("chắc chắn được duyệt", "không cần chứng minh thu nhập") the brief does not state, and
-     end a loan or investment video with "Thông tin chỉ mang tính tham khảo — kiểm tra điều kiện cụ thể với <owner's
-     brand>" unless the owner gave other wording.
-   - Write it in the form the output needs:
-     - **Film yourself:** a table per beat — time, shot (doable with a phone), spoken line, on-screen text (≤7 words).
-     - **Render:** narration segments `hook`, `body`…, `ending` (about 15 Vietnamese characters per second of
-       speech), and one line per segment suggesting what the screen shows — e.g. "body 2 → visual `compare`: tự tính
-       tay vs dùng app" — so `generate-video` can turn it into scenes.
-   - Save to `video/<slug>/script.md`.
+4. **Write the script — to this standard, not "something that sounds like a video".**
 
-5. **Self-check before showing it.** Go through the script line by line:
-   - every fact, number, feature and quote → the brief or a line in `research.md` (list them under *Sources*);
-   - no invented customer, testimonial, review, award, partner or statistic;
-   - product claims match the brief word for word in meaning, nothing stronger;
-   - length: narration characters ÷ 15 ≈ the target seconds (±20%);
-   - the hook is in the first sentence; one main idea.
-   Fix anything that fails before the owner sees it; if a fact cannot be sourced, cut it or ask.
+   **a. Hook (0–3 s).** One sentence, at most 12 words, no greeting, no brand name first. Use one of:
+   | Hook type | Example |
+   |---|---|
+   | A surprising sourced number | "Cứ 10 người vay mua xe thì 6 người trả lãi nhiều hơn họ nghĩ." |
+   | A question that names the pain | "Bạn có biết mỗi tháng mình đang trả bao nhiêu tiền lãi không?" |
+   | A familiar moment | "Tối nào anh Nam cũng mở app ngân hàng, rồi lại thở dài." |
+   | Against common belief | "Lãi suất thấp nhất chưa chắc là gói vay rẻ nhất." |
+   | The result first | "Anh Nam tiết kiệm được 18 triệu tiền lãi — chỉ nhờ 2 phút so sánh." |
+   *Check:* would a stranger scrolling past stop? If the hook could open any video on any topic, rewrite it.
+
+   **b. Structure.** Story formats follow this arc; other formats keep the same rhythm (setup → tension → payoff):
+   character (name, age, one concrete situation) → what they want → the obstacle, made concrete with a number or a
+   moment → the turning point at about 50–60% of the length → a measurable result → the takeaway or call to action,
+   ideally echoing the hook. Beat sheet by length (seconds):
+   | Length | Hook | Setup | Obstacle | Turn | Result | Ending |
+   |---|---|---|---|---|---|---|
+   | 30 s | 0–3 | 3–8 | 8–15 | 15–21 | 21–26 | 26–30 |
+   | 45 s | 0–3 | 3–10 | 10–20 | 20–30 | 30–39 | 39–45 |
+   | 60 s | 0–3 | 3–12 | 12–25 | 25–40 | 40–52 | 52–60 |
+
+   **c. Spoken Vietnamese.** It will be read aloud by a voice, so write for the ear:
+   - sentences of at most ~18 words, one idea per sentence; "bạn"/"mình", not "quý khách"/"chúng tôi xin";
+   - no written-style words: "nhằm", "đối với", "tiến hành", "thực hiện việc", "trong bối cảnh", "góp phần";
+   - numbers as they are said ("hai tỷ", "mười tám triệu", "ba phẩy năm phần trăm"), no abbreviations ("tr", "đ",
+     "KH"), no lists longer than three items;
+   - something new every 5–7 seconds: a number, a twist, a question — never two sentences that say the same thing.
+
+   **d. Be specific.** Every sentence carries a concrete detail: a number, an object, a time, a place, an action.
+   These phrases are banned unless followed by the concrete fact that proves them: "giải pháp tối ưu", "trải nghiệm
+   tuyệt vời", "nhanh chóng, tiện lợi", "hàng đầu", "vượt trội", "đột phá", "an tâm tuyệt đối", "chỉ với vài cú
+   click". Show, don't tell: not "app rất dễ dùng" but "nhập ba con số, hai giây sau đã có số tiền phải trả mỗi tháng".
+
+   **e. Put the product in the story, not on top of it.** It enters at the turn, as the tool that removes the exact
+   obstacle set up earlier, shown through what the character does with it; its name at most twice; only briefed
+   features; no feature list. *Check:* remove the product sentences — if the story still works unchanged, the
+   product is pasted on; rewrite the turn.
+
+   **f. Characters and facts.** Characters and situations may be invented ("anh Nam, 32 tuổi, muốn mua xe trả
+   góp…") and must read as illustrative, never as a real customer or a testimonial. Facts may not: every number,
+   feature, price, rate, date or quote comes from the owner's brief or `research.md`.
+   Finance, health, legal products: state conditions plainly when the brief gives them ("lãi suất từ …, tùy hồ sơ"),
+   never promise an outcome ("chắc chắn được duyệt", "không cần chứng minh thu nhập") the brief does not state, and
+   end a loan or investment video with "Thông tin chỉ mang tính tham khảo — kiểm tra điều kiện cụ thể với <owner's
+   brand>" unless the owner gave other wording.
+
+   **g. Direct the screen beat by beat.** Every beat says what is shown, and two beats in a row never show the same
+   kind of thing. For a render (see `generate-video` for the exact fields):
+   | The beat is about | Show |
+   |---|---|
+   | a person, a place, a thing, a situation in the story | `scene` with 1–3 objects by English name (`man`, `house`, `money bag`; `layout: flow` for A → B → C), or the hand-drawn template's `doodle` body |
+   | one key number | `counter` (or the hand-drawn `number` body) |
+   | before vs after, option A vs B | `compare`, or `beforeAfter` with two real photos |
+   | steps, tips, reasons | `list` (or the hand-drawn `points` body) |
+   | dates | `timeline` |
+   | a real photo from the source | `gallery` |
+   Text-only beats are for the hook and the ending, not for the middle of the video. For filming, the shot column
+   names a concrete action the phone can capture ("tay bấm máy tính", "cận cảnh hóa đơn"), not "cảnh minh hoạ".
+
+   **h. Length.** About 15 Vietnamese characters of narration per second: 30 s ≈ 450, 45 s ≈ 680, 60 s ≈ 900
+   characters (±20%). Over budget: cut whole sentences, never squeeze words.
+
+   Save to `video/<slug>/script.md`.
+
+   *Bad:* "Bạn đang tìm kiếm giải pháp vay tối ưu? Ứng dụng TínhVay giúp bạn tính toán nhanh chóng, tiện lợi, chính
+   xác. Hãy tải ngay để có trải nghiệm tuyệt vời!" — no character, no number, no moment, every phrase banned, the
+   product is the whole message.
+   *Good:* "Anh Nam suýt ký hợp đồng vay bốn trăm triệu mua xe. Gói lãi thấp nhất — nhưng phí bảo hiểm cộng thêm thì
+   anh không để ý. Tối đó anh mở TínhVay, nhập ba gói vay cùng lúc. Hai giây sau: gói 'rẻ nhất' lại đắt hơn mười tám
+   triệu." (only if the brief and the owner's own numbers support every figure).
+
+5. **Score it before showing it.** Rate the draft 1–5 on each line; every line must reach 4 and *Accuracy* must be 5.
+   Rewrite the weak parts and score again (at most two rewrites); then give the owner the final scores in one line.
+   | Criterion | 5 means |
+   |---|---|
+   | Hook | stops a stranger in 3 s; could only open this video |
+   | One idea | the whole video says one thing a viewer can repeat in a sentence |
+   | Specificity | every sentence has a concrete number, object, moment or action; no banned phrase |
+   | Structure | the beats of 4b at the right seconds; the turn at 50–60%; the ending echoes the hook |
+   | Spoken style | reads aloud naturally at the 4c limits; nothing repeated |
+   | Product fit (product videos) | enters at the turn, removes the set-up obstacle, named ≤ 2 times, only briefed features |
+   | Screen direction | every beat has a concrete visual; no two in a row of the same kind; story moments illustrated |
+   | Accuracy | every fact traces to the brief or `research.md`; no invented customer; conditions and the reference line where required |
 
 6. **Deliver and offer the next step.** Show the script, the angle, and *Sources* (brief / research links). Then:
    "Anh/chị muốn tự quay theo kịch bản này, hay để mình dựng thành video có giọng đọc và hình động?" — on render,
@@ -120,7 +180,13 @@ Write every message to the owner in Vietnamese unless they write in another lang
 ## Kịch bản: <title> — <format>, ~<n> s
 Mục tiêu: … · Khán giả: … · Dạng: tự quay | dựng video
 
-<table (film yourself) or narration segments with screen suggestions (render)>
+| Giây | Lời đọc | Trên màn hình | Nguồn |
+|---|---|---|---|
+| 0–3 | "<hook>" | scene: man (Anh Nam) → car | — |
+| 3–12 | "…" | counter: 400 triệu | brief |
+| … | … | … | … |
+
+Điểm tự chấm: Hook 5 · Một ý 5 · Cụ thể 4 · Cấu trúc 5 · Văn nói 4 · Sản phẩm 5 · Hình 4 · Chính xác 5
 
 **Nguồn:** brief của anh/chị (…) · <source title> (<URL>, <date>) · …
 **Lưu ý:** nhân vật trong câu chuyện là minh hoạ. <any fact the owner still needs to confirm>
@@ -134,7 +200,11 @@ Mục tiêu: … · Khán giả: … · Dạng: tự quay | dựng video
 - [ ] Product facts came only from the owner; research supplied context, never product claims.
 - [ ] Invented characters read as illustrative; no testimonial, review or customer that the owner did not supply.
 - [ ] A finance/health/legal video states conditions only as given and carries the reference-only line.
-- [ ] Length estimate is within ±20% of the target; hook in the first sentence.
+- [ ] Length estimate is within ±20% of the target; hook in the first sentence, at most 12 words.
+- [ ] No banned phrase without its proof; every sentence has a concrete detail; numbers written as spoken.
+- [ ] Every beat names what is on screen, story moments are illustrated (`scene`/`doodle`), no two beats in a row show
+      the same kind of thing.
+- [ ] The 8-line score was done, every line ≥ 4 and Accuracy 5, and the scores were shown to the owner.
 - [ ] The delivery ends by offering to film it or render it with `generate-video` — never "ask another bot".
 
 ## Guardrails
@@ -161,6 +231,8 @@ different, the brand name) and whether to film or render (default: script, then 
 two `EXA_SEARCH` queries for context (how people compare loan offers, common mistakes when borrowing), notes saved
 with URLs. Offers three angles: 1) Story — "Anh Nam suýt ký hợp đồng vay mua xe với khoản trả hàng tháng cao hơn anh
 nghĩ…" then the app shows the real monthly payment; 2) "3 sai lầm khi vay trả góp"; 3) Comparison — tự tính tay vs
-dùng app. Owner picks 1. Writes a 50 s script: hook, the problem, the turning point using the app's features exactly
-as briefed, the result, the call to try it, the reference-only line; for render, suggests a `compare` visual and a
-`counter` for the monthly payment. Self-check passes; delivers with *Sources* and asks: film it, or render it?
+dùng app. Owner picks 1. Writes a 45 s beat table on the 4b timings: hook "Anh Nam suýt ký khoản vay đắt hơn anh
+nghĩ." over a `scene` (man → car), the obstacle with the owner's own numbers, the turn at ~25 s where the app compares
+three offers (only briefed features, named twice), the result as a `counter`, the ending echoing the hook, the
+reference-only line. Scores it (Specificity 3 → rewrites two vague lines → 4), then delivers with the score line and
+*Sources* and asks: film it, or render it?

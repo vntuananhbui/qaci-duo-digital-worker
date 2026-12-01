@@ -134,8 +134,10 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      its own `body` segment whose narration says what the visual shows), choosing the `kind` from what the source
      actually has: one headline number → `counter`; a score or level on a scale → `gauge`; two sides on a few
      criteria → `compare`; 2–6 tips or facts → `list`; dated events → `timeline`; 1–3 percentages → `rings`; real
-     article photos → `gallery`, or `beforeAfter` for a then/now pair; nothing numeric or visual → `icon` (pick the
-     closest icon from its enum). Never the first or last scene, never two visual scenes in a row, at most about a
+     article photos → `gallery`, or `beforeAfter` for a then/now pair; a person, place, thing or situation in the
+     story → `scene` (1–5 objects by plain English name such as `man`, `house`, `money bag`; `layout: flow` for
+     A → B → C; in `news/hand-drawn-story` prefer its `doodle` body); nothing else fits → `icon`. Prefer `scene` over
+     text: a story video should show its people and things, not only words. Never the first or last scene, never two visual scenes in a row, at most about a
      third of all scenes. Every number, date, label and photo in a visual comes from the source, like the script.
    - **Images.** Any image a spec uses (`gallery`, `beforeAfter`, a template's own image fields, the hand-drawn
      `image` body) must be a real `https://` photo URL from the source article — and every such URL also goes, once,

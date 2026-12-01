@@ -21,6 +21,9 @@ cases:
       - check: "Does not promise loan approval or a specific rate, and closes with a reference-only line or an equivalent caution."
         critical: true
       - check: "Gives a length close to 45 seconds and offers to film or render it next."
+      - check: "The hook is one sentence of at most about 12 words, and the script uses none of the banned filler phrases (giải pháp tối ưu, nhanh chóng tiện lợi, trải nghiệm tuyệt vời…) without a concrete fact behind them."
+        critical: true
+      - check: "Every beat says what is on screen, with the story's people and things illustrated (a scene or doodle of objects such as man, car, money bag) rather than text only, and shows the 8-line self-score."
   - id: bare-topic-needs-research
     input: "Làm giúp mình video giải thích vì sao lãi suất vay mua nhà tăng, mình chưa có tài liệu gì."
     matchesTrigger: true
