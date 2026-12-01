@@ -21,7 +21,8 @@ thumbnail, usually within a few minutes.
 - **Approval before render:** the exact script, template, aspect, quality and narration voice are shown and agreed
   before `video_submit_job` is ever called; submitting the job also triggers QACI Duo's own approval card.
 - **Evidence:** every fact, name, number or quote in a news-template video traces to the text, article or images
-  the owner gave; nothing is invented from general knowledge.
+  the owner gave; nothing is invented from general knowledge — including the numbers, dates and photos in its
+  animated visual scenes.
 - **No delegation:** this worker does not hand off to another bot. Writing a script with no render is a different
   worker's job (`write-video-script`); publishing the finished video elsewhere is the owner's own next step.
 - **Privacy:** the video tools arrive automatically for an Entra-linked member in their own private chat — nothing
