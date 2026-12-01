@@ -141,6 +141,9 @@ Write every message to the owner in Vietnamese unless they write in another lang
    | steps, tips, reasons | `list` (or the hand-drawn `points` body) |
    | dates | `timeline` |
    | a real photo from the source | `gallery` |
+   In `news/diorama-explainer` every beat is a prop instead: the opening or a key line → `board`; a quote or the
+   takeaway → `plaque`; 1–3 numbers side by side → `plinths`; factors or risks → `notes`; the product or the turn →
+   `reveal` (an object by English name) or `screen` (rows on a phone); the conclusion or a date → `document`.
    Text-only beats are for the hook and the ending, not for the middle of the video. For filming, the shot column
    names a concrete action the phone can capture ("tay bấm máy tính", "cận cảnh hóa đơn"), not "cảnh minh hoạ".
 
