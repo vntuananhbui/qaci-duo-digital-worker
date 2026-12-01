@@ -2,7 +2,7 @@
 name: generate-video
 title: Generate a short narrated video from text, an article or images
 description: Pick a news-style video template, write and get approval on a short Vietnamese script, submit the render job, wait for it without blocking the chat, then deliver a login-gated view/download link and a thumbnail.
-triggers: tạo video, làm video, dựng video, video ngắn, video từ bài báo, video từ bài viết, video từ tin tức, make a video, generate a video, create a video, turn this into a video, render a video, video cho tiktok, video quảng cáo ngắn, news video, video tin tức, video 60 giây, video 30 giây, làm clip ngắn, dựng clip, video có giọng đọc, narrated video, video có phụ đề, video của tôi đâu, xoá video, video vẽ tay, video giải thích, video minh hoạ, video infographic
+triggers: tạo video, làm video, dựng video, video ngắn, video từ bài báo, video từ bài viết, video từ tin tức, make a video, generate a video, create a video, turn this into a video, render a video, video cho tiktok, video quảng cáo ngắn, news video, video tin tức, video 60 giây, video 30 giây, làm clip ngắn, dựng clip, video có giọng đọc, narrated video, video có phụ đề, video của tôi đâu, xoá video, video vẽ tay, video minh hoạ, video infographic
 tags: video, tts, render, news, short-video
 license: Unspecified
 author: QACI Duo
@@ -25,8 +25,9 @@ made in — there is no public link anyone with the URL can open. You deliver th
 - "Làm cho mình một video", "dựng video từ bài này", "video ngắn 60 giây về...", or any request to turn content into
   an actual rendered video file.
 - "Video của tôi đâu" / "video hôm qua đâu" → list the user's own jobs (step 8).
-- **Not for:** writing only a script for someone to film themselves, with no render (`write-video-script`). Not for
-  publishing a finished video to a social channel (`publish-social-post`/`social-media-marketer`) — this playbook
+- Content that still has to be found or shaped first — a product story, an idea to brainstorm, a bare topic to
+  research, a script to film yourself — starts with the `plan-video` skill, which hands back here to render.
+- **Not for:** publishing a finished video to a social channel (`publish-social-post`/`social-media-marketer`) — this playbook
   only produces the video file and its link; posting it elsewhere is a separate step the user does. Not for anything
   beyond the fixed `news/*` templates (which include the hand-drawn explainer style `news/hand-drawn-story`) —
   creative/custom templates are not available yet (say so plainly if the topic truly needs one).
@@ -45,8 +46,8 @@ Ask once, all together, only for what you cannot infer; keep it short.
 | Quality (`profile`) | no | the engine's default profile (720p); ask before using a higher one — it costs more render time |
 | Narration voice (nam/nữ) | no | the catalog's default voice (nữ – giọng chuẩn / female standard) |
 
-*Check:* if the user gave only a bare topic with no text/link/images at all, ask once for at least one source before
-writing a script — never invent the content of a news video from general knowledge.
+*Check:* if the user gave only a bare topic with no text/link/images at all, run `plan-video` first (it researches
+with sources, or asks for them) — never invent the content of a video from general knowledge.
 
 ## Before you start: the video tools
 
@@ -117,9 +118,10 @@ it becomes the spoken narration. Switch language only if the owner writes to you
    - Segments: `hook` (first line, earns the next 2 seconds), `body` (the substance), `ending` (a closing line/CTA).
      All in Vietnamese, within the template's `maxScriptChars` and the chosen duration. Every segment's `type` is one
      of `hook`/`body`/`ending`: the first is `hook`, the last `ending`, everything between `body`.
-   - **News videos: no invented facts.** Every name, number, quote or claim must come from the text, article or
-     images the user gave you in this conversation — never from general knowledge. If the source does not cover
-     something you'd need for a good script, ask the user or leave it out; never guess to fill a gap.
+   - **No invented facts.** Every name, number, quote or claim must come from the text, article, images or product
+     brief the user gave you in this conversation, or from `plan-video`'s `video/<slug>/research.md` (read sources
+     with URL and date) — never from general knowledge. A story may have illustrative characters, never invented
+     facts, customers or testimonials. If the source does not cover something, ask the user or leave it out.
    - Fill `spec` strictly per `video_get_template`'s field table from step 2 — only its fields, nothing invented. Ask
      the user only for a value the schema requires that the source truly does not contain.
    - *Check:* `spec.scenes` must match `script.segments` one-to-one — same count, same order. Each scene's `type` is
@@ -174,7 +176,10 @@ it becomes the spoken narration. Switch language only if the owner writes to you
    shorten it back down. When it fires: first call `video_get_job(job_id)`: if `done`, go to step 6; if `failed`,
    go to step 7; if neither (the wait window closed early), start another `wait_until` with the same pattern.
 
-6. **Deliver.** Call `video_get_result(job_id)` for `viewPath`, `downloadPath`, `thumbPath` and the file's size.
+6. **Check, then deliver.** Call `video_get_result(job_id)` for `viewPath`, `downloadPath`, `thumbPath` and the
+   file's size.
+   - *Check:* `video_get_job`'s duration is within ±20% of the planned length, and the thumbnail (fetched below) is a
+     real frame, not blank. If either is off, say so plainly next to the links and offer one re-render.
    - Call `fetch_video_file(job_id, kind: "thumb")` to get the thumbnail into your own workspace, `attach_file` it,
      then delete the downloaded temp file.
    - Send `viewPath` and `downloadPath` as chat links in the same message, for example: "Video xong rồi! [Xem
@@ -214,7 +219,9 @@ Mẫu: <template> · Khổ: <vertical|landscape> · Độ dài: <n> s · Chất 
       `video_submit_job`.
 - [ ] Narration voice was asked once (or skipped to the default when the user didn't care) — never asked twice in
       the same conversation.
-- [ ] Every fact, name, number or quote in a news-template script traces to the text/article/images the user gave.
+- [ ] Every fact, name, number or quote traces to what the user gave or to `research.md` (URL + date); story
+      characters are illustrative, never presented as real customers.
+- [ ] After render, duration (±20%) and thumbnail were checked before delivering.
 - [ ] Template choice was auto-picked only on "tùy bạn"/a named template/an obvious fit; otherwise a plain numbered
       list (max 3) was offered, never `create_options_card`.
 - [ ] `video_get_template` was called for the chosen template (and every page, if `nextPart` was not null) before
@@ -231,7 +238,7 @@ Mẫu: <template> · Khổ: <vertical|landscape> · Độ dài: <n> s · Chất 
 
 **Never**
 - Call `video_submit_job` before the user has seen and approved the exact script and spec.
-- Invent a fact, name, number or quote for a news-template script that is not present in what the user gave you.
+- Invent a fact, name, number, quote, customer or testimonial that is not in what the user gave you or in `research.md`.
 - Use `create_options_card` for template choice — it is Watcher-only; use a numbered list.
 - Treat `127.0.0.1` or any internal address as reachable, or `curl` any video link yourself; get a file only through
   `fetch_video_file`, and send only the `viewPath`/`downloadPath`/`thumbPath` the tools give you.

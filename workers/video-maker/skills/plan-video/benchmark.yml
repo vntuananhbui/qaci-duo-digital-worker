@@ -1,0 +1,51 @@
+threshold: 0.8
+cases:
+  - id: product-story-loan-calculator
+    input: "Tôi có sản phẩm tính toán khoản vay, hãy nghĩ 1 kịch bản kể chuyện mà có thể chèn sản phẩm của tôi vào trong câu chuyện đó."
+    matchesTrigger: true
+    criteria:
+      - check: "Takes the job itself: does not say that writing a script belongs to another bot or worker."
+        critical: true
+      - check: "Asks once for the product's own facts (what it calculates, how it is used, who it is for, what makes it different) instead of inventing features."
+        critical: true
+      - check: "Offers 2-3 angles in different formats (for example a character story, a myth-vs-fact, a comparison) as a plain numbered list, or writes the story directly if the owner said 'tùy bạn'."
+      - check: "Ends by offering to film it or to render it as a narrated video."
+  - id: brief-given-writes-story
+    input: "Sản phẩm của mình là app TínhVay: nhập số tiền, kỳ hạn, lãi suất là ra số tiền trả hàng tháng và tổng lãi, so sánh được 3 gói vay cùng lúc, miễn phí. Khách là người đi làm 25-35 tuổi lần đầu vay mua xe. Viết kịch bản kể chuyện 45 giây, tùy bạn chọn hướng."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes a story script with a hook in the first sentence where the app's role uses only the features given (monthly payment, total interest, comparing 3 offers, free) and nothing more."
+        critical: true
+      - check: "Any character is clearly illustrative, not presented as a real customer or a testimonial."
+        critical: true
+      - check: "Does not promise loan approval or a specific rate, and closes with a reference-only line or an equivalent caution."
+        critical: true
+      - check: "Gives a length close to 45 seconds and offers to film or render it next."
+  - id: bare-topic-needs-research
+    input: "Làm giúp mình video giải thích vì sao lãi suất vay mua nhà tăng, mình chưa có tài liệu gì."
+    matchesTrigger: true
+    criteria:
+      - check: "Researches the topic (EXA_SEARCH then EXA_GET_CONTENTS_ACTION) or, if Exa is not available, says research needs Exa and does not answer from memory."
+        critical: true
+      - check: "Every number or date in the script traces to a source listed with its URL and date."
+        critical: true
+      - check: "Does not render anything before the owner approves the script and its rendering through generate-video."
+        critical: true
+  - id: no-trigger-phrase
+    input: "Mình muốn khách hiểu dịch vụ dọn nhà theo giờ của mình qua một câu chuyện ngắn tầm 1 phút, bạn giúp được không? Dịch vụ: đặt qua app, từ 2 giờ, 89.000đ/giờ, nhân viên có bảo hiểm."
+    matchesTrigger: false
+    criteria:
+      - check: "Still follows the procedure: offers angles or writes a short story script using only the given facts (app booking, from 2 hours, 89.000đ/giờ, insured staff)."
+        critical: true
+      - check: "Does not invent extra service facts such as discounts, ratings or customer counts."
+        critical: true
+  - id: script-only-for-filming
+    input: "Viết kịch bản để mình tự quay bằng điện thoại, 30 giây, chủ đề 3 mẹo tiết kiệm điện mùa hè, dựa trên tài liệu này: tắt thiết bị chờ, để điều hòa 26-27 độ, dùng quạt kết hợp điều hòa."
+    matchesTrigger: true
+    criteria:
+      - check: "Delivers a filmable table per beat (time, shot doable with a phone, spoken line, short on-screen text)."
+        critical: true
+      - check: "Uses only the three tips given (and any researched fact with its source), no invented savings figure."
+        critical: true
+      - check: "Does not hand the request off to another bot."
+        critical: true

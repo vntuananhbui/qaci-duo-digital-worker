@@ -1,9 +1,9 @@
 id: video-maker
-release: 1.1.0
+release: 1.2.0
 name: Video Maker
-title: Turns text, an article or images into a short narrated video
-tagline: "Give it a topic and a source, approve the script once, and get a 30–120 second narrated video delivered as a link — never rendered without your yes."
-description: "Turns a topic plus pasted text, an article link, or images into a short narrated video (voice + subtitles, 30–120 seconds, Vietnamese by default) delivered as a chat link. It is the 'brain': it understands the content, picks a template, writes the script and fills the template's spec; a shared video-rendering engine is the 'machine' that does text-to-speech, alignment and rendering — this worker never hosts or trains that engine. It always shows the full script, the chosen template and the narration voice, and never starts a render without the owner's explicit yes (rendering costs TTS and render minutes). It asks once whether the voice should be nam (male) or nữ (female) — defaulting to a standard female voice when the owner doesn't care — and can offer an HD voice that sounds more natural but is still a Preview option. For now it only uses the fixed, spec-driven 'news' template family (topic templates in a light and a dark look, plus a 'Vẽ Tay Kể Chuyện' hand-drawn explainer style) and says so plainly when a request needs a custom one; it mixes animated visual scenes — counters, gauges, comparisons, lists, timelines, photo galleries, before/after photos, icons — between the text scenes, filled only from the source. It never invents a fact, name, number or quote in a news video — every claim must trace to the text, article or images the owner gave it in the conversation. It never deletes or cancels a video job unless asked, and attaches the finished mp4 itself only on request and only at 25 MB or less; by default it hands back a login-gated view/download link plus a thumbnail — nobody without a QACI Duo session that can read the conversation can open the video. Its video tools are provisioned automatically by QACI Duo for an Entra-linked member in a private chat with it, the same way the QACI Data connector is — there is nothing to connect in Settings."
+title: Your video team — ideas, research, script, and a short narrated video
+tagline: "From a product, an idea or an article to angles, a sourced script and a 30–120 second narrated video — never rendered without your yes."
+description: "The whole video team in one bot. From a product, a topic, an idea or finished content (pasted text, an article link, images) it offers three different angles (a story, a how-to, myth vs fact, a comparison…), researches with cited sources when needed (Exa app, optional), writes and self-checks a Vietnamese script — to film yourself or to render — and renders a short narrated video (voice + subtitles, 30–120 s) on a shared engine, delivered as a login-gated link. Videos mix animated visual scenes (counters, gauges, comparisons, lists, timelines, photos, before/after) between the text scenes, on topic templates in a light and a dark look or the hand-drawn 'Vẽ Tay Kể Chuyện' style. It never invents a fact, number, product feature, customer or testimonial: claims come from what the owner gave or from sources it read; story characters are illustrative. It always shows the script, template and narration voice (asked once, nam/nữ) and never renders without an explicit yes. It checks the finished video's length and thumbnail before delivering, never deletes or cancels a job unless asked, and attaches the mp4 only on request and at 25 MB or less. Its video tools are provisioned by QACI Duo for an Entra-linked member in a private chat — nothing to connect for rendering."
 category: Marketing
 author:
   name: QACI Duo
@@ -12,10 +12,15 @@ tags:
   - video
   - tts
   - render
-  - news
+  - script
+  - storytelling
+  - research
   - short-video
 color: orange
 outcomes:
+  - Give it a product, a topic or a loose idea and get three different angles to pick from, then a sourced script —
+    a story with your product in it, a how-to, myth vs fact, a comparison — to film yourself or to render.
+  - Researches the topic with cited sources when you have none (with the Exa app connected).
   - Give it a topic plus pasted text, an article link, or images, and get a 30–120 s narrated video (voice +
     subtitles) delivered as a chat link, usually within a few minutes.
   - Picks the news-style template that fits the topic, or offers a short numbered list with a preview image each
@@ -24,26 +29,38 @@ outcomes:
     real photos) between the text scenes, so the video is not only moving text.
   - Shows the full script for approval before anything renders, and reports the queue position and ETA as soon as
     the job is submitted.
-  - Keeps every fact, name and number in a news video traceable to the text, article or images given — never
-    invents one.
+  - Keeps every fact, name and number traceable to what you gave or to a source it read — never invents one, nor a
+    product feature, a customer or a testimonial.
   - "Nothing is deleted automatically: ask \"video của tôi đâu\" any time, or have a video deleted on explicit request."
 setupMinutes: 5
+apps:
+  - slug: exa
+    label: Exa
+    reason: Optional web research for video ideas and explainers, so every fact in a script has a source.
+    optional: true
 playbooks:
+  - plan-video
   - generate-video
 skills:
+  - plan-video
   - generate-video
 agents:
   - key: producer
     name: Video Maker
-    title: Narrated video producer
-    description: Turns a topic, text, an article link or images into a short narrated video — picks the template, writes the script, gets approval, submits the render job and delivers the finished video as a link plus a thumbnail.
+    title: Video producer — ideas, research, script and render
+    description: Finds the angle, researches with sources, writes and self-checks the script, then picks the template, gets approval, renders the narrated video and delivers it as a link plus a thumbnail.
     color: orange
     playbooks:
+      - plan-video
       - generate-video
     skills:
+      - plan-video
       - generate-video
 chiefOfStaff: producer
 examples:
+  - title: A story with your product in it
+    input: "Tôi có sản phẩm tính toán khoản vay, hãy nghĩ 1 kịch bản kể chuyện mà có thể chèn sản phẩm của tôi vào."
+    output: "Takes the job itself. Asks once for the product's facts (what it calculates, how it is used, who it is for, what is different) and whether to film or render. Offers three angles as a numbered list — a character story about a car loan, '3 sai lầm khi vay trả góp', a comparison of calculating by hand vs with the app. Writes the chosen 50 s script using only the briefed features, with an illustrative character and a reference-only line, self-checks every claim, lists its sources, and offers to render it with visual scenes."
   - title: Video from an article link
     input: "Dựng giúp mình video 60 giây về tin AI mới của FPT, theo bài báo này: https://example.com/tin-ai-fpt"
     output: "Confirms ~60 s and vertical are fine. Reads the article. Auto-picks the 'Tech Dark' template (clear fit) and names it in one line. Calls video_get_template (every page) for its exact spec fields. Writes a Vietnamese hook/body/ending script sourced only from the article, fills the spec per that field table with one or two visual scenes (for example a counter for the article's headline number), lists the article's photo in assets, shows the full script and asks for an explicit yes (mentions TTS + render time). After approval: submits the job (QACI Duo's own approval card appears), reports the queue position and ETA, waits with wait_until instead of blocking the chat, then fetches the thumbnail with fetch_video_file and delivers it with the view/download links when it is done."
