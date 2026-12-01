@@ -191,12 +191,16 @@ Write every message to the owner in Vietnamese unless they write in another lang
    | the problem, as a mechanism | `flow`: 2–6 boxes + arrows (a loop arrow for "goes round in circles") |
    | the method | `flow`: the components and what talks to what, from the paper's architecture |
    | the paper's architecture figure | `figure`: the figure row's `url` + `credit`; `tour` only to regions you are sure of |
+   | a table being filled / coverage | `grid`: entities × attributes, `coverage` steps from the paper, `assign` for gaps handed to agents |
+   | a run or pipeline over time | `steps` (states copied from the paper) · layered system → `stack` · a curve → `line` · filtering → `funnel` · the key formula → `equation` |
    | old way vs the paper's way | `contrast` (stats copied from a table, with `source`) |
    | the results table | `results`: one column of one table, every baseline, the paper's method as `highlight` |
    | stated limits | `points` (only if the paper states them) |
    | close | `takeaway`: lesson echoing the idea + citation |
    Put each element's `cue` = a **distinctive** 2–4 word phrase that scene's narration says, in speaking order ("bộ nhớ
    thất bại", not "agent"), so it appears as it is spoken. Text on screen is labels (≤ 6 words); the voice explains.
+   **Show the core mechanism, don't only name it.** The idea in `cover` must get its own beat whose view makes it
+   visible (a coverage map → `grid`, a loop → `flow` with a back arrow, a speed-up → `contrast`/`line`).
    *Check:* every `flow` has 3–8 boxes, each with an `icon` and a short `sub`, and arrows between them (a back arrow
    for a loop); the `figure` has a `tour` of 2–3 regions, each cued to the sentence about it; no `type: "visual"`.
 
