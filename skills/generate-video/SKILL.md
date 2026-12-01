@@ -142,10 +142,14 @@ it becomes the spoken narration. Switch language only if the owner writes to you
 5. **Wait without blocking.** Take the status URL from the submit result's `statusLink` (never construct it
    yourself). The page reads `status: <status>` and `final: true|false`; `final: true` means the job ended (done,
    failed or cancelled). For anything beyond a first quick check, call `wait_until(url_has, <statusLink>,
-   "final: true", then: "lấy kết quả video job <job_id> và gửi cho người dùng")`, then end your turn — never sit in a shell loop polling the
-   status yourself. When the `then` prompt fires, first call `video_get_job(job_id)`: if `done`, go to step 6; if
-   `failed`, go to step 7; if neither (the wait window closed early), start another `wait_until` with the same
-   pattern.
+   "final: true", then: "video job <job_id> is final — call video_get_job(job_id) first; if done, call
+   video_get_result(job_id) for viewPath/downloadPath/thumbPath, then fetch_video_file(job_id, kind: \"thumb\") and
+   attach it, then send viewPath and downloadPath as chat links (step 6 of generate-video) — never reply with the
+   raw status text; if failed, explain which step failed and offer one retry (step 7)")`, then end your turn —
+   never sit in a shell loop polling the status yourself. The `then` text above is the only instruction guaranteed
+   to be in context when the wait fires, so it must carry the full tool chain, not just "send the result" — do not
+   shorten it back down. When it fires: first call `video_get_job(job_id)`: if `done`, go to step 6; if `failed`,
+   go to step 7; if neither (the wait window closed early), start another `wait_until` with the same pattern.
 
 6. **Deliver.** Call `video_get_result(job_id)` for `viewPath`, `downloadPath`, `thumbPath` and the file's size.
    - Call `fetch_video_file(job_id, kind: "thumb")` to get the thumbnail into your own workspace, `attach_file` it,
