@@ -195,8 +195,10 @@ Write every message to the owner in Vietnamese unless they write in another lang
    | the results table | `results`: one column of one table, every baseline, the paper's method as `highlight` |
    | stated limits | `points` (only if the paper states them) |
    | close | `takeaway`: lesson echoing the idea + citation |
-   Put each element's `cue` = a 1–4 word phrase the narration of that scene actually says ("bộ nhớ thất bại"), so it
-   appears as it is spoken. Text on screen is labels (≤ 6 words); the explaining is done by the voice.
+   Put each element's `cue` = a **distinctive** 2–4 word phrase that scene's narration says, in speaking order ("bộ nhớ
+   thất bại", not "agent"), so it appears as it is spoken. Text on screen is labels (≤ 6 words); the voice explains.
+   *Check:* every `flow` has 3–8 boxes, each with an `icon` and a short `sub`, and arrows between them (a back arrow
+   for a loop); the `figure` has a `tour` of 2–3 regions, each cued to the sentence about it; no `type: "visual"`.
 
    **i. Length.** About 15 Vietnamese characters of narration per second: 30 s ≈ 450, 45 s ≈ 680, 60 s ≈ 900
    characters (±20%). Over budget: cut whole sentences, never squeeze words.
