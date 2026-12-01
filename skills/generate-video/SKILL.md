@@ -95,6 +95,10 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      health, sports, travel, …) in a light and a dark look; `news/hand-drawn-story` ("Vẽ Tay Kể Chuyện": notebook
      paper, handwriting that writes itself, numbers circled in red ink, self-ticking checklists) fits explainers,
      education, tips and "why did X happen" stories — not breaking or tragic news, where its playful tone is wrong.
+     `news/diorama-explainer` (an illustrated set the camera glides through; every fact sits on a prop — split-flap
+     board, brass plaque, plinths with filling tubes, sticky notes, a velvet reveal, a phone, a stamped document)
+     fits technology, business, analysis and comparisons, and is the template to pick for a landscape, YouTube-style
+     video.
    - **Otherwise, ask.** Rank by fit to the topic and offer the top 2–3 as a plain numbered list with a one-line
      description each (and the preview image link, if the tool returned one). **Never** use `create_options_card` —
      it only exists for the Watcher bot. Example:
@@ -143,7 +147,8 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      `image` body) must be a real `https://` photo URL from the source article — and every such URL also goes, once,
      into `video_submit_job`'s `assets` list; the engine downloads only those and drops any image it was not given.
      No source photos → leave image fields out and use a non-image visual.
-   - Offer an aspect only if the chosen template lists it in `aspects` (today the news templates are vertical only).
+   - Offer an aspect only if the chosen template lists it in `aspects` (today only `news/diorama-explainer` also does
+     landscape; the others are vertical only).
    - **Show the full script and the key spec choices (template, aspect, profile, length, narration voice label, and
      a one-line note per visual scene, e.g. "Cảnh 3: số đếm +42,5%") to the user and get an explicit yes before step 4** — rendering costs TTS and render time, so say that plainly:
      "Mình có thể render bản này không? Mất khoảng TTS + vài phút render." Treat anything short of a clear yes as not

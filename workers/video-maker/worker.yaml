@@ -1,9 +1,9 @@
 id: video-maker
-release: 1.2.0
+release: 1.3.0
 name: Video Maker
 title: Your video team — ideas, research, script, and a short narrated video
 tagline: "From a product, an idea or an article to angles, a sourced script and a 30–120 second narrated video — never rendered without your yes."
-description: "The whole video team in one bot. From a product, a topic, an idea or finished content (pasted text, an article link, images) it offers three different angles (a story, a how-to, myth vs fact, a comparison…), researches with cited sources when needed (Exa app, optional), writes and self-checks a Vietnamese script — to film yourself or to render — and renders a short narrated video (voice + subtitles, 30–120 s) on a shared engine, delivered as a login-gated link. Videos mix animated visual scenes (counters, gauges, comparisons, lists, timelines, photos, before/after) between the text scenes, on topic templates in a light and a dark look or the hand-drawn 'Vẽ Tay Kể Chuyện' style. It never invents a fact, number, product feature, customer or testimonial: claims come from what the owner gave or from sources it read; story characters are illustrative. It always shows the script, template and narration voice (asked once, nam/nữ) and never renders without an explicit yes. It checks the finished video's length and thumbnail before delivering, never deletes or cancels a job unless asked, and attaches the mp4 only on request and at 25 MB or less. Its video tools are provisioned by QACI Duo for an Entra-linked member in a private chat — nothing to connect for rendering."
+description: "The whole video team in one bot. From a product, a topic, an idea or finished content (pasted text, an article link, images) it offers three different angles (a story, a how-to, myth vs fact, a comparison…), researches with cited sources when needed (Exa app, optional), writes and self-checks a Vietnamese script — to film yourself or to render — and renders a short narrated video (voice + subtitles, 30–120 s) on a shared engine, delivered as a login-gated link. Videos mix animated visual scenes (counters, gauges, comparisons, lists, timelines, photos, before/after) between the text scenes, on topic templates in a light and a dark look, the hand-drawn 'Vẽ Tay Kể Chuyện' style, or an illustrated diorama the camera glides through (landscape or vertical). It never invents a fact, number, product feature, customer or testimonial: claims come from what the owner gave or from sources it read; story characters are illustrative. It always shows the script, template and narration voice (asked once, nam/nữ) and never renders without an explicit yes. It checks the finished video's length and thumbnail before delivering, never deletes or cancels a job unless asked, and attaches the mp4 only on request and at 25 MB or less. Its video tools are provisioned by QACI Duo for an Entra-linked member in a private chat — nothing to connect for rendering."
 category: Marketing
 author:
   name: QACI Duo
@@ -25,6 +25,8 @@ outcomes:
     subtitles) delivered as a chat link, usually within a few minutes.
   - Picks the news-style template that fits the topic, or offers a short numbered list with a preview image each
     when it is not obvious; explainers and tips can use the hand-drawn 'Vẽ Tay Kể Chuyện' style.
+  - Analysis and landscape, YouTube-style videos can use an illustrated diorama the camera glides through, where every
+    fact sits on a prop.
   - Mixes 1–3 animated visual scenes (a counting number, a gauge, a side-by-side comparison, a list, a timeline,
     real photos) between the text scenes, so the video is not only moving text.
   - Shows the full script for approval before anything renders, and reports the queue position and ETA as soon as
