@@ -99,7 +99,7 @@ A worker reaches outside tools in one of two ways. Pick one per tool.
 | Use for | A service Composio already hosts: Exa, GitHub, Gmail, DeepWiki, cve.now, … | An MCP server you run, such as an internal knowledge base |
 | Fields | `slug`, `label`, `reason`, `optional` | `key`, `label`, `reason`, `mcp: {transport, url, valueNames}` |
 | Who gets it | The whole worker | Only the agents that list its `key` in `agents[].connections` |
-| Example | `workers/surveyor-v2/worker.yaml` | None in this repository yet; see [FORMAT.md](FORMAT.md) |
+| Example | `workers/literature-surveyor/worker.yaml` | None in this repository yet; see [FORMAT.md](FORMAT.md) |
 
 ### Required: verify before you add an app or a connection
 

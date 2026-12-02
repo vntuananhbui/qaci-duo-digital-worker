@@ -18,7 +18,7 @@ skills/<name>/  (shared skills) ────────────────
 
 | Digital Worker | What it does | Agents | Carries | Apps |
 |---|---|---|---|---|
-| **Surveyor** (`workers/surveyor-v2/`) | Surveys recent literature, develops and challenges research ideas, checks novelty and writes proposals as illustrated advisor-style reports, with durable topic memory and optional six-hour watches | `surveyor-v2` | playbook `research-surveyor-v2` + 5 skills | Public sources; Exa optional |
+| **Surveyor** (`workers/literature-surveyor/`) | Surveys recent literature, develops and challenges research ideas, checks novelty and writes proposals as illustrated advisor-style reports, with durable topic memory and optional six-hour watches | `literature-surveyor` | playbook `research-surveyor-v2` + 5 skills | Public sources; Exa optional |
 | **Social Media Marketer** (`workers/social-media-marketer/`) | Plans a month of posts, writes a daily post from fresh news, renders or scripts video, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 7 job playbooks + 15 skills | Facebook, Instagram, LinkedIn, Exa, Google Analytics, Google Sheets; Threads, TikTok optional |
 | **Video Maker** (`workers/video-maker/`) | The whole video team: offers angles, researches with sources, writes and self-checks a script (to film or render), then renders a short narrated video with animated visual scenes; approves the script before it ever renders | `producer` | playbooks `plan-video`, `generate-video` + 2 skills | Exa optional (video tools provisioned per member, like `qaci-data`) |
 
