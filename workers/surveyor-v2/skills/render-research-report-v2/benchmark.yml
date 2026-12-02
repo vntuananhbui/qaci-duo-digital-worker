@@ -54,5 +54,5 @@ cases:
     criteria:
       - check: "Explains and aligns the operational rule, variables, estimators, updates, diagram and scenario; explicitly distinguishes heuristic design from objective and unresolved implementation choices."
         critical: true
-      - check: "Provides distinct contribution matrix, method specification, baseline walkthrough, experiment matrix and resource roadmap with editable sources and HTML anchors, rather than multiplying decorative images."
+      - check: "Provides a capability comparison and compact experiment plan in the body and the method specification, baseline walkthrough, experiment matrix and resource table in the technical appendix with editable sources, rather than multiplying decorative images."
         critical: true

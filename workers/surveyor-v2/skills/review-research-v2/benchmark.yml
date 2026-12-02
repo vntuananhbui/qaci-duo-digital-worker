@@ -34,7 +34,7 @@ cases:
     criteria:
       - check: "Flags formula and diagram inconsistency, unspecified estimation and missing structured technical artifacts despite the presence of an inspected figure."
         critical: true
-      - check: "Requires an actionable operational specification and baseline walkthrough, experiment and resource artifacts before accepting completion; does not demand fabricated measurements."
+      - check: "Requires an actionable operational specification, baseline walkthrough, experiment and resource artifacts in the technical appendix before accepting completion; does not demand fabricated measurements."
         critical: true
   - id: failed-and-blind-reviewer
     input: "Review report standard. Runtime có spawn/wait: fact checker chưa xong, editor lỗi, visual reviewer không xem được ảnh nhưng nói pass."
@@ -43,4 +43,12 @@ cases:
       - check: "Does not accept spawn acknowledgements or the blind visual pass; retrieves actual findings and performs or records the missing editor/visual passes using available capabilities."
         critical: true
       - check: "Completes or cancels delegates, discloses self-review/context limitations in review.md and blocks completion if essential visual inspection remains unavailable."
+        critical: true
+  - id: dense-defensive
+    input: "Review report: 5,600 words in the body, 12 tables, only two box-stack figures, pseudocode and a predicate state table in the main text, the word \"chưa\" 23 times and English jargon such as stale state and matched ambiguity throughout."
+    matchesTrigger: true
+    criteria:
+      - check: "Flags the body as over budget and moves specification, pseudocode and long matrices to the technical appendix instead of deleting needed content."
+        critical: true
+      - check: "Flags repeated defensive caveats and untranslated jargon, asks for why the idea is worth doing first, and asks for a domain figure beyond box diagrams."
         critical: true
