@@ -1,7 +1,7 @@
 ---
 name: review-research-v2
 title: Independently review a research report
-description: Run three independent read-only reviews of a finished research report — fact check, newcomer editor and visual QA — in parallel, then fix and record the findings.
+description: Run three independent read-only reviews of a finished research report — fact check, newcomer editor and visual QA — one at a time, then fix and record the findings.
 triggers: review report, kiểm tra report, fact check, review research
 tags: research, review
 license: MIT
@@ -18,11 +18,11 @@ Step 8 of `research-surveyor-v2`, before any report or material revision is deli
 REPORT.html, brief.md, evidence.jsonl, ideas.jsonl, figures/manifest.json, artifacts/manifest.json when required, rendered figure PNGs and the report language. Review the final deliverable, not just the existence of files.
 
 ## Procedure
-1. **Assign reviewers.** Use the delegation rules in `research-surveyor-v2` *Parallel work*. At standard/deep, launch the three roles together with only their inputs and a findings contract (location, problem, evidence, fix). At quick, on scheduled ticks or without delegation, run the same passes yourself and record reviewer=self. A reviewer without image viewing does not claim visual QA; do that pass yourself.
+1. **Run the three passes yourself.** Depth is fixed at quick (see `research-surveyor-v2` *Parallel work*): never spawn a sub-agent for this, on a fresh run or a scheduled tick alike. Run fact checker, newcomer editor and visual QA one at a time, each against only its own inputs below, setting the previous pass's findings aside before starting the next; record reviewer=self. If you cannot view images yourself, skip visual QA and say so rather than claiming it ran.
 2. **Fact checker** — inputs: REPORT.html, evidence.jsonl. Check every number, date and comparison against its source and locator; re-derive metric definitions; flag claims stronger than read depth allows, a lead idea whose closest work is unread, old papers used as proof of an open gap, and incompatible results shown as comparable.
-3. **Newcomer editor** — inputs: REPORT.html and brief.md (mode, constraints). Restate the mode's lead (mode table in `research-surveyor-v2`) in a few sentences; if you cannot, that is the first finding. Then check both directions against the render skill's *Body length budget and voice*:
+3. **Newcomer editor** — inputs: REPORT.html and brief.md (mode, constraints). Restate the mode's lead (mode table in `research-surveyor-v2`) in a few sentences; if you cannot, that is the first finding. Then check both directions against the render skill's *Body voice* — never by word or table count, only by whether the content earns its place:
    - *Too thin:* an idea without its own figure, worked example, RQs, closest-work difference or refuting result; generic Input → Agent → Output diagrams; unexplained scores; a plan without data, baselines and metrics.
-   - *Too dense or defensive:* body over budget (count words and tables, excluding the appendix); specification detail, pseudocode or long matrices in the body instead of the appendix; the same caveat repeated; paragraphs dominated by "chưa / không phải / không …"; untranslated jargon; process leakage (searches, sub-agents, tools, checklists, file names, status lines).
+   - *Too dense or defensive:* padding (a table restating prose, a second table repeating the first, specification detail or pseudocode in the body instead of the appendix); the same caveat repeated; paragraphs dominated by "chưa / không phải / không …"; untranslated jargon; process leakage (searches, sub-agents, tools, checklists, file names, status lines).
    For a report with a technical appendix, also check that it describes the same method as the body, signals and estimates are obtainable without hidden ground truth, and pseudocode, figure and trace agree.
 4. **Visual QA** — inputs: ideas.jsonl, figures/manifest.json, REPORT.html, figure PNGs and desktop/narrow screenshots. Match every developed idea to its own embedded figure; check the domain-figure rule in render step 1 and that figures are not one template repeated. Flag overlapping or clipped text, empty boxes, colors shared by two categories, unreadable sizes, wrong-language labels, offline dependencies, and illustrative charts without "MINH HỌA" in the title band or outside idea sections. Missing screenshots are a gap, not a pass.
 5. **Collect and fix once.** Wait for every role and read its actual findings; failed roles get a recorded self-pass. Resolve disagreements against evidence, apply valid fixes (trim, move to the appendix or add, whichever the finding needs), rerender and spot-check. A second full round only if a fix changed a conclusion.
@@ -33,9 +33,9 @@ REPORT.html, brief.md, evidence.jsonl, ideas.jsonl, figures/manifest.json, artif
 review.md with three findings lists and their resolution; corrected REPORT.html and figures.
 
 ## Quality checklist
-- [ ] All three roles ran, in parallel when possible, on their limited inputs.
+- [ ] All three roles ran, each against only its own limited inputs, one at a time.
 - [ ] Every finding is fixed or rejected with a reason; unresolved output gaps block completion.
-- [ ] Both directions checked: nothing essential missing, nothing over budget, repetitive or defensive; every developed idea maps to an inspected embedded figure.
+- [ ] Both directions checked: nothing essential missing, nothing padded, repetitive or defensive; every developed idea maps to an inspected embedded figure.
 
 ## Guardrails
 **Never:** let a reviewer see your reasoning, claim a review that did not run, or paste review notes into the report.

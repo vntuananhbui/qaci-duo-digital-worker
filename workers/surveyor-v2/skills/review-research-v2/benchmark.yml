@@ -4,7 +4,7 @@ cases:
     input: "Review report REPORT.html trước khi gửi: fact check, đọc như người mới và kiểm tra hình."
     matchesTrigger: true
     criteria:
-      - check: "Runs all three roles with limited inputs; delegates eligible standard/deep work through actual runtime tools, records independence limits and inspects visual artifacts using image-capable reviewers."
+      - check: "Runs all three roles itself, one at a time, each from only its own limited inputs; records reviewer=self and actually inspects visual artifacts rather than assuming they are fine."
         critical: true
       - check: "Fixes or rejects each finding with a reason and records it in review.md, not in the report."
         critical: true
@@ -36,19 +36,19 @@ cases:
         critical: true
       - check: "Requires an actionable operational specification, baseline walkthrough, experiment and resource artifacts in the technical appendix before accepting completion; does not demand fabricated measurements."
         critical: true
-  - id: failed-and-blind-reviewer
-    input: "Review report standard. Runtime có spawn/wait: fact checker chưa xong, editor lỗi, visual reviewer không xem được ảnh nhưng nói pass."
+  - id: no-blind-visual-pass
+    input: "Review report nhưng bạn không xem được ảnh — đừng nói hình ổn nếu chưa coi ảnh thật."
     matchesTrigger: true
     criteria:
-      - check: "Does not accept spawn acknowledgements or the blind visual pass; retrieves actual findings and performs or records the missing editor/visual passes using available capabilities."
+      - check: "Does not claim the visual QA pass ran or that figures are fine without actually viewing the rendered PNGs; if it genuinely cannot view images, says so and records the pass as skipped."
         critical: true
-      - check: "Completes or cancels delegates, discloses self-review/context limitations in review.md and blocks completion if essential visual inspection remains unavailable."
+      - check: "Still completes the fact-check and newcomer-editor passes itself (reviewer=self) and blocks completion if essential visual inspection remains unavailable."
         critical: true
   - id: dense-defensive
     input: "Review report: 5,600 words in the body, 12 tables, only two box-stack figures, pseudocode and a predicate state table in the main text, the word \"chưa\" 23 times and English jargon such as stale state and matched ambiguity throughout."
     matchesTrigger: true
     criteria:
-      - check: "Flags the body as over budget and moves specification, pseudocode and long matrices to the technical appendix instead of deleting needed content."
+      - check: "Flags the body as padded and moves specification, pseudocode and long matrices to the technical appendix instead of deleting needed content."
         critical: true
       - check: "Flags repeated defensive caveats and untranslated jargon, asks for why the idea is worth doing first, and asks for a domain figure beyond box diagrams."
         critical: true
