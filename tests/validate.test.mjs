@@ -471,3 +471,32 @@ test("a worker that names a real teammate as chiefOfStaff is not itself one of t
   const manifest = JSON.parse(new Map(files.map((file) => [file.path, file.content])).get(ledEntry.manifest));
   assert.deepEqual(manifest.team.members.map((member) => member.key), ["lead-agent"]);
 });
+
+const withFiles = (files) => worker.replace("setupMinutes: 3\n", `setupMinutes: 3\nfiles:\n${files.map((file) => `  - path: ${JSON.stringify(file.path)}\n    content: ${JSON.stringify(file.content)}\n`).join("")}`);
+
+test("a worker's files become the lead agent's seed.files in both packages", () => {
+  const files = withFiles([{ path: "marketing/heartbeat.md", content: "# Heartbeat\n" }, { path: "BRIEF.md", content: "brief" }]);
+  assert.deepEqual(validateWorker(files, "sample-worker", names), []);
+  const real = workerRealPackage(files, playbooks);
+  assert.deepEqual(real.package.agents[0].seed, { files: { "marketing/heartbeat.md": "# Heartbeat\n", "BRIEF.md": "brief" } });
+  const generated = workerPackage(files, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  assert.equal(splitPackage(generated).metadata.agents[0].seed.files["BRIEF.md"], "brief");
+  assert.equal(workerRealPackage(worker, playbooks).package.agents[0].seed, undefined);
+});
+
+test("files are refused when a path, a size or a count would not travel", () => {
+  const one = (path, content = "x") => validateWorker(withFiles([{ path, content }]), "sample-worker", names);
+  for (const path of ["../a.md", "/a.md", "a\\b.md", ".hidden/a.md", "a/.env", "a//b.md", "a/b/c/d/e/f/g/h/i.md", "a.", ""]) {
+    has(one(path), "must be a relative path");
+  }
+  has(one("from-threads/a.md"), "must be a relative path");
+  has(one("From-Threads/a.md"), "must be a relative path");
+  has(one("a.md", "x".repeat(256 * 1024 + 1)), "is larger than 256 KB");
+  assert.deepEqual(one("a.md", "x".repeat(256 * 1024)), []);
+  has(validateWorker(withFiles([{ path: "a.md", content: "x" }, { path: "a.md", content: "y" }]), "sample-worker", names), "is listed twice");
+  const many = Array.from({ length: 21 }, (_, index) => ({ path: `f${index}.md`, content: "x" }));
+  has(validateWorker(withFiles(many), "sample-worker", names), "more than 20 files");
+  const big = Array.from({ length: 5 }, (_, index) => ({ path: `f${index}.md`, content: "x".repeat(250 * 1024) }));
+  has(validateWorker(withFiles(big), "sample-worker", names), "larger than 1 MB in total");
+});

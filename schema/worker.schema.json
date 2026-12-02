@@ -62,6 +62,19 @@
       "description": "Shared instructions for the whole team, under 24,000 bytes. Becomes the generated package's team.brief.",
       "type": "string", "maxLength": 24000
     },
+    "files": {
+      "description": "Up to 20 starter files, each at most 256 KB and 1 MB in all, copied into each member's working files folder the first time they open a thread (never over a file already there). Becomes agents[chiefOfStaff].seed.files in the generated package. Paths are relative, plain names, at most 8 folders deep, never under from-threads/, no duplicates.",
+      "type": "array", "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["path", "content"],
+        "properties": {
+          "path": { "type": "string", "maxLength": 400, "pattern": "^(?![Ff][Rr][Oo][Mm]-[Tt][Hh][Rr][Ee][Aa][Dd][Ss]/)\\w[\\w .-]{0,99}(/\\w[\\w .-]{0,99}){0,7}$" },
+          "content": { "type": "string", "maxLength": 262144 }
+        },
+        "additionalProperties": false
+      }
+    },
     "examples": {
       "description": "Up to 12 suggested questions, shown on the worker's page.",
       "type": "array", "maxItems": 12,

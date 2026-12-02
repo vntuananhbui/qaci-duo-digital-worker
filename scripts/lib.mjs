@@ -418,7 +418,18 @@ const WORKER_FIELDS = new Set([
   // Optional v2 extension: a full standing soul per agent, declared MCP connection slots, and whole embedded skills
   // (as opposed to the lightweight `playbooks` mechanism). All additive; see FORMAT.md.
   "soul", "connections", "skills", "teamBrief", "examples",
+  // Starter files copied into each member's working files folder (package agents[chiefOfStaff].seed.files).
+  "files",
 ]);
+// Mirrors QACI Duo's shared/seed-files.ts (isSeedFilePath, seedListIssues): keep the two in step.
+export const SEED_FILES_MAX = 20;
+export const SEED_FILE_MAX_BYTES = 256 * 1024;
+export const SEED_FILES_MAX_BYTES = 1024 * 1024;
+export const isSeedFilePath = (path) => {
+  const parts = path.split("/");
+  return path.length <= 400 && parts.length <= 8 && parts[0].toLowerCase() !== "from-threads"
+    && parts.every((part) => /^[\w][\w .-]{0,99}$/.test(part) && !part.endsWith("."));
+};
 export const MAX_EXAMPLES = 12;
 
 /** The text under one `## heading` of a Markdown body. */
@@ -474,6 +485,32 @@ export function validateWorker(markdown, slug, playbookNames) {
   // here: in practice a sensitive connection goes to a named specialist in `agents`, not the generic lead.
   if (worker.soul !== undefined && (typeof worker.soul !== "string" || Buffer.byteLength(worker.soul) > SOUL_MAX_BYTES)) {
     fail(`soul must be text under ${SOUL_MAX_BYTES} bytes`);
+  }
+
+  if (worker.files !== undefined) {
+    if (!Array.isArray(worker.files)) fail("files must be a list of {path, content}");
+    else {
+      if (worker.files.length > SEED_FILES_MAX) fail(`files has more than ${SEED_FILES_MAX} files`);
+      const seen = new Set();
+      let total = 0;
+      for (const [index, file] of worker.files.entries()) {
+        const at = `files[${index}]`;
+        if (!file || typeof file !== "object" || typeof file.path !== "string" || typeof file.content !== "string") {
+          fail(`${at} needs a text path and content`);
+          continue;
+        }
+        if (!isSeedFilePath(file.path)) {
+          fail(`${at}.path "${file.path}" must be a relative path of plain names (no \`..\`, no leading \`/\`, no backslash, no name starting with a dot, at most 8 folders deep, never under \`from-threads/\`)`);
+          continue;
+        }
+        if (seen.has(file.path)) fail(`${at}.path is listed twice: ${file.path}`);
+        seen.add(file.path);
+        const bytes = Buffer.byteLength(file.content);
+        total += bytes;
+        if (bytes > SEED_FILE_MAX_BYTES) fail(`${at} (${file.path}) is larger than 256 KB`);
+      }
+      if (total > SEED_FILES_MAX_BYTES) fail("files is larger than 1 MB in total");
+    }
   }
 
   if (worker.playbooks !== undefined && (!list(worker.playbooks, 30) || worker.playbooks.length === 0)) fail("playbooks, when present, needs 1-30 entries");
@@ -632,6 +669,10 @@ function packageFields(worker, playbooksByName) {
     ...extraAgents.map((extra) => agent(extra.key, extra.name, extra.title, extra.description, extra.color, extra, extra.connections)),
   ];
   const chiefOfStaff = worker.chiefOfStaff ?? worker.id;
+  if (worker.files?.length) {
+    const chief = agents.find((entry) => entry.key === chiefOfStaff);
+    chief.seed = { files: Object.fromEntries(worker.files.map((file) => [file.path, file.content])) };
+  }
   const rooms = (worker.rooms ?? []).map((room) => ({
     key: room.key, name: room.name, members: room.members, bulletin: room.bulletin, defaultResponder: room.defaultResponder,
   }));

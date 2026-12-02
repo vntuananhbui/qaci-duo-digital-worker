@@ -115,6 +115,8 @@ with none of them behaves exactly as it did before this extension.
 | `rooms` | no | Up to 30 shared chat rooms between agents: `key`, `name`, `bulletin`, `members` (agent keys), `defaultResponder` (`{kind: agent, agent: <key>}`, `{kind: everyone}` or `{kind: mentions}`) |
 | `routines` | no | Up to 50 scheduled automations: `key`, `name`, `agent`, `prompt`, `runOn` (`duo`: where the bot already runs — on a research Team Cloud, the team server; written as the app's `maus` in `packages/<id>.json`. `cloud`: a separate cloud computer, only where the server has cloud computers configured. Use `duo` unless you know cloud computers exist), `durationMinutes` (5-240), `schedule` (`{type: daily, time: "HH:MM", weekdays: [0-6]}`, `{type: cron, expression: "0 8 * * 1-5", timeZone: Asia/Ho_Chi_Minh}` — five fields, minute hour day-of-month month weekday, no seconds or `@` macros, and a named IANA time zone — or `{type: once, at: <epoch ms>}`), and `enabledAfterInstall: false` — **always `false`**: a routine installs paused and its owner turns it on |
 
+`files` (optional) is a list of `{path, content}` starter files (up to 20, each at most 256 KB, 1 MB in all; relative paths of plain names, at most 8 folders deep, no `..`, no leading `/`, no backslash, no name starting with a dot, never under `from-threads/`, no duplicates). They become the lead agent's `seed.files` in the generated package. QACI Duo copies them into each member's `workerFilesFolder` on Team Personal the first time that member opens a thread; it never overwrites a file already there, and a file the member deletes stays deleted.
+
 See [`templates/worker/`](templates/worker/) for a commented example and
 [`schema/worker.schema.json`](schema/worker.schema.json) for the declarative shape.
 
