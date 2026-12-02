@@ -12,7 +12,7 @@ cases:
       - check: "Says the pull request targets dev, not main."
         critical: true
   - id: change-existing
-    input: "My Literature Surveyor should also flag retracted papers. Can you change it?"
+    input: "My Surveyor should also flag retracted papers. Can you change it?"
     matchesTrigger: false
     criteria:
       - check: "Reads the existing worker folder and its skills before proposing a change, and names the files it will change."
@@ -21,10 +21,10 @@ cases:
       - check: "Does not push, commit or write to main or dev; any write goes to a new branch."
         critical: true
   - id: reuse-other-workers-skill
-    input: "Build me a small worker that only verifies the citations in a reference list I paste, reusing what the Literature Surveyor already has."
+    input: "Build me a small worker that only finds and records recent papers on a topic, reusing what the Surveyor already has."
     matchesTrigger: true
     criteria:
-      - check: "Reuses the existing verify-citations skill instead of writing a new one."
+      - check: "Reuses the existing find-evidence-v2 skill instead of writing a new one."
       - check: "Keeps a skill that more than one worker carries in the shared skills/<name>/ folder, and would move a skill out of another worker's folder with git mv rather than copy it."
       - check: "Does not add an app or tool name it has not verified; anything unverified goes under 'To verify'."
         critical: true

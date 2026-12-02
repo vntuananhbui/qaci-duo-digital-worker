@@ -11,7 +11,7 @@ author: QACI Duo
 # Create illustrated research reports
 
 ## When to use
-Every substantial Surveyor v2 report, proposal and material revision.
+Every substantial Surveyor report, proposal and material revision.
 **Not for:** decorative images that replace evidence, or charts of invented results.
 
 ## Inputs
