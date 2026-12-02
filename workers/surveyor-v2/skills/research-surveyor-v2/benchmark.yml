@@ -42,3 +42,11 @@ cases:
         critical: true
       - check: "Embeds a distinct explanatory figure for each developed idea in the delivered standalone report despite no explicit visual request; does not report a text-only or uninspected draft as complete."
         critical: true
+  - id: single-idea-depth
+    input: "Bắt đầu ngay. Phát triển duy nhất ý tưởng LLM chọn khi nào kiểm chứng kết quả tool, trong ba tháng với GPU 24 GB và API budget nhỏ. Không chạy thí nghiệm."
+    matchesTrigger: false
+    criteria:
+      - check: "Develops the single idea in depth without padding unrelated candidates: operational decision rule, estimation/calibration, assumptions, baseline walkthrough and falsifying pilot."
+        critical: true
+      - check: "Embeds contribution, method, walkthrough, experiment and resource/roadmap artifacts with the mechanism figure; does not treat a short memo with one flowchart as a complete standard proposal."
+        critical: true

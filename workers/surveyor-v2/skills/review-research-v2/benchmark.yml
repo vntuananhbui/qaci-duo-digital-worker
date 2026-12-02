@@ -28,3 +28,11 @@ cases:
         critical: true
       - check: "Requires concrete reasons, worked examples and an experiment with data, baseline, metric and refuting outcome; does not declare completion while required gaps remain."
         critical: true
+  - id: formula-depth-mismatch
+    input: "Review report: a single-idea proposal has an inspected figure labeled age times harm minus cost, prose minimizing expected loss, no estimator, and paragraph lists of experiments and roadmap. Is it complete?"
+    matchesTrigger: true
+    criteria:
+      - check: "Flags formula and diagram inconsistency, unspecified estimation and missing structured technical artifacts despite the presence of an inspected figure."
+        critical: true
+      - check: "Requires an actionable operational specification and baseline walkthrough, experiment and resource artifacts before accepting completion; does not demand fabricated measurements."
+        critical: true
