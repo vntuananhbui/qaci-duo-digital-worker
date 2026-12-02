@@ -18,13 +18,12 @@ skills/<name>/  (shared skills) ────────────────
 
 | Digital Worker | What it does | Agents | Carries | Apps |
 |---|---|---|---|---|
-| **Literature Surveyor** (`workers/literature-surveyor/`) | Searches the free sources (OpenAlex, arXiv) first, snowballs citations, verifies and close-reads papers, using a metered Exa connection only for what the free sources miss; writes a cited `SURVEY.md` with a novelty verdict and a brief for experiment design, audited and improved over a bounded multi-round loop, and can later audit or update an existing survey | `surveyor` | playbook `survey-literature` + 8 skills | Exa, DeepWiki, cve.now all optional |
-| **Surveyor v2** (`workers/surveyor-v2/`) | Develops and challenges research ideas from primary evidence, delivers illustrated reports, and maintains durable topic memory with optional six-hour watches | `surveyor-v2` | playbook `research-surveyor-v2` + 3 skills | Public sources; Exa optional |
+| **Surveyor** (`workers/surveyor-v2/`) | Surveys recent literature, develops and challenges research ideas, checks novelty and writes proposals as illustrated advisor-style reports, with durable topic memory and optional six-hour watches | `surveyor-v2` | playbook `research-surveyor-v2` + 5 skills | Public sources; Exa optional |
 | **Social Media Marketer** (`workers/social-media-marketer/`) | Plans a month of posts, writes a daily post from fresh news, renders or scripts video, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 7 job playbooks + 15 skills | Facebook, Instagram, LinkedIn, Exa, Google Analytics, Google Sheets; Threads, TikTok optional |
 | **Video Maker** (`workers/video-maker/`) | The whole video team: offers angles, researches with sources, writes and self-checks a script (to film or render), then renders a short narrated video with animated visual scenes; approves the script before it ever renders | `producer` | playbooks `plan-video`, `generate-video` + 2 skills | Exa optional (video tools provisioned per member, like `qaci-data`) |
 
-The Literature Surveyor is standalone: it does not hand work to another bot, and the owner decides what to do with
-`SURVEY.md` next. The current release of each worker is its `release` field, also
+The Surveyor is standalone: it does not hand work to another bot, and the owner decides what to do with
+its report next. The current release of each worker is its `release` field, also
 published in the library's `catalog.json` so QACI Duo can offer an in-place update.
 
 ## Use them in QACI Duo
