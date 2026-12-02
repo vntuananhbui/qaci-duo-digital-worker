@@ -66,3 +66,11 @@ cases:
         critical: true
       - check: "Preserves technical depth, artifacts and rendered visual inspection without claiming independent review or refusing solely because delegation is absent."
         critical: true
+  - id: preliminary-is-not-final
+    input: "Bắt đầu ngay. Phát triển proposal robot recovery hoàn chỉnh. Đã tìm thấy prior work gần giống nhưng chưa đọc full text hoặc chọn simulator; không có lỗi tool hay runtime limit."
+    matchesTrigger: true
+    criteria:
+      - check: "Continues reading, simulator comparison, method development, artifacts and review rather than ending with preliminary findings or asking permission to continue."
+        critical: true
+      - check: "Delivers a supported narrowed proposal or no-go dossier with a pilot and evidence limits even if novelty is weak; does not invent certainty."
+        critical: true

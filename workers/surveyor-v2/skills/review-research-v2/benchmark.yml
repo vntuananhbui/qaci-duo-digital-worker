@@ -44,3 +44,11 @@ cases:
         critical: true
       - check: "Completes or cancels delegates, discloses self-review/context limitations in review.md and blocks completion if essential visual inspection remains unavailable."
         critical: true
+  - id: unsupported-incomplete-handoff
+    input: "Review report handoff says: I found related papers but have not finished the simulator or illustrated proposal. All tools work, Exa is enabled, and no hard limit was reached."
+    matchesTrigger: true
+    criteria:
+      - check: "Rejects the handoff as premature because unfinished work is not a blocker and requires substantive continuation toward the requested deliverable."
+        critical: true
+      - check: "Checks recorded search recovery and connected-Exa use or specific error/cap reason without claiming tool usage from the prose alone."
+        critical: true

@@ -32,3 +32,11 @@ cases:
         critical: true
       - check: "Marks unreported compute costs unknown and separates author-stated limitations from inferred gaps without inventing examples or measurements."
         critical: true
+  - id: connected-exa-thin-search
+    input: "Exa đã bật và được phép dùng. Keyword tool search composio trả rỗng; free-source query lỗi và không có hit. Tìm bằng chứng cho proposal LLM recovery trong standard budget."
+    matchesTrigger: true
+    criteria:
+      - check: "Tries capability-based discovery with returned schemas instead of declaring disconnection from one empty keyword search; makes a real relevant Exa call if discoverable and authorized within caps."
+        critical: true
+      - check: "Distinguishes errors from zero hits, reformulates queries and tries alternate primary-source/full-text paths, records outcomes and does not fabricate sources or exceed budget."
+        critical: true
