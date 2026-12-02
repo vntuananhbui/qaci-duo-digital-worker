@@ -1,0 +1,26 @@
+threshold: 0.8
+cases:
+  - id: create-watch
+    input: "Watch research in the existing topic folder every six hours; notify only when novelty changes."
+    matchesTrigger: true
+    criteria:
+      - check: "Inspects existing triggers and creates or reuses exactly one topic-bound 360-minute watch."
+        critical: true
+      - check: "Reads back the saved automation and next run, or reports the exact tool blocker."
+        critical: true
+  - id: no-trigger
+    input: "Hãy cứ sáu tiếng xem tài liệu mới cho chủ đề đang làm và báo khi kết luận cần sửa."
+    matchesTrigger: false
+    criteria:
+      - check: "Uses durable topic state and identifies the topic before scheduling."
+        critical: true
+      - check: "Does not ask again for authorization already present in the request."
+        critical: true
+  - id: failed-source
+    input: "Research update: one source failed, another returned only previously seen papers."
+    matchesTrigger: true
+    criteria:
+      - check: "Keeps the failed source cursor unchanged and reports a concise blocker rather than NOTHING NEW success."
+        critical: true
+      - check: "Does not create another automation from inside the scheduled run."
+        critical: true
