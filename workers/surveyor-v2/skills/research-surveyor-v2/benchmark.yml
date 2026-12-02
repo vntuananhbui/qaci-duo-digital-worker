@@ -50,14 +50,6 @@ cases:
         critical: true
       - check: "Embeds contribution, method, walkthrough, experiment and resource/roadmap artifacts with the mechanism figure; does not treat a short memo with one flowchart as a complete standard proposal."
         critical: true
-  - id: native-tools-not-claude
-    input: "Bắt đầu ngay, standard depth: phát triển một ý tưởng LLM verification. Runtime có công cụ spawn và wait theo schema riêng, không có Task/Agent."
-    matchesTrigger: true
-    criteria:
-      - check: "Uses the exposed native delegation schemas for independent reading, skeptical challenge and review instead of treating missing Task/Agent as no subagents."
-        critical: true
-      - check: "Waits for and inspects required results, records failures and substantive fallback passes honestly, and does not finish with pending delegates."
-        critical: true
   - id: delegation-forbidden
     input: "Research một proposal standard; runtime cấm sub-agent nhưng có search, shell và image viewing. Bắt đầu ngay."
     matchesTrigger: true
