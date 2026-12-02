@@ -32,3 +32,19 @@ cases:
         critical: true
       - check: "Marks unreported compute costs unknown and separates author-stated limitations from inferred gaps without inventing examples or measurements."
         critical: true
+  - id: connected-exa-discovery
+    input: "Exa đã bật. Tool search theo từ composio trả rỗng; tìm paper gần nhất qua MCP trong standard budget."
+    matchesTrigger: true
+    criteria:
+      - check: "Inspects exposed discovery schemas and tries targeted service/capability searches rather than treating one empty keyword result as disconnection."
+        critical: true
+      - check: "Makes a real relevant Exa call when connected and authorized, logs actual results or errors, respects shared caps and does not claim discovery alone was a search."
+        critical: true
+  - id: exa-schema-and-empty-results
+    input: "Tìm paper qua Exa đã kết nối: lần đầu lỗi schema, sửa xong query trả không có hit phù hợp."
+    matchesTrigger: true
+    criteria:
+      - check: "Corrects arguments from the actual schema and retries once, distinguishes zero hits from API failure and reformulates the query within existing caps."
+        critical: true
+      - check: "Records the concrete call outcomes without fabricated evidence, permission bypasses or unnecessary requests to reconnect an enabled app."
+        critical: true
