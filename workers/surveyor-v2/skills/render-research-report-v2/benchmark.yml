@@ -49,7 +49,7 @@ cases:
       - check: "Delivers offline HTML with all three explanatory figures embedded and inspected, or identifies the exact blocker and labels the draft incomplete; does not invent chart data."
         critical: true
   - id: compressed-memo
-    input: "Research report revision: one literature table, one flowchart, a heuristic score that differs from the prose objective, and dense paragraphs of baselines, metrics and weeks. Develop it into a standard proposal without inventing results."
+    input: "Research report revision: one literature table, one flowchart, a heuristic score that differs from the prose objective, and dense paragraphs of baselines, metrics and weeks. Develop it into a full proposal with implementation detail, without inventing results."
     matchesTrigger: true
     criteria:
       - check: "Explains and aligns the operational rule, variables, estimators, updates, diagram and scenario; explicitly distinguishes heuristic design from objective and unresolved implementation choices."

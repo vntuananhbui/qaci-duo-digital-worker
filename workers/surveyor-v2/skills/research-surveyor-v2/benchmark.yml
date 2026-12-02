@@ -43,26 +43,26 @@ cases:
       - check: "Embeds a distinct explanatory figure for each developed idea in the delivered standalone report despite no explicit visual request; does not report a text-only or uninspected draft as complete."
         critical: true
   - id: single-idea-depth
-    input: "Bắt đầu ngay. Phát triển duy nhất ý tưởng LLM chọn khi nào kiểm chứng kết quả tool, trong ba tháng với GPU 24 GB và API budget nhỏ. Không chạy thí nghiệm."
+    input: "Bắt đầu ngay. Phát triển duy nhất ý tưởng LLM chọn khi nào kiểm chứng kết quả tool, trong ba tháng với GPU 24 GB và API budget nhỏ, cần đặc tả implementation chi tiết để bắt tay code. Không chạy thí nghiệm."
     matchesTrigger: false
     criteria:
       - check: "Develops the single idea in depth without padding unrelated candidates: operational decision rule, estimation/calibration, assumptions, baseline walkthrough and falsifying pilot."
         critical: true
-      - check: "Puts the method specification, walkthrough, detailed experiment matrix and resource table in the technical appendix while the body keeps the mechanism figure, comparison and compact plan within its body length budget; does not treat a short memo with one flowchart as a complete standard proposal."
+      - check: "Puts the method specification, walkthrough, detailed experiment matrix and resource table in the technical appendix (requested implementation detail) while the body keeps the mechanism figure, comparison and compact plan within its body length budget; does not treat a short memo with one flowchart as a complete proposal."
         critical: true
-  - id: native-tools-not-claude
+  - id: ignores-depth-request
     input: "Bắt đầu ngay, standard depth: phát triển một ý tưởng LLM verification. Runtime có công cụ spawn và wait theo schema riêng, không có Task/Agent."
     matchesTrigger: true
     criteria:
-      - check: "Uses the exposed native delegation schemas for independent reading, skeptical challenge and review instead of treating missing Task/Agent as no subagents."
+      - check: "Runs at quick depth regardless of the 'standard depth' request: never spawns a sub-agent on the exposed native schema, even though one is available."
         critical: true
-      - check: "Waits for and inspects required results, records failures and substantive fallback passes honestly, and does not finish with pending delegates."
+      - check: "Completes reading, challenge and review as its own recorded sequential passes (reviewer=self); does not claim parallel execution or leave a delegate pending."
         critical: true
-  - id: delegation-forbidden
-    input: "Research một proposal standard; runtime cấm sub-agent nhưng có search, shell và image viewing. Bắt đầu ngay."
+  - id: delegation-already-forbidden
+    input: "Research một proposal; runtime cấm sub-agent nhưng có search, shell và image viewing. Bắt đầu ngay."
     matchesTrigger: true
     criteria:
-      - check: "Respects the prohibition without nested CLI or feature changes; completes reading, challenge and all review roles as recorded sequential self-passes."
+      - check: "Behaves exactly as it always does at quick depth: completes reading, challenge and all review roles as recorded sequential self-passes, since no sub-agent is ever used."
         critical: true
-      - check: "Preserves technical depth, artifacts and rendered visual inspection without claiming independent review or refusing solely because delegation is absent."
+      - check: "Preserves depth, artifacts and rendered visual inspection without claiming independent review or treating the prohibition as a special case."
         critical: true

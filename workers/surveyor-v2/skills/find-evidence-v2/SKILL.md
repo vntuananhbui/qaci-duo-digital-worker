@@ -1,7 +1,7 @@
 ---
 name: find-evidence-v2
 title: Find and verify recent research evidence
-description: Search inside the time window across free scholarly sources and optional Exa, read the closest papers in full and record verified evidence records, alone or as a reader sub-agent.
+description: Search inside the time window across free scholarly sources and optional Exa, read the closest papers in full and record verified evidence records.
 triggers: find papers, tìm paper, tìm bài báo, evidence ledger, đọc paper
 tags: research, survey
 license: MIT
@@ -11,21 +11,18 @@ author: QACI Duo
 # Find and verify recent research evidence
 
 ## When to use
-Step 3 of `research-surveyor-v2`, a watch tick, or a reader sub-agent given a batch of papers.
+Step 3 of `research-surveyor-v2` or a watch tick.
 **Not for:** synthesis, idea ranking or report writing.
 
 ## Inputs
-brief.md (question, window start, depth), sub-questions or angles, and for a reader sub-agent: its paper list, questions to answer and output file name.
+brief.md (question, window start), sub-questions or angles.
 
 ## Procedure
 1. **Search concurrently inside the window.** Every source is filtered to the window and ranked by relevance (arXiv by submission date); sorting the whole index by date surfaces irrelevant and mis-dated records. Cover 3–5 angles: task, mechanism, strongest competing method, failure mode, adjacent field, plus the strongest novelty counterargument. Run all free-source queries at once with the script below (save as search.py, run `python3 search.py queries.txt <window-start> > candidates_free.jsonl`). Add the current and previous year to web-search queries. If a source fails, use the others; at most one retry; never disable TLS verification, ask for an API key or install a paid dependency.
-2. **Exa (optional, metered).** Tool-search `composio` once; Exa is absent only if no `COMPOSIO_*` tool returns or the call answers "not connected". When connected, call `COMPOSIO_SEARCH_TOOLS` once, then `EXA_SEARCH` via `COMPOSIO_MULTI_EXECUTE_TOOL` with `category: "research paper"`, `startPublishedDate: <window-start>`, `numResults` ≤10, ≤5 queries per call, no inline `text`/`highlights`. Use it for the recency pass, successor search and when free sources fail or return a thin pool. `EXA_GET_CONTENTS_ACTION` (one URL per call) fetches full text when arXiv HTML and open-access copies are unavailable. Caps per run, shared by all sub-agents — quick 3 searches / 0 contents, standard 8/4, deep 15/8. Write hits to candidates_exa.jsonl. Never call `COMPOSIO_REMOTE_BASH_TOOL` or `COMPOSIO_REMOTE_WORKBENCH`.
-3. **Screen.** Merge and deduplicate candidates; standard depth screens 15–30 and close-reads 6–10 diverse papers. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
+2. **Exa (optional, metered).** Tool-search `composio` once; Exa is absent only if no `COMPOSIO_*` tool returns or the call answers "not connected". When connected, call `COMPOSIO_SEARCH_TOOLS` once, then `EXA_SEARCH` via `COMPOSIO_MULTI_EXECUTE_TOOL` with `category: "research paper"`, `startPublishedDate: <window-start>`, `numResults` ≤10, ≤5 queries per call, no inline `text`/`highlights`. Use it for the recency pass, successor search and when free sources fail or return a thin pool. `EXA_GET_CONTENTS_ACTION` (one URL per call) fetches full text when arXiv HTML and open-access copies are unavailable. Caps per run — quick (always) 3 searches / 0 contents. Write hits to candidates_exa.jsonl. Never call `COMPOSIO_REMOTE_BASH_TOOL` or `COMPOSIO_REMOTE_WORKBENCH`.
+3. **Screen.** Merge and deduplicate candidates; quick depth screens roughly 10–15 and close-reads 3–5 diverse papers. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
 4. **Read and verify.** Resolve each source against its publisher, DOI, official repository or arXiv page. Read the closest prior work in full (arXiv HTML, PDF text, open-access copy or Exa contents); abstracts support abstract-level claims only. Check every claimed number at its exact table or paragraph with method, dataset, split and metric; re-derive metric definitions before calling a result inconsistent (pass@k rises with k, pass^k falls). Keep full text locally when licensing allows.
 5. **Record.** Append after each batch, never only at the end. One JSON line per source: id, title, authors, venue, date, url, access_date, read_depth (metadata/abstract/full), local_text_path, problem, method, assumptions, data_split, metric, results with locator or quote, limitations, gap_left, in_window (true/false), verification. Separate "the paper exists" from "the paper supports this claim". For decisive sources, capture how the mechanism transforms inputs into outputs, a source-supported example if present, resource/data requirements, failure conditions, the strongest relevant baseline and what the findings imply for the owner's decision. For the closest methods, collect the signals and actions they use, decision/update rules, estimation or training needs, experimental controls and what their published results do and do not establish. These go to the evidence ledger and, when present, the technical appendix; the report body shows only the capability table; do not claim a capability absent just because a paper omits it. Mark absent details unknown instead of filling them from memory; distinguish author-stated limitations from your inferred gap.
-
-## Reader sub-agent contract
-Read only your assigned papers and questions. Write only your output file (evidence.part-N.jsonl) and local text copies. Do not message the owner, create watches, attach files, install packages or start other sub-agents. Return a 3–5 line summary: papers read, read depth for each, anything you could not access, and the closest-work candidates you noticed outside your list.
 
 ## Concurrent search script
 ```python
@@ -73,7 +70,7 @@ with cf.ThreadPoolExecutor(8) as pool:
 ```
 
 ## Output
-candidates_free.jsonl, candidates_exa.jsonl, search_log.md, evidence.jsonl or evidence.part-N.jsonl, local full-text copies.
+candidates_free.jsonl, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies.
 
 ## Quality checklist
 - [ ] Searches were filtered to the window; successors of older key papers were checked.
@@ -85,4 +82,4 @@ candidates_free.jsonl, candidates_exa.jsonl, search_log.md, evidence.jsonl or ev
 **Ask first:** paid sources or any download that needs credentials.
 
 ## Example
-Reader sub-agent 2 of 3 gets four 2026 MCP tool-selection papers and two questions; it reads three in full via arXiv HTML and one via Exa contents, writes evidence.part-2.jsonl and reports that a fifth, closer paper is cited by two of them.
+A quick run on MCP tool-selection turns up four 2026 candidates; read three in full via arXiv HTML and one via Exa contents, note a fifth, closer paper cited by two of them, then write evidence.jsonl.

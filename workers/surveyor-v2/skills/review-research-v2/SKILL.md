@@ -1,7 +1,7 @@
 ---
 name: review-research-v2
 title: Independently review a research report
-description: Run three independent read-only reviews of a finished research report — fact check, newcomer editor and visual QA — in parallel, then fix and record the findings.
+description: Run three independent read-only reviews of a finished research report — fact check, newcomer editor and visual QA — one at a time, then fix and record the findings.
 triggers: review report, kiểm tra report, fact check, review research
 tags: research, review
 license: MIT
@@ -18,7 +18,7 @@ Step 8 of `research-surveyor-v2`, before any report or material revision is deli
 REPORT.html, brief.md, evidence.jsonl, ideas.jsonl, figures/manifest.json, artifacts/manifest.json when required, rendered figure PNGs and the report language. Review the final deliverable, not just the existence of files.
 
 ## Procedure
-1. **Assign reviewers.** Use the delegation rules in `research-surveyor-v2` *Parallel work*. At standard/deep, launch the three roles together with only their inputs and a findings contract (location, problem, evidence, fix). At quick, on scheduled ticks or without delegation, run the same passes yourself and record reviewer=self. A reviewer without image viewing does not claim visual QA; do that pass yourself.
+1. **Run the three passes yourself.** Depth is fixed at quick (see `research-surveyor-v2` *Parallel work*): never spawn a sub-agent for this, on a fresh run or a scheduled tick alike. Run fact checker, newcomer editor and visual QA one at a time, each against only its own inputs below, setting the previous pass's findings aside before starting the next; record reviewer=self. If you cannot view images yourself, skip visual QA and say so rather than claiming it ran.
 2. **Fact checker** — inputs: REPORT.html, evidence.jsonl. Check every number, date and comparison against its source and locator; re-derive metric definitions; flag claims stronger than read depth allows, a lead idea whose closest work is unread, old papers used as proof of an open gap, and incompatible results shown as comparable.
 3. **Newcomer editor** — inputs: REPORT.html and brief.md (mode, constraints). Restate the mode's lead (mode table in `research-surveyor-v2`) in a few sentences; if you cannot, that is the first finding. Then check both directions against the render skill's *Body length budget and voice*:
    - *Too thin:* an idea without its own figure, worked example, RQs, closest-work difference or refuting result; generic Input → Agent → Output diagrams; unexplained scores; a plan without data, baselines and metrics.
@@ -33,7 +33,7 @@ REPORT.html, brief.md, evidence.jsonl, ideas.jsonl, figures/manifest.json, artif
 review.md with three findings lists and their resolution; corrected REPORT.html and figures.
 
 ## Quality checklist
-- [ ] All three roles ran, in parallel when possible, on their limited inputs.
+- [ ] All three roles ran, each against only its own limited inputs, one at a time.
 - [ ] Every finding is fixed or rejected with a reason; unresolved output gaps block completion.
 - [ ] Both directions checked: nothing essential missing, nothing over budget, repetitive or defensive; every developed idea maps to an inspected embedded figure.
 
