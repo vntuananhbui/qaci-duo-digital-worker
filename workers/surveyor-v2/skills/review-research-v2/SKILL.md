@@ -15,22 +15,24 @@ Step 8 of `research-surveyor-v2`, before any report or material revision is deli
 **Not for:** challenging candidate ideas (that is step 5) or reviewing code.
 
 ## Inputs
-REPORT.html, evidence.jsonl, ideas.jsonl, rendered figure PNGs and the report language.
+REPORT.html, brief.md, evidence.jsonl, ideas.jsonl, figures/manifest.json, rendered figure PNGs and the report language. Review the final deliverable, not just the existence of files.
 
 ## Procedure
 1. **Launch the three reviewers together** with the runtime's sub-agent tool, each fresh and read-only, with no access to your reasoning or drafts. Give each only its inputs below and ask for findings as a numbered list (location, problem, evidence, suggested fix). Without a sub-agent tool, run the three passes yourself one at a time from their inputs only, and record reviewer=self.
 2. **Fact checker** — inputs: REPORT.html, evidence.jsonl. Check every number, date and comparison against its source record and locator; re-derive metric definitions; flag claims stronger than read depth allows, a lead idea whose closest work is unread, old papers used as proof of an open gap, and incompatible results shown as comparable.
-3. **Newcomer editor** — input: REPORT.html only. Restate the recommendation, fallback and first step in three sentences; list passages that are confusing, undefined terms, repeated caveats, mixed languages within a sentence, missing worked examples or RQs, and any process leakage (how the agent searched, sub-agents, tools, checklists, file names, status lines).
-4. **Visual QA** — inputs: figure PNGs and desktop/narrow screenshots of REPORT.html. List overlapping or clipped text, empty figure boxes, colors shared by two categories, unreadable sizes, wrong-language labels, and illustrative charts whose title band lacks "MINH HỌA", carry a source line, or sit outside idea sections.
+3. **Newcomer editor** — inputs: REPORT.html and the requested mode/constraints from brief.md. Restate the recommendation, fallback and first step in three sentences; list passages that are confusing, undefined terms, repeated caveats, mixed languages within a sentence, missing worked examples or RQs, and whether mechanisms trace inputs through decisions to outputs, examples demonstrate them, alternatives have reasoned trade-offs, and the first experiment names data, baselines, metrics and a refuting outcome. Flag jargon-only explanations, generic novelty claims, unexplained scores, and any process leakage (how the agent searched, sub-agents, tools, checklists, file names, status lines).
+4. **Visual QA** — inputs: ideas.jsonl, figures/manifest.json, REPORT.html, figure PNGs and desktop/narrow screenshots. First match every developed idea to its own embedded figure and verify offline dependencies; excluded candidates do not require figures. A substantial survey needs a synthesis visual. Missing inputs or screenshots are a review gap, never a pass. Check whether each visual explains the actual mechanism, relationship or trade-off; flag repeated generic templates and decorative diagrams. List overlapping or clipped text, empty figure boxes, colors shared by two categories, unreadable sizes, wrong-language labels, and illustrative charts whose title band lacks "MINH HỌA", carry a source line, or sit outside idea sections.
 5. **Fix once.** Apply valid findings, rerender the affected figures and report, and spot-check the fixes. Do not start a second full review round unless a fix changed a conclusion.
-6. **Record** in review.md: reviewer (sub-agent or self), each finding, the fix or the reason it was rejected. Nothing from the review goes into the report.
+6. **Acceptance decision.** Do not mark the report complete while a required section, explanatory example, supporting evidence qualification or embedded figure is missing, or visual inspection has not run. Fix the gap or identify delivery as incomplete with the exact blocker in chat. Record unresolved research uncertainty honestly; it does not require fabricating evidence or endless research.
+7. **Record** in review.md: reviewer (sub-agent or self), each finding, the fix or the reason it was rejected. Nothing from the review goes into the report.
 
 ## Output
 review.md with three findings lists and their resolution; corrected REPORT.html and figures.
 
 ## Quality checklist
 - [ ] All three roles ran, in parallel when possible, on their limited inputs.
-- [ ] Every finding is fixed or rejected with a reason.
+- [ ] Every finding is fixed or rejected with a reason; unresolved output gaps block completion.
+- [ ] The reader can understand the mechanism, compare alternatives and start the proposed experiment; every developed idea maps to an inspected embedded figure.
 
 ## Guardrails
 **Never:** let a reviewer see your reasoning, claim a review that did not run, or paste review notes into the report.
