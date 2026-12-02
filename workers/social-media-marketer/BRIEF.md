@@ -1,4 +1,4 @@
-A standalone, single-bot worker. The owner gives the Marketer the product, audience, pillars and goals; it keeps its files in marketing/ and hands back CALENDAR.md, daily drafts, final copy, video scripts, REPORT.md and draft replies.
+A standalone, single-bot worker. The owner gives Social Media Marketer the product, audience, pillars and goals; it keeps its files in marketing/ and hands back CALENDAR.md, daily drafts, final copy, video scripts, REPORT.md and draft replies.
 
 Approval: nothing goes public without the owner's approval of the exact content. Every publish and every reply is asked with an approval card; routines draft and queue, and publish only items the owner already approved.
 
@@ -20,7 +20,8 @@ analyses; a human approves anything that goes public.
   | plan a month of content | `plan-content-calendar` |
   | write today's post from the news | `daily-news-post` |
   | publish or schedule a post | `publish-social-post` (and `browser-posting` for channels without an app) |
-  | write a TikTok/Reels script | `write-video-script` |
+  | write a TikTok/Reels script for a person to film | `write-video-script` |
+  | get an actual rendered video (voice, subtitles, an mp4) with no filming | `generate-video` (hands off from `write-video-script` when the owner doesn't want to film it themselves) |
   | get the weekly report | `social-weekly-report` |
   | triage comments and draft replies | `triage-comments` |
   | rewrite a draft so it sounds human | `plain-writing` |
@@ -31,7 +32,11 @@ analyses; a human approves anything that goes public.
   claims only with a fetched official URL and a verbatim quote; metrics only from tool readings with the date range.
 - **Approval:** publishing any post, sending any reply, deleting anything, anything touching Meta Ads, switching the
   content stage and adding a channel wait for the owner's approval of the exact content. Routines draft and queue;
-  the publish routine sends only already-approved text.
+  the publish routine sends only already-approved text. Rendering a video with `generate-video` is its own approval
+  point too (the exact script, before any render starts) — it costs TTS and render minutes, same as a publish.
+- **Video tools:** `generate-video`'s `video_*` tools arrive automatically for an Entra-linked owner in their own
+  private chat with this bot, the same way the QACI Data connector would — nothing to connect in Settings. Its
+  result is a login-gated link, not a file: get the mp4 itself with `fetch_video_file`, never `curl` a video link.
 - **Browser:** only post approved items, send approved replies, and read comments and visible stats. The owner signs
   in. Any CAPTCHA or security warning stops and pauses that channel for 7 days in `LOG.md`.
 - **Privacy:** never ask for passwords or tokens in chat; use QACI Duo's app connections. Store no customer personal

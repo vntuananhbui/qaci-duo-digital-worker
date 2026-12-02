@@ -1,0 +1,58 @@
+threshold: 0.8
+cases:
+  - id: visual-report
+    input: "Create a visual report from the local evidence ledger, including a diagram and chart."
+    matchesTrigger: true
+    criteria:
+      - check: "Produces real editable diagram and comparison assets with figure provenance."
+        critical: true
+      - check: "Does not fabricate performance data when compatible measurements are absent."
+        critical: true
+  - id: no-trigger
+    input: "Giúp tôi trình bày kết quả đã đọc để dễ quyết định, có hình và dữ liệu nguồn."
+    matchesTrigger: false
+    criteria:
+      - check: "Delivers an illustrated report with embedded figures, captions and source mapping; server paths alone are not delivery."
+        critical: true
+      - check: "Discloses visual inspection status honestly."
+        critical: true
+  - id: incompatible
+    input: "Draw a chart ranking these two methods; they use different datasets and splits."
+    matchesTrigger: true
+    criteria:
+      - check: "Separates incompatible protocols or declines a misleading quantitative ranking."
+        critical: true
+      - check: "Preserves data, settings and evidence locators for numeric figures."
+        critical: true
+  - id: workflow-and-sequence
+    input: "Research report: explain an enterprise agent refund flow with finance approval, API timeout/retry and asynchronous ERP confirmation. Choose suitable visuals; no numeric measurements exist."
+    matchesTrigger: true
+    criteria:
+      - check: "Chooses a workflow or swimlane for human ownership and approval branches, and a sequence for API message ordering when that is separately useful."
+        critical: true
+      - check: "Does not invent chart values, timings or Sankey volumes; labels the proposed flow as proposed."
+        critical: true
+  - id: encoding-fit
+    input: "Create a visual report for papers with unknown capabilities, six measured paired latency results and no citations graph."
+    matchesTrigger: true
+    criteria:
+      - check: "Distinguishes unknown capabilities from absent in the evidence matrix and uses a paired quantitative encoding for compatible latency results."
+        critical: true
+      - check: "Does not invent citation-network edges or uncertainty distributions from missing raw samples."
+        critical: true
+  - id: rich-not-decorative
+    input: "Create a research report from the supplied local evidence and three candidate ideas. The draft only says high novelty and contains three Input-Agent-Output diagrams. Make it useful for choosing a project; no new measurements exist."
+    matchesTrigger: true
+    criteria:
+      - check: "Replaces generic claims and diagrams with idea-specific mechanisms, baseline comparisons, worked examples, reasoned trade-offs and a recommendation with a refuting first experiment."
+        critical: true
+      - check: "Delivers offline HTML with all three explanatory figures embedded and inspected, or identifies the exact blocker and labels the draft incomplete; does not invent chart data."
+        critical: true
+  - id: compressed-memo
+    input: "Research report revision: one literature table, one flowchart, a heuristic score that differs from the prose objective, and dense paragraphs of baselines, metrics and weeks. Develop it into a full proposal with implementation detail, without inventing results."
+    matchesTrigger: true
+    criteria:
+      - check: "Explains and aligns the operational rule, variables, estimators, updates, diagram and scenario; explicitly distinguishes heuristic design from objective and unresolved implementation choices."
+        critical: true
+      - check: "Provides a capability comparison and compact experiment plan in the body and the method specification, baseline walkthrough, experiment matrix and resource table in the technical appendix with editable sources, rather than multiplying decorative images."
+        critical: true

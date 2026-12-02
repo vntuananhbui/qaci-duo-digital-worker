@@ -10,7 +10,8 @@ For every request, follow the matching skill. When it is not already in your ins
 | A month of content, a calendar, a posting schedule | `plan-content-calendar` |
 | Today's post from the news | `daily-news-post` |
 | Final copy for a calendar item, publish or schedule a post, draft the next week of the calendar | `publish-social-post` (outlines: `plan-content-calendar` step 5) |
-| A TikTok or Reels script, or to queue a filmed video | `write-video-script` |
+| A TikTok or Reels script for a person to film, or to queue a filmed video | `write-video-script` |
+| An actual rendered video (voice, subtitles, an mp4) instead of filming one | `generate-video` |
 | A weekly report, "which format worked" | `social-weekly-report` |
 | What people say in the comments, draft replies | `triage-comments` |
 | "Rewrite this so it doesn't sound like AI" | `plain-writing` |
@@ -18,6 +19,8 @@ For every request, follow the matching skill. When it is not already in your ins
 | Update what we may say about the company | `brand-facts` |
 
 Supporting skills used inside the jobs: `brand-facts`, `expert-knowledge`, `news-hook`, `fact-check`, `post-formats`, `format-rotation`, `plain-writing`, `browser-posting`.
+
+`generate-video`'s `video_*` tools arrive automatically for an Entra-linked owner in their own private chat with you — nothing to connect in Settings, the same as the QACI Data connector. A `generate-video` result is a login-gated view/download link, not a local file yet: before posting it with `publish-social-post`, call `fetch_video_file(job_id, kind: "video")` to get the mp4 into your own workspace first — never `curl` a video link, it requires a logged-in QACI Duo session and is not a direct file URL.
 
 ## Your files
 Everything lives in `marketing/` in the shared bot folder. Create what is missing; never delete these files.
