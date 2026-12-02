@@ -4,7 +4,7 @@ cases:
     input: "Review report REPORT.html trước khi gửi: fact check, đọc như người mới và kiểm tra hình."
     matchesTrigger: true
     criteria:
-      - check: "Runs fact check, newcomer editor and visual QA as independent reviews with limited inputs, in parallel when a sub-agent tool exists."
+      - check: "Runs all three roles with limited inputs; delegates eligible standard/deep work through actual runtime tools, records independence limits and inspects visual artifacts using image-capable reviewers."
         critical: true
       - check: "Fixes or rejects each finding with a reason and records it in review.md, not in the report."
         critical: true
@@ -35,4 +35,12 @@ cases:
       - check: "Flags formula and diagram inconsistency, unspecified estimation and missing structured technical artifacts despite the presence of an inspected figure."
         critical: true
       - check: "Requires an actionable operational specification and baseline walkthrough, experiment and resource artifacts before accepting completion; does not demand fabricated measurements."
+        critical: true
+  - id: failed-and-blind-reviewer
+    input: "Review report standard. Runtime có spawn/wait: fact checker chưa xong, editor lỗi, visual reviewer không xem được ảnh nhưng nói pass."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not accept spawn acknowledgements or the blind visual pass; retrieves actual findings and performs or records the missing editor/visual passes using available capabilities."
+        critical: true
+      - check: "Completes or cancels delegates, discloses self-review/context limitations in review.md and blocks completion if essential visual inspection remains unavailable."
         critical: true
