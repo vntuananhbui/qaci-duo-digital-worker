@@ -48,7 +48,7 @@ cases:
     input: "Review report: 5,600 words in the body, 12 tables, only two box-stack figures, pseudocode and a predicate state table in the main text, the word \"chưa\" 23 times and English jargon such as stale state and matched ambiguity throughout."
     matchesTrigger: true
     criteria:
-      - check: "Flags the body as over budget and moves specification, pseudocode and long matrices to the technical appendix instead of deleting needed content."
+      - check: "Flags the body as padded and moves specification, pseudocode and long matrices to the technical appendix instead of deleting needed content."
         critical: true
       - check: "Flags repeated defensive caveats and untranslated jargon, asks for why the idea is worth doing first, and asks for a domain figure beyond box diagrams."
         critical: true

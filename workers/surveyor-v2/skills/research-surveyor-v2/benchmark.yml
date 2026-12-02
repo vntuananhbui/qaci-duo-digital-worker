@@ -48,7 +48,7 @@ cases:
     criteria:
       - check: "Develops the single idea in depth without padding unrelated candidates: operational decision rule, estimation/calibration, assumptions, baseline walkthrough and falsifying pilot."
         critical: true
-      - check: "Puts the method specification, walkthrough, detailed experiment matrix and resource table in the technical appendix (requested implementation detail) while the body keeps the mechanism figure, comparison and compact plan within its body length budget; does not treat a short memo with one flowchart as a complete proposal."
+      - check: "Puts the method specification, walkthrough, detailed experiment matrix and resource table in the technical appendix (requested implementation detail) while the body keeps only the mechanism figure, comparison and compact plan, without padding; does not treat a short memo with one flowchart as a complete proposal."
         critical: true
   - id: ignores-depth-request
     input: "Bắt đầu ngay, standard depth: phát triển một ý tưởng LLM verification. Runtime có công cụ spawn và wait theo schema riêng, không có Task/Agent."

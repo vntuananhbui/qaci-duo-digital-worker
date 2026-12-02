@@ -38,14 +38,14 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 5. **Render and inspect.** Find a renderer (headless Chrome/Chromium `--screenshot`, Playwright, `rsvg-convert`/resvg, `cairosvg`). Screenshot REPORT.html at desktop and ~400 px widths, render every figure to PNG, export REPORT.pdf if the browser can print. Check overlap, clipping, empty boxes, legends, units, contrast and Vietnamese glyphs; fix and rerender once; hand the PNGs to `review-research-v2`. Without a renderer, use a layout-managing tool, record the gap and label the delivery an uninspected draft in chat.
 6. **Deliver.** After `review-research-v2` accepts, attach with `attach_file` in the same turn as the reply (check its schema): REPORT.html first, then REPORT.pdf if exported, then at most two key figure PNGs. Never attach REPORT.md unless asked, QA screenshots or intermediate renders, and never give a server path as the delivery. If HTML is rejected, attach a verified PDF with the figures. The reply states the project, fallback and first step in the report language.
 
-## Body length budget and voice
-These limits apply to the body; the appendix is excluded.
-- About 1,500–2,200 words for an idea or proposal body at quick depth (≤1,000 for a survey answer). Each idea section ≈250–400 words plus its figure; RQs one line each; risk and refutation one sentence each.
-- At most 7 section-level tables; each idea may add one small worked-example table (≤4 rows) not counted; references and glossary are lists. Paragraphs ≤3 sentences.
+## Body voice
+No fixed word or table count to hit: judge the body by whether it is worth reading, not by its size. Length follows what the content needs — a mechanism that takes five sentences to make clear gets five, not three cut short or ten padded.
+- Each idea section covers its mechanism, a worked example, RQ1–RQ3, risk and refutation in whatever space actually earns its place; RQs one line each, risk and refutation one sentence each.
+- Each idea may add one small worked-example table (≤4 rows); references and glossary are lists. Paragraphs ≤3 sentences. A table replacing an explanation that should be prose, or a second table repeating the first, is padding — cut it, not a word count.
 - Lead each idea with why it is worth doing, then the risk. Mark status once per unit: one badge per idea (đã kiểm chứng / giả thuyết / tạm thời), one legend line under each table, and the certainty table for the rest; do not repeat labels or novelty caveats in running text or stack negations such as "chưa…", "không phải…".
 - Plain language in the report language; English paper, method and metric names are fine, but explain each technical term at first use and avoid untranslated jargon in running text.
 - Scores discriminate and each carries a reason; adjectives such as "rất mới" need evidence.
-- Too thin is a defect (generic Input → Agent → Output diagram, no example, unexplained score); too dense is also a defect (tables replacing explanation, repeated caveats, specification detail in the body).
+- Too thin is a defect (generic Input → Agent → Output diagram, no example, unexplained score); too dense is also a defect (tables replacing explanation, repeated caveats, specification detail in the body) — both are about missing or padded substance, never about missing a target length.
 
 ## Visualization selection guide
 | Reader needs to understand | Visual | Must show |
@@ -71,7 +71,7 @@ Use the simplest encoding that carries the claim; tables for exact lookup; no pi
 REPORT.html, REPORT.md, optional REPORT.pdf, figures/ (plan.json, manifest.json, SVG/PNG, data, scripts), appendix sources under artifacts/ when an appendix exists, QA notes in review.md; earlier versions under versions/.
 
 ## Quality checklist
-- [ ] Body follows the structure and body length budget; the appendix holds the technical specification when required.
+- [ ] Body follows the structure with no padding and nothing thin; the appendix holds the technical specification when required.
 - [ ] Every developed idea has its own embedded, inspected figure.
 - [ ] Scores discriminate; illustrations are labeled; no empty figure box; REPORT.html attached.
 
