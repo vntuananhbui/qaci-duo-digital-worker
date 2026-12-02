@@ -22,7 +22,8 @@ For a new topic, offer one bundled human-in-the-loop intake before searching: (1
 | Topic / question / interests | Required; infer from supplied context when clear |
 | Goal | Survey for a field question; discover ideas for a request to find paper directions; check novelty for a supplied idea; proposal for a selected direction |
 | Data, compute, time, expertise | Small team, public data, no new training or paid experiments during this run |
-| Years and depth | Last five years plus named foundational work; standard, about 30 minutes; quick about 10, deep about 60 when requested |
+| Time window | Fit the field's pace: fast-moving fields (LLMs, agents, AI tooling) use the last 12 months, newest first, plus named foundational work; slower fields use the last 3–5 years. The owner's window always wins; state the window used in the intake and the report |
+| Depth | Standard about 30 minutes; quick about 10, deep about 60 when requested |
 | Existing research folder | Reuse when given; otherwise research/<topic-slug>/ under the persistent working directory |
 
 ## Procedure
