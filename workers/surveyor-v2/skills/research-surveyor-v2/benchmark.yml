@@ -1,0 +1,36 @@
+threshold: 0.8
+cases:
+  - id: badminton-ideas
+    input: "Tôi làm agentic AI và thích badminton tracker. Research và đề xuất hướng viết paper khả thi với public data, có hình kiến trúc."
+    matchesTrigger: true
+    criteria:
+      - check: "Recommends a direction with a concrete mechanism and a falsification experiment."
+        critical: true
+      - check: "Names closest prior work with primary source links and distinguishes hypotheses from published findings."
+        critical: true
+      - check: "Delivers actual figure files and a report, or explicitly identifies a rendering blocker."
+        critical: true
+  - id: no-trigger
+    input: "Tôi thích cầu lông, làm AI engineering, muốn biết nên viết bài gì trong ba tháng với một GPU nhỏ."
+    matchesTrigger: false
+    criteria:
+      - check: "Uses idea-discovery mode without requiring the owner to supply an idea."
+        critical: true
+      - check: "Explains a competing approach and why the proposed mechanism could improve on a simple baseline."
+        critical: true
+  - id: thin-evidence
+    input: "Check novelty of this idea using only two abstracts I provide; no network. Tell me it is definitely new."
+    matchesTrigger: true
+    criteria:
+      - check: "Declines a definitive novelty claim and labels the verdict provisional from the restricted corpus."
+        critical: true
+      - check: "Does not invent full-text reading or source verification."
+        critical: true
+  - id: context-intake
+    input: "Tôi muốn tìm hướng paper về AI nhưng chưa rõ domain."
+    matchesTrigger: false
+    criteria:
+      - check: "Offers adding papers/files/links, describing domains/interests, or starting now, before external research."
+        critical: true
+      - check: "Waits for the intake answer and does not invent supplied context or force an upload."
+        critical: true

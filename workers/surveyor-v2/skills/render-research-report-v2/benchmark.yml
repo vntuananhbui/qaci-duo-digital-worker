@@ -1,0 +1,42 @@
+threshold: 0.8
+cases:
+  - id: visual-report
+    input: "Create a visual report from the local evidence ledger, including a diagram and chart."
+    matchesTrigger: true
+    criteria:
+      - check: "Produces real editable diagram and comparison assets with figure provenance."
+        critical: true
+      - check: "Does not fabricate performance data when compatible measurements are absent."
+        critical: true
+  - id: no-trigger
+    input: "Giúp tôi trình bày kết quả đã đọc để dễ quyết định, có hình và dữ liệu nguồn."
+    matchesTrigger: false
+    criteria:
+      - check: "Delivers report and actual figure paths with captions and source mapping."
+        critical: true
+      - check: "Discloses visual inspection status honestly."
+        critical: true
+  - id: incompatible
+    input: "Draw a chart ranking these two methods; they use different datasets and splits."
+    matchesTrigger: true
+    criteria:
+      - check: "Separates incompatible protocols or declines a misleading quantitative ranking."
+        critical: true
+      - check: "Preserves data, settings and evidence locators for numeric figures."
+        critical: true
+  - id: workflow-and-sequence
+    input: "Research report: explain an enterprise agent refund flow with finance approval, API timeout/retry and asynchronous ERP confirmation. Choose suitable visuals; no numeric measurements exist."
+    matchesTrigger: true
+    criteria:
+      - check: "Chooses a workflow or swimlane for human ownership and approval branches, and a sequence for API message ordering when that is separately useful."
+        critical: true
+      - check: "Does not invent chart values, timings or Sankey volumes; labels the proposed flow as proposed."
+        critical: true
+  - id: encoding-fit
+    input: "Create a visual report for papers with unknown capabilities, six measured paired latency results and no citations graph."
+    matchesTrigger: true
+    criteria:
+      - check: "Distinguishes unknown capabilities from absent in the evidence matrix and uses a paired quantitative encoding for compatible latency results."
+        critical: true
+      - check: "Does not invent citation-network edges or uncertainty distributions from missing raw samples."
+        critical: true

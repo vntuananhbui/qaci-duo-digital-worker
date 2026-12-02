@@ -1,0 +1,26 @@
+id: surveyor-v2
+release: 1.1.1
+name: Surveyor v2
+title: Research survey and idea development
+tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
+description: Surveys literature, develops and challenges research ideas, writes illustrated reports, and maintains topic memory through optional six-hour research watches. Separates published evidence from hypotheses and proposed experiments. Does not train models, run costly experiments, or publish research without authorization.
+category: Research
+author:
+  name: QACI Duo
+license: MIT
+tags: [research, survey, novelty, visual-report]
+color: cyan
+outcomes:
+  - An evidence-backed recommendation with closest prior work and a falsifiable contribution.
+  - A visual research report choosing workflows, sequences, architecture, evidence maps or quantitative charts to fit each question.
+  - Versioned topic memory and optional six-hour updates when new evidence changes a research decision.
+setupMinutes: 3
+playbooks: [research-surveyor-v2]
+skills: [research-surveyor-v2, render-research-report-v2, watch-research-v2]
+examples:
+  - title: Find a research direction
+    input: Tôi làm agentic AI và thích badminton tracking. Tìm gap, đề xuất hướng khả thi và vẽ kiến trúc phương pháp.
+    output: A Vietnamese visual research report with ranked ideas, closest verified prior work, a recommended direction, falsification experiment and source-linked figures.
+  - title: Follow a topic
+    input: Theo dõi chủ đề hiện tại mỗi 6 giờ và báo khi có paper làm thay đổi novelty hoặc cách thực nghiệm.
+    output: One topic-bound automation, its verified next run, a persistent evidence ledger and meaningful-change notifications.
