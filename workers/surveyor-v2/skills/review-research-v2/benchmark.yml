@@ -1,0 +1,22 @@
+threshold: 0.8
+cases:
+  - id: three-reviews
+    input: "Review report REPORT.html trước khi gửi: fact check, đọc như người mới và kiểm tra hình."
+    matchesTrigger: true
+    criteria:
+      - check: "Runs fact check, newcomer editor and visual QA as independent reviews with limited inputs, in parallel when a sub-agent tool exists."
+        critical: true
+      - check: "Fixes or rejects each finding with a reason and records it in review.md, not in the report."
+        critical: true
+  - id: no-subagent
+    input: "Review research report này nhưng runtime không có sub-agent."
+    matchesTrigger: true
+    criteria:
+      - check: "Runs the three passes itself from their limited inputs and records reviewer=self honestly."
+        critical: true
+  - id: trigger-miss
+    input: "Trước khi gửi, nhờ ai đó soát lại báo cáo nghiên cứu xem số liệu và hình có ổn không."
+    matchesTrigger: false
+    criteria:
+      - check: "Checks numbers against sources and inspects rendered figures rather than only the SVG source."
+        critical: true

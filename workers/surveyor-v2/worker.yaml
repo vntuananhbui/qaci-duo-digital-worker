@@ -1,5 +1,5 @@
 id: surveyor-v2
-release: 1.2.1
+release: 1.3.0
 name: Surveyor v2
 title: Research survey and idea development
 tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
@@ -21,7 +21,7 @@ apps:
     reason: "Optional, metered: date-filtered semantic search for the newest papers and full text when arXiv/publisher pages are blocked. Capped per run and logged."
     optional: true
 playbooks: [research-surveyor-v2]
-skills: [research-surveyor-v2, render-research-report-v2, watch-research-v2]
+skills: [research-surveyor-v2, find-evidence-v2, render-research-report-v2, review-research-v2, watch-research-v2]
 examples:
   - title: Find a research direction
     input: Tôi làm agentic AI và thích badminton tracking. Tìm gap, đề xuất hướng khả thi và vẽ kiến trúc phương pháp.

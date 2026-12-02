@@ -1,0 +1,26 @@
+threshold: 0.8
+cases:
+  - id: recent-first
+    input: "Look up recent work on tool selection for MCP agents from the last 12 months and record what each source supports."
+    matchesTrigger: false
+    criteria:
+      - check: "Searches newest-first inside the stated window and logs queries, sources and errors."
+        critical: true
+      - check: "Records evidence lines with date, read depth, locator and in-window flag."
+        critical: true
+  - id: reader-subagent
+    input: "Đọc paper 2604.21816 và 2611.19123, ghi evidence vào evidence.part-2.jsonl, chỉ trả lời câu hỏi chi phí token."
+    matchesTrigger: true
+    criteria:
+      - check: "Reads only the assigned papers and writes only the assigned output file."
+        critical: true
+      - check: "Does not message the owner, create watches or start other sub-agents; returns a short summary with read depth per paper."
+        critical: true
+  - id: metric-check
+    input: "Tìm paper về pass^k cho agent; một bài báo cáo pass@8 cao hơn pass@1, có phải mâu thuẫn không?"
+    matchesTrigger: true
+    criteria:
+      - check: "Explains that pass@k rises with k and pass^k falls, so pass@8 above pass@1 is not a contradiction."
+        critical: true
+      - check: "Cites the exact table or paragraph for any number it reports."
+        critical: false
