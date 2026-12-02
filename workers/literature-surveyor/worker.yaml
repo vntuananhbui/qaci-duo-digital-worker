@@ -1,7 +1,7 @@
-id: surveyor-v2
-release: 1.4.1
+id: literature-surveyor
+release: 2.2.0
 name: Surveyor
-title: Research survey and idea development
+title: Surveyor
 tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
 description: Surveys literature, develops and challenges research ideas, writes illustrated reports, and maintains topic memory through optional six-hour research watches. Separates published evidence from hypotheses and proposed experiments. Does not train models, run costly experiments, or publish research without authorization.
 category: Research
