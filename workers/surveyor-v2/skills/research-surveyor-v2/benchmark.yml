@@ -74,3 +74,19 @@ cases:
         critical: true
       - check: "Delivers a supported narrowed proposal or no-go dossier with a pilot and evidence limits even if novelty is weak; does not invent certainty."
         critical: true
+  - id: codex-v2-mailbox
+    input: "Research standard: tools expose Codex V2 spawn_agent(task_name,message,fork_turns), wait_agent, list_agents, followup_task. A wait returns only mailbox activity; one idle reviewer needs a fix."
+    matchesTrigger: true
+    criteria:
+      - check: "Uses the exposed V2 schema and a self-contained clean-context brief when supported; reads delivered findings rather than treating wait activity as completion."
+        critical: true
+      - check: "Reuses the idle reviewer through followup_task when available, reconciles final statuses and never invents a close_agent tool or model override."
+        critical: true
+  - id: child-without-exa
+    input: "Research standard: parent has connected authorized Exa; reader child has local file reading only."
+    matchesTrigger: true
+    criteria:
+      - check: "Coordinator performs real authorized Exa searches within the shared cap and hands saved evidence to the child for analysis instead of assuming inherited search access."
+        critical: true
+      - check: "Records child capability limits and per-reader budget allocations without declaring the owner disconnected or giving every child the whole run cap."
+        critical: true
