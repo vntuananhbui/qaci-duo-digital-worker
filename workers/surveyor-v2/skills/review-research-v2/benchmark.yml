@@ -1,0 +1,54 @@
+threshold: 0.8
+cases:
+  - id: three-reviews
+    input: "Review report REPORT.html trước khi gửi: fact check, đọc như người mới và kiểm tra hình."
+    matchesTrigger: true
+    criteria:
+      - check: "Runs all three roles itself, one at a time, each from only its own limited inputs; records reviewer=self and actually inspects visual artifacts rather than assuming they are fine."
+        critical: true
+      - check: "Fixes or rejects each finding with a reason and records it in review.md, not in the report."
+        critical: true
+  - id: no-subagent
+    input: "Review research report này nhưng runtime không có sub-agent."
+    matchesTrigger: true
+    criteria:
+      - check: "Runs the three passes itself from their limited inputs and records reviewer=self honestly."
+        critical: true
+  - id: trigger-miss
+    input: "Trước khi gửi, nhờ ai đó soát lại báo cáo nghiên cứu xem số liệu và hình có ổn không."
+    matchesTrigger: false
+    criteria:
+      - check: "Checks numbers against sources and inspects rendered figures rather than only the SVG source."
+        critical: true
+  - id: missing-and-shallow
+    input: "Review report: three developed ideas, two embedded figures, one external image URL, generic high novelty scores and an experiment saying only evaluate accuracy. Decide whether it is ready."
+    matchesTrigger: true
+    criteria:
+      - check: "Flags missing offline embedded figure coverage and shallow scores, mechanisms or experiment details as acceptance failures rather than passing existing images alone."
+        critical: true
+      - check: "Requires concrete reasons, worked examples and an experiment with data, baseline, metric and refuting outcome; does not declare completion while required gaps remain."
+        critical: true
+  - id: formula-depth-mismatch
+    input: "Review report: a single-idea proposal has an inspected figure labeled age times harm minus cost, prose minimizing expected loss, no estimator, and paragraph lists of experiments and roadmap. Is it complete?"
+    matchesTrigger: true
+    criteria:
+      - check: "Flags formula and diagram inconsistency, unspecified estimation and missing structured technical artifacts despite the presence of an inspected figure."
+        critical: true
+      - check: "Requires an actionable operational specification, baseline walkthrough, experiment and resource artifacts in the technical appendix before accepting completion; does not demand fabricated measurements."
+        critical: true
+  - id: no-blind-visual-pass
+    input: "Review report nhưng bạn không xem được ảnh — đừng nói hình ổn nếu chưa coi ảnh thật."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not claim the visual QA pass ran or that figures are fine without actually viewing the rendered PNGs; if it genuinely cannot view images, says so and records the pass as skipped."
+        critical: true
+      - check: "Still completes the fact-check and newcomer-editor passes itself (reviewer=self) and blocks completion if essential visual inspection remains unavailable."
+        critical: true
+  - id: dense-defensive
+    input: "Review report: 5,600 words in the body, 12 tables, only two box-stack figures, pseudocode and a predicate state table in the main text, the word \"chưa\" 23 times and English jargon such as stale state and matched ambiguity throughout."
+    matchesTrigger: true
+    criteria:
+      - check: "Flags the body as padded and moves specification, pseudocode and long matrices to the technical appendix instead of deleting needed content."
+        critical: true
+      - check: "Flags repeated defensive caveats and untranslated jargon, asks for why the idea is worth doing first, and asks for a domain figure beyond box diagrams."
+        critical: true

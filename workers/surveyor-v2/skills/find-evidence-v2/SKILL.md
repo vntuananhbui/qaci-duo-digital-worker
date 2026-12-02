@@ -1,0 +1,85 @@
+---
+name: find-evidence-v2
+title: Find and verify recent research evidence
+description: Search inside the time window across free scholarly sources and optional Exa, read the closest papers in full and record verified evidence records.
+triggers: find papers, tìm paper, tìm bài báo, evidence ledger, đọc paper
+tags: research, survey
+license: MIT
+author: QACI Duo
+---
+
+# Find and verify recent research evidence
+
+## When to use
+Step 3 of `research-surveyor-v2` or a watch tick.
+**Not for:** synthesis, idea ranking or report writing.
+
+## Inputs
+brief.md (question, window start), sub-questions or angles.
+
+## Procedure
+1. **Search concurrently inside the window.** Every source is filtered to the window and ranked by relevance (arXiv by submission date); sorting the whole index by date surfaces irrelevant and mis-dated records. Cover 3–5 angles: task, mechanism, strongest competing method, failure mode, adjacent field, plus the strongest novelty counterargument. Run all free-source queries at once with the script below (save as search.py, run `python3 search.py queries.txt <window-start> > candidates_free.jsonl`). Add the current and previous year to web-search queries. If a source fails, use the others; at most one retry; never disable TLS verification, ask for an API key or install a paid dependency.
+2. **Exa (optional, metered).** Tool-search `composio` once; Exa is absent only if no `COMPOSIO_*` tool returns or the call answers "not connected". When connected, call `COMPOSIO_SEARCH_TOOLS` once, then `EXA_SEARCH` via `COMPOSIO_MULTI_EXECUTE_TOOL` with `category: "research paper"`, `startPublishedDate: <window-start>`, `numResults` ≤10, ≤5 queries per call, no inline `text`/`highlights`. Use it for the recency pass, successor search and when free sources fail or return a thin pool. `EXA_GET_CONTENTS_ACTION` (one URL per call) fetches full text when arXiv HTML and open-access copies are unavailable. Caps per run — quick (always) 3 searches / 0 contents. Write hits to candidates_exa.jsonl. Never call `COMPOSIO_REMOTE_BASH_TOOL` or `COMPOSIO_REMOTE_WORKBENCH`.
+3. **Screen.** Merge and deduplicate candidates; quick depth screens roughly 10–15 and close-reads 3–5 diverse papers. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
+4. **Read and verify.** Resolve each source against its publisher, DOI, official repository or arXiv page. Read the closest prior work in full (arXiv HTML, PDF text, open-access copy or Exa contents); abstracts support abstract-level claims only. Check every claimed number at its exact table or paragraph with method, dataset, split and metric; re-derive metric definitions before calling a result inconsistent (pass@k rises with k, pass^k falls). Keep full text locally when licensing allows.
+5. **Record.** Append after each batch, never only at the end. One JSON line per source: id, title, authors, venue, date, url, access_date, read_depth (metadata/abstract/full), local_text_path, problem, method, assumptions, data_split, metric, results with locator or quote, limitations, gap_left, in_window (true/false), verification. Separate "the paper exists" from "the paper supports this claim". For decisive sources, capture how the mechanism transforms inputs into outputs, a source-supported example if present, resource/data requirements, failure conditions, the strongest relevant baseline and what the findings imply for the owner's decision. For the closest methods, collect the signals and actions they use, decision/update rules, estimation or training needs, experimental controls and what their published results do and do not establish. These go to the evidence ledger and, when present, the technical appendix; the report body shows only the capability table; do not claim a capability absent just because a paper omits it. Mark absent details unknown instead of filling them from memory; distinguish author-stated limitations from your inferred gap.
+
+## Concurrent search script
+```python
+import json, sys, urllib.parse, urllib.request, concurrent.futures as cf
+import xml.etree.ElementTree as ET, datetime
+TODAY = datetime.date.today().isoformat()
+UA = {"User-Agent": "research-surveyor/2"}
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+        return r.read()
+def arxiv(q, since):
+    u = ("https://export.arxiv.org/api/query?search_query=all:" + urllib.parse.quote(q)
+         + "&sortBy=submittedDate&sortOrder=descending&max_results=20")
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    for e in ET.fromstring(get(u)).findall("a:entry", ns):
+        d = e.findtext("a:published", "", ns)[:10]
+        if d >= since:
+            yield {"title": " ".join(e.findtext("a:title", "", ns).split()), "date": d,
+                   "url": e.findtext("a:id", "", ns), "source": "arxiv", "query": q}
+def openalex(q, since):
+    u = ("https://api.openalex.org/works?search=" + urllib.parse.quote(q)
+         + "&filter=from_publication_date:" + since + ",to_publication_date:" + TODAY + "&per-page=20")
+    for w in json.loads(get(u))["results"]:
+        yield {"title": w.get("title"), "date": w.get("publication_date"), "url": w.get("doi") or w.get("id"),
+               "venue": ((w.get("primary_location") or {}).get("source") or {}).get("display_name"),
+               "source": "openalex", "query": q}
+def crossref(q, since):
+    u = ("https://api.crossref.org/works?rows=20&filter=from-pub-date:" + since + ",until-pub-date:" + TODAY
+         + "&query=" + urllib.parse.quote(q))
+    for w in json.loads(get(u))["message"]["items"]:
+        yield {"title": (w.get("title") or [""])[0], "date": "-".join(map(str, (w.get("issued", {}).get("date-parts") or [[]])[0])),
+               "url": "https://doi.org/" + w["DOI"], "source": "crossref", "query": q}
+def run(fn, q, since):
+    try:
+        return list(fn(q, since))
+    except Exception as err:
+        return [{"error": str(err), "source": fn.__name__, "query": q}]
+queries = [l.strip() for l in open(sys.argv[1]) if l.strip()]
+with cf.ThreadPoolExecutor(8) as pool:
+    jobs = [pool.submit(run, fn, q, sys.argv[2]) for q in queries for fn in (arxiv, openalex, crossref)]
+    for job in cf.as_completed(jobs):
+        for row in job.result():
+            if row.get("title") or row.get("error"):
+                print(json.dumps(row, ensure_ascii=False))
+```
+
+## Output
+candidates_free.jsonl, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies.
+
+## Quality checklist
+- [ ] Searches were filtered to the window; successors of older key papers were checked.
+- [ ] Closest prior work is read in full or explicitly marked unread.
+- [ ] Every number used later has a locator; metric definitions were checked.
+
+## Guardrails
+**Never:** invent a source, quote or number; treat a title match as support; exceed the Exa caps; send the owner's private documents to a search service.
+**Ask first:** paid sources or any download that needs credentials.
+
+## Example
+A quick run on MCP tool-selection turns up four 2026 candidates; read three in full via arXiv HTML and one via Exa contents, note a fifth, closer paper cited by two of them, then write evidence.jsonl.

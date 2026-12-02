@@ -17,7 +17,8 @@ with sources behind every number.
 
 - "Write next week's TikTok script", or a TikTok/Reels slot in CALENDAR.md.
 - The owner supplies the filmed video file: queue it for approval and publishing.
-- **Not for:** filming, editing, or generating video.
+- **Not for:** filming, editing, or generating an actual video file — a request to turn content into a rendered
+  video (voice, subtitles, an mp4) is the `generate-video` skill, not this one.
 
 ## Inputs
 

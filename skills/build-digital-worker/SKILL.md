@@ -154,7 +154,7 @@ If a tool is missing or fails, say so and stop at that step; never work around i
 
 ## Output
 
-Pull request title: English, imperative mood ("Add Grant Writer worker", "Teach Literature Surveyor to check
+Pull request title: English, imperative mood ("Add Grant Writer worker", "Teach Surveyor to check
 retractions"). Body, following the library's `.github/PULL_REQUEST_TEMPLATE.md`:
 
 ```markdown

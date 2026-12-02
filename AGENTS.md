@@ -99,7 +99,7 @@ A worker reaches outside tools in one of two ways. Pick one per tool.
 | Use for | A service Composio already hosts: Exa, GitHub, Gmail, DeepWiki, cve.now, … | An MCP server you run, such as an internal knowledge base |
 | Fields | `slug`, `label`, `reason`, `optional` | `key`, `label`, `reason`, `mcp: {transport, url, valueNames}` |
 | Who gets it | The whole worker | Only the agents that list its `key` in `agents[].connections` |
-| Example | `workers/literature-surveyor/worker.yaml` | None in this repository yet; see [FORMAT.md](FORMAT.md) |
+| Example | `workers/surveyor-v2/worker.yaml` | None in this repository yet; see [FORMAT.md](FORMAT.md) |
 
 ### Required: verify before you add an app or a connection
 
@@ -153,7 +153,7 @@ reviewer must not merge a new app or tool name without it.
   `_mcp` toolkit's tools come from its MCP server and show up only through `COMPOSIO_SEARCH_TOOLS`.
 - Tell the bot to load tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call
   `COMPOSIO_SEARCH_TOOLS` for the toolkits it needs, then run tools through `COMPOSIO_MULTI_EXECUTE_TOOL` in
-  batches. Put the tools in a *Need → Tool* table, as `workers/literature-surveyor/skills/survey-literature/SKILL.md` does.
+  batches. Name each tool where the procedure uses it, as `workers/surveyor-v2/skills/find-evidence-v2/SKILL.md` does for Exa.
 
 ### A `connections:` slot
 
