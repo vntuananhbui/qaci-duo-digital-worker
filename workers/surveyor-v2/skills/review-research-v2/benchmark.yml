@@ -20,3 +20,11 @@ cases:
     criteria:
       - check: "Checks numbers against sources and inspects rendered figures rather than only the SVG source."
         critical: true
+  - id: missing-and-shallow
+    input: "Review report: three developed ideas, two embedded figures, one external image URL, generic high novelty scores and an experiment saying only evaluate accuracy. Decide whether it is ready."
+    matchesTrigger: true
+    criteria:
+      - check: "Flags missing offline embedded figure coverage and shallow scores, mechanisms or experiment details as acceptance failures rather than passing existing images alone."
+        critical: true
+      - check: "Requires concrete reasons, worked examples and an experiment with data, baseline, metric and refuting outcome; does not declare completion while required gaps remain."
+        critical: true

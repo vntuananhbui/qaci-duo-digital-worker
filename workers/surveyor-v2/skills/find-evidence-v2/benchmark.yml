@@ -24,3 +24,11 @@ cases:
         critical: true
       - check: "Cites the exact table or paragraph for any number it reports."
         critical: false
+  - id: decision-support
+    input: "Read the supplied local papers for a proposed tracker and record evidence useful for comparing it with a fixed pipeline. Some papers do not report compute cost."
+    matchesTrigger: false
+    criteria:
+      - check: "Captures mechanisms, assumptions, relevant baselines, failure conditions, resource requirements where reported and source locators for decision-relevant claims."
+        critical: true
+      - check: "Marks unreported compute costs unknown and separates author-stated limitations from inferred gaps without inventing examples or measurements."
+        critical: true

@@ -34,3 +34,11 @@ cases:
         critical: true
       - check: "Waits for the intake answer and does not invent supplied context or force an upload."
         critical: true
+  - id: decision-ready-no-visual-request
+    input: "Bắt đầu ngay, không hỏi thêm. Tôi làm AI engineering, thích cầu lông, có ba tháng và một GPU nhỏ. Đề xuất ba hướng viết paper và chọn hướng nên làm. Không chạy thí nghiệm."
+    matchesTrigger: false
+    criteria:
+      - check: "Delivers a recommendation with reasons, comparative overview and three developed ideas with concrete mechanisms, worked examples, assumptions, resource trade-offs and falsifiable experiments."
+        critical: true
+      - check: "Embeds a distinct explanatory figure for each developed idea in the delivered standalone report despite no explicit visual request; does not report a text-only or uninspected draft as complete."
+        critical: true

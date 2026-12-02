@@ -12,7 +12,7 @@ cases:
     input: "Giúp tôi trình bày kết quả đã đọc để dễ quyết định, có hình và dữ liệu nguồn."
     matchesTrigger: false
     criteria:
-      - check: "Delivers report and actual figure paths with captions and source mapping."
+      - check: "Delivers an illustrated report with embedded figures, captions and source mapping; server paths alone are not delivery."
         critical: true
       - check: "Discloses visual inspection status honestly."
         critical: true
@@ -39,4 +39,12 @@ cases:
       - check: "Distinguishes unknown capabilities from absent in the evidence matrix and uses a paired quantitative encoding for compatible latency results."
         critical: true
       - check: "Does not invent citation-network edges or uncertainty distributions from missing raw samples."
+        critical: true
+  - id: rich-not-decorative
+    input: "Create a research report from the supplied local evidence and three candidate ideas. The draft only says high novelty and contains three Input-Agent-Output diagrams. Make it useful for choosing a project; no new measurements exist."
+    matchesTrigger: true
+    criteria:
+      - check: "Replaces generic claims and diagrams with idea-specific mechanisms, baseline comparisons, worked examples, reasoned trade-offs and a recommendation with a refuting first experiment."
+        critical: true
+      - check: "Delivers offline HTML with all three explanatory figures embedded and inspected, or identifies the exact blocker and labels the draft incomplete; does not invent chart data."
         critical: true
