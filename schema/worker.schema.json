@@ -181,7 +181,7 @@
       }
     },
     "routines": {
-      "description": "Optional extension: scheduled automations. Always installs paused — enabledAfterInstall must be false.",
+      "description": "Optional extension: scheduled automations. Installs paused unless enabledAfterInstall is true and the install is the installing member's own.",
       "type": "array", "maxItems": 50,
       "items": {
         "type": "object",
@@ -193,7 +193,7 @@
           "prompt": { "type": "string", "minLength": 1, "maxLength": 20000 },
           "runOn": { "enum": ["duo", "cloud"] },
           "durationMinutes": { "type": "integer", "minimum": 5, "maximum": 240 },
-          "enabledAfterInstall": { "const": false },
+          "enabledAfterInstall": { "type": "boolean", "description": "false: installs paused (always, on a team/admin install). true: installs already on, but only when the installer is installing this worker for themselves; the app applies that condition, not this schema." },
           "schedule": {
             "oneOf": [
               {
@@ -218,6 +218,24 @@
               }
             ]
           }
+        },
+        "additionalProperties": false
+      }
+    },
+    "standingOutboundRequests": {
+      "description": "Optional: tool+account pairs the owner is taken to have pre-approved to send without a card each time. Granted only when a member installs the worker for themselves (assignTo \"me\", no admin assignment); an admin/team install ignores this field entirely.",
+      "type": "array", "minItems": 1, "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["tool"],
+        "properties": {
+          "tool": {
+            "type": "string", "maxLength": 120,
+            "pattern": "^[A-Z][A-Z0-9]*_[A-Z0-9_]+$",
+            "not": { "pattern": "^COMPOSIO_" },
+            "description": "A connector tool slug exactly, like FACEBOOK_CREATE_POST — never a generic dispatcher such as COMPOSIO_MULTI_EXECUTE_TOOL."
+          },
+          "reason": { "type": "string", "maxLength": 240 }
         },
         "additionalProperties": false
       }

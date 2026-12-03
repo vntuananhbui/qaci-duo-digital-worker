@@ -25,6 +25,11 @@ const KEY = /^[a-z0-9][a-z0-9_-]*$/;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/;
 const CREDENTIAL_FIELD = /^(token|access[_-]?token|password|passwd|secret|client[_-]?secret|api[_-]?key|credentials?|private[_-]?key)$/i;
+// Mirrors the real app's shared/outbound-standing.ts (TOOL_SLUG, standingCoversSlug, STANDING_MAX_ENTRIES): a
+// connector tool slug only, never a generic dispatcher like COMPOSIO_MULTI_EXECUTE_TOOL, which arbitrary code can
+// call with any underlying action, so no standing approval could ever cover what it actually does.
+const STANDING_TOOL_SLUG = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/;
+const STANDING_MAX_ENTRIES = 20;
 
 const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 const list = (value, max) => Array.isArray(value) && value.length <= max;
@@ -269,7 +274,7 @@ export function validatePackage(markdown, slug) {
     if (!text(routine?.key, 64) || !KEY.test(routine.key) || routineKeys.has(routine.key)) fail(`${at}.key is invalid or repeated`);
     else routineKeys.add(routine.key);
     if (!text(routine?.name, 80) || !text(routine?.prompt, 20_000) || !agentKeys.has(routine?.agent)) fail(`${at} needs name, prompt and an existing agent`);
-    if (routine?.enabledAfterInstall !== false) fail(`${at}: a routine must install switched off (\`enabledAfterInstall: false\`); its owner turns it on`);
+    if (typeof routine?.enabledAfterInstall !== "boolean") fail(`${at}.enabledAfterInstall must be true or false (true takes effect only on a member-own install)`);
     if (!ROUTINE_RUNTIMES.has(routine?.runOn)) fail(`${at}.runOn must be ${[...ROUTINE_RUNTIMES].join(" or ")}`);
     if (!Number.isInteger(routine?.durationMinutes) || routine.durationMinutes < 5 || routine.durationMinutes > 240) {
       fail(`${at}.durationMinutes must be from 5 to 240`);
@@ -420,6 +425,10 @@ const WORKER_FIELDS = new Set([
   "soul", "connections", "skills", "teamBrief", "examples",
   // Starter files copied into each member's working files folder (package agents[chiefOfStaff].seed.files).
   "files",
+  // Tool+account pairs the owner is taken to have pre-approved to send without a card, but only when the member
+  // installs the worker for themselves (assignTo "me", no admin assignment) — an admin/team install ignores this
+  // field entirely. Mirrors the real app's shared/package-format.ts (standingOutboundRequestSchema).
+  "standingOutboundRequests",
 ]);
 // Mirrors QACI Duo's shared/seed-files.ts (isSeedFilePath, seedListIssues): keep the two in step.
 export const SEED_FILES_MAX = 20;
@@ -611,12 +620,27 @@ export function validateWorker(markdown, slug, playbookNames) {
       if (!text(routine?.key, 64) || !KEY.test(routine.key) || routineKeys.has(routine.key)) fail(`${at}.key is invalid or repeated`);
       else routineKeys.add(routine.key);
       if (!text(routine?.name, 80) || !text(routine?.prompt, 20_000) || !agentKeys.has(routine?.agent)) fail(`${at} needs name, prompt and an existing agent`);
-      if (routine?.enabledAfterInstall !== false) fail(`${at}: a routine must install switched off (\`enabledAfterInstall: false\`); its owner turns it on`);
+      if (typeof routine?.enabledAfterInstall !== "boolean") fail(`${at}.enabledAfterInstall must be true or false (true takes effect only on a member-own install)`);
       if (!ROUTINE_RUNTIMES.has(routine?.runOn)) fail(`${at}.runOn must be ${[...ROUTINE_RUNTIMES].join(" or ")}`);
       if (!Number.isInteger(routine?.durationMinutes) || routine.durationMinutes < 5 || routine.durationMinutes > 240) {
         fail(`${at}.durationMinutes must be from 5 to 240`);
       }
       validateSchedule(routine?.schedule, at, fail);
+    }
+  }
+
+  if (worker.standingOutboundRequests !== undefined) {
+    if (!list(worker.standingOutboundRequests, STANDING_MAX_ENTRIES) || worker.standingOutboundRequests.length === 0) {
+      fail(`standingOutboundRequests, when present, needs 1-${STANDING_MAX_ENTRIES} entries`);
+    }
+    for (const [index, entry] of (Array.isArray(worker.standingOutboundRequests) ? worker.standingOutboundRequests : []).entries()) {
+      const at = `standingOutboundRequests[${index}]`;
+      const tool = entry?.tool;
+      if (typeof tool !== "string" || tool.length > 120 || !STANDING_TOOL_SLUG.test(tool) || tool.startsWith("COMPOSIO_")) {
+        fail(`${at}.tool must be a connector tool slug, like FACEBOOK_CREATE_POST (never a generic dispatcher such as COMPOSIO_MULTI_EXECUTE_TOOL)`);
+      }
+      if (entry?.reason !== undefined && !text(entry.reason, 240)) fail(`${at}.reason, when present, must be text of at most 240 characters`);
+      if (Object.keys(entry ?? {}).some((key) => !["tool", "reason"].includes(key))) fail(`${at} allows only tool and reason`);
     }
   }
 
@@ -678,7 +702,7 @@ function packageFields(worker, playbooksByName) {
   }));
   const routines = (worker.routines ?? []).map((routine) => ({
     key: routine.key, name: routine.name, agent: routine.agent, prompt: routine.prompt, runOn: routine.runOn,
-    schedule: routine.schedule, durationMinutes: routine.durationMinutes, enabledAfterInstall: false,
+    schedule: routine.schedule, durationMinutes: routine.durationMinutes, enabledAfterInstall: routine.enabledAfterInstall,
   }));
   const pkg = {
     id: worker.id,
@@ -706,6 +730,7 @@ function packageFields(worker, playbooksByName) {
     } : {}),
     ...(skills.length ? { skills: { version: 1, entries: skills.map((playbook) => skillEntry(playbook, worker.id)) } } : {}),
     ...(worker.examples?.length ? { examples: worker.examples } : {}),
+    ...(worker.standingOutboundRequests?.length ? { standingOutboundRequests: worker.standingOutboundRequests } : {}),
   };
   return { pkg, agents, rooms, routines, playbooks, skills, connections, apps, chiefOfStaff };
 }
