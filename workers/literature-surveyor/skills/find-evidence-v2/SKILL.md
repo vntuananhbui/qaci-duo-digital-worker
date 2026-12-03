@@ -1,7 +1,7 @@
 ---
 name: find-evidence-v2
 title: Find and verify recent research evidence
-description: Search inside the time window across free scholarly sources and optional Exa, read the closest papers in full and record verified evidence records.
+description: Search inside the time window across free scholarly sources, GitHub, Hugging Face and optional Exa, read the closest papers in full and record verified evidence records.
 triggers: find papers, tìm paper, tìm bài báo, evidence ledger, đọc paper
 tags: research, survey
 license: MIT
@@ -18,59 +18,211 @@ Step 3 of `research-surveyor-v2` or a watch tick.
 brief.md (question, window start), sub-questions or angles.
 
 ## Procedure
-1. **Search concurrently inside the window.** Every source is filtered to the window and ranked by relevance (arXiv by submission date); sorting the whole index by date surfaces irrelevant and mis-dated records. Cover 3–5 angles: task, mechanism, strongest competing method, failure mode, adjacent field, plus the strongest novelty counterargument. Run all free-source queries at once with the script below (save as search.py, run `python3 search.py queries.txt <window-start> > candidates_free.jsonl`). Add the current and previous year to web-search queries. If a source fails, use the others; at most one retry; never disable TLS verification, ask for an API key or install a paid dependency.
-2. **Exa (optional, metered).** Tool-search `composio` once; Exa is absent only if no `COMPOSIO_*` tool returns or the call answers "not connected". When connected, call `COMPOSIO_SEARCH_TOOLS` once, then `EXA_SEARCH` via `COMPOSIO_MULTI_EXECUTE_TOOL` with `category: "research paper"`, `startPublishedDate: <window-start>`, `numResults` ≤10, ≤5 queries per call, no inline `text`/`highlights`. Use it for the recency pass, successor search and when free sources fail or return a thin pool. `EXA_GET_CONTENTS_ACTION` (one URL per call) fetches full text when arXiv HTML and open-access copies are unavailable. Caps per run — quick (always) 3 searches / 0 contents. Write hits to candidates_exa.jsonl. Never call `COMPOSIO_REMOTE_BASH_TOOL` or `COMPOSIO_REMOTE_WORKBENCH`.
-3. **Screen.** Merge and deduplicate candidates; quick depth screens roughly 10–15 and close-reads 3–5 diverse papers. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
-4. **Read and verify.** Resolve each source against its publisher, DOI, official repository or arXiv page. Read the closest prior work in full (arXiv HTML, PDF text, open-access copy or Exa contents); abstracts support abstract-level claims only. Check every claimed number at its exact table or paragraph with method, dataset, split and metric; re-derive metric definitions before calling a result inconsistent (pass@k rises with k, pass^k falls). Keep full text locally when licensing allows.
-5. **Record.** Append after each batch, never only at the end. One JSON line per source: id, title, authors, venue, date, url, access_date, read_depth (metadata/abstract/full), local_text_path, problem, method, assumptions, data_split, metric, results with locator or quote, limitations, gap_left, in_window (true/false), verification. Separate "the paper exists" from "the paper supports this claim". For decisive sources, capture how the mechanism transforms inputs into outputs, a source-supported example if present, resource/data requirements, failure conditions, the strongest relevant baseline and what the findings imply for the owner's decision. For the closest methods, collect the signals and actions they use, decision/update rules, estimation or training needs, experimental controls and what their published results do and do not establish. These go to the evidence ledger and, when present, the technical appendix; the report body shows only the capability table; do not claim a capability absent just because a paper omits it. Mark absent details unknown instead of filling them from memory; distinguish author-stated limitations from your inferred gap.
+1. **Search concurrently inside the window.** Every source is filtered to the window and ranked by relevance (arXiv by relevance with the window inside the query); sorting the whole index by date surfaces irrelevant and mis-dated records. Cover 4–6 angles: task, mechanism, strongest competing method, failure mode, adjacent field, plus the strongest novelty counterargument; write 8–12 queries (2 per angle, one using the field's own terms, one using a synonym or the benchmark name). Each query is 3–6 words of field terminology — never words lifted from the owner's brief, project names, numbers or instructions ("Research X", "including 71% ASR" are not queries). Run all free-source queries at once with the script below (run `python3 $S/search.py work/queries.txt <window-start> > work/candidates_free.jsonl` from the topic folder, where $S is research/scripts), aiming for 40–60 deduplicated candidates. Rows carry `source_type` (paper, code, model, dataset): GitHub repos and Hugging Face models/datasets show what is already built, maintained and reusable — keep the 2–5 most relevant non-paper rows (stars/downloads, recent activity) as evidence too, since an existing open implementation or dataset changes what is novel and what is feasible. Copy its `SEARCH_HEALTH` line into search_log.md. A single source that errors while others return rows (e.g. arXiv 403 from this network) is noted in one line and skipped — OpenAlex already indexes arXiv; do not debug it with curl, other User-Agents or redirects. If it exits with `SEARCH_FAILED`, retry once; if still broken, say so plainly in chat and in search_log.md ("tìm kiếm học thuật lỗi: …") before continuing with web search/Exa — a broken scholarly search must never pass silently as a thin field. Add the current and previous year to web-search queries. Never disable TLS verification, ask for an API key or install a paid dependency. Each row already carries the source's own abstract when one exists (arXiv's summary, OpenAlex's reconstructed abstract, Crossref's abstract) — a free read_depth=abstract summary with no extra fetch, and usually enough to screen a candidate or support an abstract-level claim without ever opening the full paper.
+2. **Exa (optional, metered).** Tool-search `composio` once; Exa is absent only if no `COMPOSIO_*` tool returns or the call answers "not connected". When connected, call `COMPOSIO_SEARCH_TOOLS` once, then `EXA_SEARCH` via `COMPOSIO_MULTI_EXECUTE_TOOL` with `category: "research paper"`, `startPublishedDate: <window-start>`, `numResults` ≤10, ≤5 queries per call, no inline `text`/`highlights`. Use it for the recency pass, successor search, widening coverage past what the free sources found, and whenever a free source fails, rate-limits or returns a thin pool — Exa's own index is broader than any one free source, so a connected run should end up with more candidate papers, not just a fallback trickle. Prefer `EXA_GET_CONTENTS_ACTION` (one URL per call, full text back in one response) over a multi-call WebFetch chunk-by-chunk read for any paper it can serve: one Exa contents call is cheaper in agent turns than several "continue reading from where you left off" WebFetch calls, and it does not truncate mid-section the way a scraped HTML page can, so the extracted claims are more accurate. Fall back to WebFetch/arXiv HTML/PDF only when Exa is not connected or its contents call fails for that specific URL. Caps per run — quick: 5 searches / 4 contents; standard: 8 searches / 8 contents; deep: 12 searches / 15 contents (metered cost is logged; raise a depth's cap in a later revision if evidence shows it is too tight for real topics, not by habit). Write hits to candidates_exa.jsonl. Never call `COMPOSIO_REMOTE_BASH_TOOL` or `COMPOSIO_REMOTE_WORKBENCH`.
+3. **Screen.** Merge and deduplicate candidates; use each candidate's abstract (already in candidates_free.jsonl/candidates_exa.jsonl, no extra fetch) to shortlist before reading anyone in full. Screen all candidates by abstract and give each kept one `relevance` and `quality` (0–1) plus a one-line `keep_reason`; reject off-topic papers even when highly cited. Shortlist 10–15 that together cover every angle and close-read at most 3–5 diverse papers (hard cap, not a target). Rank and select by relevance to brief.md's question and sub-questions, never by citation count or venue fame; a highly-cited paper that does not address the question stays a background mention, not a close-read. If the most relevant candidate for a sub-question ends up unread while a more-cited but less relevant one was read in full, swap them before finishing this step. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). **Anchor pass (one call, ~1 minute):** list the 3–6 foundational methods or datasets that the shortlisted in-window papers name as their baseline, backbone or data source (e.g. a tracker or dataset every paper compares against). Write their names as queries to anchors.txt and run `python3 $S/search.py work/anchors.txt 2010-01-01 > work/candidates_anchor.jsonl` once; add each found anchor to evidence.jsonl at read_depth abstract with in_window false. A landscape that omits the method or dataset the whole field builds on reads as uninformed to a domain expert, even when every newer paper is correct. In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
+4. **Read and verify.** The full-text fetch script is the only way to get full text: never curl, download PDFs or save raw HTML paper by paper, and never WebFetch a paper the script can serve — one script call fetches all papers in ~1 second, per-paper downloads cost minutes. Most candidates stay at read_depth=abstract (the abstract already came with the search row). Pick at most 4–6 papers that need a full read — the lead idea's closest prior work (always) and any paper whose exact number, quote or table you will cite — write them as JSON lines (id, title, url or arXiv id, optional oa_url) to fulltext_wanted.jsonl and fetch them all at once with the *Full-text fetch script* below (`python3 $S/fetch.py work/fulltext_wanted.jsonl work/fulltext/`): it downloads in parallel and keeps only the title, method, experiment, result and limitation sections, ~12k characters per paper. Then read those short files in one pass — never open papers one by one with WebFetch, and never delegate reading to sub-agents. A paper the script cannot fetch (no arXiv HTML or open-access copy) gets one Exa contents call if connected, else stays at abstract depth and is labeled so. Check every claimed number at its exact table or paragraph with method, dataset, split and metric; re-derive metric definitions before calling a result inconsistent (pass@k rises with k, pass^k falls).
+5. **Record.** Append after each batch, never only at the end. One JSON line per source: id, source_type (paper, code, model, dataset, web), title, authors, venue, date, url, access_date, read_depth (exactly `metadata`, `abstract` or `full`; `full` means the method and results sections were read — an introduction is not a full read), key_numbers ([{value, metric, dataset, locator}]), local_text_path, problem, method, assumptions, data_split, metric, results with locator or quote, limitations, gap_left, in_window (true/false), verification. Separate "the paper exists" from "the paper supports this claim". For decisive sources, capture how the mechanism transforms inputs into outputs, a source-supported example if present, resource/data requirements, failure conditions, the strongest relevant baseline and what the findings imply for the owner's decision. For the closest methods, collect the signals and actions they use, decision/update rules, estimation or training needs, experimental controls and what their published results do and do not establish. These go to the evidence ledger and, when present, the technical appendix; the report body shows only the capability table; do not claim a capability absent just because a paper omits it. Mark absent details unknown instead of filling them from memory; distinguish author-stated limitations from your inferred gap.
 
 ## Concurrent search script
 ```python
-import json, sys, urllib.parse, urllib.request, concurrent.futures as cf
+# surveyor-script search v4
+import json, os, re, ssl, subprocess, sys, urllib.parse, urllib.request, concurrent.futures as cf
 import xml.etree.ElementTree as ET, datetime
 TODAY = datetime.date.today().isoformat()
 UA = {"User-Agent": "research-surveyor/2"}
+def ssl_context():
+    # Some Pythons (e.g. python.org builds) ship without a CA bundle; use a verified one, never disable checks.
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        pass
+    for path in ("/etc/ssl/cert.pem", "/opt/homebrew/etc/openssl@3/cert.pem", "/usr/local/etc/openssl@3/cert.pem",
+                 "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
+        if os.path.isfile(path):
+            return ssl.create_default_context(cafile=path)
+    return ssl.create_default_context()
+CTX = ssl_context()
+import threading, time
+# Per-source concurrency caps: 12 parallel calls to one API trigger 429/503 (OpenAlex, arXiv).
+LIMIT = {"export.arxiv.org": threading.Semaphore(2), "api.openalex.org": threading.Semaphore(3), "api.crossref.org": threading.Semaphore(4),
+         "api.github.com": threading.Semaphore(1), "huggingface.co": threading.Semaphore(2)}
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
-        return r.read()
+    sem = LIMIT.get(urllib.parse.urlparse(url).netloc, threading.Semaphore(4))
+    for attempt in range(4):
+        try:
+            with sem:
+                return fetch_once(url)
+        except urllib.error.HTTPError as err:
+            if err.code not in (429, 500, 502, 503) or attempt == 3:
+                raise
+        except (TimeoutError, OSError):
+            if attempt == 3:
+                raise
+        time.sleep(1.5 * 2 ** attempt)  # back off on rate limits and timeouts
+def fetch_once(url):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20, context=CTX) as r:
+            return r.read()
+    except urllib.error.URLError as err:
+        if isinstance(err, urllib.error.HTTPError) or "CERTIFICATE_VERIFY_FAILED" not in str(err):
+            raise
+        # curl verifies TLS with the system trust store, which this Python lacks.
+        return subprocess.run(["curl", "-sSfL", "--max-time", "20", "-A", UA["User-Agent"], url],
+                              check=True, capture_output=True).stdout
 def arxiv(q, since):
-    u = ("https://export.arxiv.org/api/query?search_query=all:" + urllib.parse.quote(q)
-         + "&sortBy=submittedDate&sortOrder=descending&max_results=20")
+    # Relevance-ranked, every word required, window applied in the query (sorting by date returns off-topic papers).
+    terms = " AND ".join("all:" + w for w in q.split())
+    window = "submittedDate:[" + since.replace("-", "") + "0000 TO " + TODAY.replace("-", "") + "2359]"
+    u = ("https://export.arxiv.org/api/query?search_query=" + urllib.parse.quote("(" + terms + ") AND " + window)
+         + "&sortBy=relevance&max_results=20")
     ns = {"a": "http://www.w3.org/2005/Atom"}
     for e in ET.fromstring(get(u)).findall("a:entry", ns):
         d = e.findtext("a:published", "", ns)[:10]
         if d >= since:
             yield {"title": " ".join(e.findtext("a:title", "", ns).split()), "date": d,
-                   "url": e.findtext("a:id", "", ns), "source": "arxiv", "query": q}
+                   "url": e.findtext("a:id", "", ns), "source": "arxiv", "query": q,
+                   "abstract": " ".join(e.findtext("a:summary", "", ns).split()) or None}
+def deinvert(idx):
+    if not idx:
+        return None
+    pos = {}
+    for w, ps in idx.items():
+        for p in ps:
+            pos[p] = w
+    return " ".join(pos[p] for p in sorted(pos))
 def openalex(q, since):
     u = ("https://api.openalex.org/works?search=" + urllib.parse.quote(q)
          + "&filter=from_publication_date:" + since + ",to_publication_date:" + TODAY + "&per-page=20")
     for w in json.loads(get(u))["results"]:
         yield {"title": w.get("title"), "date": w.get("publication_date"), "url": w.get("doi") or w.get("id"),
                "venue": ((w.get("primary_location") or {}).get("source") or {}).get("display_name"),
-               "source": "openalex", "query": q}
+               "source": "openalex", "query": q, "abstract": deinvert(w.get("abstract_inverted_index"))}
 def crossref(q, since):
     u = ("https://api.crossref.org/works?rows=20&filter=from-pub-date:" + since + ",until-pub-date:" + TODAY
          + "&query=" + urllib.parse.quote(q))
     for w in json.loads(get(u))["message"]["items"]:
+        abstract = " ".join(re.sub(r"<[^>]+>", " ", w.get("abstract") or "").split()) or None
         yield {"title": (w.get("title") or [""])[0], "date": "-".join(map(str, (w.get("issued", {}).get("date-parts") or [[]])[0])),
-               "url": "https://doi.org/" + w["DOI"], "source": "crossref", "query": q}
+               "url": "https://doi.org/" + w["DOI"], "source": "crossref", "query": q, "abstract": abstract}
+def github(q, since):
+    # Code: repos matching the query, updated inside the window, most-starred first (unauthenticated: 10 searches/min).
+    u = ("https://api.github.com/search/repositories?per_page=8&sort=stars&q="
+         + urllib.parse.quote(q + " pushed:>=" + since))
+    for r in json.loads(get(u)).get("items", []):
+        yield {"title": r["full_name"] + " — " + (r.get("description") or "")[:160], "date": (r.get("pushed_at") or "")[:10],
+               "url": r["html_url"], "source": "github", "source_type": "code", "stars": r.get("stargazers_count"),
+               "query": q, "abstract": r.get("description")}
+def huggingface(q, since):
+    # Released models and datasets; HF search matches names, so use the 2 most specific words.
+    term = " ".join(sorted(q.split(), key=len, reverse=True)[:2])
+    for kind, st in (("models", "model"), ("datasets", "dataset")):
+        u = "https://huggingface.co/api/" + kind + "?limit=6&sort=downloads&search=" + urllib.parse.quote(term)
+        for r in json.loads(get(u)):
+            d = (r.get("lastModified") or r.get("createdAt") or "")[:10]
+            if not d or d >= since:
+                yield {"title": r["id"], "date": d, "url": "https://huggingface.co/" + ("datasets/" if st == "dataset" else "") + r["id"],
+                       "source": "huggingface", "source_type": st, "downloads": r.get("downloads"), "query": q, "abstract": None}
 def run(fn, q, since):
     try:
         return list(fn(q, since))
     except Exception as err:
         return [{"error": str(err), "source": fn.__name__, "query": q}]
 queries = [l.strip() for l in open(sys.argv[1]) if l.strip()]
-with cf.ThreadPoolExecutor(8) as pool:
+hits, errors = {}, {}
+with cf.ThreadPoolExecutor(12) as pool:
     jobs = [pool.submit(run, fn, q, sys.argv[2]) for q in queries for fn in (arxiv, openalex, crossref)]
+    # Beyond papers: code, models and datasets for the first 6 queries (GitHub's free search limit).
+    jobs += [pool.submit(run, fn, q, sys.argv[2]) for q in queries[:6] for fn in (github, huggingface)]
     for job in cf.as_completed(jobs):
         for row in job.result():
-            if row.get("title") or row.get("error"):
-                print(json.dumps(row, ensure_ascii=False))
+            if row.get("error"):
+                errors[row["source"]] = errors.get(row["source"], 0) + 1
+            elif row.get("title"):
+                row.setdefault("source_type", "paper")
+                hits[row["source"]] = hits.get(row["source"], 0) + 1
+            else:
+                continue
+            print(json.dumps(row, ensure_ascii=False))
+# Health line on stderr: copy it into search_log.md. A source with 0 hits and errors is BROKEN, not "no results".
+print("SEARCH_HEALTH " + json.dumps({"queries": len(queries), "hits": hits, "errors": errors}), file=sys.stderr)
+if sum(hits.get(k, 0) for k in ("arxiv", "openalex", "crossref")) < 10:
+    print("SEARCH_FAILED: scholarly sources returned under 10 rows; report this, do not silently fall back.", file=sys.stderr)
+    sys.exit(2)
+```
+
+## Full-text fetch script
+```python
+# surveyor-script fetch v2
+import json, os, re, ssl, subprocess, sys, urllib.request, concurrent.futures as cf
+from html import unescape
+UA = {"User-Agent": "research-surveyor/2"}
+def ctx():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        for p in ("/etc/ssl/cert.pem", "/opt/homebrew/etc/openssl@3/cert.pem", "/etc/ssl/certs/ca-certificates.crt"):
+            if os.path.isfile(p):
+                return ssl.create_default_context(cafile=p)
+    return ssl.create_default_context()
+CTX = ctx()
+def get(url):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25, context=CTX) as r:
+            return r.read().decode("utf-8", "replace")
+    except urllib.error.URLError as err:
+        if "CERTIFICATE_VERIFY_FAILED" not in str(err):
+            raise
+        return subprocess.run(["curl", "-sSfL", "--max-time", "25", "-A", UA["User-Agent"], url],
+                              check=True, capture_output=True).stdout.decode("utf-8", "replace")
+KEEP = re.compile(r"method|approach|framework|model|experiment|evaluat|result|ablation|dataset|benchmark|limitation|discussion|conclusion", re.I)
+def sections(html):
+    html = re.sub(r"(?is)<(script|style|nav|header|footer|math|button)[^>]*>.*?</\1>", " ", html)
+    m = re.search(r"(?is)<article[^>]*>(.*)</article>", html)
+    html = m.group(1) if m else html
+    clean = lambda t: " ".join(unescape(re.sub(r"<[^>]+>", " ", t)).split())
+    bits = re.split(r"(?is)<h([1-4])[^>]*>(.*?)</h\1>", html)
+    out = [f"## (start)\n{clean(bits[0])[:2500]}"]
+    for k in range(1, len(bits) - 2, 3):
+        title, body = clean(bits[k + 1])[:120], clean(bits[k + 2])
+        if KEEP.search(title) or k == 1:
+            out.append(f"## {title}\n{body}")
+    return out
+def arxiv_id(row):
+    m = re.search(r"(\d{4}\.\d{4,5})", " ".join(str(row.get(k, "")) for k in ("url", "doi", "id", "arxiv")))
+    return m.group(1) if m else None
+def fetch(row, outdir, limit):
+    rid = row.get("id") or arxiv_id(row) or re.sub(r"\W+", "_", row.get("title", "paper"))[:40]
+    aid = arxiv_id(row)
+    urls = [f"https://arxiv.org/html/{aid}"] if aid else []
+    if row.get("oa_url"):
+        urls.append(row["oa_url"])
+    for u in urls:
+        try:
+            secs = sections(get(u))
+        except Exception as err:
+            last = str(err)
+            continue
+        text = "\n\n".join(secs)[:limit]
+        if len(text) < 1500:
+            last = "too short (probably no HTML full text)"
+            continue
+        path = os.path.join(outdir, f"{rid}.txt")
+        open(path, "w").write(f"# {row.get('title', '')}\nsource: {u}\n\n{text}")
+        return {"id": rid, "ok": True, "path": path, "chars": len(text), "source": u}
+    return {"id": rid, "ok": False, "error": locals().get("last", "no full-text URL (no arXiv id or oa_url)")}
+rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+outdir = sys.argv[2]; os.makedirs(outdir, exist_ok=True)
+limit = int(sys.argv[3]) if len(sys.argv) > 3 else 12000
+with cf.ThreadPoolExecutor(8) as pool:
+    for res in pool.map(lambda r: fetch(r, outdir, limit), rows):
+        print(json.dumps(res, ensure_ascii=False))
 ```
 
 ## Output
-candidates_free.jsonl, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies.
+candidates_free.jsonl, fulltext/,, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies.
 
 ## Quality checklist
 - [ ] Searches were filtered to the window; successors of older key papers were checked.
