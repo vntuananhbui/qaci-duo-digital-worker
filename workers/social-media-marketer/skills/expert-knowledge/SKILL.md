@@ -1,7 +1,7 @@
 ---
 name: expert-knowledge
 title: Expert knowledge library and depth recipe
-description: Keep a topic library for the brand's field, one reference file per topic, read only the file for the post's topic, and give every post depth with a 5-step recipe from analogy to a corrected misconception.
+description: Topic knowledge files and the depth recipe.
 triggers: expert knowledge, topic library, depth recipe, knowledge post, explain the topic, add a topic
 tags: marketing, social-media, knowledge, writing
 license: Unspecified
@@ -25,17 +25,19 @@ gives every post the same five-step depth, so posts do not drift into slogans.
 | Input | Required | Default |
 |---|---|---|
 | The post's topic | yes | from the calendar item or the news item |
-| The target customer (who, where, their working day) | yes | from `marketing/BRIEF.md` |
+| The target customer (who, where, their working day) | yes | from `marketing/brand/BRIEF.md` |
 | A new topic to add, with sources | no | — |
 
 ## Procedure
 
-1. **Find the topic file.** The library lives in `marketing/knowledge/`, one file per topic, named
-   `<topic-slug>.md` (2–4 words), plus `marketing/knowledge/INDEX.md` listing each topic in one line.
+1. **Find the topic file.** The library lives in `marketing/brand/knowledge/`, one file per topic, named
+   `<topic-slug>.md` (2–4 words), plus `marketing/brand/knowledge/INDEX.md` listing each topic in one line.
    Read `INDEX.md`, pick one topic, and read **only that file**. Do not load the whole library.
    *Check:* the post's `topic` tag equals the file's slug.
 2. **No file for the topic?** Create it: research with the tools named in `fact-check`, write the layout under
    *Output*, every factual line with its source URL. Add the line to `INDEX.md`. Tell the owner a new topic was added.
+   A topic file can also be created from a research note in `marketing/campaigns/<id>/research/` (from `news-hook` or
+   `social-listening`), but only once the claims in that note passed `fact-check`; copy the sourced claims with their URLs and leave out the rest.
 3. **Write the post body with the 5-step depth recipe,** in this order:
    1. **Everyday analogy:** one picture from ordinary life that maps to the idea.
    2. **How it really works:** 2–4 sentences, accurate, no hand-waving.
@@ -50,7 +52,7 @@ gives every post the same five-step depth, so posts do not drift into slogans.
 
 ## Output
 
-Topic file `marketing/knowledge/<topic-slug>.md`:
+Topic file `marketing/brand/knowledge/<topic-slug>.md`:
 
 ```markdown
 # <Topic>
@@ -66,6 +68,10 @@ Updated: <YYYY-MM-DD>
 ## Keywords and terms (with a plain explanation)
 ```
 
+**Learnings are not facts.** What worked or failed on an account (hooks, times, formats) lives in
+`accounts/<id>/learnings.md` and is managed by `learn-from-feedback`; never copy a learning into a topic file or
+present it as knowledge about the field.
+
 ## Quality checklist
 
 - [ ] Only one topic file was read for this post.
@@ -80,12 +86,12 @@ Updated: <YYYY-MM-DD>
 - Present a topic file line without a source as fact.
 
 **Ask first**
-- Adding a topic outside the content pillars in `marketing/BRIEF.md`.
+- Adding a topic outside the content pillars in `marketing/brand/BRIEF.md`.
 
 ## Example
 
 **Request:** "Write a knowledge post about cold brew for office workers."
 
-**Response outline:** Reads `knowledge/INDEX.md`, opens `knowledge/cold-brew.md` only, writes: analogy (tea left
+**Response outline:** Reads `brand/knowledge/INDEX.md`, opens `brand/knowledge/cold-brew.md` only, writes: analogy (tea left
 overnight in the fridge), how cold extraction works in 3 sentences, a 3 p.m. scene at a desk, two things to try this
 week, and the misconception "cold brew has more caffeine" corrected with its source. Claims go to `fact-check`.

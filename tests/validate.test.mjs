@@ -358,10 +358,19 @@ test("a worker may declare extra agents, a shared room and a paused routine", ()
   assert.deepEqual(manifest.team.room.defaultResponder, { kind: "member", member: "sample-worker" });
 });
 
-test("a routine that does not install paused, or an unknown runOn, is refused", () => {
+test("a routine's enabledAfterInstall must be a boolean, and runOn must be a known runtime", () => {
   const base = `${worker.replace("license: MIT\n", 'license: MIT\nroutines:\n  - key: digest\n    name: Digest\n    agent: sample-worker\n    prompt: Summarise.\n    runOn: PLACEHOLDER\n    durationMinutes: 15\n    enabledAfterInstall: PAUSE\n    schedule: {type: once, at: 1}\n')}`;
-  has(validateWorker(base.replace("PLACEHOLDER", "duo").replace("PAUSE", "true"), "sample-worker", names), "must install switched off");
+  has(validateWorker(base.replace("PLACEHOLDER", "duo").replace("PAUSE", "maybe"), "sample-worker", names), "must be true or false");
   has(validateWorker(base.replace("PLACEHOLDER", "maus").replace("PAUSE", "false"), "sample-worker", names), "runOn must be");
+});
+
+test("a routine declaring enabledAfterInstall: true is accepted and reaches both generated packages unchanged (the server, not this repository, gates it to a member-own install)", () => {
+  const live = worker.replace("license: MIT\n", 'license: MIT\nroutines:\n  - key: digest\n    name: Digest\n    agent: sample-worker\n    prompt: Summarise.\n    runOn: duo\n    durationMinutes: 15\n    enabledAfterInstall: true\n    schedule: {type: once, at: 1}\n');
+  assert.deepEqual(validateWorker(live, "sample-worker", names), []);
+  const { metadata: pkg } = splitPackage(workerPackage(live, playbooks));
+  assert.equal(pkg.routines[0].enabledAfterInstall, true);
+  const real = workerRealPackage(live, playbooks);
+  assert.equal(real.package.routines[0].enabledAfterInstall, true);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -378,6 +387,27 @@ test("a cron routine with a named time zone is accepted and reaches the app pack
   has(validateWorker(withCron('{type: cron, expression: "0 0 8 * * 1", timeZone: UTC}'), "sample-worker", names), "five cron fields");
   has(validateWorker(withCron('{type: cron, expression: "@weekly", timeZone: UTC}'), "sample-worker", names), "five cron fields");
   has(validateWorker(withCron('{type: cron, expression: "0 8 * * 1", timeZone: UTC, endsAt: 1}'), "sample-worker", names), "only type, expression and timeZone");
+});
+
+test("standingOutboundRequests accepts connector tool slugs and reaches both generated packages", () => {
+  const withStanding = worker.replace("license: MIT\n", 'license: MIT\nstandingOutboundRequests:\n  - tool: FACEBOOK_CREATE_POST\n    reason: Auto-publish scheduled posts without asking each time.\n  - tool: FACEBOOK_CREATE_COMMENT\n');
+  assert.deepEqual(validateWorker(withStanding, "sample-worker", names), []);
+  const { metadata: pkg } = splitPackage(workerPackage(withStanding, playbooks));
+  assert.deepEqual(pkg.standingOutboundRequests, [
+    { tool: "FACEBOOK_CREATE_POST", reason: "Auto-publish scheduled posts without asking each time." },
+    { tool: "FACEBOOK_CREATE_COMMENT" },
+  ]);
+  const real = workerRealPackage(withStanding, playbooks);
+  assert.deepEqual(real.package.standingOutboundRequests, pkg.standingOutboundRequests);
+});
+
+test("standingOutboundRequests refuses a generic dispatcher slug, a non-slug tool, and too many entries", () => {
+  const withEntries = (entries) => worker.replace("license: MIT\n", `license: MIT\nstandingOutboundRequests:\n${entries}\n`);
+  has(validateWorker(withEntries("  - tool: COMPOSIO_MULTI_EXECUTE_TOOL"), "sample-worker", names), "generic dispatcher");
+  has(validateWorker(withEntries("  - tool: not-a-slug"), "sample-worker", names), "connector tool slug");
+  has(validateWorker(withEntries("  - tool: FACEBOOK_CREATE_POST\n    reason: ok\n    extra: nope"), "sample-worker", names), "allows only tool and reason");
+  const tooMany = Array.from({ length: 21 }, (_, i) => `  - tool: FACEBOOK_TOOL_${i}`).join("\n");
+  has(validateWorker(withEntries(tooMany), "sample-worker", names), "1-20 entries");
 });
 
 test("an agent's soul, a declared connection and an embedded skill all round-trip into the generated package", () => {
@@ -470,4 +500,33 @@ test("a worker that names a real teammate as chiefOfStaff is not itself one of t
   assert.equal(ledEntry.members, 1);
   const manifest = JSON.parse(new Map(files.map((file) => [file.path, file.content])).get(ledEntry.manifest));
   assert.deepEqual(manifest.team.members.map((member) => member.key), ["lead-agent"]);
+});
+
+const withFiles = (files) => worker.replace("setupMinutes: 3\n", `setupMinutes: 3\nfiles:\n${files.map((file) => `  - path: ${JSON.stringify(file.path)}\n    content: ${JSON.stringify(file.content)}\n`).join("")}`);
+
+test("a worker's files become the lead agent's seed.files in both packages", () => {
+  const files = withFiles([{ path: "marketing/heartbeat.md", content: "# Heartbeat\n" }, { path: "BRIEF.md", content: "brief" }]);
+  assert.deepEqual(validateWorker(files, "sample-worker", names), []);
+  const real = workerRealPackage(files, playbooks);
+  assert.deepEqual(real.package.agents[0].seed, { files: { "marketing/heartbeat.md": "# Heartbeat\n", "BRIEF.md": "brief" } });
+  const generated = workerPackage(files, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  assert.equal(splitPackage(generated).metadata.agents[0].seed.files["BRIEF.md"], "brief");
+  assert.equal(workerRealPackage(worker, playbooks).package.agents[0].seed, undefined);
+});
+
+test("files are refused when a path, a size or a count would not travel", () => {
+  const one = (path, content = "x") => validateWorker(withFiles([{ path, content }]), "sample-worker", names);
+  for (const path of ["../a.md", "/a.md", "a\\b.md", ".hidden/a.md", "a/.env", "a//b.md", "a/b/c/d/e/f/g/h/i.md", "a.", ""]) {
+    has(one(path), "must be a relative path");
+  }
+  has(one("from-threads/a.md"), "must be a relative path");
+  has(one("From-Threads/a.md"), "must be a relative path");
+  has(one("a.md", "x".repeat(256 * 1024 + 1)), "is larger than 256 KB");
+  assert.deepEqual(one("a.md", "x".repeat(256 * 1024)), []);
+  has(validateWorker(withFiles([{ path: "a.md", content: "x" }, { path: "a.md", content: "y" }]), "sample-worker", names), "is listed twice");
+  const many = Array.from({ length: 21 }, (_, index) => ({ path: `f${index}.md`, content: "x" }));
+  has(validateWorker(withFiles(many), "sample-worker", names), "more than 20 files");
+  const big = Array.from({ length: 5 }, (_, index) => ({ path: `f${index}.md`, content: "x".repeat(250 * 1024) }));
+  has(validateWorker(withFiles(big), "sample-worker", names), "larger than 1 MB in total");
 });

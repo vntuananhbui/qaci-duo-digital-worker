@@ -1,7 +1,7 @@
 ---
 name: fact-check
 title: Fact-check a post's claims
-description: Turn every product or feature name, date, percentage, amount and law in a post into a claim with a fetched official URL and a verbatim quote, and remove any claim that cannot be sourced.
+description: Source every claim with a url and a verbatim quote.
 triggers: fact check, check the claims, verify this post, source the claims, check sources
 tags: marketing, social-media, fact-check, sources
 license: Unspecified
@@ -15,15 +15,15 @@ can open, with the exact sentence that supports it. Claims that cannot be source
 
 ## When to use
 
-- Before any post, script or reply goes into the approval queue.
+- Before any post, script or reply is sent for approval (A1) or auto-approved (A2).
 - **Not for:** the company's own facts (they come from `brand-facts`, not the web).
 
 ## Inputs
 
 | Input | Required | Default |
 |---|---|---|
-| The draft (`marketing/drafts/<post-id>.md`) | yes | — |
-| Leads (URLs from the news scan or topic file) | no | none |
+| The draft (`marketing/campaigns/<id>/drafts/<post-id>.md`) | yes | — |
+| Leads (URLs from `news-hook`, `social-listening`, a `research/` note or a topic file) | no | none |
 
 ## Before you start: app access
 
@@ -49,10 +49,18 @@ once through `COMPOSIO_SEARCH_TOOLS` and run them with `COMPOSIO_MULTI_EXECUTE_T
 4. **Decide each claim:** `sourced` (quote found and it says what the post says), `corrected` (the source says
    something different: change the post to match the source), or `removed` (no official source found: delete the
    statement; do not replace it with "many", "about", "recently").
-5. **Write `marketing/claims/<post-id>.json`** (layout below) and add `Claims: <n> sourced, <n> corrected, <n>
+5. **Write `marketing/campaigns/<id>/claims/<post-id>.json`** (layout below) and add `Claims: <n> sourced, <n> corrected, <n>
    removed` to the post note.
+   *Check:* a claim that stays unsourced and cannot be cut without breaking the post: write a `blocked` event for the post in
+   `posts.jsonl` with the reason, and never publish it. Tell the owner, and lower the tier for that account as the
+   autonomy policy says (`autonomy-policy`; the owner is the only one who raises it again).
 6. **Re-read the draft** after the edits; make sure the sentences still read naturally and no unsourced specific is
    left.
+
+**Quantum computing and AI.** For each claim say whether it is theory, a lab demonstration or a product. A
+performance claim ("faster than", "advantage", "breakthrough") needs the problem, the conditions (hardware, size, baseline)
+and a source; for news, two independent sources or one primary source (the paper, the lab or vendor release).
+Otherwise it is `removed`.
 
 *Next:* `plain-writing`, then back to the skill that drafted the post.
 
@@ -71,6 +79,7 @@ once through `COMPOSIO_SEARCH_TOOLS` and run them with `COMPOSIO_MULTI_EXECUTE_T
 - [ ] Every `url` was fetched in this run; every `quote` is verbatim.
 - [ ] No third-party blog is a `url`.
 - [ ] Removed claims are gone from the post, not softened.
+- [ ] Quantum/AI claims are labelled theory, lab demonstration or product; performance claims carry problem, conditions and source.
 
 ## Guardrails
 
@@ -85,4 +94,4 @@ once through `COMPOSIO_SEARCH_TOOLS` and run them with `COMPOSIO_MULTI_EXECUTE_T
 
 **Response outline:** 6 claims found. 4 sourced (vendor docs, government decree page, quotes copied), 1 corrected
 (the post said "from July", the decree says "from 1 August 2026"), 1 removed (a market-size percentage found only on
-a blog). `claims/<post-id>.json` written; post note updated.
+a blog). `campaigns/<id>/claims/<post-id>.json` written; post note updated.
