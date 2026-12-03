@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v6 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v7 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -39,7 +39,7 @@ KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "s
 HB_TEMPLATE = """---
 schema_version: 1
 enabled: true
-schedule: "0 8,12,16,20 * * *"
+schedule: "0 */2 * * *"
 slow_schedule: "0 9 * * *"
 idle_days_before_slow: 3
 quiet_hours: { start: "23:00", end: "07:00" }
@@ -61,7 +61,7 @@ A date the owner gave: `- id: <name> | deadline: YYYY-MM-DD | topic: <topic-id> 
 
 ## The owner's checklist
 """
-HB_DEFAULTS = {"enabled": True, "schedule": "0 8,12,16,20 * * *", "slow_schedule": "0 9 * * *", "idle_days_before_slow": 3, "quiet_hours": {"start": "23:00", "end": "07:00"}, "max_model_runs_per_day": 2,
+HB_DEFAULTS = {"enabled": True, "schedule": "0 */2 * * *", "slow_schedule": "0 9 * * *", "idle_days_before_slow": 3, "quiet_hours": {"start": "23:00", "end": "07:00"}, "max_model_runs_per_day": 2,
                "stall_minutes": 25, "scoop": {"enabled": True, "every": "1d"},
                "improve": {"enabled": True, "every": "1d", "window": "08:00-22:00", "max_item_minutes": 15, "stop_after_flat": 3},
                "scan": {"enabled": True, "every": "7d"}, "storage": {"cap_mb": 300, "keep_full_versions": 3}}
