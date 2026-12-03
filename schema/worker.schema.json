@@ -30,6 +30,11 @@
       "items": { "type": "string", "minLength": 1, "maxLength": 240 }
     },
     "setupMinutes": { "type": "integer", "minimum": 1, "maximum": 240 },
+    "capabilities": {
+      "description": "What the worker needs from the AI that runs it, published as requirements.capabilities; QACI Duo's capability gate stops a turn on an AI that lacks one.",
+      "type": "array", "maxItems": 5, "uniqueItems": true,
+      "items": { "enum": ["shell", "files", "subagents", "network", "python3"] }
+    },
     "apps": {
       "type": "array", "maxItems": 30,
       "items": {
