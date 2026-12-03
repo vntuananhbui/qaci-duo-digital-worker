@@ -373,6 +373,15 @@ test("a routine declaring enabledAfterInstall: true is accepted and reaches both
   assert.equal(real.package.routines[0].enabledAfterInstall, true);
 });
 
+test("a worker's capabilities reach requirements.capabilities; an unknown or repeated one is refused", () => {
+  const withCaps = (caps) => worker.replace("license: MIT\n", `license: MIT\ncapabilities: [${caps}]\n`);
+  assert.deepEqual(validateWorker(withCaps("shell, files, python3"), "sample-worker", names), []);
+  assert.deepEqual(workerRealPackage(withCaps("shell, files, python3"), playbooks).package.requirements.capabilities, ["shell", "files", "python3"]);
+  assert.deepEqual(workerRealPackage(worker, playbooks).package.requirements.capabilities, []);
+  has(validateWorker(withCaps("shell, gpu"), "sample-worker", names), "capabilities is a list without repeats of");
+  has(validateWorker(withCaps("shell, shell"), "sample-worker", names), "capabilities is a list without repeats of");
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // v2 extension: soul, connections, embedded skills.
 
