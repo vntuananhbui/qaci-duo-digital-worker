@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v14 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v15 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v4", "fig.py": "fig v8", "build_html.py": "build v4", "check_report.py": "check v7", "fast.py": "fast v4"}
+EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v4", "fig.py": "fig v8", "build_html.py": "build v4", "check_report.py": "check v7", "fast.py": "fast v4", "audit.py": "audit v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -350,6 +350,11 @@ def tick():
             if new:
                 wjl(os.path.join(wd, "new_items.jsonl"), new[:20]); urgent.append(f"SCOOP_CHECK {n} {len(new)} new items close to the recommended idea in work/new_items.jsonl")
             continue
+        # 3. audit: a freshly delivered report re-checks itself (checklist + small in-place fixes), up to 3 times a day apart
+        aud = rd(os.path.join(wd, "audit_state.json"), {}) or {}
+        if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "audit.py")) and aud.get("audits", 0) < 3 and due(st, "audit_at", "20h") and in_window("08:00-22:00"):
+            work.append(f"AUDIT {n} — run `python3 research/scripts/audit.py {d}` (≤2 min, ≤$0.6); if it prints MATERIAL lines tell the owner those in 1–3 lines and attach the updated REPORT.html, otherwise stay silent")
+            mark(d, "audit_at"); continue
         # 3. improve: one best backlog item per beat, while improvements still pay off
         imp = cfg["improve"]; it = next_item(d, imp["max_item_minutes"])
         if imp.get("enabled") and it and in_window(imp.get("window")) and not stable(d, imp["stop_after_flat"]) and due(st, "improve_at", imp["every"]):
@@ -445,16 +450,22 @@ T0 = time.time(); TIMING = {}
 FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
 def log(stage):
     TIMING[stage] = round(time.time() - T0, 1); print(f"[{TIMING[stage]:6.1f}s] {stage}", flush=True)
+import threading
+COST, COST_LOCK = {}, threading.Lock()
 def claude(prompt, model=FAST, tools=None, turns=1, timeout=240):
-    cmd = ["claude", "-p", "--model", model, "--output-format", "text", "--max-turns", str(max(turns, 2) if tools else 1),
+    cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--max-turns", str(max(turns, 2) if tools else 1),
            "--strict-mcp-config", "--tools", ",".join(tools or []),
            "--system-prompt", "You are a precise research assistant. Use tools only if given. Output exactly the requested format, no preamble."]
     env = dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0")
     try:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env)
-        if r.returncode or not r.stdout.strip():
+        try: d = json.loads(r.stdout)
+        except Exception: d = {"result": r.stdout}
+        with COST_LOCK: COST[model] = COST.get(model, 0) + float(d.get("total_cost_usd") or 0)
+        out = str(d.get("result") or "").strip()
+        if r.returncode or not out:
             open(os.path.join(W, "worker_errors.log"), "a").write(f"--- {model} rc={r.returncode}\n{r.stdout[-300:]}\n{r.stderr[-300:]}\n")
-        return r.stdout.strip()
+        return out
     except subprocess.TimeoutExpired:
         return ""
 def js(text, default):
@@ -485,7 +496,7 @@ if not plan.get("queries"):  # one retry with a shorter prompt
 for k in ("queries", "web", "seeds", "anchors", "nl", "facets", "key_works"): plan.setdefault(k, [])
 MODE = "survey" if str(plan.get("mode", "")).lower().startswith("survey") else "proposal"
 FACETS = [f for f in plan["facets"] if isinstance(f, dict) and f.get("name")][:10]
-wr("mode.txt", MODE)
+wr("mode.txt", MODE); wr("key_works.txt", "\n".join(t for t in plan["key_works"] if isinstance(t, str))); wr("facets.json", json.dumps(FACETS, ensure_ascii=False))
 if not plan["nl"]: plan["nl"] = [Q[:300]] + plan["queries"][:8]
 if not plan["queries"]: plan["queries"] = [Q[:80]]
 wr("queries.txt", "\n".join(plan["queries"])); wr("seeds.txt", "\n".join(plan["seeds"])); wr("anchors.txt", "\n".join(plan["anchors"]))
@@ -821,5 +832,147 @@ wr("check.txt", c.stdout)
 log("build")
 json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
 print(b.stdout.strip()); print(c.stdout.strip())
-print(f"FAST_DONE {round(time.time() - T0)}s sources={len(ev)} full={sum(e.get('read_depth') == 'full' for e in ev)} figures={len(figs)}")
+TIMING["cost_usd"] = {k: round(v, 3) for k, v in COST.items()}; json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
+print(f"FAST_DONE {round(time.time() - T0)}s sources={len(ev)} full={sum(e.get('read_depth') == 'full' for e in ev)} figures={len(figs)} cost=${sum(COST.values()):.2f}")
+```
+
+## Audit script (audit.py)
+Save as research/scripts/audit.py. The heartbeat's AUDIT line runs it on a delivered report: code checks (report check, dead links, broken figures, missing key works, new papers), then focused checklist calls in parallel — (a) every comparison states both sides, (b) comparisons across different model sizes or architectures are flagged, numbers match evidence, the answer has the shape the question asks — and small in-place edits with a backup in versions/ and a CHANGELOG.md entry. Cost cap AUDIT_MAX_USD (default 0.6).
+
+```python
+# surveyor-script audit v1
+# Heartbeat audit of a delivered report: deterministic checks + a checklist review, then small in-place fixes.
+# Usage: python3 research/scripts/audit.py <topic-dir>     Prints AUDIT_DONE and, for owner-relevant changes, MATERIAL lines.
+import concurrent.futures as cf, datetime, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
+HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(sys.argv[1]); W = os.path.join(D, "work")
+FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+T0 = time.time(); COST = [0.0]; MAX_USD = float(os.environ.get("AUDIT_MAX_USD", "0.6"))
+def rd(p, default=""):
+    try: return open(p, encoding="utf-8").read()
+    except OSError: return default
+def claude(prompt, model=FAST, tools=None, turns=1, timeout=180):
+    cmd = ["claude", "-p", "--model", model, "--output-format", "text", "--max-turns", str(max(turns, 2) if tools else 1),
+           "--strict-mcp-config", "--tools", ",".join(tools or []),
+           "--system-prompt", "You are a precise research report auditor. Output exactly the requested format, no preamble."]
+    env = dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0")
+    cmd[cmd.index("text")] = "json"
+    try: r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env)
+    except subprocess.TimeoutExpired: return ""
+    try: d = json.loads(r.stdout)
+    except Exception: return ""
+    COST[0] += float(d.get("total_cost_usd") or 0)
+    return str(d.get("result") or "").strip()
+def js(text, default):
+    for pat in (r"`{3}(?:json)?\s*(\{.*?\}|\[.*?\])\s*`{3}", r"(\{.*\}|\[.*\])"):
+        m = re.search(pat, text or "", re.S)
+        if m:
+            try: return json.loads(m.group(1))
+            except Exception: pass
+    return default
+def snippet(q, limit=10):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "snippet_search", "arguments": {"query": q, "limit": limit}}}).encode()
+    hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
+    if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
+    url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
+    try:
+        raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
+        data = json.loads(json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"])
+        return [{"title": d.get("paper", {}).get("title"), "year": str(d.get("paper", {}).get("year") or ""), "cid": str(d.get("paper", {}).get("corpusId")),
+                 "text": " ".join(str((d.get("snippet") or {}).get("text", "")).split())[:600]} for d in data.get("data", [])]
+    except Exception: return []
+def link_ok(u):
+    try:
+        req = urllib.request.Request(u, method="HEAD", headers={"User-Agent": "Mozilla/5.0 (research report link check)"})
+        return urllib.request.urlopen(req, timeout=8).status < 400
+    except urllib.error.HTTPError as e: return e.code in (403, 405, 429)  # publishers often block HEAD; only 404/410-style errors count
+    except Exception: return True  # network trouble is not proof of a dead link
+md_path = os.path.join(D, "REPORT.md"); md = rd(md_path)
+if not md: print("AUDIT_SKIP no REPORT.md"); sys.exit(0)
+Q = (re.search(r"(?m)^Question:\s*(.+)$", rd(os.path.join(W, "brief.md"))) or re.search(r"(?m)^# (.+)$", md)).group(1)
+ev = [json.loads(l) for l in rd(os.path.join(W, "evidence.jsonl")).splitlines() if l.strip().startswith("{")]
+state = js(rd(os.path.join(W, "audit_state.json")), {}) or {}
+findings = []
+# ---------- 1. deterministic checks ----------
+chk = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True).stdout
+for l in chk.splitlines():
+    if "one-sided comparison" in l: findings.append({"check": "a_two_sided", "text": l.split(": ", 1)[1]})
+    elif "different model sizes" in l: findings.append({"check": "b_unequal_conditions", "text": l.split(": ", 1)[1]})
+    elif l.startswith("- "): findings.append({"check": "report_check", "text": l[2:]})
+links = sorted(set(re.findall(r"\]\((https?://[^)\s]+)\)", md)))
+with cf.ThreadPoolExecutor(16) as pool: dead = [u for u, ok in zip(links, pool.map(link_ok, links)) if not ok]
+findings += [{"check": "dead_link", "text": u} for u in dead]
+for svg in glob.glob(os.path.join(D, "figures", "*.svg")):
+    body = rd(svg)
+    if len(body) < 600 or body.count("<text") < 4 or body.count("<rect") + body.count("<circle") + body.count("<path") < 3:
+        findings.append({"check": "broken_figure", "text": os.path.basename(svg)})
+# ---------- 2. recall: key works and new papers not in the report ----------
+in_report = md.lower()
+key = [t for t in rd(os.path.join(W, "key_works.txt")).splitlines() if t.strip()][:8]
+def tok(t): return set(re.findall(r"[a-z0-9]+", (t or "").lower()))
+missing = []
+with cf.ThreadPoolExecutor(10) as pool:
+    for t, hits in zip(key, pool.map(lambda t: snippet(t, 5), key)):
+        for h in hits:
+            a, b = tok(t), tok(h["title"])
+            if a and len(a & b) / len(a) >= 0.7 and (h["title"] or "").lower()[:40] not in in_report:
+                missing.append(h); break
+    year = str(datetime.date.today().year)
+    qs = [q for q in rd(os.path.join(W, "queries.txt")).splitlines() if q.strip()][:4]
+    fresh = [h for res in pool.map(lambda q: snippet(q, 15), qs) for h in res if h["year"] >= year and (h["title"] or "").lower()[:40] not in in_report]
+seen = set(); fresh = [h for h in fresh if not (h["title"] in seen or seen.add(h["title"]))][:8]
+findings += [{"check": "missing_key_work", "text": h["title"], "evidence": h["text"]} for h in missing]
+# ---------- 3. checklist review: small focused calls in parallel (Haiku), one Sonnet call only for novelty ----------
+secs = re.split(r"(?m)^(?=## )", md)
+body = "".join(x for x in secs if not x.startswith("## Tài liệu tham khảo"))
+def ev_for(text):  # only the evidence rows this text links to keeps each call small
+    urls = set(re.findall(r"\]\((https?://[^)\s]+)\)", text))
+    return json.dumps([{k: e.get(k) for k in ("title", "url", "key_numbers", "abstract")} for e in ev if e.get("url") in urls], ensure_ascii=False)[:12000]
+EDIT = ('Return ONLY JSON: {"status": "ok|fixed|issue", "note": "≤20 words", "edits": [{"old": "exact substring (whole sentence, table row or bullet)", '
+        '"new": "replacement, same style, links kept", "why": "≤15 words", "material": false}]}. At most 4 edits; never touch headings or fig blocks.')
+cmp_lines = [x for x in re.split(r"(?<=[.!?])\s+|\n", body) if re.search(r"(?i)\b(so với|vs\.?|hơn|kém|nhanh gấp|cao hơn|thấp hơn|vượt|thua)\b", x) and re.search(r"\d", x)]
+jobs = {
+ "a_two_sided": ("Check (a): every comparison must state BOTH sides with the same metric and dataset. Rewrite any comparison that gives only one side, using the other side's number from the evidence; if the evidence lacks it, rephrase so it is not a comparison.\n"
+                 + "Sentences:\n" + "\n".join(cmp_lines[:40]) + "\nEvidence:\n" + ev_for("\n".join(cmp_lines)), FAST),
+ "b_unequal_conditions": ("Check (b): a comparison between models/systems that differ in size, architecture or training setup must carry \"(không cùng điều kiện)\" and must not be used as proof that a method is better or worse. Fix the ones that are not flagged or that overclaim.\n"
+                 + "Sentences:\n" + "\n".join(cmp_lines[:40]) + "\nEvidence:\n" + ev_for("\n".join(cmp_lines)), FAST),
+ "numbers": ("Every number in this text must match the evidence; a section/table locator is allowed only when the evidence shows it. Fix wrong numbers or drop unsupported locators.\nText:\n" + body[:14000] + "\nEvidence:\n" + ev_for(body[:14000]), FAST),
+ "shape_balance": (f"Question: {Q}\nCheck: (1) the top of the report answers this exact question in the shape it asks (e.g. strengths/weaknesses table); (2) strengths and weaknesses are balanced; (3) no internal metrics, file names or pipeline jargon; (4) counts are consistent. Fix with small edits.\nReport top and headings:\n" + body[:9000] + "\nHeadings: " + " | ".join(re.findall(r"(?m)^#{2,3} .+$", body)), FAST),
+}
+results = {}
+with cf.ThreadPoolExecutor(5) as pool:
+    futs = {k: pool.submit(lambda pr, m: js(claude(pr + "\n" + EDIT, model=m, timeout=120), {}), pr, m) for k, (pr, m) in jobs.items()}
+    for k, f in futs.items(): results[k] = f.result() or {}
+# novelty: only when something new or missing could change the verdict, and only within budget
+lead = next((x for x in secs if x.startswith("## Dự án khuyến nghị") or x.startswith("## Kết luận")), "")
+cands = [{"title": f["text"], "evidence": f.get("evidence", "")[:400]} for f in findings if f["check"] == "missing_key_work"] + [{"title": h["title"], "evidence": h["text"][:400]} for h in fresh]
+if cands and lead and COST[0] < MAX_USD:
+    results["novelty"] = js(claude(f"Recommended project section:\n{lead[:6000]}\nPapers not yet in the report:\n{json.dumps(cands, ensure_ascii=False)}\n"
+                                   "Does any of them already do the recommended idea (same mechanism on the same object) or change a conclusion? If yes, rewrite the closest-work / novelty sentences (material=true) and add the paper as a link. "
+                                   + EDIT, model=WRITER, timeout=150), {})
+review = {"checklist": [{"item": k, "status": v.get("status", "issue" if not v else "ok"), "note": v.get("note", "no answer")} for k, v in results.items()],
+          "edits": [dict(e, why=f"[{k}] " + str(e.get("why", ""))) for k, v in results.items() for e in (v.get("edits") or []) if isinstance(e, dict)]}
+# ---------- 4. apply in place (backup first), rebuild, log ----------
+edits = [e for e in review["edits"] if e.get("old") and e.get("new") and e["old"] in md and e["old"] != e["new"]][:10]
+material = []
+if edits:
+    os.makedirs(os.path.join(D, "versions"), exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
+    shutil.copy(md_path, os.path.join(D, "versions", f"REPORT-{stamp}.md"))
+    for e in edits:
+        md = md.replace(e["old"], e["new"], 1)
+        if e.get("material"): material.append(e.get("why", ""))
+    open(md_path, "w", encoding="utf-8").write(md)
+    subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+    chk = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True).stdout
+for b in [{"note": f"audit {c['item']}: {c['note']}", "gain": 3} for c in review["checklist"] if c.get("status") == "issue"]:
+    if isinstance(b, dict) and b.get("note"):
+        subprocess.run([sys.executable, os.path.join(HERE, "rs.py"), "backlog", os.path.basename(D), "add", "--type", "audit", "--gain", str(b.get("gain", 3)), "--note", b["note"][:200]], capture_output=True, text=True)
+now = datetime.datetime.now().isoformat(timespec="minutes")
+log = f"\n## Audit {now}\n" + "".join(f"- [{c.get('status')}] {c.get('item')}: {c.get('note')}\n" for c in review.get("checklist") or []) + \
+      "".join(f"- edit: {e.get('why')}\n" for e in edits) + "".join(f"- new paper seen: {h['title']}\n" for h in fresh[:5]) + "".join(f"- dead link: {u}\n" for u in dead)
+open(os.path.join(D, "CHANGELOG.md"), "a", encoding="utf-8").write(log)
+state = dict(state, audits=state.get("audits", 0) + 1, last=now, last_edits=len(edits), last_cost=round(COST[0], 3))
+open(os.path.join(W, "audit_state.json"), "w").write(json.dumps(state))
+print(f"AUDIT_DONE {round(time.time() - T0)}s findings={len(findings)} edits={len(edits)} new_papers={len(fresh)} check={'OK' if 'REPORT_CHECK OK' in chk else 'FAIL'} cost=${COST[0]:.2f}")
+for m in material: print("MATERIAL " + m)
 ```
