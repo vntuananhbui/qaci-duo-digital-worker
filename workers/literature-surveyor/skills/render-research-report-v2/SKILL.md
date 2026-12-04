@@ -19,7 +19,7 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 
 ## Procedure
 1. **Plan figures by question.** Write figures/plan.json: per figure the question, takeaway, evidence, type (guide below), reason and status (published-data / derived-analysis / proposed / conceptual / illustrative). Every developed idea gets at least one figure chosen for that idea's own mechanism and question — a second figure for the same idea is fine when it answers a genuinely different question (e.g. a mechanism diagram plus a comparison chart), but do not add one merely to pad. When the topic has a concrete artifact, at least one figure shows the domain itself (a scene, screen, document, timeline or trace), not only boxes and arrows; otherwise use a worked-example figure. A field survey needs an evidence map, taxonomy or synthesis diagram. Reject unsupported quantitative comparisons; use a table instead, without dropping the idea's explanatory figure. Before fixing each figure's type, scan the full selection guide below and match it to the idea's actual mechanism — order of steps → workflow, calls over time → sequence, states and recovery → state machine, what prior work covers → evidence matrix, and so on. Defaulting every idea to the same encoding (an architecture diagram for each one is the usual failure) is a planning defect, not a style choice: it means the figure decorates the mechanism instead of showing it. When two entries in plan.json land on the same type, re-check both mechanisms before accepting it — a genuine match is fine, a convenience match is not.
-2. **Build editable figures.** Render every figure from a small JSON spec with the shared script: `python3 $S/fig.py figures/<id>.json figures/<id>.svg` ($S is research/scripts). It covers `flow` (workflow, pipeline, state machine, failure chain, architecture; `back` edges for loops and retries), `matrix` (evidence/capability matrix) `bars` (published, comparable numbers only) and `scene` (the domain itself drawn to scale: a court/field preset `badminton`, `tennis`, `table_tennis`, `soccer`, or `none` with your own `w`/`h` and `lines` for a screen, room, road or document; `items` with x/y/tag/label/kind, `paths` of points for trajectories or flows, dashed `regions`, `notes`). The recommended project always gets one `scene` figure — a worked example of one concrete moment in the owner's domain (e.g. players and shuttle positions in one rally and the metric the system reads from it), titled "MINH HỌA" when positions are invented — because a reader understands the idea from seeing the situation, not from boxes and arrows alone. Writing a new drawing script is the exception, only for a figure none of the four can show; never hand-place SVG coordinates. Spend at most ~1 minute per figure; a fix changes the JSON, not the script. SVG: viewBox, XML escaping, no external fonts or scripts; estimate text width as chars × 0.6 × font-size and wrap labels to ≤2 lines, enlarging the canvas rather than overlapping; figure title and panel titles in separate bands; one distinct color per legend category; figure text in the report language; proposed parts visibly distinct from existing ones. Save numeric data and scripts next to figures. Illustrations belong only in idea sections: prefer worked-example tables and unitless sketches; a numeric synthetic chart needs "MINH HỌA – dữ liệu giả lập" inside its title band, muted styling and no source line. Never mix illustrative and measured data or show a hypothetical curve as a result.
+2. **Build editable figures.** Render every figure from a small JSON spec with the shared script: `python3 $S/fig.py figures/<id>.json figures/<id>.svg` ($S is research/scripts). It covers `flow` (workflow, pipeline, state machine, failure chain, architecture, drawn top-down like a slide; `back` edges for loops and retries; a node label `"Tên — mô tả ngắn"` renders as a bold name over a smaller description; kinds `input`, `existing`, `proposed`, `data`/`output`, `risk`, `human`; keep it to ≤8 nodes and ≤3 per row), `matrix` (evidence/capability matrix; the proposed column is highlighted when its name contains "Đề xuất"), `venn` (2–3 research strands with the gap in the centre: `sets` [{label, sub: the 2–3 papers}], `center` {label, sub}, `note` — use it once for the gap in Bức tranh nghiên cứu) `bars` (published, comparable numbers only) and `scene` (the domain itself drawn to scale: a court/field preset `badminton`, `tennis`, `table_tennis`, `soccer`, or `none` with your own `w`/`h` and `lines` for a screen, room, road or document; `items` with x/y/tag/label/kind, `paths` of points for trajectories or flows, dashed `regions`, `notes`). The recommended project always gets one `scene` figure — a worked example of one concrete moment in the owner's domain (e.g. players and shuttle positions in one rally and the metric the system reads from it), titled "MINH HỌA" when positions are invented — because a reader understands the idea from seeing the situation, not from boxes and arrows alone. Writing a new drawing script is the exception, only for a figure none of the four can show; never hand-place SVG coordinates. Spend at most ~1 minute per figure; a fix changes the JSON, not the script. SVG: viewBox, XML escaping, no external fonts or scripts; estimate text width as chars × 0.6 × font-size and wrap labels to ≤2 lines, enlarging the canvas rather than overlapping; figure title and panel titles in separate bands; one distinct color per legend category; figure text in the report language; proposed parts visibly distinct from existing ones. Save numeric data and scripts next to figures. Illustrations belong only in idea sections: prefer worked-example tables and unitless sketches; a numeric synthetic chart needs "MINH HỌA – dữ liệu giả lập" inside its title band, muted styling and no source line. Never mix illustrative and measured data or show a hypothetical curve as a result.
 3. **Record provenance.** figures/manifest.json: id, idea_id, path, caption, status, evidence IDs with locators, data file and script. Numeric rows carry metric, units, dataset/split, method and setting; incomparable experiments are separate panels or not compared.
 4. **Write the body, then the appendix, then build HTML.** **Page opening (the build script styles it as a hero):** right after the `#` title write, before the first `##`: one 1–2 sentence lede paragraph with the answer; then 3 key-number lines `{{STAT: <value> | <label> | <short context>}}` (each value traced to evidence.jsonl or to this run's counts, e.g. sources read, the closest work's headline number); then one callout `> **Nên làm:** <the recommendation in one sentence>`. Do not number `##` headings yourself (the script adds 01, 02 …). In capability/comparison tables write cells as exactly `✓`, `một phần` or `—` so they render as colored pills; start a callout with `**Rủi ro:**` for the main risk. Plan the word budget before writing (aim for ~2,200 words so the first draft passes the 2,600 ceiling; writing long and cutting later doubles the writing time), then write REPORT.md in one Write call (draft the whole body in one go from decisions.md, ideas.jsonl and evidence.jsonl, not section by section with re-reads), in one voice (quick depth never delegates sections/ drafts), then build REPORT.html with the *Build script* below (run `python3 $S/build_html.py .` in the topic folder; it needs no third-party module and already handles inline SVG, numbered captions, responsive scrollable tables and print styles). Place a figure as its own line `![caption](figures/<id>.svg)` (or `{{FIGURE:<id>}}`). Never write your own Markdown converter, install `markdown`, or tune CSS for narrow screens — the script's layout is already checked. Fix defects in place rather than regenerating files.
    **Body** (idea discovery or proposals):
@@ -41,77 +41,131 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 
 ## Figure script
 ```python
-# surveyor-script fig v4
+# surveyor-script fig v5
 import json, sys, textwrap
 from html import escape
-C = {"existing": ("#eef2f7", "#64748b"), "proposed": ("#e0f2fe", "#0284c7"), "data": ("#f0fdf4", "#16a34a"),
-     "risk": ("#fef2f2", "#dc2626"), "human": ("#fefce8", "#ca8a04")}
-FONT = "font-family='Inter,Segoe UI,Arial,sans-serif'"
+C = {"existing": ("#f1f5f9", "#64748b"), "proposed": ("#dbeafe", "#2563eb"), "data": ("#dcfce7", "#16a34a"),
+     "risk": ("#fee2e2", "#dc2626"), "human": ("#fef3c7", "#d97706"), "input": ("#ffedd5", "#ea580c"), "output": ("#dcfce7", "#16a34a")}
+INK = {"existing": "#334155", "proposed": "#1e40af", "data": "#166534", "risk": "#b91c1c", "human": "#92400e", "input": "#c2410c", "output": "#166534"}
+FONT = "font-family=\"'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif\""
 def wrap(s, n): return textwrap.wrap(str(s), n)[:3] or [""]
 def head(w, h, title, sub):
     out = [f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='100%' style='max-width:{w}px' {FONT}>",
            f"<rect width='{w}' height='{h}' fill='#fff'/>",
-           f"<text x='20' y='30' font-size='17' font-weight='700' fill='#0f172a'>{escape(title)}</text>"]
-    if sub: out.append(f"<text x='20' y='50' font-size='12' fill='#475569'>{escape(sub)}</text>")
+           f"<text x='24' y='36' font-size='21' font-weight='700' fill='#0f172a'>{escape(title)}</text>"]
+    if sub: out.append(f"<text x='24' y='60' font-size='14' fill='#64748b'>{escape(sub)}</text>")
     return out
+def node_box(out, x, y, W, H, n):
+    kind = n.get("kind", "existing"); fill, stroke = C.get(kind, C["existing"]); ink = INK.get(kind, "#334155")
+    dash = " stroke-dasharray='7 4'" if kind == "proposed" and n.get("dashed") else ""
+    out.append(f"<rect x='{x}' y='{y}' width='{W}' height='{H}' rx='14' fill='{fill}' stroke='{stroke}' stroke-width='2.2'{dash}/>")
+    label = str(n["label"]); sub = n.get("sub", "")
+    if not sub and " — " in label: label, sub = label.split(" — ", 1)
+    t = textwrap.wrap(label, int(W / 9.2))[:4] or [""]; sb = textwrap.wrap(sub, int(W / 7.6))[:3] if sub else []
+    lines = [(ln, 16, 700, ink) for ln in t] + [(ln, 13.5, 400, "#334155") for ln in sb]
+    total = sum(sz * 1.3 for _, sz, _, _ in lines); yy = y + H / 2 - total / 2
+    for ln, sz, wt, col in lines:
+        yy += sz * 1.3
+        out.append(f"<text x='{x+W/2}' y='{yy-4}' font-size='{sz}' font-weight='{wt}' text-anchor='middle' fill='{col}'>{escape(ln)}</text>")
+def legend(out, kinds, s, y):
+    lx = 24
+    for k in kinds:
+        lab = s.get("legend", {}).get(k, k)
+        out.append(f"<rect x='{lx}' y='{y}' width='14' height='14' rx='4' fill='{C.get(k, C['existing'])[0]}' stroke='{C.get(k, C['existing'])[1]}' stroke-width='1.6'/>"
+                   f"<text x='{lx+21}' y='{y+12}' font-size='13' fill='#334155'>{escape(lab)}</text>")
+        lx += 40 + 7.4 * len(lab)
 def flow(s):
+    # Top-down layered layout (reads like a slide on any screen): each rank is a row, siblings side by side, elbow connectors.
     nodes = {n["id"]: n for n in s["nodes"]}; edges = s.get("edges", [])
     rank = {i: 0 for i in nodes}
-    for _ in nodes:  # longest-path layering; back edges (loops) are ignored for ranking
+    for _ in nodes:
         for e in edges:
             a, b = e[0], e[1]
             if rank[b] <= rank[a] and not (len(e) > 3 and e[3] == "back"): rank[b] = rank[a] + 1
-    cols = {}
-    for i in nodes: cols.setdefault(rank[i], []).append(i)
-    W, H, GX, GY = 160, 64, 96, 26
+    rows = {}
+    for i in nodes: rows.setdefault(rank[i], []).append(i)
+    widest = max(len(v) for v in rows.values())
+    W = 250 if widest <= 2 else 210 if widest == 3 else 172
+    def nlines(n):
+        lab = str(n["label"]); sub = n.get("sub", "")
+        if not sub and " — " in lab: lab, sub = lab.split(" — ", 1)
+        return len(textwrap.wrap(lab, int(W / 9.2))[:4]) * 21 + (len(textwrap.wrap(sub, int(W / 7.6))[:3]) * 18 if sub else 0)
+    H, GX, GY = max(78, max(nlines(n) for n in nodes.values()) + 30), 28, 58
+    w = max(640, 48 + widest * (W + GX) - GX); top = 84 if s.get("subtitle") else 64
     pos = {}
-    for r, ids in cols.items():
-        for k, i in enumerate(ids): pos[i] = (20 + r * (W + GX), 80 + k * (H + GY))
-    w = 40 + len(cols) * (W + GX) - GX; h = 120 + max(len(v) for v in cols.values()) * (H + GY)
-    out = head(max(w, 520), h, s["title"], s.get("subtitle"))
-    out.append("<defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0L10,5L0,10z' fill='#475569'/></marker></defs>")
+    for r, ids in rows.items():
+        rw = len(ids) * (W + GX) - GX; x0 = (w - rw) / 2
+        for k, i in enumerate(ids): pos[i] = (x0 + k * (W + GX), top + r * (H + GY))
+    h = top + len(rows) * (H + GY) - GY + 64
+    out = head(w, h, s["title"], s.get("subtitle"))
+    out.append("<defs><marker id='a' viewBox='0 0 10 10' refX='8.5' refY='5' markerWidth='8' markerHeight='8' orient='auto'><path d='M0,0L10,5L0,10z' fill='#475569'/></marker></defs>")
     for e in edges:
         (x1, y1), (x2, y2) = pos[e[0]], pos[e[1]]
         back = len(e) > 3 and e[3] == "back"
+        col = C.get(nodes[e[1]].get("kind", "existing"), C["existing"])[1] if not back else "#94a3b8"
         if back:
-            d = f"M{x1+W/2},{y1+H} C{x1+W/2},{y1+H+40} {x2+W/2},{y2+H+40} {x2+W/2},{y2+H+2}"
+            sx, ex = x1 + W, x2 + W; side = max(sx, ex) + 22
+            d = f"M{sx},{y1+H/2} H{side} V{y2+H/2} H{ex+2}"
+        elif rank[e[1]] > rank[e[0]]:
+            sx, ex = x1 + W / 2, x2 + W / 2; my = y1 + H + GY / 2
+            d = f"M{sx},{y1+H} V{my} H{ex} V{y2-2}"
         else:
-            d = f"M{x1+W},{y1+H/2} C{x1+W+GX/2},{y1+H/2} {x2-GX/2},{y2+H/2} {x2-2},{y2+H/2}"
-        dash = "stroke-dasharray='5 4' " if back else ""
-        out.append(f"<path d='{d}' fill='none' stroke='#475569' stroke-width='1.4' {dash}marker-end='url(#a)'/>")
+            d = f"M{x1+W},{y1+H/2} H{x2-2}"
+        out.append(f"<path d='{d}' fill='none' stroke='{col}' stroke-width='2.2' stroke-linejoin='round' {'stroke-dasharray=\"6 4\" ' if back else ''}marker-end='url(#a)'/>")
         if len(e) > 2 and e[2]:
-            mx, my = ((x1 + x2 + W) / 2, (y1 + y2) / 2 + H + 44) if back else ((x1 + W + x2) / 2, (y1 + y2 + H) / 2 - 6)
-            out.append(f"<text x='{mx}' y='{my}' font-size='10.5' fill='#334155' text-anchor='middle' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(e[2])}</text>")
+            lx, ly = ((x2 + W / 2 + 8, y2 - 12) if not back else (max(x1, x2) + W + 28, (y1 + y2 + H) / 2))
+            anchor = "start"
+            out.append(f"<text x='{lx}' y='{ly}' font-size='12.5' fill='#475569' text-anchor='{anchor}' paint-order='stroke' stroke='#fff' stroke-width='5'>{escape(e[2])}</text>")
     for i, n in nodes.items():
-        x, y = pos[i]; fill, stroke = C.get(n.get("kind", "existing"), C["existing"])
-        dash = " stroke-dasharray='6 3'" if n.get("kind") == "proposed" else ""
-        out.append(f"<rect x='{x}' y='{y}' width='{W}' height='{H}' rx='9' fill='{fill}' stroke='{stroke}' stroke-width='1.6'{dash}/>")
-        lines = wrap(n["label"], 24)
-        for k, ln in enumerate(lines):
-            out.append(f"<text x='{x+W/2}' y='{y+H/2+(k-(len(lines)-1)/2)*14+4}' font-size='12' text-anchor='middle' fill='#0f172a'>{escape(ln)}</text>")
-    kinds = sorted({n.get("kind", "existing") for n in nodes.values()}); lx = 20
-    for k in kinds:
-        out.append(f"<rect x='{lx}' y='{h-26}' width='12' height='12' rx='3' fill='{C[k][0]}' stroke='{C[k][1]}'/>"
-                   f"<text x='{lx+17}' y='{h-16}' font-size='11' fill='#334155'>{escape(s.get('legend', {}).get(k, k))}</text>")
-        lx += 30 + 7 * len(s.get('legend', {}).get(k, k))
+        node_box(out, *pos[i], W, H, n)
+    legend(out, sorted({n.get("kind", "existing") for n in nodes.values()}), s, h - 34)
     return out + ["</svg>"]
 def matrix(s):
     rows, cols, cells = s["rows"], s["cols"], s["cells"]
-    RW, CW, RH = 210, 120, 34
-    w = 40 + RW + CW * len(cols); h = 110 + RH * (len(rows) + 1)
-    out = head(w, h, s["title"], s.get("subtitle")); y0 = 70
-    tone = {"✓": "#dcfce7", "một phần": "#fef9c3", "—": "#f1f5f9", "?": "#ffffff"}
+    RW = min(330, max(170, int(max(len(str(r)) for r in rows) * 7.6 / 2) + 40)); CW, RH = 132, 48
+    w = 48 + RW + CW * len(cols); top = 84 if s.get("subtitle") else 64; h = top + 44 + RH * len(rows) + 50
+    out = head(w, h, s["title"], s.get("subtitle"))
+    tone = {"✓": ("#dcfce7", "#15803d"), "một phần": ("#fef3c7", "#b45309"), "—": ("#f1f5f9", "#94a3b8"), "?": ("#fff", "#94a3b8")}
     for j, c in enumerate(cols):
-        for k, ln in enumerate(wrap(c, 16)[:2]):
-            out.append(f"<text x='{20+RW+j*CW+CW/2}' y='{y0+14+k*13}' font-size='11.5' font-weight='600' text-anchor='middle' fill='#0f172a'>{escape(ln)}</text>")
+        hl = s.get("highlight_col") == j or "đề xuất" in str(c).lower() or "proposed" in str(c).lower()
+        if hl: out.append(f"<rect x='{24+RW+j*CW}' y='{top-4}' width='{CW}' height='{44+RH*len(rows)+8}' rx='12' fill='#eff6ff' stroke='#2563eb' stroke-width='1.6'/>")
+        for k, ln in enumerate(wrap(c, 15)[:2]):
+            out.append(f"<text x='{24+RW+j*CW+CW/2}' y='{top+18+k*16}' font-size='13.5' font-weight='700' text-anchor='middle' fill='{'#1e40af' if hl else '#0f172a'}'>{escape(ln)}</text>")
     for i, r in enumerate(rows):
-        y = y0 + RH * (i + 1)
+        y = top + 44 + RH * i
+        if i % 2 == 0: out.append(f"<rect x='16' y='{y}' width='{RW}' height='{RH}' rx='8' fill='#f8fafc'/>")
         hl = s.get("highlight_row") == i
-        out.append(f"<text x='24' y='{y+RH/2+4}' font-size='12' font-weight='{700 if hl else 400}' fill='#0f172a'>{escape(str(r)[:32])}</text>")
+        lines = wrap(r, int(RW / 7.6))[:2]
+        for k, ln in enumerate(lines):
+            out.append(f"<text x='26' y='{y+RH/2+5+(k-(len(lines)-1)/2)*16}' font-size='13.5' font-weight='{700 if hl else 500}' fill='#0f172a'>{escape(ln)}</text>")
         for j, v in enumerate(cells[i]):
-            out.append(f"<rect x='{20+RW+j*CW+3}' y='{y+3}' width='{CW-6}' height='{RH-6}' rx='5' fill='{tone.get(v, '#fff')}' stroke='{'#0284c7' if hl else '#e2e8f0'}'/>"
-                       f"<text x='{20+RW+j*CW+CW/2}' y='{y+RH/2+4}' font-size='12' text-anchor='middle' fill='#0f172a'>{escape(v)}</text>")
-    out.append(f"<text x='20' y='{h-14}' font-size='11' fill='#475569'>{escape(s.get('note', '✓ có · một phần · — không thấy trong nguồn đã đọc'))}</text>")
+            bg, fg = tone.get(v, ("#fff", "#334155")); cx = 24 + RW + j * CW + CW / 2
+            out.append(f"<rect x='{cx-44}' y='{y+9}' width='88' height='{RH-18}' rx='{(RH-18)/2}' fill='{bg}'/>"
+                       f"<text x='{cx}' y='{y+RH/2+5}' font-size='{16 if v in ('✓', '—') else 13}' font-weight='700' text-anchor='middle' fill='{fg}'>{escape(v)}</text>")
+    out.append(f"<text x='24' y='{h-18}' font-size='12.5' fill='#64748b'>{escape(s.get('note', '✓ có · một phần · — không thấy trong nguồn đã đọc'))}</text>")
+    return out + ["</svg>"]
+def venn(s):
+    # 2–3 overlapping research strands with the gap in the shared centre: {"sets":[{"label","sub"}], "center":{"label","sub"}}.
+    sets = s["sets"][:3]; w, h = 860, 640 if len(sets) == 3 else 480; R = 170
+    cols = [("#2563eb", "#dbeafe"), ("#16a34a", "#dcfce7"), ("#9333ea", "#f3e8ff")]
+    pts = [(335, 270), (525, 270), (430, 425)] if len(sets) == 3 else [(340, 280), (520, 280)]
+    out = head(w, h, s["title"], s.get("subtitle"))
+    for (cx, cy), (st, fl) in zip(pts, cols):
+        out.append(f"<circle cx='{cx}' cy='{cy}' r='{R}' fill='{fl}' fill-opacity='0.55' stroke='{st}' stroke-width='2.2'/>")
+    lab = [(255, 215), (605, 215), (430, 530)] if len(sets) == 3 else [(250, 275), (610, 275)]
+    for (x, y), st, (c, _) in zip(lab, sets, cols):
+        for k, ln in enumerate(wrap(st["label"], 14)[:2]):
+            out.append(f"<text x='{x}' y='{y+k*20}' font-size='17' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ln)}</text>")
+        if st.get("sub"):
+            for k, ln in enumerate(wrap(st['sub'], 18)[:2]): out.append(f"<text x='{x}' y='{y+44+k*17}' font-size='13' font-weight='600' text-anchor='middle' fill='{c}'>{escape(ln)}</text>")
+    c = s.get("center")
+    if c:
+        cx, cy = (430, 325) if len(sets) == 3 else (430, 280)
+        out.append(f"<rect x='{cx-92}' y='{cy-36}' width='184' height='72' rx='12' fill='#fff7ed' stroke='#ea580c' stroke-width='2.2'/>"
+                   f"<text x='{cx}' y='{cy-8}' font-size='15' font-weight='700' text-anchor='middle' fill='#c2410c'>{escape(c['label'][:22])}</text>")
+        for k, ln in enumerate(wrap(c.get("sub", ""), 24)[:2]):
+            out.append(f"<text x='{cx}' y='{cy+13+k*15}' font-size='12.5' text-anchor='middle' fill='#9a3412'>{escape(ln)}</text>")
+    if s.get("note"): out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
     return out + ["</svg>"]
 def bars(s):
     items = s["items"]; vmax = max(i["value"] for i in items) or 1
@@ -182,7 +236,7 @@ def scene(s):
         lx += 30 + 7 * len(lab)
     return out + ["</svg>"]
 spec = json.load(open(sys.argv[1]))
-open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene}[spec["type"]](spec)))
+open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn}[spec["type"]](spec)))
 ```
 Spec examples: `{"type":"flow","title":"…","subtitle":"…","nodes":[{"id":"a","label":"…","kind":"data|existing|proposed|risk|human"}],"edges":[["a","b","label"],["c","a","retry","back"]],"legend":{"proposed":"phần đề xuất"}}` · `{"type":"matrix","title":"…","rows":[…],"cols":[…],"cells":[["✓","một phần","—"]],"highlight_row":4}` · `{"type":"bars","title":"…","unit":"%","items":[{"label":"…","value":71}],"source":"Nguồn: …"}`.
 
