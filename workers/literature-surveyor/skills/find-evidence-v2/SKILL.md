@@ -26,7 +26,7 @@ brief.md (question, window start), sub-questions or angles.
 
 ## Concurrent search script
 ```python
-# surveyor-script search v6
+# surveyor-script search v7
 import json, os, re, ssl, subprocess, sys, urllib.parse, urllib.request, concurrent.futures as cf
 import xml.etree.ElementTree as ET, datetime
 TODAY = datetime.date.today().isoformat()
@@ -167,6 +167,7 @@ for row in rows:
     m = merged.setdefault(key, dict(row, queries=set(), sources=set()))
     m["queries"].add(row.get("query")); m["sources"].add(row["source"])
     if not m.get("abstract") and row.get("abstract"): m["abstract"] = row["abstract"]
+    if row["source"] == "arxiv": m["arxiv"] = row.get("url")  # keep the arXiv link so fetch.py can get full text
 def score(m):
     text = ((m["title"] or "") + " " + (m.get("abstract") or "")).lower()
     return 2 * len(m["queries"]) + len(m["sources"]) + sum(w in text for w in words) + (3 if "snowball" in m["sources"] else 0)

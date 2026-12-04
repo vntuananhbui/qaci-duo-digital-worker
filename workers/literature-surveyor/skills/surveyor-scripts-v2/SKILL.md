@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v11 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v12 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v6", "fetch.py": "fetch v3", "fig.py": "fig v5", "build_html.py": "build v3", "check_report.py": "check v6"}
+EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v3", "fig.py": "fig v5", "build_html.py": "build v3", "check_report.py": "check v6", "fast.py": "fast v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -426,4 +426,247 @@ if __name__ == "__main__":
     elif cmd == "tick": tick()
     elif cmd == "gc": gc()
     else: index(); print("INDEX OK")
+```
+
+## Fast pipeline script (fast.py)
+Save as research/scripts/fast.py. It runs the whole quick survey in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for ideas and the five report parts) and needs the other shared scripts next to it.
+
+```python
+# surveyor-script fast v1
+# One-call research pipeline: plan -> parallel search (APIs + web workers) -> screen -> focused reading by parallel
+# Haiku workers -> ideas + prior-art kill search -> one report draft -> figures, HTML, check. Target: under 5 minutes.
+# Usage (from anywhere): python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
+import concurrent.futures as cf, datetime, json, os, re, subprocess, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+D = os.path.abspath(sys.argv[1]); Q = sys.argv[2]
+SINCE = sys.argv[3] if len(sys.argv) > 3 else (datetime.date.today() - datetime.timedelta(days=365)).isoformat()
+W = os.path.join(D, "work"); os.makedirs(os.path.join(W, "fulltext"), exist_ok=True); os.makedirs(os.path.join(D, "figures"), exist_ok=True)
+T0 = time.time(); TIMING = {}
+FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+def log(stage):
+    TIMING[stage] = round(time.time() - T0, 1); print(f"[{TIMING[stage]:6.1f}s] {stage}", flush=True)
+def claude(prompt, model=FAST, tools=None, turns=1, timeout=240):
+    cmd = ["claude", "-p", "--model", model, "--output-format", "text", "--max-turns", str(max(turns, 2) if tools else 1),
+           "--strict-mcp-config", "--tools", ",".join(tools or []),
+           "--system-prompt", "You are a precise research assistant. Use tools only if given. Output exactly the requested format, no preamble."]
+    env = dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0")
+    try:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env)
+        if r.returncode or not r.stdout.strip():
+            open(os.path.join(W, "worker_errors.log"), "a").write(f"--- {model} rc={r.returncode}\n{r.stdout[-300:]}\n{r.stderr[-300:]}\n")
+        return r.stdout.strip()
+    except subprocess.TimeoutExpired:
+        return ""
+def js(text, default):
+    for pat in (r"`{3}(?:json)?\s*(\{.*?\}|\[.*?\])\s*`{3}", r"(\{.*\}|\[.*\])"):
+        m = re.search(pat, text or "", re.S)
+        if m:
+            try: return json.loads(m.group(1))
+            except Exception: pass
+    return default
+def jl(path): return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip().startswith("{")] if os.path.exists(path) else []
+def wr(name, text): open(os.path.join(W, name), "w", encoding="utf-8").write(text)
+
+# ---------- 1. plan (one fast call) ----------
+plan = js(claude(f"""You plan a literature search. Research question (may be Vietnamese): {Q}
+Window: papers since {SINCE}. Return ONLY JSON:
+{{"topic_en": "...", "angles": ["4-6 angles: task, mechanism, competing method, failure mode, adjacent field, strongest novelty counterargument"],
+ "queries": ["10 API queries, 3-6 words of field terminology each; at least 3 must use the question's own key terms literally (e.g. its mechanism words), the rest synonyms per angle"],
+ "web": ["8 web queries in different words, each ending with arXiv {datetime.date.today().year}"],
+ "seeds": ["4-6 exact titles of well-known papers/benchmarks this area builds on or that first studied it"],
+ "anchors": ["3-5 foundational methods or datasets (older than the window) by name"]}}"""), {})
+if not plan.get("queries"):  # one retry with a shorter prompt
+    plan = js(claude(f'Return ONLY JSON {{"angles":[5 strings],"queries":[10 short field-term queries],"web":[8 web queries ending arXiv {datetime.date.today().year}],"seeds":[5 exact paper titles],"anchors":[4 foundational methods]}} for: {Q}'), {})
+for k in ("queries", "web", "seeds", "anchors"): plan.setdefault(k, [])
+if not plan["queries"]: plan["queries"] = [Q[:80]]
+wr("queries.txt", "\n".join(plan["queries"])); wr("seeds.txt", "\n".join(plan["seeds"])); wr("anchors.txt", "\n".join(plan["anchors"]))
+wr("brief.md", f"# Brief\n\nQuestion: {Q}\n\nWindow start: {SINCE}\n\nAngles:\n" + "\n".join("- " + a for a in plan.get("angles", [])))
+log("plan")
+
+# ---------- 2. search: APIs + snowball + anchors + web workers, all at once ----------
+def api(qfile, since, out, seeds=None):
+    args = [sys.executable, os.path.join(HERE, "search.py"), os.path.join(W, qfile), since] + ([os.path.join(W, seeds)] if seeds else [])
+    r = subprocess.run(args, capture_output=True, text=True, cwd=D, timeout=200)
+    open(os.path.join(W, out), "w").write(r.stdout); return r.stderr
+def web(q):
+    out = claude(f"Use WebSearch for: {q}\nReturn ONLY a JSON list (max 8) of research papers found: "
+                 '[{"title":"...","url":"...","date":"YYYY-MM or empty","snippet":"one line on what it does"}]', tools=["WebSearch"], turns=3, timeout=90)
+    return [dict(r, source="web", query=q) for r in js(out, []) if isinstance(r, dict) and r.get("title")]
+with cf.ThreadPoolExecutor(12) as pool:
+    f_api = pool.submit(api, "queries.txt", SINCE, "candidates_free.jsonl", "seeds.txt")
+    f_anc = pool.submit(api, "anchors.txt", "2010-01-01", "candidates_anchor.jsonl")
+    f_web = [pool.submit(web, q) for q in plan["web"][:8]]
+    web_rows = [r for f in f_web for r in f.result()]
+    health = f_api.result(); f_anc.result()
+with open(os.path.join(W, "candidates_web.jsonl"), "w") as f:
+    for r in web_rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+wr("search_log.md", "# Search log\n\n" + "\n".join(l for l in health.splitlines() if l.startswith(("SEARCH", "SCREEN"))) + f"\nweb rows: {len(web_rows)}\n")
+log("search")
+
+# ---------- 2b. second wave: expand from the closest hits (citations + their own vocabulary) ----------
+def table(rows_tsv, web_rows):
+    return rows_tsv + "\n" + "\n".join(f"w{i}\t{r.get('date','')}\t{r['title'][:140]}\t{r.get('url','')}\t{r.get('snippet','')[:200]}" for i, r in enumerate(web_rows))
+tsv1 = open(os.path.join(W, "screen_queries.tsv"), encoding="utf-8").read() if os.path.exists(os.path.join(W, "screen_queries.tsv")) else ""
+pre = js(claude(f"""Question: {Q}\nCandidates (id, ..., title, abstract):\n{table(tsv1[:30000], web_rows)}
+Pick the 5 candidates closest to the question and write 8 NEW web queries that reuse the exact technical terms of those 5 abstracts (mechanism names,
+benchmark names) to find their direct competitors and follow-ups. Return ONLY JSON: {{"closest_titles": ["exact titles"], "web2": ["..."], "api2": ["6 short queries"]}}"""), {})
+open(os.path.join(W, "seeds2.txt"), "w").write("\n".join(pre.get("closest_titles", [])[:5]))
+open(os.path.join(W, "queries2.txt"), "w").write("\n".join(pre.get("api2", [])[:6]) or Q[:80])
+with cf.ThreadPoolExecutor(10) as pool:
+    f_api2 = pool.submit(api, "queries2.txt", SINCE, "candidates_wave2.jsonl", "seeds2.txt")
+    web_rows += [r for f in [pool.submit(web, q) for q in pre.get("web2", [])[:8]] for r in f.result()]
+    f_api2.result()
+seen_t = set()
+web_rows = [r for r in web_rows if not (re.sub(r"\W", "", r["title"].lower())[:60] in seen_t or seen_t.add(re.sub(r"\W", "", r["title"].lower())[:60]))]
+with open(os.path.join(W, "candidates_web.jsonl"), "w") as f:
+    for r in web_rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+log("wave2")
+
+# ---------- 3. screen (one fast call over compact tables) ----------
+screen = tsv1 + "\n" + "\n".join(("v" + l) for l in (open(os.path.join(W, "screen_queries2.tsv"), encoding="utf-8").read().splitlines()[1:] if os.path.exists(os.path.join(W, "screen_queries2.tsv")) else []))
+webtab = "\n".join(f"w{i}\t{r.get('date','')}\t{r['title'][:140]}\t{r.get('url','')}\t{r.get('snippet','')[:200]}" for i, r in enumerate(web_rows))
+anchor_rows = jl(os.path.join(W, "candidates_anchor.jsonl"))[:15]
+anctab = "\n".join(f"a{i}\t{r.get('date','')}\t{(r.get('title') or '')[:120]}" for i, r in enumerate(anchor_rows))
+sel = js(claude(f"""Screen candidates for this question: {Q}
+API table (cid, score, date, type, sources, title, abstract):\n{screen}\nWeb table (wid, date, title, url, snippet):\n{webtab}\nFoundational anchors (aid, date, title):\n{anctab}
+Return ONLY JSON: {{"keep": ["25-35 ids (c../vc../w..) of on-topic papers, best first, covering every angle; merge duplicates across tables (prefer the c id)"],
+ "read": ["the 8 ids to read in full: the closest prior works first, then the strongest competing methods and benchmarks"],
+ "closest": ["the 3 ids closest to the question"], "anchors": ["2-4 aid ids that are real foundations"],
+ "code": ["0-4 c ids of type code/model/dataset worth citing"]}}""", timeout=150), {})
+cand = {r["cid"]: r for r in jl(os.path.join(W, "candidates_free.jsonl")) if r.get("cid")}
+cand.update({"v" + r["cid"]: dict(r, cid="v" + r["cid"]) for r in jl(os.path.join(W, "candidates_wave2.jsonl")) if r.get("cid")})
+cand.update({f"w{i}": dict(r, cid=f"w{i}", source_type="paper") for i, r in enumerate(web_rows)})
+cand.update({f"a{i}": dict(r, cid=f"a{i}", in_window=False) for i, r in enumerate(anchor_rows)})
+keep = [i for i in sel.get("keep", []) if i in cand] or list(cand)[:25]
+read = [i for i in sel.get("read", []) if i in cand][:8]
+wr("shortlist.tsv", "\n".join(f"{i}\t{cand[i].get('title','')[:120]}" for i in keep))
+log("screen")
+
+# ---------- 4. focused reading: fetch 8 papers, 8 parallel extraction workers ----------
+def aid(r):
+    m = re.search(r"(\d{4}\.\d{4,5})", " ".join(str(r.get(k, "")) for k in ("url", "doi", "id")))
+    return m.group(1) if m else None
+wanted = [{"id": i, "title": cand[i].get("title"), "url": cand[i].get("url"), "oa_url": cand[i].get("oa_url")} for i in read]
+with open(os.path.join(W, "fulltext_wanted.jsonl"), "w") as f:
+    for r in wanted: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+focus = " ".join(plan.get("angles", []))[:300]
+subprocess.run([sys.executable, os.path.join(HERE, "fetch.py"), os.path.join(W, "fulltext_wanted.jsonl"), os.path.join(W, "fulltext"), "6000", focus],
+               capture_output=True, text=True, timeout=120)
+def extract(i):
+    r = cand[i]; p = os.path.join(W, "fulltext", f"{i}.txt")
+    text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+    depth = "full" if text else "abstract"
+    if not text:  # no HTML full text: let the worker read the page itself
+        out = claude(f"Read this paper with WebFetch: {r.get('url')}\nTitle: {r.get('title')}\n" + EXTRACT, tools=["WebFetch"], turns=3, timeout=120)
+        depth = "full" if out else "abstract"
+    else:
+        out = claude(f"Paper: {r.get('title')}\nURL: {r.get('url')}\nExcerpt (abstract, key results, limitations):\n{text}\n\n" + EXTRACT, timeout=120)
+    e = js(out, {})
+    return dict(e, id=i, title=r.get("title"), url=r.get("url"), date=r.get("date"), read_depth=depth if e else "abstract", source_type="paper", in_window=True)
+EXTRACT = f"""Research question: {Q}
+Return ONLY JSON: {{"problem": "...", "method": "how it works in 2 sentences", "data_metric": "datasets/benchmarks and metrics",
+"key_numbers": [{{"value": "...", "metric": "...", "dataset": "...", "locator": "section/table"}}], "limitations": "author-stated limits",
+"gap_left": "what it does NOT do relative to the research question", "relation": "closest-competitor | method | benchmark | background"}}
+Only facts present in the text; numbers verbatim."""
+with cf.ThreadPoolExecutor(8) as pool:
+    deep = list(pool.map(extract, read))
+ev = deep + [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="abstract",
+                  source_type=cand[i].get("source_type", "paper"), in_window=cand[i].get("in_window", True),
+                  abstract=(cand[i].get("abstract") or cand[i].get("snippet") or "")[:400]) for i in keep if i not in read]
+ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="abstract", in_window=False,
+            source_type="paper", relation="foundational") for i in sel.get("anchors", []) if i in cand]
+code_ids = [i for i in sel.get("code", []) if i in cand] or [i for i, c in cand.items() if c.get("source_type") in ("code", "model", "dataset")][:3]
+ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), read_depth="metadata", source_type=cand[i].get("source_type", "code"),
+            abstract=cand[i].get("abstract")) for i in code_ids]
+with open(os.path.join(W, "evidence.jsonl"), "w") as f:
+    for e in ev: f.write(json.dumps(e, ensure_ascii=False) + "\n")
+log("read")
+
+# ---------- 5. ideas + prior-art kill search ----------
+digest = json.dumps([{k: e.get(k) for k in ("id", "title", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract")}
+                     for e in ev], ensure_ascii=False)
+ANGLES = ["a new mechanism that fixes the closest works' stated limitation", "a benchmark/evaluation the field is missing (measurable failure)",
+          "a different setting or object the closest works leave out (scale, modality, multi-agent, continuous drift)"]
+def ideate(k):
+    return js(claude(f"""Research question: {Q}
+Evidence (deep = read_depth full; others abstract-level):\n{digest[:45000]}
+Propose ONE research idea from this angle: {ANGLES[k]}. Consider 3 options and keep the strongest; be concise (each field ≤40 words).
+Return ONLY JSON: {{"id": "I{k+1}", "title": "...", "mechanism": "...", "closest_prior_work": ["evidence ids"], "proposed_difference": "...",
+"falsification_test": "...", "first_experiment": "...", "risks": "...", "novelty": "1-5 + reason", "feasibility": "1-5 + reason",
+"kill_queries": ["3 web queries in different words, no paper names"], "rejected": [{{"title": "...", "reason": "≤15 words"}}]}}""", model=WRITER, timeout=150), {})
+with cf.ThreadPoolExecutor(3) as pool:
+    got = [i for i in pool.map(ideate, range(3)) if i.get("title")]
+ideas = {"ideas": got, "screened_out": [r for i in got for r in i.pop("rejected", [])]}
+def kill(idea):
+    hits = [r for q in idea.get("kill_queries", [])[:3] for r in web(q)]
+    lst = "\n".join(f"- {h['title']} | {h.get('url','')} | {h.get('snippet','')}" for h in hits[:20])
+    lst += "\nAlso in our evidence pool:\n" + "\n".join(f"- {e.get('title')} | {e.get('url')} | {(e.get('method') or e.get('abstract') or '')[:160]}" for e in ev[:35])
+    v = js(claude(f"Idea: {idea.get('title')}: {idea.get('mechanism')}\nProposed difference: {idea.get('proposed_difference')}\n"
+                  f"Search hits:\n{lst}\nDid any listed paper already do this idea (same mechanism on the same object)? Be strict: verdict clear only if none shares the core mechanism. Return ONLY JSON: "
+                  '{"verdict": "clear|overlap|scooped", "closest": [{"title": "...", "url": "...", "shared": "...", "not_done": "..."}], "narrowed_difference": "..."}',
+                  timeout=90), {"verdict": "overlap", "closest": []})
+    return dict(idea, prior_art=v)
+with cf.ThreadPoolExecutor(3) as pool:
+    ideas["ideas"] = list(pool.map(kill, ideas.get("ideas", [])[:3]))
+with open(os.path.join(W, "ideas.jsonl"), "w") as f:
+    for i in ideas["ideas"]: f.write(json.dumps(i, ensure_ascii=False) + "\n")
+pa = "# Prior-art kill search\n\n"
+for i in ideas["ideas"]:
+    v = i.get("prior_art", {})
+    pa += f"## {i.get('id')} {i.get('title')}\n" + "".join(f"- [{c.get('title')}]({c.get('url')}): shares {c.get('shared')}; does not {c.get('not_done')}\n" for c in v.get("closest", [])) + f"verdict: {v.get('verdict', 'overlap')}\n\n"
+wr("prior_art.md", pa)
+wr("decisions.md", "# Decisions\n\n" + "\n".join(f"- dropped {s.get('title')}: {s.get('reason')}" for s in ideas.get("screened_out", []))
+   + "\n" + "\n".join(f"- {i.get('id')} {i.get('prior_art', {}).get('verdict')}" + (" (scooped: dropped or narrowed)" if i.get("prior_art", {}).get("verdict") == "scooped" else "") for i in ideas["ideas"]))
+log("ideas")
+
+# ---------- 6. write the report in parallel sections ----------
+RULES = 'Rules for the report (follow exactly):\n- Audience: a researcher deciding what to work on. Answer first, plain Vietnamese, English technical terms in parentheses once. ~2,200 words body.\n- Start: `# <title>`, then a 1–2 sentence lede with the answer, then exactly 3 lines `{{STAT: <value> | <label> | <short context>}}` (values from the evidence numbers or the counts given), then `> **Nên làm:** <recommendation in one sentence>`.\n- Section headings use `##` without numbers. The report is assembled from parts written separately: write only your part, do not repeat other parts, do not add a references list.\n- Mở đầu: the core question, why it matters, 3–5 key numbers with linked sources.\n- Bức tranh nghiên cứu: first a `venn` figure of the 2–3 research strands with the gap in the centre; then a table `| Công trình | Năm | Cơ chế chính | Phát hiện / số liệu | Còn thiếu gì |` with 10–14 rows, every name a markdown link, closest works first; then one paragraph on foundations containing the word "nền tảng" and naming the anchors with links; then synthesis (what the strands agree/disagree on). If the ledger has code/model/dataset rows, add `### Ngoài paper` with a small table.\n- Các ý tưởng: table `| Ý tưởng | Cơ chế một câu | Độ mới | Khả thi | Công trình gần nhất | Kết luận kill search |`, then one line "Đã cân nhắc nhưng loại:" with the screened-out ideas.\n- Dự án khuyến nghị: proposed paper title; problem; closest work and the precise difference (use the prior-art verdict: on overlap state only the narrowed difference); how it works (3–5 sentences); a `flow` figure of the mechanism; a `matrix` capability figure (rows = capabilities, cols = 3–4 closest works + "Đề xuất", cells exactly "✓", "một phần" or "—"); a worked example; `> **Rủi ro:** ...` with mitigation.\n- Kế hoạch thực nghiệm: table `| RQ | Dữ liệu / tách tập | Baseline | Metric | Kết quả bác bỏ |` with 3 rows; baselines include a simple non-learning one; datasets must be real and named in the ledger.\n- Mức độ chắc chắn: two-column table "Đã kiểm chứng (đọc toàn văn)" vs "Giả thuyết"; then "Điều gì sẽ đổi khuyến nghị".\n- Tài liệu tham khảo: numbered list of every cited source with link, year, and "(chỉ đọc tóm tắt)" when read_depth is not full.\n- Novelty wording: never "chưa ai", "không công trình nào", "duy nhất", "đầu tiên"; write "trong N nguồn đã đọc, chưa thấy …" and name the closest work.\n- Never invent numbers, papers or URLs; numbers only from key_numbers or abstracts in the ledger, with the link.\n- Figures: write each as a fenced block whose info string is `fig <id>` containing JSON, placed where the figure belongs:\n  venn: {"type":"venn","title":"...","subtitle":"...","sets":[{"label":"...","sub":"2-3 paper names"}],"center":{"label":"Khoảng trống","sub":"..."},"note":"..."}\n  flow: {"type":"flow","title":"...","subtitle":"...","nodes":[{"id":"a","label":"Tên — mô tả ngắn","kind":"input|existing|proposed|data|risk"}],"edges":[["a","b","nhãn"]],"legend":{"proposed":"phần đề xuất"}} (≤8 nodes, ≤3 per row)\n  matrix: {"type":"matrix","title":"...","subtitle":"...","rows":["capability"],"cols":["Paper A","Paper B","Đề xuất"],"cells":[["✓","—","✓"]],"note":"✓ có · một phần · — không thấy trong nguồn đã đọc"}\n  bars (published comparable numbers only): {"type":"bars","title":"...","unit":"%","items":[{"label":"...","value":75.1}],"source":"..."}\n'
+evtab = json.dumps([{k: e.get(k) for k in ("id", "title", "url", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract", "source_type", "in_window")}
+                    for e in ev], ensure_ascii=False)
+ideas_js = json.dumps(ideas, ensure_ascii=False)
+lead = next((i for i in ideas["ideas"] if i.get("prior_art", {}).get("verdict") != "scooped"), (ideas["ideas"] or [{}])[0])
+SECTIONS = [
+    ("head", "the title line `# ...`, the lede, the 3 STAT lines and the `> **Nên làm:**` callout (about the lead idea below), then `## Mở đầu` (≤250 words)"),
+    ("land", "`## Bức tranh nghiên cứu` only (venn figure, linked table of 10–14 works, foundations paragraph with \"nền tảng\", synthesis, optional `### Ngoài paper`) (≤600 words)"),
+    ("ideas", "`## Các ý tưởng` (ideas table + \"Đã cân nhắc nhưng loại:\" line) and `## Các hướng khác` (the 2 non-lead ideas, one short paragraph each) (≤400 words)"),
+    ("lead", "`## Dự án khuyến nghị: <name>` only, for the lead idea (flow figure, matrix figure, worked example, `> **Rủi ro:**`) (≤600 words)"),
+    ("plan", "`## Kế hoạch thực nghiệm`, `## Mức độ chắc chắn` and `## Kết luận` (≤450 words)"),
+]
+def section(sec):
+    key, what = sec
+    return key, claude(f"""You write ONE part of a Vietnamese research report answering: {Q}
+Write exactly this part and nothing else: {what}.
+Lead idea (the recommendation): {json.dumps(lead, ensure_ascii=False)[:4000]}
+{RULES}
+Evidence ledger (cite only these; every paper name is a markdown link to its url):\n{evtab[:60000]}
+All ideas with prior-art verdicts:\n{ideas_js[:15000]}
+Counts: {len(ev)} sources, {sum(e.get('read_depth') == 'full' for e in ev)} read in full.
+Output ONLY the Markdown of this part.""", model=WRITER, timeout=200)
+with cf.ThreadPoolExecutor(len(SECTIONS)) as pool:
+    parts = dict(pool.map(section, SECTIONS))
+for k, v in parts.items(): wr(f"section_{k}.md", v)  # a weak part can be rewritten alone
+refs = "## Tài liệu tham khảo\n\n" + "\n".join(
+    f"{n}. [{e.get('title')}]({e.get('url')}) ({str(e.get('date') or '')[:4]})" + ("" if e.get("read_depth") == "full" else " (chỉ đọc tóm tắt)")
+    for n, e in enumerate([e for e in ev if e.get("url")], 1))
+md = "\n\n".join(re.sub(r"^`{3}(?:markdown)?\s*|\s*`{3}\s*$", "", parts.get(k, "").strip()) for k, _ in SECTIONS) + "\n\n" + refs + "\n"
+figs = {}
+def figrep(m):
+    fid = re.sub(r"\W+", "_", m.group(1)); figs[fid] = m.group(2); return "{{FIGURE:" + fid + "}}"
+md = re.sub(r"`{3}fig\s+([\w-]+)\s*\n(.*?)\n`{3}", figrep, md, flags=re.S)
+nread = sum(e.get("read_depth") == "full" for e in ev)
+md = re.sub(r"(?i)\b(không công trình nào|không bài nào|không hệ thống nào|chưa ai)", f"trong {len(ev)} nguồn đã đọc, chưa thấy công trình nào", md)
+open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
+log("write")
+
+# ---------- 7. figures, HTML, check ----------
+for fid, spec in figs.items():
+    p = os.path.join(D, "figures", fid + ".json"); open(p, "w").write(spec)
+    subprocess.run([sys.executable, os.path.join(HERE, "fig.py"), p, os.path.join(D, "figures", fid + ".svg")], capture_output=True, text=True)
+b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
+wr("check.txt", c.stdout)
+log("build")
+json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
+print(b.stdout.strip()); print(c.stdout.strip())
+print(f"FAST_DONE {round(time.time() - T0)}s sources={len(ev)} full={sum(e.get('read_depth') == 'full' for e in ev)} figures={len(figs)}")
 ```
