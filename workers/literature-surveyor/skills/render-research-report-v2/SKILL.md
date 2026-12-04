@@ -41,7 +41,7 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 
 ## Figure script
 ```python
-# surveyor-script fig v5
+# surveyor-script fig v8
 import json, sys, textwrap
 from html import escape
 C = {"existing": ("#f1f5f9", "#64748b"), "proposed": ("#dbeafe", "#2563eb"), "data": ("#dcfce7", "#16a34a"),
@@ -70,18 +70,32 @@ def node_box(out, x, y, W, H, n):
 def legend(out, kinds, s, y):
     lx = 24
     for k in kinds:
-        lab = s.get("legend", {}).get(k, k)
+        lab = s.get("legend", {}).get(k, {"existing": "đã có", "proposed": "phần đề xuất", "input": "đầu vào", "data": "dữ liệu", "risk": "rủi ro / xoá", "output": "đầu ra", "human": "con người"}.get(k, k))
         out.append(f"<rect x='{lx}' y='{y}' width='14' height='14' rx='4' fill='{C.get(k, C['existing'])[0]}' stroke='{C.get(k, C['existing'])[1]}' stroke-width='1.6'/>"
                    f"<text x='{lx+21}' y='{y+12}' font-size='13' fill='#334155'>{escape(lab)}</text>")
         lx += 40 + 7.4 * len(lab)
 def flow(s):
     # Top-down layered layout (reads like a slide on any screen): each rank is a row, siblings side by side, elbow connectors.
     nodes = {n["id"]: n for n in s["nodes"]}; edges = s.get("edges", [])
+    edges = [list(e) + [""] * (3 - len(e)) if len(e) < 3 else list(e) for e in edges if e[0] in nodes and e[1] in nodes]
+    # mark cycle-closing edges as back edges (DFS in declaration order) so loops never break the layout
+    state = {}
+    def dfs(u):
+        state[u] = 1
+        for e in edges:
+            if e[0] != u or (len(e) > 3 and e[3] == "back"): continue
+            v = e[1]
+            if state.get(v) == 1: e[3:] = ["back"]
+            elif v not in state: dfs(v)
+        state[u] = 2
+    for i in nodes:
+        if i not in state: dfs(i)
     rank = {i: 0 for i in nodes}
     for _ in nodes:
         for e in edges:
             a, b = e[0], e[1]
             if rank[b] <= rank[a] and not (len(e) > 3 and e[3] == "back"): rank[b] = rank[a] + 1
+    order = sorted(set(rank.values())); rank = {i: order.index(r) for i, r in rank.items()}
     rows = {}
     for i in nodes: rows.setdefault(rank[i], []).append(i)
     widest = max(len(v) for v in rows.values())
@@ -111,7 +125,8 @@ def flow(s):
             d = f"M{sx},{y1+H} V{my} H{ex} V{y2-2}"
         else:
             d = f"M{x1+W},{y1+H/2} H{x2-2}"
-        out.append(f"<path d='{d}' fill='none' stroke='{col}' stroke-width='2.2' stroke-linejoin='round' {'stroke-dasharray=\"6 4\" ' if back else ''}marker-end='url(#a)'/>")
+        dash = 'stroke-dasharray="6 4" ' if back else ''
+        out.append(f"<path d='{d}' fill='none' stroke='{col}' stroke-width='2.2' stroke-linejoin='round' {dash}marker-end='url(#a)'/>")
         if len(e) > 2 and e[2]:
             lx, ly = ((x2 + W / 2 + 8, y2 - 12) if not back else (max(x1, x2) + W + 28, (y1 + y2 + H) / 2))
             anchor = "start"
@@ -167,6 +182,263 @@ def venn(s):
             out.append(f"<text x='{cx}' y='{cy+13+k*15}' font-size='12.5' text-anchor='middle' fill='#9a3412'>{escape(ln)}</text>")
     if s.get("note"): out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
     return out + ["</svg>"]
+
+PALETTE = ["#2563eb", "#16a34a", "#9333ea", "#0891b2", "#be185d", "#db2777", "#ca8a04", "#4f46e5"]
+def timeline(s):
+    # {"events":[{"date":"2023-05","label":"Paper","sub":"what it added","kind":"existing|proposed"}]}
+    ev = s["events"][:10]; n = len(ev); w = 980; step = (w - 120) / max(n - 1, 1); h = 360
+    out = head(w, h, s["title"], s.get("subtitle")); y = 195
+    out.append(f"<line x1='50' y1='{y}' x2='{w-50}' y2='{y}' stroke='#cbd5e1' stroke-width='4' stroke-linecap='round'/>")
+    for i, e in enumerate(ev):
+        x = 60 + i * step; col = "#ea580c" if e.get("kind") == "proposed" else PALETTE[i % len(PALETTE)]; up = i % 2 == 0
+        ty = y - 40 if up else y + 50
+        out.append(f"<line x1='{x}' y1='{y}' x2='{x}' y2='{y-28 if up else y+28}' stroke='{col}' stroke-width='2'/>"
+                   f"<circle cx='{x}' cy='{y}' r='9' fill='{col}' stroke='#fff' stroke-width='3'/>"
+                   f"<text x='{x}' y='{y+(26 if up else -16)}' font-size='12' font-weight='700' text-anchor='middle' fill='{col}'>{escape(str(e.get('date','')))}</text>")
+        lines = wrap(e["label"], 16)[:2] + [("·" + l) for l in wrap(e.get("sub", ""), 18)[:2]]
+        for k, ln in enumerate(lines if not up else lines[::-1]):
+            sub = ln.startswith("·"); ln = ln.lstrip("·")
+            yy = ty - k * 19 if up else ty + k * 19
+            out.append(f"<text x='{x}' y='{yy}' font-size='{13.5 if sub else 16}' font-weight='{400 if sub else 700}' text-anchor='middle' fill='{'#475569' if sub else '#0f172a'}'>{escape(ln)}</text>")
+    if s.get("note"): out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
+    return out + ["</svg>"]
+def quadrant(s):
+    # positioning map: {"x":{"label","low","high"},"y":{...},"points":[{"label","x":0-1,"y":0-1,"kind"}],"quadrants":["TL","TR","BL","BR"]}
+    w, h = 860, 640; X0, Y0, PW, PH = 110, 80, 680, 470
+    out = head(w, h, s["title"], s.get("subtitle"))
+    tints = ["#eff6ff", "#fff7ed", "#f8fafc", "#f0fdf4"]
+    for k, (qx, qy) in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):
+        out.append(f"<rect x='{X0+qx*PW/2}' y='{Y0+qy*PH/2}' width='{PW/2}' height='{PH/2}' fill='{tints[k]}'/>")
+        q = (s.get("quadrants") or ["", "", "", ""])[k]
+        if q: out.append(f"<text x='{X0+qx*PW/2+12}' y='{Y0+qy*PH/2+22}' font-size='12.5' font-weight='600' fill='#94a3b8'>{escape(q)}</text>")
+    out.append(f"<rect x='{X0}' y='{Y0}' width='{PW}' height='{PH}' fill='none' stroke='#cbd5e1' stroke-width='1.5'/>"
+               f"<line x1='{X0+PW/2}' y1='{Y0}' x2='{X0+PW/2}' y2='{Y0+PH}' stroke='#cbd5e1' stroke-dasharray='4 4'/>"
+               f"<line x1='{X0}' y1='{Y0+PH/2}' x2='{X0+PW}' y2='{Y0+PH/2}' stroke='#cbd5e1' stroke-dasharray='4 4'/>")
+    ax, ay = s["x"], s["y"]
+    out.append(f"<text x='{X0+PW/2}' y='{Y0+PH+44}' font-size='14' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ax['label'])} →</text>"
+               f"<text x='{X0}' y='{Y0+PH+22}' font-size='12' fill='#64748b'>{escape(ax.get('low',''))}</text>"
+               f"<text x='{X0+PW}' y='{Y0+PH+22}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ax.get('high',''))}</text>"
+               f"<text transform='translate({X0-50},{Y0+PH/2}) rotate(-90)' font-size='14' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ay['label'])} →</text>"
+               f"<text x='{X0-8}' y='{Y0+PH}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ay.get('low',''))}</text>"
+               f"<text x='{X0-8}' y='{Y0+12}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ay.get('high',''))}</text>")
+    for i, pt in enumerate(s["points"]):
+        x = X0 + 20 + pt["x"] * (PW - 40); y = Y0 + PH - 20 - pt["y"] * (PH - 40); prop = pt.get("kind") == "proposed"
+        col = "#ea580c" if prop else PALETTE[i % len(PALETTE)]
+        out.append(f"<circle cx='{x}' cy='{y}' r='{13 if prop else 9}' fill='{col}' fill-opacity='{1 if prop else 0.85}' stroke='#fff' stroke-width='3'/>"
+                   f"<text x='{x+16}' y='{y+5}' font-size='{14 if prop else 13}' font-weight='{800 if prop else 600}' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(pt['label'][:28])}</text>")
+    if s.get("note"): out.append(f"<text x='24' y='{h-14}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
+    return out + ["</svg>"]
+def cards(s):
+    # side-by-side comparison cards: {"cards":[{"title","tag","points":["..."],"kind"}]}
+    cs = s["cards"][:4]; n = len(cs); CW = 250; G = 22; w = 48 + n * CW + (n - 1) * G
+    h = 260 + max(sum(17 * len(textwrap.wrap(p, 29)[:3]) + 8 for p in c.get("points", [])[:5]) for c in cs)
+    out = head(w, h, s["title"], s.get("subtitle"))
+    for i, c in enumerate(cs):
+        x = 24 + i * (CW + G); prop = c.get("kind") == "proposed"; col = "#ea580c" if prop else PALETTE[i % len(PALETTE)]
+        out.append(f"<rect x='{x}' y='84' width='{CW}' height='{h-120}' rx='16' fill='{'#fff7ed' if prop else '#fff'}' stroke='{col}' stroke-width='{2.6 if prop else 1.6}'/>"
+                   f"<rect x='{x}' y='84' width='{CW}' height='10' rx='5' fill='{col}'/>")
+        if c.get("tag"): out.append(f"<rect x='{x+16}' y='108' width='{min(CW-32, 24+8.6*len(c['tag']))}' height='24' rx='12' fill='{col}' fill-opacity='0.14'/><text x='{x+26}' y='125' font-size='12' font-weight='700' fill='{col}'>{escape(c['tag'])}</text>")
+        yy = 162
+        for ln in wrap(c["title"], 24)[:2]:
+            out.append(f"<text x='{x+16}' y='{yy}' font-size='16.5' font-weight='800' fill='#0f172a'>{escape(ln)}</text>"); yy += 21
+        yy += 10
+        for p in c.get("points", [])[:5]:
+            ls = textwrap.wrap(p, 29)[:3]
+            out.append(f"<circle cx='{x+21}' cy='{yy-4}' r='3.5' fill='{col}'/>")
+            for ln in ls:
+                out.append(f"<text x='{x+32}' y='{yy}' font-size='13' fill='#334155'>{escape(ln)}</text>"); yy += 17
+            yy += 8
+    if s.get("note"): out.append(f"<text x='24' y='{h-14}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
+    return out + ["</svg>"]
+def radar(s):
+    # {"axes":["..."],"series":[{"label","values":[0-5],"kind"}],"max":5}
+    import math
+    axes = s["axes"]; n = len(axes); M = s.get("max", 5); cx, cy, R = 360, 340, 210; w, h = 900, 640
+    out = head(w, h, s["title"], s.get("subtitle"))
+    P = lambda i, r: (cx + r * math.sin(2 * math.pi * i / n), cy - r * math.cos(2 * math.pi * i / n))
+    for lv in range(1, M + 1):
+        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in (P(i, R * lv / M) for i in range(n)))
+        out.append(f"<polygon points='{pts}' fill='{'#f8fafc' if lv % 2 else '#fff'}' stroke='#e2e8f0'/>")
+    for i, a in enumerate(axes):
+        x, y = P(i, R); lx, ly = P(i, R + 30)
+        anchor = "middle" if abs(lx - cx) < 20 else ("start" if lx > cx else "end")
+        out.append(f"<line x1='{cx}' y1='{cy}' x2='{x:.1f}' y2='{y:.1f}' stroke='#e2e8f0'/>")
+        for k, ln in enumerate(wrap(a, 18)[:2]):
+            out.append(f"<text x='{lx:.1f}' y='{ly+4+k*15:.1f}' font-size='13' font-weight='600' text-anchor='{anchor}' fill='#334155'>{escape(ln)}</text>")
+    for j, se in enumerate(s["series"][:4]):
+        prop = se.get("kind") == "proposed"; col = "#ea580c" if prop else PALETTE[j % len(PALETTE)]
+        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in (P(i, R * min(v, M) / M) for i, v in enumerate(se["values"])))
+        out.append(f"<polygon points='{pts}' fill='{col}' fill-opacity='{0.22 if prop else 0.1}' stroke='{col}' stroke-width='{3 if prop else 2}'/>")
+        ly = 110 + j * 30
+        out.append(f"<rect x='690' y='{ly-12}' width='16' height='16' rx='4' fill='{col}'/><text x='714' y='{ly+1}' font-size='13.5' font-weight='{800 if prop else 600}' fill='#0f172a'>{escape(se['label'][:22])}</text>")
+    out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s.get('note', 'Điểm 0–' + str(M) + ' do người viết ước lượng từ nguồn đã đọc'))}</text>")
+    return out + ["</svg>"]
+
+def _axes(out, X0, Y0, PW, PH, xmin, xmax, ymin, ymax, xl, yl, ticks=5):
+    ticks = max(1, round((ymax - ymin) / ((ymax - ymin) / 5)))
+    for k in range(ticks + 1):
+        yv = ymin + (ymax - ymin) * k / ticks; y = Y0 + PH - PH * k / ticks
+        out.append(f"<line x1='{X0}' y1='{y:.1f}' x2='{X0+PW}' y2='{y:.1f}' stroke='#eef2f7'/><text x='{X0-8}' y='{y+4:.1f}' font-size='12' text-anchor='end' fill='#64748b'>{yv:.4g}</text>")
+        xv = xmin + (xmax - xmin) * k / ticks; x = X0 + PW * k / ticks
+        out.append(f"<text x='{x:.1f}' y='{Y0+PH+20}' font-size='12' text-anchor='middle' fill='#64748b'>{xv:.4g}</text>")
+    out.append(f"<line x1='{X0}' y1='{Y0+PH}' x2='{X0+PW}' y2='{Y0+PH}' stroke='#94a3b8'/><line x1='{X0}' y1='{Y0}' x2='{X0}' y2='{Y0+PH}' stroke='#94a3b8'/>"
+               f"<text x='{X0+PW/2}' y='{Y0+PH+46}' font-size='13.5' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(xl)}</text>"
+               f"<text transform='translate({X0-52},{Y0+PH/2}) rotate(-90)' font-size='13.5' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(yl)}</text>")
+def _rng(vals, pad=0.08):
+    import math
+    lo, hi = min(vals), max(vals); d = (hi - lo) or abs(hi) or 1; lo, hi = lo - d * pad, hi + d * pad
+    raw = (hi - lo) / 5; mag = 10 ** math.floor(math.log10(raw)); step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+    return math.floor(lo / step) * step, math.ceil(hi / step) * step
+def scatter(s):
+    # published numbers only: {"x":{"label"},"y":{"label"},"points":[{"label","x","y","kind"}],"frontier":true,"source"}
+    pts = s["points"]; w, h = 900, 600; X0, Y0, PW, PH = 100, 80, 700, 420
+    xmin, xmax = _rng([p["x"] for p in pts]); ymin, ymax = _rng([p["y"] for p in pts])
+    out = head(w, h, s["title"], s.get("subtitle")); _axes(out, X0, Y0, PW, PH, xmin, xmax, ymin, ymax, s["x"]["label"], s["y"]["label"])
+    X = lambda v: X0 + (v - xmin) / (xmax - xmin) * PW; Y = lambda v: Y0 + PH - (v - ymin) / (ymax - ymin) * PH
+    if s.get("frontier"):
+        best, fr = -1e18, []
+        for p in sorted(pts, key=lambda p: -p["x"]):
+            if p["y"] > best: fr.append(p); best = p["y"]
+        fr.sort(key=lambda p: p["x"])
+        out.append("<polyline points='" + " ".join(f"{X(p['x']):.1f},{Y(p['y']):.1f}" for p in fr) + "' fill='none' stroke='#94a3b8' stroke-width='2' stroke-dasharray='6 4'/>")
+    for i, p in enumerate(pts):
+        col = "#ea580c" if p.get("kind") == "proposed" else PALETTE[i % len(PALETTE)]
+        out.append(f"<circle cx='{X(p['x']):.1f}' cy='{Y(p['y']):.1f}' r='8' fill='{col}' stroke='#fff' stroke-width='2.5'/>"
+                   f"<text x='{X(p['x'])+12:.1f}' y='{Y(p['y'])+4:.1f}' font-size='12.5' font-weight='600' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(str(p['label'])[:26])}</text>")
+    out.append(f"<text x='24' y='{h-14}' font-size='12' fill='#64748b'>{escape(s.get('source', ''))}</text>")
+    return out + ["</svg>"]
+def line(s):
+    # {"x":{"label"},"y":{"label"},"series":[{"label","points":[[x,y],...]}],"source"}
+    ser = s["series"][:6]; w, h = 900, 580; X0, Y0, PW, PH = 100, 80, 600, 400
+    xs = [p[0] for se in ser for p in se["points"]]; ys = [p[1] for se in ser for p in se["points"]]
+    xmin, xmax = _rng(xs, 0); ymin, ymax = _rng(ys)
+    out = head(w, h, s["title"], s.get("subtitle")); _axes(out, X0, Y0, PW, PH, xmin, xmax, ymin, ymax, s["x"]["label"], s["y"]["label"])
+    X = lambda v: X0 + (v - xmin) / (xmax - xmin) * PW; Y = lambda v: Y0 + PH - (v - ymin) / (ymax - ymin) * PH
+    for j, se in enumerate(ser):
+        col = "#ea580c" if se.get("kind") == "proposed" else PALETTE[j % len(PALETTE)]; P = sorted(se["points"])
+        out.append("<polyline points='" + " ".join(f"{X(a):.1f},{Y(b):.1f}" for a, b in P) + f"' fill='none' stroke='{col}' stroke-width='3' stroke-linejoin='round'/>")
+        out += [f"<circle cx='{X(a):.1f}' cy='{Y(b):.1f}' r='4.5' fill='{col}'/>" for a, b in P]
+        out.append(f"<rect x='{X0+PW+24}' y='{Y0+j*28}' width='14' height='14' rx='4' fill='{col}'/><text x='{X0+PW+44}' y='{Y0+j*28+12}' font-size='13' fill='#0f172a'>{escape(se['label'][:20])}</text>")
+    out.append(f"<text x='24' y='{h-14}' font-size='12' fill='#64748b'>{escape(s.get('source', ''))}</text>")
+    return out + ["</svg>"]
+def heatmap(s):
+    # {"rows":[...],"cols":[...],"values":[[num|null]],"unit":"%","higher_better":true,"source"}
+    rows, cols, vals = s["rows"], s["cols"], s["values"]; RW, CW, RH = 200, 112, 40
+    w = 48 + RW + CW * len(cols); h = 150 + RH * len(rows)
+    flat = [v for r in vals for v in r if isinstance(v, (int, float))]; lo, hi = (min(flat), max(flat)) if flat else (0, 1)
+    out = head(w, h, s["title"], s.get("subtitle")); y0 = 84
+    for j, c in enumerate(cols):
+        for k, ln in enumerate(wrap(c, 14)[:2]): out.append(f"<text x='{24+RW+j*CW+CW/2}' y='{y0+k*15}' font-size='12.5' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ln)}</text>")
+    for i, r in enumerate(rows):
+        y = y0 + 30 + i * RH
+        out.append(f"<text x='{24+RW-12}' y='{y+RH/2+4}' font-size='13' text-anchor='end' fill='#0f172a'>{escape(str(r)[:26])}</text>")
+        for j, v in enumerate(vals[i]):
+            if isinstance(v, (int, float)):
+                t = (v - lo) / ((hi - lo) or 1); t = t if s.get("higher_better", True) else 1 - t
+                col = f"hsl({int(8 + t * 150)},70%,{int(88 - t * 30)}%)"; txt = f"{v:g}{s.get('unit', '')}"
+            else: col, txt = "#f8fafc", "—"
+            out.append(f"<rect x='{24+RW+j*CW+3}' y='{y+3}' width='{CW-6}' height='{RH-6}' rx='6' fill='{col}'/><text x='{24+RW+j*CW+CW/2}' y='{y+RH/2+5}' font-size='13' font-weight='600' text-anchor='middle' fill='#0f172a'>{escape(txt)}</text>")
+    out.append(f"<text x='24' y='{h-16}' font-size='12' fill='#64748b'>{escape(s.get('source', ''))}</text>")
+    return out + ["</svg>"]
+def tree(s):
+    # taxonomy: {"root":"...","children":[{"label","sub","children":[{"label"}]}]}
+    kids = s["children"][:6]; n = len(kids); CW = 200; G = 18; w = max(760, 48 + n * CW + (n - 1) * G)
+    leaves = max((len(k.get("children", [])) for k in kids), default=0); h = 300 + leaves * 40
+    out = head(w, h, s["title"], s.get("subtitle")); rx = w / 2
+    out.append(f"<rect x='{rx-150}' y='80' width='300' height='48' rx='12' fill='#0f172a'/><text x='{rx}' y='110' font-size='15.5' font-weight='700' text-anchor='middle' fill='#fff'>{escape(s['root'][:36])}</text>")
+    x0 = (w - (n * CW + (n - 1) * G)) / 2
+    for i, k in enumerate(kids):
+        x = x0 + i * (CW + G); col = PALETTE[i % len(PALETTE)]; cx = x + CW / 2
+        out.append(f"<path d='M{rx},128 V150 H{cx} V170' fill='none' stroke='#cbd5e1' stroke-width='2'/>"
+                   f"<rect x='{x}' y='170' width='{CW}' height='56' rx='12' fill='{col}' fill-opacity='.12' stroke='{col}' stroke-width='2'/>")
+        for q, ln in enumerate(wrap(k["label"], 22)[:2]): out.append(f"<text x='{cx}' y='{193+q*17}' font-size='14' font-weight='700' text-anchor='middle' fill='{col}'>{escape(ln)}</text>")
+        for m, c in enumerate(k.get("children", [])[:8]):
+            yy = 246 + m * 40
+            out.append(f"<path d='M{x+14},226 V{yy+16} H{x+24}' fill='none' stroke='{col}' stroke-opacity='.5' stroke-width='1.6'/>"
+                       f"<rect x='{x+24}' y='{yy}' width='{CW-24}' height='32' rx='8' fill='#fff' stroke='#e2e8f0'/><text x='{x+34}' y='{yy+21}' font-size='12.5' fill='#334155'>{escape(str(c.get('label', c))[:26])}</text>")
+    return out + ["</svg>"]
+
+def funnel(s):
+    # PRISMA-style search funnel from real pipeline counts: {"stages":[{"label","n","note"}]}
+    st = s["stages"]; w = 860; h = 110 + len(st) * 74; out = head(w, h, s["title"], s.get("subtitle"))
+    mx = max(x["n"] for x in st) or 1; cols = ["#4f46e5", "#2563eb", "#0891b2", "#0d9488", "#16a34a", "#65a30d"]
+    for i, x in enumerate(st):
+        bw = 220 + 380 * (x["n"] / mx) ** 0.5; y = 84 + i * 74; cx = 330
+        out.append(f"<rect x='{cx-bw/2}' y='{y}' width='{bw}' height='50' rx='12' fill='{cols[i % 6]}' fill-opacity='.12' stroke='{cols[i % 6]}' stroke-width='2'/>"
+                   f"<text x='{cx}' y='{y+22}' font-size='14' font-weight='700' text-anchor='middle' fill='{cols[i % 6]}'>{escape(x['label'])}</text>"
+                   f"<text x='{cx}' y='{y+40}' font-size='13' text-anchor='middle' fill='#334155'>n = {x['n']:,}</text>")
+        if x.get("note"):
+            out.append(f"<rect x='{cx+bw/2+16}' y='{y+12}' width='{min(270, 20+6.6*len(x['note']))}' height='26' rx='13' fill='#fef2f2' stroke='#fecaca'/><text x='{cx+bw/2+28}' y='{y+29}' font-size='12' fill='#b91c1c'>{escape(x['note'][:40])}</text>")
+        if i: out.append(f"<line x1='{cx}' y1='{y-24}' x2='{cx}' y2='{y-2}' stroke='#94a3b8' stroke-width='2'/>")
+    return out + ["</svg>"]
+def trend(s):
+    # papers per year with cumulative line: {"years":[..],"counts":[..],"note"}
+    ys, cs = s["years"], s["counts"]; n = len(ys); w, h = 860, 470; X0, Y0, PW, PH = 80, 84, 680, 300
+    out = head(w, h, s["title"], s.get("subtitle")); mx = max(cs) or 1; cum = [sum(cs[:i+1]) for i in range(n)]; cm = cum[-1] or 1
+    bw = PW / n * 0.56
+    for k in range(5):
+        y = Y0 + PH - PH * k / 4
+        out.append(f"<line x1='{X0}' y1='{y}' x2='{X0+PW}' y2='{y}' stroke='#eef2f7'/><text x='{X0-10}' y='{y+4}' font-size='12' text-anchor='end' fill='#64748b'>{round(mx*k/4)}</text>"
+                   f"<text x='{X0+PW+10}' y='{y+4}' font-size='12' fill='#16a34a'>{round(cm*k/4)}</text>")
+    pts = []
+    for i in range(n):
+        cx = X0 + PW * (i + .5) / n; bh = PH * cs[i] / mx
+        out.append(f"<rect x='{cx-bw/2}' y='{Y0+PH-bh}' width='{bw}' height='{bh}' rx='6' fill='#6366f1'/><text x='{cx}' y='{Y0+PH+20}' font-size='12.5' text-anchor='middle' fill='#334155'>{escape(str(ys[i]))}</text>"
+                   f"<text x='{cx}' y='{Y0+PH-bh-6}' font-size='12' font-weight='700' text-anchor='middle' fill='#4338ca'>{cs[i]}</text>")
+        pts.append(f"{cx:.1f},{Y0+PH-PH*cum[i]/cm:.1f}")
+    out.append(f"<polyline points='{' '.join(pts)}' fill='none' stroke='#16a34a' stroke-width='3'/>" + "".join(f"<circle cx='{p.split(',')[0]}' cy='{p.split(',')[1]}' r='4.5' fill='#16a34a'/>" for p in pts))
+    out.append(f"<rect x='{X0}' y='{h-40}' width='14' height='14' rx='3' fill='#6366f1'/><text x='{X0+20}' y='{h-28}' font-size='12.5' fill='#334155'>Số bài / năm</text>"
+               f"<rect x='{X0+130}' y='{h-40}' width='14' height='14' rx='3' fill='#16a34a'/><text x='{X0+150}' y='{h-28}' font-size='12.5' fill='#334155'>Tích lũy</text>"
+               f"<text x='{X0+240}' y='{h-28}' font-size='12' fill='#64748b'>{escape(s.get('note', ''))}</text>")
+    return out + ["</svg>"]
+def donut(s):
+    # {"items":[{"label","value"}],"center":"text"}
+    import math
+    it = s["items"][:8]; tot = sum(i["value"] for i in it) or 1; w, h = 820, 440; cx, cy, R, r = 230, 250, 150, 88
+    out = head(w, h, s["title"], s.get("subtitle")); a0 = -math.pi / 2
+    for k, i in enumerate(it):
+        a1 = a0 + 2 * math.pi * i["value"] / tot; col = PALETTE[k % len(PALETTE)]; large = 1 if a1 - a0 > math.pi else 0
+        P = lambda a, rr: (cx + rr * math.cos(a), cy + rr * math.sin(a))
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = P(a0, R), P(a1, R), P(a1, r), P(a0, r)
+        out.append(f"<path d='M{x0:.1f},{y0:.1f} A{R},{R} 0 {large} 1 {x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f} A{r},{r} 0 {large} 0 {x3:.1f},{y3:.1f}Z' fill='{col}' stroke='#fff' stroke-width='3'/>")
+        out.append(f"<rect x='450' y='{110+k*34}' width='16' height='16' rx='4' fill='{col}'/><text x='476' y='{123+k*34}' font-size='13.5' fill='#0f172a'>{escape(i['label'][:30])} <tspan fill='#64748b'>({round(100*i['value']/tot)}%)</tspan></text>")
+        a0 = a1
+    out.append(f"<text x='{cx}' y='{cy-2}' font-size='26' font-weight='800' text-anchor='middle' fill='#0f172a'>{tot:g}</text><text x='{cx}' y='{cy+20}' font-size='12.5' text-anchor='middle' fill='#64748b'>{escape(s.get('center', 'bài'))}</text>")
+    return out + ["</svg>"]
+def sankey(s):
+    # 3 columns: {"cols":["Thách thức","Kỹ thuật","Ứng dụng"],"links":[["a","b",w],["b","c",w]]}
+    links = s["links"]; names = s["cols"]; w, h = 900, 470; out = head(w, h, s["title"], s.get("subtitle"))
+    col = {}
+    for a, b, _ in links:
+        col.setdefault(a, 0); col[b] = max(col.get(b, 0), col[a] + 1)
+    levels = {}
+    for n_, c in col.items(): levels.setdefault(c, []).append(n_)
+    L = max(levels) + 1; xs = [40 + k * (w - 240) / max(L - 1, 1) for k in range(L)]; pos = {}
+    for c, ns in levels.items():
+        for i, n_ in enumerate(ns): pos[n_] = (xs[c], 110 + i * (320 / max(len(ns), 1)))
+    tone = {}
+    for i, n_ in enumerate(levels.get(0, [])): tone[n_] = PALETTE[i % len(PALETTE)]
+    for a, b, wt in links:
+        tone.setdefault(b, tone.get(a, "#94a3b8"))
+        (x1, y1), (x2, y2) = pos[a], pos[b]; sw = 4 + 3 * float(wt)
+        out.append(f"<path d='M{x1+150},{y1+20} C{(x1+x2)/2+75},{y1+20} {(x1+x2)/2+75},{y2+20} {x2},{y2+20}' fill='none' stroke='{tone[a]}' stroke-opacity='.35' stroke-width='{sw}'/>")
+    for n_, (x, y) in pos.items():
+        out.append(f"<rect x='{x}' y='{y}' width='150' height='40' rx='10' fill='{tone.get(n_, '#334155')}'/><text x='{x+75}' y='{y+25}' font-size='13' font-weight='700' text-anchor='middle' fill='#fff'>{escape(n_[:20])}</text>")
+    for k, nm in enumerate(names[:L]): out.append(f"<text x='{xs[k]}' y='92' font-size='11.5' font-weight='700' letter-spacing='1.5' fill='#64748b'>{escape(nm.upper())}</text>")
+    return out + ["</svg>"]
+def roadmap(s):
+    # {"horizons":[{"tag":"Ngắn hạn","title","text"}]}
+    hz = s["horizons"][:4]; n = len(hz); CW = 260; G = 18; w = 48 + n * CW + (n - 1) * G; h = 300
+    out = head(w, h, s["title"], s.get("subtitle")); cols = ["#2563eb", "#7c3aed", "#db2777", "#ea580c"]
+    out.append(f"<line x1='24' y1='104' x2='{w-24}' y2='104' stroke='#e2e8f0' stroke-width='4'/>")
+    for i, z in enumerate(hz):
+        x = 24 + i * (CW + G); c = cols[i % 4]
+        out.append(f"<circle cx='{x+20}' cy='104' r='9' fill='{c}'/><rect x='{x}' y='128' width='{CW}' height='{h-150}' rx='14' fill='{c}' fill-opacity='.07' stroke='{c}' stroke-opacity='.4'/>"
+                   f"<rect x='{x+14}' y='142' width='{24+7.4*len(z.get('tag',''))}' height='22' rx='6' fill='{c}'/><text x='{x+26}' y='157' font-size='11.5' font-weight='700' fill='#fff'>{escape(z.get('tag','').upper())}</text>")
+        yy = 188
+        for ln in wrap(z["title"], 28)[:2]: out.append(f"<text x='{x+14}' y='{yy}' font-size='14.5' font-weight='700' fill='#0f172a'>{escape(ln)}</text>"); yy += 19
+        for ln in textwrap.wrap(z.get("text", ""), 36)[:4]: out.append(f"<text x='{x+14}' y='{yy+4}' font-size='12.5' fill='#475569'>{escape(ln)}</text>"); yy += 17
+    return out + ["</svg>"]
 def bars(s):
     items = s["items"]; vmax = max(i["value"] for i in items) or 1
     LW, BW, RH = 230, 360, 30
@@ -175,7 +447,7 @@ def bars(s):
     for k, it in enumerate(items):
         y = 70 + k * RH; bw = BW * it["value"] / vmax
         out.append(f"<text x='{LW}' y='{y+RH/2+4}' font-size='12' text-anchor='end' fill='#0f172a'>{escape(it['label'][:38])}</text>"
-                   f"<rect x='{LW+10}' y='{y+5}' width='{bw}' height='{RH-10}' rx='3' fill='{it.get('color', '#0284c7')}'/>"
+                   f"<rect x='{LW+10}' y='{y+5}' width='{bw}' height='{RH-10}' rx='3' fill='{it.get('color', '#ea580c' if it.get('kind') == 'proposed' else PALETTE[k % len(PALETTE)])}'/>"
                    f"<text x='{LW+16+bw}' y='{y+RH/2+4}' font-size='12' font-weight='600' fill='#0f172a'>{it['value']}{escape(s.get('unit', ''))}</text>")
     out.append(f"<text x='20' y='{h-14}' font-size='11' fill='#475569'>{escape(s.get('source', ''))}</text>")
     return out + ["</svg>"]
@@ -236,7 +508,7 @@ def scene(s):
         lx += 30 + 7 * len(lab)
     return out + ["</svg>"]
 spec = json.load(open(sys.argv[1]))
-open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn}[spec["type"]](spec)))
+open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap}[spec["type"]](spec)))
 ```
 Spec examples: `{"type":"flow","title":"…","subtitle":"…","nodes":[{"id":"a","label":"…","kind":"data|existing|proposed|risk|human"}],"edges":[["a","b","label"],["c","a","retry","back"]],"legend":{"proposed":"phần đề xuất"}}` · `{"type":"matrix","title":"…","rows":[…],"cols":[…],"cells":[["✓","một phần","—"]],"highlight_row":4}` · `{"type":"bars","title":"…","unit":"%","items":[{"label":"…","value":71}],"source":"Nguồn: …"}`.
 
@@ -287,7 +559,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v6
+# surveyor-script check v7
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -302,6 +574,14 @@ nlinks = html.count('href="http')
 if nlinks < 8: problems.append(f"REPORT.html has {nlinks} external links; every paper name must be a clickable link")
 if not any(os.path.exists(os.path.join(d, sub, f)) for sub in ("work", ".") for f in ("candidates_anchor.jsonl", "anchors.txt")): problems.append("anchor pass not run (no candidates_anchor.jsonl)")
 if "nền tảng" not in land.lower(): problems.append("no foundational anchor marked \"nền tảng\" in Bức tranh nghiên cứu")
+# comparison audit: a comparison sentence must carry both sides' numbers; cross-size/architecture comparisons must be flagged
+for orig in re.split(r"(?<=[.!?])\s+|\n", body.split("## Kế hoạch")[0]):
+    sent = re.sub(r"\]\([^)]*\)", "]", orig)
+    if re.search(r"(?i)\b(so với|vs\.?|hơn|kém hơn)\b", sent) and re.search(r"\d", sent):
+        nums = re.findall(r"\d+(?:[.,]\d+)?\s*%?", sent)
+        if len(nums) < 2: print(f"REPORT_CHECK WARN one-sided comparison: {orig.strip()[:600]}")
+        elif re.search(r"\b\d+(\.\d+)?\s*[BM]\b.*\b\d+(\.\d+)?\s*[BM]\b", sent) and "không cùng điều kiện" not in sent:
+            print(f"REPORT_CHECK WARN compares different model sizes without '(không cùng điều kiện)': {orig.strip()[:600]}")
 words = len(re.sub(r"\]\([^)]*\)", "]", body).split())
 if words > 3400: problems.append(f"body is {words} words; far over the quick ceiling of 2600 — cut repetition and the longest sections in one rewrite")
 elif words > 2600: print(f"REPORT_CHECK WARN body is {words} words (ceiling 2600); note it in review.md, do not loop on cutting")
@@ -316,7 +596,8 @@ if copies: problems.append("scripts copied into the topic folder (" + ", ".join(
 if any(f.startswith("candidates_screened") for f in os.listdir(os.path.join(d, "work"))) if os.path.isdir(os.path.join(d, "work")) else False: problems.append("work/candidates_screened* exists: screen from screen_*.tsv into shortlist.tsv, never rewrite raw candidate rows")
 pa = os.path.join(d, "work", "prior_art.md")
 pa_txt = open(pa, encoding="utf-8").read() if os.path.exists(pa) else ""
-if not re.search(r"verdict:\W*(clear|overlap|scooped)", pa_txt, re.I): problems.append("no work/prior_art.md with a verdict line: run the prior-art kill search (research-surveyor-v2 step 5) before claiming novelty")
+SURVEY = os.path.exists(os.path.join(d, "work", "mode.txt")) and open(os.path.join(d, "work", "mode.txt")).read().strip() == "survey"
+if not SURVEY and not re.search(r"verdict:\W*(clear|overlap|scooped)", pa_txt, re.I): problems.append("no work/prior_art.md with a verdict line: run the prior-art kill search (research-surveyor-v2 step 5) before claiming novelty")
 ABS = r"(không|chưa) (có )?(ai|dòng|bài|công trình|nghiên cứu|hệ thống|paper) nào|chưa (ai|từng có ai)|(là )?(phương án|cách|hướng|công trình) duy nhất|đầu tiên (đề xuất|làm|giải quyết)|no (prior )?work has|first to"
 hit = re.search(ABS, body, re.I)
 if hit: problems.append(f"absolute novelty claim \"{hit.group(0)}\": say \"trong N nguồn đã đọc, chưa thấy …\" and name the closest work instead")
@@ -329,8 +610,8 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v3
-import html, os, re, sys
+# surveyor-script build v4
+import html, json, os, re, sys
 # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
 # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
 d = sys.argv[1] if len(sys.argv) > 1 else "."
@@ -401,7 +682,11 @@ def figure(alt, path, caption):
         body = f'<img alt="{html.escape(alt)}" src="data:image/png;base64,{base64.b64encode(open(p, "rb").read()).decode()}">'
     else:
         body = f"<p><em>Thiếu hình: {html.escape(path)}</em></p>"
-    cap = caption or alt
+    cap = caption or ""
+    if not cap and os.path.exists(p[:-4] + ".json"):
+        try: cap = json.load(open(p[:-4] + ".json", encoding="utf-8")).get("subtitle", "")
+        except Exception: cap = ""
+    cap = (" · " + cap) if cap else ""
     return f"<figure>{body}<figcaption><b>Hình {nfig[0]}</b>{inline(cap)}</figcaption></figure>"
 lines, out, i, secs = src.splitlines(), [], 0, []
 while i < len(lines):
@@ -475,14 +760,66 @@ for o in out:
         body_html += o + "\n"
 body_html = "<header class='hero'><div class='eyebrow'>QACI Surveyor · Báo cáo nghiên cứu</div>" + body_html + ("</section>" if opened else "</header>")
 toc = "<nav class='toc'><b>Mục lục</b>" + "".join(f"<a href='#s{k}'>{html.escape(re.sub(r'[*`]', '', t))}</a>" for k, t in enumerate(secs, 1)) + "</nav>"
+
+THEMES = {
+ "slate": ("Plus+Jakarta+Sans:wght@400;500;600;700", ""),
+ "editorial": ("Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Serif+4:wght@400;600", """
+:root{--paper:#fbf8f3;--band:#f3ede3;--ink:#1c1917;--ink2:#3f3a36;--mute:#78716c;--hair:#e7dfd3;--acc:#c2410c;--acc-t:#9a3412;--acc2:#4d7c0f}
+body{font-family:'Source Serif 4',Georgia,serif;font-size:18px}
+h1,h2,h3,.stat .v{font-family:'Fraunces',Georgia,serif;letter-spacing:-.01em}
+header.hero{text-align:center;padding:80px 0 40px}header.hero p{margin:0 auto}.eyebrow{color:var(--acc)}
+.stats{border-top:2px solid var(--ink);border-bottom:1px solid var(--hair);padding:18px 0}.stat{background:none;border:0;border-right:1px solid var(--hair);border-radius:0;text-align:center}.stat:last-child{border-right:0}
+h2{border-bottom:1px solid var(--ink);padding-bottom:10px}h2 .n{font-family:'Fraunces',serif;font-size:.8em;color:var(--acc)}
+blockquote.lead{background:#fff;border-left-color:var(--acc)}th{font-family:inherit;text-transform:none;letter-spacing:0;font-size:.85em;font-weight:600;color:var(--ink)}
+@media (prefers-color-scheme:dark){:root{--paper:#1a1714;--band:#24201c;--ink:#f5efe6;--ink2:#d6cfc4;--mute:#a8a29e;--hair:#3a332c;--acc:#fb923c;--acc-t:#fdba74}blockquote.lead{background:var(--band)}}"""),
+ "lab": ("Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600", """
+:root{--acc:#0d9488;--acc-t:#0f766e;--acc2:#7c3aed}
+body{font-family:'IBM Plex Sans',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+header.hero{background:linear-gradient(135deg,#0f172a 0%,#134e4a 100%);color:#f8fafc;border-radius:0 0 24px 24px;padding:56px 40px 40px;margin:0 -8px 8px;border:0}
+header.hero h1,header.hero strong{color:#fff}header.hero p{color:#cbd5e1}header.hero .eyebrow{color:#5eead4}header.hero a{color:#99f6e4}
+.stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-left:4px solid #2dd4bf}.stat .v{color:#5eead4}.stat .l{color:#f1f5f9}.stat .s{color:#94a3b8}
+header.hero blockquote.lead{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);border-left-color:#2dd4bf;color:#e2e8f0}
+h2 .n{background:var(--acc);color:#fff;border-radius:8px;padding:2px 8px;font-size:.5em}"""),
+ "dark": ("Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600", """
+:root{--paper:#0d1117;--band:#161b22;--ink:#f0f6fc;--ink2:#c9d1d9;--mute:#8b949e;--hair:#30363d;--acc:#38bdf8;--acc-t:#7dd3fc;--acc2:#f472b6;--ok:#4ade80;--okb:#052e16;--part:#fbbf24;--partb:#422006;--nob:#21262d;--warn:#f87171;--warnb:#2a0f12}
+body{font-family:'Inter',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+header.hero{border-bottom:2px solid var(--acc)}h1{font-size:clamp(32px,4.4vw,52px)}
+.stat{background:var(--band);border-color:var(--hair)}.stat .v{color:var(--acc)}
+figure{background:var(--band)!important;border-color:var(--hair)!important}figure svg{background:#fff;border-radius:10px}
+blockquote.lead{background:var(--band);border-left-color:var(--acc)}tbody tr:hover td{background:#1c2128}"""),
+ "sidehead": ("Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600", """
+:root{--acc:#0f766e;--acc-t:#115e59;--paper:#fbfbf9;--band:#f1f3ef}
+body{font-family:'IBM Plex Sans',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+.layout{max-width:1180px}@media (min-width:1180px){.layout{grid-template-columns:minmax(0,1fr)}nav.toc{display:none}}main{max-width:1120px}
+h1{font-size:clamp(34px,4.6vw,56px);max-width:16ch;letter-spacing:-.03em}
+@media (min-width:900px){section{display:grid;grid-template-columns:300px minmax(0,1fr);column-gap:48px}section>h2{grid-column:1;grid-row:1/span 60;align-self:start;position:sticky;top:24px;display:block}section>h2 .n{display:block;margin-bottom:6px}section>*:not(h2){grid-column:2}}
+.stats{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.stat{background:none;border:0;border-top:1px solid var(--ink);border-radius:0;padding:14px 0}
+blockquote.lead{background:none;border:0;border-left:2px solid var(--acc);border-radius:0}"""),
+ "magazine": ("Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600", """
+:root{--acc:#7c3aed;--acc-t:#6d28d9;--acc2:#db2777;--band:#faf5ff;--hair:#ede9fe}
+body{font-family:'Inter',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+h1{font-size:clamp(34px,5vw,58px);background:linear-gradient(90deg,#6d28d9,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat{border:0;color:#fff}.stat:nth-child(1){background:#6d28d9}.stat:nth-child(2){background:#db2777}.stat:nth-child(3){background:#ea580c}.stat:nth-child(4){background:#0891b2}
+.stat .v,.stat .l{color:#fff}.stat .s{color:rgba(255,255,255,.85)}
+h2 .n{font-size:1.6em;font-weight:700;color:transparent;-webkit-text-stroke:1.5px var(--acc);font-family:'Space Grotesk',sans-serif}
+blockquote.lead{border-left-color:var(--acc2);background:linear-gradient(90deg,#faf5ff,#fff)}
+@media (prefers-color-scheme:dark){:root{--band:#1e1530;--hair:#2e2347}blockquote.lead{background:var(--band)}}"""),
+}
+import hashlib
+_tf = os.path.join(d, "work", "theme.txt")
+_saved = open(_tf).read().strip() if os.path.exists(_tf) else ""
+THEME = os.environ.get("REPORT_THEME") or (sys.argv[2] if len(sys.argv) > 2 else "") or (_saved if _saved in THEMES else "") or list(THEMES)[int(hashlib.md5((title.group(1) if title else "").encode()).hexdigest(), 16) % len(THEMES)]
+try:
+    os.makedirs(os.path.dirname(_tf), exist_ok=True); open(_tf, "w").write(THEME)  # an edited report keeps its look
+except OSError: pass
 FONTS = ("<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
-         "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap' rel='stylesheet'>")
+         "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=" + THEMES.get(THEME, THEMES['slate'])[0] + "&display=swap' rel='stylesheet'>")
 doc = (f"<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-       f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}</style></head><body>"
+       f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}{THEMES.get(THEME, THEMES['slate'])[1]}</style></head><body>"
        f"<div class='layout'>{toc}<main>{body_html}<footer>Tạo bởi QACI Surveyor · số liệu và trích dẫn có trong work/evidence.jsonl</footer></main></div></body></html>")
 open(os.path.join(d, "REPORT.html"), "w", encoding="utf-8").write(doc)
 nlinks = doc.count('href="http')
-print(f"BUILD_OK figures={nfig[0]} links={nlinks} bytes={len(doc)}")
+print(f"BUILD_OK theme={THEME} figures={nfig[0]} links={nlinks} bytes={len(doc)}")
 # One small QA screenshot of the top of the page (hero, first table) as JPEG; the model views only this file.
 import shutil, subprocess
 chrome = next((p for p in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome") or "",

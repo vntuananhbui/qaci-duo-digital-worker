@@ -194,7 +194,7 @@ if sum(hits.get(k, 0) for k in ("arxiv", "openalex", "crossref")) < 10:
 
 ## Full-text fetch script
 ```python
-# surveyor-script fetch v3
+# surveyor-script fetch v4
 import json, os, re, ssl, subprocess, sys, urllib.request, concurrent.futures as cf
 from html import unescape
 UA = {"User-Agent": "research-surveyor/2"}
@@ -276,7 +276,7 @@ rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 outdir = sys.argv[2]; os.makedirs(outdir, exist_ok=True)
 limit = int(sys.argv[3]) if len(sys.argv) > 3 else 4500
 FOCUS = sys.argv[4] if len(sys.argv) > 4 else ""
-with cf.ThreadPoolExecutor(8) as pool:
+with cf.ThreadPoolExecutor(14) as pool:
     for res in pool.map(lambda r: fetch(r, outdir, limit), rows):
         print(json.dumps(res, ensure_ascii=False))
 ```
