@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v15 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v16 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -151,7 +151,7 @@ def lock_state(d):
 def doctor():
     bad = [f"{n} (want '# surveyor-script {t}' on line 1)" for n, t in EXPECTED.items()
            if t not in (open(os.path.join(SCRIPTS, n), encoding="utf-8").readline() if os.path.exists(os.path.join(SCRIPTS, n)) else "")]
-    print("DOCTOR OK" if not bad else "DOCTOR MISSING_OR_OLD " + "; ".join(bad) + "\nsave each listed file from its skill's script block, exactly as written; never edit one by hand")
+    print("DOCTOR OK" if not bad else "DOCTOR MISSING_OR_OLD " + "; ".join(bad) + "\nrun the one-line install command from research-surveyor-v2 (Install the scripts); never Read a skill to copy a script or write one by hand")
 def find(words):
     ws = [w.lower() for w in re.findall(r"\w{3,}", words)]; hits = []
     for n, d in topics():
