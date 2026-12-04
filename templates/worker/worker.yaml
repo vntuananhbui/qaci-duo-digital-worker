@@ -23,6 +23,9 @@ outcomes:
   - The first result the user gets
   - The second result the user gets
 setupMinutes: 5
+# Optional: what the AI running this worker must offer (any of shell, files, subagents, network, python3).
+# QACI Duo stops a turn on an AI that lacks one and offers a suitable AI instead. List only what it cannot do without.
+# capabilities: [shell, files, python3]
 # Optional: Composio apps the worker uses. `slug` must be the exact Composio toolkit slug (lowercase), e.g. exa,
 # github, gmail, deepwiki_mcp, cve_now_mcp, semanticscholar. Check it before you commit; see AGENTS.md, "Declaring
 # apps and MCP connections". Never put a key or token here: the owner connects the app in the bot's Settings → Apps.

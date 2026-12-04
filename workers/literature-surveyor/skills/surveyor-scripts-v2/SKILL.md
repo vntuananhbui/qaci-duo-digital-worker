@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v16 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v17 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v4", "fig.py": "fig v8", "build_html.py": "build v4", "check_report.py": "check v7", "fast.py": "fast v4", "audit.py": "audit v1"}
+EXPECTED = {"search.py": "search v8", "fetch.py": "fetch v5", "fig.py": "fig v8", "build_html.py": "build v4", "check_report.py": "check v8", "fast.py": "fast v5", "audit.py": "audit v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -437,7 +437,7 @@ if __name__ == "__main__":
 Save as research/scripts/fast.py. It runs the whole quick survey in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for ideas and the five report parts) and reads full-text passages from the Semantic Scholar / Asta corpus (`snippet_search`, keyless; set ASTA_API_KEY for higher limits) and needs the other shared scripts next to it.
 
 ```python
-# surveyor-script fast v4
+# surveyor-script fast v5
 # One-call research pipeline: plan -> parallel search (APIs + web workers) -> screen -> focused reading by parallel
 # Haiku workers -> ideas + prior-art kill search -> one report draft -> figures, HTML, check. Target: under 5 minutes.
 # Usage (from anywhere): python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
@@ -530,14 +530,17 @@ def add_paper(pp, txt="", hit=1):
     with SNIP_LOCK:
         e = SNIPS.setdefault(cid, {"title": pp.get("title"), "year": str(pp.get("publicationDate") or pp.get("year") or "")[:10], "url": url, "snips": [], "hits": 0})
         e["hits"] += hit
+        if not e.get("authors"): e["authors"] = names(pp.get("authors"))
         if txt and txt not in e["snips"] and len(e["snips"]) < 4: e["snips"].append(txt[:1200])
     return cid
+def names(authors):  # the corpus gives authors as [{"name": ...}] or as plain names; keep the first three
+    return [a.get("name", "") if isinstance(a, dict) else str(a) for a in (authors or []) if a][:3]
 def relevance(q):
-    d = asta("search_papers_by_relevance", {"keyword": q, "limit": 30, "fields": "title,abstract,year,publicationDate,externalIds,url",
+    d = asta("search_papers_by_relevance", {"keyword": q, "limit": 30, "fields": "title,abstract,year,publicationDate,externalIds,url,authors",
                                             "publication_date_range": SINCE + ":"})
     return [add_paper(pp, " ".join(str(pp.get("abstract") or "").split())[:1000]) for pp in (d.get("data") or [])]
 def cites(cid):
-    d = asta("get_citations", {"paper_id": f"CorpusId:{cid}", "limit": 60, "fields": "title,abstract,year,publicationDate,externalIds,url",
+    d = asta("get_citations", {"paper_id": f"CorpusId:{cid}", "limit": 60, "fields": "title,abstract,year,publicationDate,externalIds,url,authors",
                                "publication_date_range": SINCE + ":"})
     return [add_paper(c.get("citingPaper", c), " ".join(str(c.get("citingPaper", c).get("abstract") or "").split())[:1000], hit=2) for c in (d.get("data") or [])]
 def snippet(q, limit=40):
@@ -559,6 +562,7 @@ def snippet(q, limit=40):
                     e = SNIPS.setdefault(cid, {"title": pp.get("title"), "year": str(pp.get("year") or pp.get("publicationDate") or "")[:10],
                                                "url": m.group(0) if m else f"https://www.semanticscholar.org/p/{cid}", "snips": [], "hits": 0})
                     e["hits"] += 1; e["score"] = max(e.get("score", 0), float(d.get("score") or 0))
+                    if not e.get("authors"): e["authors"] = names(pp.get("authors"))
                     if txt and txt not in e["snips"] and len(e["snips"]) < 4: e["snips"].append(txt[:1200])
                 out.append(cid)
             return out
@@ -632,7 +636,7 @@ cand = {r["cid"]: r for r in jl(os.path.join(W, "candidates_free.jsonl")) if r.g
 cand.update({"v" + r["cid"]: dict(r, cid="v" + r["cid"]) for r in jl(os.path.join(W, "candidates_wave2.jsonl")) if r.get("cid")})
 cand.update({f"w{i}": dict(r, cid=f"w{i}", source_type="paper") for i, r in enumerate(web_rows)})
 cand.update({f"a{i}": dict(r, cid=f"a{i}", in_window=False) for i, r in enumerate(anchor_rows)})
-cand.update({f"s{cid}": {"cid": f"s{cid}", "title": v["title"], "date": v["year"], "url": v["url"], "source_type": "paper",
+cand.update({f"s{cid}": {"cid": f"s{cid}", "title": v["title"], "date": v["year"], "url": v["url"], "source_type": "paper", "authors": v.get("authors") or [],
                          "abstract": " … ".join(v["snips"])[:1500], "snips": v["snips"]} for cid, v in SNIPS.items()})
 keep = [i for i in sel.get("keep", []) if i in cand] or list(cand)[:25]
 kept_titles = {re.sub(r"\W", "", (cand[i].get("title") or "").lower())[:60] for i in keep}
@@ -666,19 +670,40 @@ def extract(i):
     else:
         out = claude(f"Paper: {r.get('title')}\nURL: {r.get('url')}\nExcerpt (abstract, key results, limitations):\n{text}\n\n" + EXTRACT, timeout=120)
     e = js(out, {})
-    return dict(e, id=i, title=r.get("title"), url=r.get("url"), date=r.get("date"), read_depth=depth if e else "abstract", source_type="paper", in_window=True,
+    if text and isinstance(e.get("key_numbers"), list): e["key_numbers"] = verify_numbers(e["key_numbers"], text)
+    return dict(e, id=i, title=r.get("title"), url=r.get("url"), date=r.get("date"), authors=r.get("authors") or [],
+                read_depth=depth if e else "abstract", source_type="paper", in_window=in_window(r.get("date")),
                 snips=[x[:500] for x in r.get("snips", [])[:2]])
+def in_window(date): return not date or str(date)[:len(SINCE)] >= SINCE[:len(str(date)[:10])]
+def verify_numbers(nums, text):
+    # A number the excerpt does not contain is dropped; a locator ("Table 3", "Section 4.2") the excerpt does not show
+    # is blanked, so the report never cites a number in the wrong table (the excerpt keeps "[TABLE] Table 3: …" blocks).
+    flat = " ".join(text.split()).lower(); out = []
+    for n in nums:
+        if not isinstance(n, dict): continue
+        v = str(n.get("value", "")).strip()
+        digits = re.findall(r"\d+(?:[.,]\d+)?", v)
+        if not digits or not all(re.search(r"(?<![\d.,])" + re.escape(d) + r"(?!\d|[.,]\d)", flat) for d in digits): continue
+        loc = str(n.get("locator") or "").strip()
+        m = re.match(r"(?i)(table|tab\.|figure|fig\.|section|sec\.|§)\s*(\d+(?:\.\d+)*)", loc)
+        if m:  # "Section 4.2" also matches a "## 4.2 Results" heading, as arXiv HTML numbers its sections
+            shown = re.search(r"(?i)\b" + m.group(1)[:3] + r"[a-z.]*\s*" + re.escape(m.group(2)) + r"\b", flat) or (
+                m.group(1)[:1].lower() in "s§" and re.search(r"(?m)^## " + re.escape(m.group(2)) + r"\b", text))
+            if not shown: n = dict(n, locator="")
+        elif loc and loc.lower() not in flat: n = dict(n, locator="")
+        out.append(n)
+    return out
 EXTRACT = f"""Research question: {Q}
 Return ONLY JSON: {{"problem": "...", "method": "how it works in 2 sentences", "data_metric": "datasets/benchmarks and metrics",
-"key_numbers": [{{"value": "...", "metric": "...", "dataset": "...", "locator": "section/table"}}], "limitations": "author-stated limits",
+"key_numbers": [{{"value": "...", "metric": "...", "dataset": "...", "setting": "model, size and split it was measured on", "vs": "the number it is compared with, if any", "locator": "the heading or '[TABLE] Table N' label exactly as in the excerpt, empty if the excerpt shows none"}}], "limitations": "author-stated limits",
 "gap_left": "what it does NOT do relative to the research question", "relation": "closest-competitor | method | benchmark | background"}}
 Only facts present in the text; numbers verbatim."""
 with cf.ThreadPoolExecutor(14) as pool:
     deep = list(pool.map(extract, read))
 ev = deep + [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="snippet" if cand[i].get("snips") else "abstract",
-                  source_type=cand[i].get("source_type", "paper"), in_window=cand[i].get("in_window", True),
+                  authors=cand[i].get("authors") or [], source_type=cand[i].get("source_type", "paper"), in_window=cand[i].get("in_window", in_window(cand[i].get("date"))),
                   abstract=(cand[i].get("abstract") or cand[i].get("snippet") or "")[:400]) for i in keep if i not in read]
-ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="abstract", in_window=False,
+ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), authors=cand[i].get("authors") or [], read_depth="abstract", in_window=False,
             source_type="paper", relation="foundational") for i in sel.get("anchors", []) if i in cand]
 code_ids = [i for i in sel.get("code", []) if i in cand and cand[i].get("source_type") in ("code", "model", "dataset")] or [i for i, c in cand.items() if c.get("source_type") in ("code", "model", "dataset")][:3]
 ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), read_depth="metadata", source_type=cand[i].get("source_type", "code"),
@@ -768,18 +793,27 @@ Output ONLY the Markdown of this part.""", model=WRITER, timeout=200)
 with cf.ThreadPoolExecutor(len(SECTIONS)) as pool:
     parts = dict(pool.map(section, SECTIONS))
 for k, v in parts.items(): wr(f"section_{k}.md", v)  # a weak part can be rewritten alone
-def build_refs(body):
+def ref_line(e):
+    a = [x for x in (e.get("authors") or []) if x]
+    who = (a[0].split()[-1] + (" et al." if len(a) > 1 else "") + " ") if a else ""
+    d = str(e.get("date") or ""); when = f"{d[5:7]}/{d[:4]}" if re.match(r"\d{4}-\d{2}", d) else d[:4]
+    return f"{who}({when}). [{e.get('title')}]({e.get('url')})"
+def build_refs(body, ev, since):
+    # Numbered: every cited source inside the window. Background: foundational or older sources, unnumbered, one per
+    # line, each line marked " — làm nền" (" — làm nền, ngoại lệ theo yêu cầu của bạn" for one the owner asked for).
     cited = [e for e in ev if e.get("url") and (e["url"] in body or (e.get("title") or "@@")[:40] in body)]
-    main = [e for e in cited if e.get("relation") != "foundational"]; base = [e for e in cited if e.get("relation") == "foundational"]
-    out = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. [{e.get('title')}]({e.get('url')}) ({str(e.get('date') or '')[:4]})" + ("" if e.get("read_depth") == "full" else " (chỉ đọc tóm tắt)") for n, e in enumerate(main, 1))
-    if base: out += "\n\n**Nền tảng (bối cảnh, không tính vào nguồn khảo sát):** " + "; ".join(f"[{e.get('title')}]({e.get('url')})" for e in base)
+    old = lambda e: e.get("relation") == "foundational" or e.get("in_window") is False or (str(e.get("date") or "9999")[:4] < since[:4])
+    main = [e for e in cited if not old(e)]; base = [e for e in cited if old(e)]
+    out = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. {ref_line(e)}" + ("" if e.get("read_depth") == "full" else " (chỉ đọc tóm tắt)") for n, e in enumerate(main, 1))
+    if base: out += "\n\n**Nền tảng (ngoài khoảng năm, không tính vào nguồn khảo sát):**\n\n" + "\n".join(
+        f"- {ref_line(e)} — làm nền" + (", ngoại lệ theo yêu cầu của bạn" if e.get("requested_by_owner") else "") for e in base)
     return out
 def unwrap(t):
     t = t.strip()
     m = re.match(r"^`{3}(?:markdown|md)?\s*\n(.*)\n`{3}$", t, re.S)
     return m.group(1).strip() if m else t
 body_md = "\n\n".join(unwrap(parts.get(k, "")) for k, _ in SECTIONS)
-md = body_md + "\n\n" + build_refs(body_md) + "\n"
+md = body_md + "\n\n" + build_refs(body_md, ev, SINCE) + "\n"
 extra = [e for e in ev if e.get("source_type", "paper") != "paper" and e.get("url")]
 if extra and "ngoài paper" not in md.lower():
     tab = "### Ngoài paper\n\n| Nguồn | Loại | Ghi chú |\n|---|---|---|\n" + "\n".join(

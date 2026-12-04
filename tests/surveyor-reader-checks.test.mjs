@@ -1,0 +1,296 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// What a researcher and five QA runs caught in Surveyor reports, checked offline on synthetic topics: the report check
+// (references, dates, leaks, counts, the answer's shape), fetch.py's tables, fast.py's number and reference handling,
+// and search.py's Crossref rows. The scripts are the `# surveyor-script` blocks the bot installs; nothing here uses the network.
+const dir = "workers/literature-surveyor";
+const opts = { timeout: 60_000 };
+
+function script(name) {
+  for (const skill of readdirSync(join(dir, "skills"))) {
+    let text;
+    try { text = readFileSync(join(dir, "skills", skill, "SKILL.md"), "utf8"); } catch { continue; }
+    const m = text.match(new RegExp("`{3}python\\n(# surveyor-script " + name + " v\\d+[\\s\\S]*?)\\n`{3}"));
+    if (m) return `${m[1]}\n`;
+  }
+  throw new Error(`no ${name} script block`);
+}
+
+function python(args, cwd) {
+  const run = spawnSync("python3", args, { cwd, encoding: "utf8", timeout: 50_000 });
+  assert.equal(run.error, undefined, String(run.error));
+  return run;
+}
+
+// Load only the named top-level functions and assignments of a script (its main body needs argv and the network).
+const LOADER = `
+import ast, json, sys
+src = open(sys.argv[1], encoding="utf-8").read(); names = set(json.loads(sys.argv[2]))
+tree = ast.parse(src); keep = []
+for node in tree.body:
+    if isinstance(node, (ast.Import, ast.ImportFrom)): keep.append(node)
+    elif isinstance(node, ast.FunctionDef) and node.name in names: keep.append(node)
+    elif isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id in names for t in node.targets): keep.append(node)
+ns = dict(json.loads(sys.argv[3]))
+exec(compile(ast.Module(body=keep, type_ignores=[]), sys.argv[1], "exec"), ns)
+exec(open(sys.argv[4], encoding="utf-8").read(), ns)
+`;
+
+function withScript(name, names, globals, body) {
+  const tmp = mkdtempSync(join(tmpdir(), "surveyor-fn-"));
+  try {
+    writeFileSync(join(tmp, "script.py"), script(name));
+    writeFileSync(join(tmp, "loader.py"), LOADER);
+    writeFileSync(join(tmp, "case.py"), body);
+    const run = python(["loader.py", "script.py", JSON.stringify(names), JSON.stringify(globals), "case.py"], tmp);
+    assert.equal(run.status, 0, run.stderr);
+    return JSON.parse(run.stdout.trim().split("\n").pop());
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A synthetic two-sided survey that passes every check; each test below breaks one thing a reader caught.
+
+const A = (n) => `https://arxiv.org/abs/2603.0${1000 + n}`;
+const landscape = Array.from({ length: 8 }, (_, i) =>
+  `| [Diffusion LM study ${i + 1}](${A(i)}) | 03/2026 | masked denoising | ${60 + i}% on GSM8K | no infilling test |`).join("\n");
+
+function report(change = (t) => t) {
+  return change(`# Mô hình ngôn ngữ khuếch tán: mạnh ở đâu, yếu ở đâu
+
+Mô hình khuếch tán sinh song song và sửa được chỗ sai, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu.
+
+{{STAT: 8 | bài đọc toàn văn | trong khoảng 2026}}
+{{STAT: 12 | tài liệu tham khảo | đều được trích}}
+{{STAT: 61% | GSM8K | [Diffusion LM study 2](${A(1)})}}
+
+> **Nên làm:** dùng mô hình khuếch tán khi cần điền giữa văn bản.
+
+## Trả lời nhanh
+
+| Khía cạnh | Điểm mạnh | Điểm yếu |
+|---|---|---|
+| Ngữ cảnh hai chiều | điền giữa tốt hơn ([study 1](${A(0)})) | — |
+| Tốc độ | sinh song song ([study 3](${A(2)})) | cần 64 bước ([study 4](${A(3)})) |
+
+## Mở đầu
+
+Câu hỏi là điểm mạnh và điểm yếu của mô hình khuếch tán; báo cáo dựa trên 8 bài đọc toàn văn và 12 tài liệu tham khảo.
+
+## Bức tranh nghiên cứu
+
+| Công trình | Năm | Cơ chế chính | Phát hiện / số liệu | Còn thiếu gì |
+|---|---|---|---|---|
+${landscape}
+
+Các công trình nền tảng như [Masked LM](https://doi.org/10.1000/mlm) vẫn là điểm xuất phát. [Study 9](${A(8)}), [study 10](${A(9)}), [study 11](${A(10)}) và [study 12](${A(11)}) bổ sung.
+
+## Mức độ chắc chắn
+
+| Đã kiểm chứng | Giả thuyết |
+|---|---|
+| tốc độ | chất lượng ở quy mô lớn |
+
+## Tài liệu tham khảo
+
+${Array.from({ length: 12 }, (_, i) => `${i + 1}. Nguyen et al. (03/2026). [Diffusion LM study ${i + 1}](${A(i)})`).join("\n")}
+
+**Nền tảng (ngoài khoảng năm, không tính vào nguồn khảo sát):**
+
+- Devlin et al. (10/2018). [Masked LM](https://doi.org/10.1000/mlm) — làm nền
+`);
+}
+
+function topic({ md = report(), question = "Điểm mạnh và điểm yếu của mô hình ngôn ngữ khuếch tán?", window = "2026-01-01", full = 8 } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "surveyor-check-"));
+  const scripts = join(root, "research", "scripts"), d = join(root, "research", "diffusion-lm-survey");
+  mkdirSync(scripts, { recursive: true });
+  mkdirSync(join(d, "work"), { recursive: true });
+  writeFileSync(join(scripts, "check_report.py"), script("check"));
+  writeFileSync(join(d, "REPORT.md"), md);
+  const links = [...md.matchAll(/\]\((https?:[^)\s]+)\)/g)].map((m) => `<a href="${m[1]}">x</a>`).join("");
+  writeFileSync(join(d, "REPORT.html"), `<html><body>${links}</body></html>`);
+  writeFileSync(join(d, "work", "brief.md"), `# Brief\n\nQuestion: ${question}\n\nWindow start: ${window}\n`);
+  writeFileSync(join(d, "work", "mode.txt"), "survey");
+  writeFileSync(join(d, "work", "anchors.txt"), "masked language modeling\n");
+  writeFileSync(join(d, "work", "evidence.jsonl"), Array.from({ length: 12 }, (_, i) =>
+    JSON.stringify({ id: `s${i}`, title: `Diffusion LM study ${i + 1}`, url: A(i), date: "2026-03", read_depth: i < full ? "full" : "abstract", source_type: "paper" })).join("\n") + "\n");
+  return { root, d };
+}
+
+function check(options) {
+  const { root, d } = topic(options);
+  try {
+    const run = python([join(root, "research", "scripts", "check_report.py"), d], root);
+    return { status: run.status, out: run.stdout + run.stderr };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("a correct two-sided survey passes the report check", opts, () => {
+  const { status, out } = check();
+  assert.match(out, /REPORT_CHECK OK/, out);
+  assert.equal(status, 0);
+});
+
+test("references: an older paper may not be numbered, a background line needs its mark, every numbered one is cited", opts, () => {
+  const numberedOld = check({ md: report((t) => t.replace("12. Nguyen et al. (03/2026)", "12. Nguyen et al. (03/2019)")) });
+  assert.match(numberedOld.out, /reference 12 \(2019\) is older than the window \(2026\)/);
+  const unmarked = check({ md: report((t) => t.replace(" — làm nền\n", "\n")) });
+  assert.match(unmarked.out, /background reference .* end its line with " — làm nền"/);
+  const asked = check({ md: report((t) => t.replace(" — làm nền\n", " — làm nền, ngoại lệ theo yêu cầu của bạn\n")) });
+  assert.match(asked.out, /REPORT_CHECK OK/, asked.out);
+  const uncited = check({ md: report((t) => t.replace(`[study 12](${A(11)})`, "study 12")) });
+  assert.match(uncited.out, /reference 12 is listed but never cited/);
+  assert.equal(uncited.status, 1);
+});
+
+test("a date earlier than the paper's arXiv number fails, in the landscape table and in the references", opts, () => {
+  const table = check({ md: report((t) => t.replace(`| [Diffusion LM study 1](${A(0)}) | 03/2026 |`, `| [Diffusion LM study 1](${A(0)}) | 2025 |`)) });
+  assert.match(table.out, /is dated 2025 but its arXiv number dates from 03\/2026/);
+  const ref = check({ md: report((t) => t.replace("1. Nguyen et al. (03/2026)", "1. Nguyen et al. (01/2026)")) });
+  assert.match(ref.out, /is dated 1\/2026 but its arXiv number dates from 03\/2026/);
+  const later = check({ md: report((t) => t.replace("1. Nguyen et al. (03/2026)", "1. Nguyen et al. (06/2026)")) });
+  assert.match(later.out, /REPORT_CHECK OK/, "a journal version dated after the preprint is fine");
+});
+
+test("the report never shows a server path, a work file or script name, or an email address", opts, () => {
+  for (const [leak, what] of [
+    ["Bản nháp ở /home/bot/task-workspaces/t1/research/REPORT.md.", "a folder path on this server"],
+    ["Số liệu lấy từ evidence.jsonl.", "a work file or script name"],
+    ["Chạy check_report.py để kiểm.", "a work file or script name"],
+    ["Gửi member@example.com bản này.", "an email address"],
+  ]) {
+    const run = check({ md: report((t) => t.replace("## Mức độ chắc chắn", `${leak}\n\n## Mức độ chắc chắn`)) });
+    assert.match(run.out, new RegExp(`the report shows ${what}`), leak);
+  }
+  const link = check({ md: report((t) => t.replace("## Mức độ chắc chắn", "Mã nguồn: [repo](https://github.com/x/y/blob/main/train.py) và pass@1.\n\n## Mức độ chắc chắn")) });
+  assert.match(link.out, /REPORT_CHECK OK/, "a file inside a link target or pass@k is not a leak");
+});
+
+test("one count, one number: read-in-full and reference counts agree across the report and with the list", opts, () => {
+  const twice = check({ md: report((t) => t.replace("dựa trên 8 bài đọc toàn văn", "dựa trên 9 bài đọc toàn văn")) });
+  assert.match(twice.out, /states 8 and 9 for the same count \(read in full\)/);
+  const refs = check({ md: report((t) => t.replace("{{STAT: 12 | tài liệu tham khảo", "{{STAT: 23 | tài liệu tham khảo").replace("và 12 tài liệu tham khảo", "và 23 tài liệu tham khảo")) });
+  assert.match(refs.out, /says 23 references but lists 12/);
+  const ledger = check({ full: 7 });
+  assert.match(ledger.out, /WARN the report says 8 read in full; evidence.jsonl has 7/);
+  assert.match(ledger.out, /REPORT_CHECK OK/, "a ledger that moved on after delivery is a warning, not a failure");
+});
+
+test("a strengths-and-weaknesses question needs that table at the top; other questions do not", opts, () => {
+  const noTable = report((t) => t.replace(/## Trả lời nhanh\n\n(\|.*\n)+/, "## Trả lời nhanh\n\nMô hình khuếch tán có cả điểm mạnh lẫn điểm yếu.\n"));
+  assert.match(check({ md: noTable }).out, /the question asks for strengths and weaknesses: open with a strengths \| weaknesses table/);
+  assert.match(check({ md: noTable, question: "Pros and cons of diffusion language models?" }).out, /open with a strengths \| weaknesses table/);
+  assert.match(check({ md: noTable, question: "Tổng quan về mô hình ngôn ngữ khuếch tán năm 2026" }).out, /REPORT_CHECK OK/);
+});
+
+test("without a window in the brief, the window checks are skipped (reports from before 3.10.3)", opts, () => {
+  const old = report((t) => t.replace(`12. Nguyen et al. (03/2026). [Diffusion LM study 12](${A(11)})`, "12. Nguyen et al. (03/2019). [Diffusion LM study 12](https://doi.org/10.1000/s12)")
+    .replace(`[study 12](${A(11)})`, "[study 12](https://doi.org/10.1000/s12)").replace(" — làm nền\n", "\n"));
+  const { root, d } = topic({ md: old });
+  try {
+    writeFileSync(join(d, "work", "brief.md"), "# Brief\n\nQuestion: Điểm mạnh và điểm yếu của mô hình ngôn ngữ khuếch tán?\n");
+    const run = python([join(root, "research", "scripts", "check_report.py"), d], root);
+    assert.match(run.stdout, /REPORT_CHECK OK/, run.stdout);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// fetch.py keeps a table whole, with its caption, so a number keeps its locator.
+
+const PAGE = `<html><head><script>track()</script></head><body><nav>menu</nav><article>
+<h1>Diffusion LMs at scale</h1><p>We study masked diffusion language models and their speed. Our model reaches 61.2% on GSM8K. ${"Masked diffusion improves infilling by 4.5 points on our benchmark. ".repeat(30)}</p>
+<h2>4 Experiments</h2><p>We compare against an autoregressive baseline of the same size in all settings below.</p>
+<figure class="ltx_table" id="S4.T3"><figcaption><span class="ltx_tag">Table 3: </span>Accuracy on GSM8K with 64 denoising steps.</figcaption>
+<table class="ltx_tabular"><tr><th>Model</th><th>Size</th><th>GSM8K</th></tr><tr><td>Diffusion</td><td>8B</td><td>61.2</td></tr><tr><td>Autoregressive</td><td>8B</td><td>58.4</td></tr></table></figure>
+<table class="ltx_equation ltx_eqn_table"><tr><td>x = y + 1</td></tr></table>
+<h3>4.2 Speed results</h3><p>Decoding is 3.1x faster than the autoregressive baseline at 256 tokens on one GPU in our tests.</p>
+<h2>5 Limitations</h2><p>We do not evaluate infilling quality beyond short spans in this work at all.</p>
+</article></body></html>`;
+
+test("fetch.py keeps each table with its caption and rows, drops equation tables, and writes them as their own lines", opts, () => {
+  const names = ["UA", "ctx", "CTX", "get", "KEEP", "clean", "tables", "sections", "NUM", "LIM", "focus_cut", "arxiv_id", "fetch"];
+  const out = withScript("fetch", names, {}, `
+import json, tempfile, os
+PAGE = ${JSON.stringify(PAGE)}
+get = lambda url: PAGE
+secs = sections(PAGE)
+outdir = tempfile.mkdtemp()
+FOCUS = "GSM8K speed infilling"
+res = fetch({"id": "p1", "title": "Diffusion LMs", "url": "https://arxiv.org/abs/2603.01001"}, outdir, 4500)
+text = open(res["path"], encoding="utf-8").read()
+print(json.dumps({"secs": secs, "text": text}))
+`);
+  const joined = out.secs.join("\n");
+  assert.match(joined, /\[TABLE\] Table 3: Accuracy on GSM8K with 64 denoising steps\. :: Model \| Size \| GSM8K ;; Diffusion \| 8B \| 61\.2 ;; Autoregressive \| 8B \| 58\.4/);
+  assert.doesNotMatch(joined, /x = y \+ 1|track\(\)|menu/);
+  assert.match(out.text, /## 4 Experiments\n(.*\n)*\[TABLE\] Table 3: Accuracy on GSM8K.*61\.2/);
+  assert.match(out.text, /## 4\.2 Speed results\nDecoding is 3\.1x faster/);
+  assert.doesNotMatch(out.text, /[\x02\x03]/);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// fast.py: numbers and locators are checked against the text read; references split by window with their marks.
+
+test("fast.py drops a number the text does not contain and blanks a locator the text does not show", opts, () => {
+  const text = "## 4 Experiments\n[TABLE] Table 3: Accuracy on GSM8K :: Model | GSM8K ;; Diffusion | 61.2\n\n## 4.2 Speed\nDecoding is 3.1x faster.";
+  const out = withScript("fast", ["verify_numbers"], {}, `
+import json
+nums = [{"value": "61.2", "metric": "GSM8K", "locator": "Table 3"},
+        {"value": "61.2", "metric": "GSM8K", "locator": "Table 5"},
+        {"value": "3.1x", "metric": "speed", "locator": "Section 4.2"},
+        {"value": "71.0", "metric": "MATH", "locator": "Table 3"},
+        {"value": "61", "metric": "rounded", "locator": ""},
+        {"value": "3.1x", "metric": "speed", "locator": "Results section"}]
+print(json.dumps(verify_numbers(nums, ${JSON.stringify(text)})))
+`);
+  assert.deepEqual(out.map((n) => [n.value, n.locator]), [["61.2", "Table 3"], ["61.2", ""], ["3.1x", "Section 4.2"], ["3.1x", ""]]);
+});
+
+test("fast.py numbers only cited in-window sources, with first author and month; older ones get ' — làm nền'", opts, () => {
+  const out = withScript("fast", ["names", "in_window", "ref_line", "build_refs"], { SINCE: "2026-01-01" }, `
+import json
+ev = [{"id": "a", "title": "Fresh diffusion paper", "url": "https://arxiv.org/abs/2603.01001", "date": "2026-03-02", "authors": ["Lan Nguyen", "B. Tran"], "read_depth": "full", "in_window": True},
+      {"id": "b", "title": "Older snippet paper", "url": "https://arxiv.org/abs/2405.01002", "date": "2024", "authors": [], "read_depth": "snippet", "in_window": in_window("2024")},
+      {"id": "c", "title": "Masked LM", "url": "https://doi.org/10.1000/mlm", "date": "2018-10", "authors": ["J. Devlin"], "relation": "foundational", "in_window": False},
+      {"id": "d", "title": "Asked-for classic", "url": "https://doi.org/10.1000/old", "date": "2019", "in_window": False, "requested_by_owner": "thêm bài 2019 này"},
+      {"id": "e", "title": "Never cited", "url": "https://arxiv.org/abs/2604.01003", "date": "2026-04", "in_window": True}]
+body = "Xem [Fresh](https://arxiv.org/abs/2603.01001), [Older](https://arxiv.org/abs/2405.01002), [MLM](https://doi.org/10.1000/mlm), [classic](https://doi.org/10.1000/old)."
+print(json.dumps({"refs": build_refs(body, ev, "2026-01-01"), "win": [in_window("2026-02"), in_window("2025-12-31"), in_window("")], "who": names([{"name": "A B"}, "C D", None])}))
+`);
+  assert.deepEqual(out.win, [true, false, true]);
+  assert.deepEqual(out.who, ["A B", "C D"]);
+  const lines = out.refs.split("\n");
+  assert.deepEqual(lines.filter((l) => /^\d+\. /.test(l)), ["1. Nguyen et al. (03/2026). [Fresh diffusion paper](https://arxiv.org/abs/2603.01001)"]);
+  assert.ok(lines.includes("- (2024). [Older snippet paper](https://arxiv.org/abs/2405.01002) — làm nền"), out.refs);
+  assert.ok(lines.includes("- Devlin (10/2018). [Masked LM](https://doi.org/10.1000/mlm) — làm nền"), out.refs);
+  assert.ok(lines.includes("- (2019). [Asked-for classic](https://doi.org/10.1000/old) — làm nền, ngoại lệ theo yêu cầu của bạn"), out.refs);
+  assert.doesNotMatch(out.refs, /Never cited/);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// search.py: Crossref rows with padded dates and authors; peer reviews and other non-paper records dropped.
+
+test("search.py pads Crossref dates, keeps authors, and drops peer reviews and other non-paper records", opts, () => {
+  const out = withScript("search", ["TODAY", "NOT_PAPERS", "crossref_date", "crossref_row"], {}, `
+import json
+rows = [crossref_row(w, "diffusion language model") for w in [
+  {"DOI": "10.1/a", "title": ["Diffusion LMs"], "type": "journal-article", "issued": {"date-parts": [[2026, 3]]}, "author": [{"given": "Lan", "family": "Nguyen"}]},
+  {"DOI": "10.1/b", "title": ["Review of: Diffusion LMs"], "type": "peer-review", "issued": {"date-parts": [[2026, 4, 2]]}},
+  {"DOI": "10.1/d", "title": ["Online first"], "type": "journal-article", "published-online": {"date-parts": [[2026, 2, 7]]}, "issued": {"date-parts": [[2026]]}},
+  {"DOI": "10.1/e", "title": ["Figure 2"], "type": "component", "issued": {"date-parts": [[2026, 1]]}}]]
+print(json.dumps(rows))
+`);
+  assert.deepEqual(out.map((r) => r && [r.date, r.authors]), [["2026-03", ["Lan Nguyen"]], null, ["2026-02-07", []], null]);
+});

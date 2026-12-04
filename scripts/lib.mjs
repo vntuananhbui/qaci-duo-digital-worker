@@ -417,7 +417,7 @@ function skillEntry(playbook, source) {
 export const WORKER_SECTIONS = ["Mission", "Working rules", "Completion rule"];
 const WORKER_FIELDS = new Set([
   "id", "release", "name", "title", "tagline", "description", "category", "author", "license", "tags", "color",
-  "featured", "outcomes", "setupMinutes", "apps", "playbooks",
+  "featured", "outcomes", "setupMinutes", "apps", "capabilities", "playbooks",
   // Optional multi-agent extension (backward compatible: a worker with none of these behaves exactly as before).
   "agents", "chiefOfStaff", "rooms", "routines",
   // Optional v2 extension: a full standing soul per agent, declared MCP connection slots, and whole embedded skills
@@ -440,6 +440,9 @@ export const isSeedFilePath = (path) => {
     && parts.every((part) => /^[\w][\w .-]{0,99}$/.test(part) && !part.endsWith("."));
 };
 export const MAX_EXAMPLES = 12;
+/** What a worker needs from the AI that runs it: the closed vocabulary QACI Duo's capability gate checks each turn
+ * (shell commands, local files, sub-agents, outbound network, Python 3). Published as requirements.capabilities. */
+export const WORKER_CAPABILITIES = ["shell", "files", "subagents", "network", "python3"];
 
 /** The text under one `## heading` of a Markdown body. */
 export function section(body, heading) {
@@ -484,6 +487,12 @@ export function validateWorker(markdown, slug, playbookNames) {
   }
   if (worker.setupMinutes !== undefined && (!Number.isInteger(worker.setupMinutes) || worker.setupMinutes < 1 || worker.setupMinutes > 240)) {
     fail("setupMinutes must be a whole number of minutes from 1 to 240");
+  }
+  if (worker.capabilities !== undefined) {
+    const caps = worker.capabilities;
+    if (!list(caps, WORKER_CAPABILITIES.length) || caps.some((cap) => !WORKER_CAPABILITIES.includes(cap)) || new Set(caps).size !== caps.length) {
+      fail(`capabilities is a list without repeats of: ${WORKER_CAPABILITIES.join(", ")}`);
+    }
   }
   if (worker.apps !== undefined && !list(worker.apps, 30)) fail("apps allows at most 30 entries");
   for (const [index, app] of (Array.isArray(worker.apps) ? worker.apps : []).entries()) {
@@ -717,7 +726,7 @@ function packageFields(worker, playbooksByName) {
     ...(worker.tags ? { tags: worker.tags } : {}),
     outcomes: worker.outcomes,
     setupMinutes: worker.setupMinutes ?? 5,
-    requirements: { apps, capabilities: [], platforms: ["any"] },
+    requirements: { apps, capabilities: [...(worker.capabilities ?? [])], platforms: ["any"] },
     team: { name: worker.name.slice(0, 60).trim(), leader: chiefOfStaff, ...(worker.teamBrief ? { brief: worker.teamBrief } : {}) },
     agents,
     ...(rooms.length ? { rooms } : {}),
