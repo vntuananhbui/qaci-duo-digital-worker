@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v12 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v13 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v3", "fig.py": "fig v5", "build_html.py": "build v3", "check_report.py": "check v6", "fast.py": "fast v1"}
+EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v3", "fig.py": "fig v5", "build_html.py": "build v3", "check_report.py": "check v6", "fast.py": "fast v2"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -429,10 +429,10 @@ if __name__ == "__main__":
 ```
 
 ## Fast pipeline script (fast.py)
-Save as research/scripts/fast.py. It runs the whole quick survey in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for ideas and the five report parts) and needs the other shared scripts next to it.
+Save as research/scripts/fast.py. It runs the whole quick survey in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for ideas and the five report parts) and reads full-text passages from the Semantic Scholar / Asta corpus (`snippet_search`, keyless; set ASTA_API_KEY for higher limits) and needs the other shared scripts next to it.
 
 ```python
-# surveyor-script fast v1
+# surveyor-script fast v2
 # One-call research pipeline: plan -> parallel search (APIs + web workers) -> screen -> focused reading by parallel
 # Haiku workers -> ideas + prior-art kill search -> one report draft -> figures, HTML, check. Target: under 5 minutes.
 # Usage (from anywhere): python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
@@ -473,11 +473,13 @@ Window: papers since {SINCE}. Return ONLY JSON:
 {{"topic_en": "...", "angles": ["4-6 angles: task, mechanism, competing method, failure mode, adjacent field, strongest novelty counterargument"],
  "queries": ["10 API queries, 3-6 words of field terminology each; at least 3 must use the question's own key terms literally (e.g. its mechanism words), the rest synonyms per angle"],
  "web": ["8 web queries in different words, each ending with arXiv {datetime.date.today().year}"],
+"nl": ["12 full-sentence descriptions of what a relevant paper would say (problem, mechanism, failure mode, benchmark, competing approach), for full-text semantic search"],
  "seeds": ["4-6 exact titles of well-known papers/benchmarks this area builds on or that first studied it"],
  "anchors": ["3-5 foundational methods or datasets (older than the window) by name"]}}"""), {})
 if not plan.get("queries"):  # one retry with a shorter prompt
     plan = js(claude(f'Return ONLY JSON {{"angles":[5 strings],"queries":[10 short field-term queries],"web":[8 web queries ending arXiv {datetime.date.today().year}],"seeds":[5 exact paper titles],"anchors":[4 foundational methods]}} for: {Q}'), {})
-for k in ("queries", "web", "seeds", "anchors"): plan.setdefault(k, [])
+for k in ("queries", "web", "seeds", "anchors", "nl"): plan.setdefault(k, [])
+if not plan["nl"]: plan["nl"] = [Q[:300]] + plan["queries"][:8]
 if not plan["queries"]: plan["queries"] = [Q[:80]]
 wr("queries.txt", "\n".join(plan["queries"])); wr("seeds.txt", "\n".join(plan["seeds"])); wr("anchors.txt", "\n".join(plan["anchors"]))
 wr("brief.md", f"# Brief\n\nQuestion: {Q}\n\nWindow start: {SINCE}\n\nAngles:\n" + "\n".join("- " + a for a in plan.get("angles", [])))
@@ -488,6 +490,32 @@ def api(qfile, since, out, seeds=None):
     args = [sys.executable, os.path.join(HERE, "search.py"), os.path.join(W, qfile), since] + ([os.path.join(W, seeds)] if seeds else [])
     r = subprocess.run(args, capture_output=True, text=True, cwd=D, timeout=200)
     open(os.path.join(W, out), "w").write(r.stdout); return r.stderr
+import urllib.request
+SNIPS = {}  # corpusId -> {"title", "year", "url", "snips": [...]}
+def snippet(q, limit=20):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                       "params": {"name": "snippet_search", "arguments": {"query": q, "limit": limit}}}).encode()
+    hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
+    if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
+    url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
+    for attempt in range(2):
+        try:
+            raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
+            data = json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"]
+            out = []
+            for d in json.loads(data).get("data", []):
+                pp = d.get("paper", {}); cid = str(pp.get("corpusId"))
+                txt = " ".join(str((d.get("snippet") or {}).get("text", "")).split())
+                m = re.search(r"https?://\S+?(?=,|\s|$)", str((pp.get("openAccessInfo") or {}).get("disclaimer", "")))
+                e = SNIPS.setdefault(cid, {"title": pp.get("title"), "year": str(pp.get("year") or pp.get("publicationDate") or "")[:10],
+                                           "url": m.group(0) if m else f"https://www.semanticscholar.org/p/{cid}", "snips": [], "hits": 0})
+                e["hits"] += 1
+                if txt and txt not in e["snips"] and len(e["snips"]) < 4: e["snips"].append(txt[:1200])
+                out.append(cid)
+            return out
+        except Exception:
+            time.sleep(1.5)
+    return []
 def web(q):
     out = claude(f"Use WebSearch for: {q}\nReturn ONLY a JSON list (max 8) of research papers found: "
                  '[{"title":"...","url":"...","date":"YYYY-MM or empty","snippet":"one line on what it does"}]', tools=["WebSearch"], turns=3, timeout=90)
@@ -496,6 +524,8 @@ with cf.ThreadPoolExecutor(12) as pool:
     f_api = pool.submit(api, "queries.txt", SINCE, "candidates_free.jsonl", "seeds.txt")
     f_anc = pool.submit(api, "anchors.txt", "2010-01-01", "candidates_anchor.jsonl")
     f_web = [pool.submit(web, q) for q in plan["web"][:8]]
+    f_snip = [pool.submit(snippet, q) for q in plan["nl"][:12]]
+    [f.result() for f in f_snip]
     web_rows = [r for f in f_web for r in f.result()]
     health = f_api.result(); f_anc.result()
 with open(os.path.join(W, "candidates_web.jsonl"), "w") as f:
@@ -514,22 +544,27 @@ open(os.path.join(W, "seeds2.txt"), "w").write("\n".join(pre.get("closest_titles
 open(os.path.join(W, "queries2.txt"), "w").write("\n".join(pre.get("api2", [])[:6]) or Q[:80])
 with cf.ThreadPoolExecutor(10) as pool:
     f_api2 = pool.submit(api, "queries2.txt", SINCE, "candidates_wave2.jsonl", "seeds2.txt")
+    f_s2 = [pool.submit(snippet, q) for q in pre.get("web2", [])[:8] + pre.get("api2", [])[:4]]
     web_rows += [r for f in [pool.submit(web, q) for q in pre.get("web2", [])[:8]] for r in f.result()]
+    [f.result() for f in f_s2]
     f_api2.result()
 seen_t = set()
 web_rows = [r for r in web_rows if not (re.sub(r"\W", "", r["title"].lower())[:60] in seen_t or seen_t.add(re.sub(r"\W", "", r["title"].lower())[:60]))]
 with open(os.path.join(W, "candidates_web.jsonl"), "w") as f:
     for r in web_rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
-log("wave2")
+json.dump(SNIPS, open(os.path.join(W, "snippets.json"), "w"), ensure_ascii=False)
+log(f"wave2 (snippet papers: {len(SNIPS)})")
 
 # ---------- 3. screen (one fast call over compact tables) ----------
 screen = tsv1 + "\n" + "\n".join(("v" + l) for l in (open(os.path.join(W, "screen_queries2.tsv"), encoding="utf-8").read().splitlines()[1:] if os.path.exists(os.path.join(W, "screen_queries2.tsv")) else []))
 webtab = "\n".join(f"w{i}\t{r.get('date','')}\t{r['title'][:140]}\t{r.get('url','')}\t{r.get('snippet','')[:200]}" for i, r in enumerate(web_rows))
 anchor_rows = jl(os.path.join(W, "candidates_anchor.jsonl"))[:15]
+snip_rank = sorted(SNIPS.items(), key=lambda kv: -kv[1]["hits"])[:70]
+sniptab = "\n".join(f"s{cid}\t{v['year']}\t{(v['title'] or '')[:130]}\t{v['snips'][0][:220] if v['snips'] else ''}" for cid, v in snip_rank)
 anctab = "\n".join(f"a{i}\t{r.get('date','')}\t{(r.get('title') or '')[:120]}" for i, r in enumerate(anchor_rows))
 sel = js(claude(f"""Screen candidates for this question: {Q}
-API table (cid, score, date, type, sources, title, abstract):\n{screen}\nWeb table (wid, date, title, url, snippet):\n{webtab}\nFoundational anchors (aid, date, title):\n{anctab}
-Return ONLY JSON: {{"keep": ["25-35 ids (c../vc../w..) of on-topic papers, best first, covering every angle; merge duplicates across tables (prefer the c id)"],
+API table (cid, score, date, type, sources, title, abstract):\n{screen}\nWeb table (wid, date, title, url, snippet):\n{webtab}\nFull-text snippet hits (sid, year, title, passage):\n{sniptab}\nFoundational anchors (aid, date, title):\n{anctab}
+Return ONLY JSON: {{"keep": ["30-45 ids (s../c../vc../w..) of on-topic papers, best first, covering every angle; merge duplicates across tables (prefer the c id)"],
  "read": ["the 8 ids to read in full: the closest prior works first, then the strongest competing methods and benchmarks"],
  "closest": ["the 3 ids closest to the question"], "anchors": ["2-4 aid ids that are real foundations"],
  "code": ["0-4 c ids of type code/model/dataset worth citing"]}}""", timeout=150), {})
@@ -537,6 +572,8 @@ cand = {r["cid"]: r for r in jl(os.path.join(W, "candidates_free.jsonl")) if r.g
 cand.update({"v" + r["cid"]: dict(r, cid="v" + r["cid"]) for r in jl(os.path.join(W, "candidates_wave2.jsonl")) if r.get("cid")})
 cand.update({f"w{i}": dict(r, cid=f"w{i}", source_type="paper") for i, r in enumerate(web_rows)})
 cand.update({f"a{i}": dict(r, cid=f"a{i}", in_window=False) for i, r in enumerate(anchor_rows)})
+cand.update({f"s{cid}": {"cid": f"s{cid}", "title": v["title"], "date": v["year"], "url": v["url"], "source_type": "paper",
+                         "abstract": " … ".join(v["snips"])[:1500], "snips": v["snips"]} for cid, v in SNIPS.items()})
 keep = [i for i in sel.get("keep", []) if i in cand] or list(cand)[:25]
 read = [i for i in sel.get("read", []) if i in cand][:8]
 wr("shortlist.tsv", "\n".join(f"{i}\t{cand[i].get('title','')[:120]}" for i in keep))
@@ -556,13 +593,16 @@ def extract(i):
     r = cand[i]; p = os.path.join(W, "fulltext", f"{i}.txt")
     text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
     depth = "full" if text else "abstract"
+    if not text and r.get("snips"):  # full-text passages from the snippet index stand in for the HTML
+        text = "\n\n".join(r["snips"]); depth = "snippet"
     if not text:  # no HTML full text: let the worker read the page itself
         out = claude(f"Read this paper with WebFetch: {r.get('url')}\nTitle: {r.get('title')}\n" + EXTRACT, tools=["WebFetch"], turns=3, timeout=120)
         depth = "full" if out else "abstract"
     else:
         out = claude(f"Paper: {r.get('title')}\nURL: {r.get('url')}\nExcerpt (abstract, key results, limitations):\n{text}\n\n" + EXTRACT, timeout=120)
     e = js(out, {})
-    return dict(e, id=i, title=r.get("title"), url=r.get("url"), date=r.get("date"), read_depth=depth if e else "abstract", source_type="paper", in_window=True)
+    return dict(e, id=i, title=r.get("title"), url=r.get("url"), date=r.get("date"), read_depth=depth if e else "abstract", source_type="paper", in_window=True,
+                snips=[x[:500] for x in r.get("snips", [])[:2]])
 EXTRACT = f"""Research question: {Q}
 Return ONLY JSON: {{"problem": "...", "method": "how it works in 2 sentences", "data_metric": "datasets/benchmarks and metrics",
 "key_numbers": [{{"value": "...", "metric": "...", "dataset": "...", "locator": "section/table"}}], "limitations": "author-stated limits",
@@ -570,7 +610,7 @@ Return ONLY JSON: {{"problem": "...", "method": "how it works in 2 sentences", "
 Only facts present in the text; numbers verbatim."""
 with cf.ThreadPoolExecutor(8) as pool:
     deep = list(pool.map(extract, read))
-ev = deep + [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="abstract",
+ev = deep + [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="snippet" if cand[i].get("snips") else "abstract",
                   source_type=cand[i].get("source_type", "paper"), in_window=cand[i].get("in_window", True),
                   abstract=(cand[i].get("abstract") or cand[i].get("snippet") or "")[:400]) for i in keep if i not in read]
 ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="abstract", in_window=False,
@@ -583,7 +623,7 @@ with open(os.path.join(W, "evidence.jsonl"), "w") as f:
 log("read")
 
 # ---------- 5. ideas + prior-art kill search ----------
-digest = json.dumps([{k: e.get(k) for k in ("id", "title", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract")}
+digest = json.dumps([{k: e.get(k) for k in ("id", "title", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract", "snips")}
                      for e in ev], ensure_ascii=False)
 ANGLES = ["a new mechanism that fixes the closest works' stated limitation", "a benchmark/evaluation the field is missing (measurable failure)",
           "a different setting or object the closest works leave out (scale, modality, multi-agent, continuous drift)"]
@@ -654,7 +694,7 @@ def figrep(m):
     fid = re.sub(r"\W+", "_", m.group(1)); figs[fid] = m.group(2); return "{{FIGURE:" + fid + "}}"
 md = re.sub(r"`{3}fig\s+([\w-]+)\s*\n(.*?)\n`{3}", figrep, md, flags=re.S)
 nread = sum(e.get("read_depth") == "full" for e in ev)
-md = re.sub(r"(?i)\b(không công trình nào|không bài nào|không hệ thống nào|chưa ai)", f"trong {len(ev)} nguồn đã đọc, chưa thấy công trình nào", md)
+md = re.sub(r"(?i)\b(chưa có (công trình|bài|hệ thống|nghiên cứu) nào|không (có )?(công trình|bài|hệ thống|nghiên cứu) nào|chưa (có )?ai|chưa từng có ai)", f"trong {len(ev)} nguồn đã đọc, chưa thấy công trình nào", md)
 open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
 log("write")
 
