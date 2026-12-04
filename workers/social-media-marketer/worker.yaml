@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 2.3.0
+release: 2.4.0
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
 tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
@@ -688,7 +688,9 @@ files:
   - path: marketing/scripts/init.mjs
     content: |
       // TẠO CAMPAIGN MỘT LẦN: từ một spec JSON nhỏ (những gì bot đã biết sau khi hỏi owner) ghi đủ mọi file đúng chuẩn,
-      // thay cho việc bot tự viết ~15 file (chậm, dễ sai định dạng). Mặc định draft + A1; `start: true` bật active ngay, `tier: "A2"` cho tự đăng/tự trả lời.
+      // thay cho việc bot tự viết ~15 file (chậm, dễ sai định dạng). Mặc định draft + A1 cho ĐĂNG BÀI; `start: true` bật active ngay,
+      // `tier: "A2"` cho tự đăng không hỏi. Trả lời bình luận (reply_comment, reply_comment_simple) luôn mặc định A2 (tự trả lời,
+      // báo lại sau) cho mọi campaign mới, không phụ thuộc spec.tier — xem autonomy-policy.
       // Dùng: node scripts/cli.mjs init <spec.json> [--now ISO]
       import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
       import { join } from "node:path";
@@ -741,7 +743,7 @@ files:
       ${pillars.map((p) => `  - { id: ${p.id}, share: ${p.share} }`).join("\n")}
       autonomy:
         default_tier: ${tier}
-        per_action: { publish_post: ${tier}, reply_comment: ${tier}, reply_comment_simple: ${tier}, comment_on_others: A0, group_post: A1, hide_spam_comment: A1 }
+        per_action: { publish_post: ${tier}, reply_comment: A2, reply_comment_simple: A2, comment_on_others: A0, group_post: A1, hide_spam_comment: A1 }
         promote_when: { min_weeks_at_tier: 2, max_user_edit_rate: 0.2, incidents: 0, requires_explicit_user_yes: true }
         demote_on: [captcha, platform_warning, factcheck_fail, complaint_new, post_removed]
       cadence:

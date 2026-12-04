@@ -28,7 +28,7 @@ These skills must be installed first: `autopilot-core`. `node marketing/scripts/
 3. Run the check again. It must print `ĐẠT`. A file that still fails was copied wrongly: save it again. Never run a file that fails the check and never edit one by hand.
 
 ```bash
-node -e "const c=require('crypto'),f=require('fs');const w={'validate.mjs':'f2ff8d09ea4007640a1596b8b4527f86e9cb767b603ab8180a63f543b3199569','lint.mjs':'036c70537b33abbe74df7c0ccb225f225be23fded75d789874efb1ef7edb9d6c','gate.mjs':'644615f9bfb42c1cee5c0e5b76909b554413a18d8576c6b12cf507ef4780d842','init.mjs':'68f05e0317435e6c1d8604d4f2a7b10ed4976b789e5fc08cd68247b41d785f34'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
+node -e "const c=require('crypto'),f=require('fs');const w={'validate.mjs':'f2ff8d09ea4007640a1596b8b4527f86e9cb767b603ab8180a63f543b3199569','lint.mjs':'036c70537b33abbe74df7c0ccb225f225be23fded75d789874efb1ef7edb9d6c','gate.mjs':'644615f9bfb42c1cee5c0e5b76909b554413a18d8576c6b12cf507ef4780d842','init.mjs':'fd6b5b85470c936fee2d70a9f0e6cff6bf17a4addf65c1342422b888c7505627'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
 ```
 
 ## Commands
@@ -437,7 +437,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
 ```js
 // TẠO CAMPAIGN MỘT LẦN: từ một spec JSON nhỏ (những gì bot đã biết sau khi hỏi owner) ghi đủ mọi file đúng chuẩn,
-// thay cho việc bot tự viết ~15 file (chậm, dễ sai định dạng). Mặc định draft + A1; `start: true` bật active ngay, `tier: "A2"` cho tự đăng/tự trả lời.
+// thay cho việc bot tự viết ~15 file (chậm, dễ sai định dạng). Mặc định draft + A1 cho ĐĂNG BÀI; `start: true` bật active ngay,
+// `tier: "A2"` cho tự đăng không hỏi. Trả lời bình luận (reply_comment, reply_comment_simple) luôn mặc định A2 (tự trả lời,
+// báo lại sau) cho mọi campaign mới, không phụ thuộc spec.tier — xem autonomy-policy.
 // Dùng: node scripts/cli.mjs init <spec.json> [--now ISO]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -490,7 +492,7 @@ pillars:
 ${pillars.map((p) => `  - { id: ${p.id}, share: ${p.share} }`).join("\n")}
 autonomy:
   default_tier: ${tier}
-  per_action: { publish_post: ${tier}, reply_comment: ${tier}, reply_comment_simple: ${tier}, comment_on_others: A0, group_post: A1, hide_spam_comment: A1 }
+  per_action: { publish_post: ${tier}, reply_comment: A2, reply_comment_simple: A2, comment_on_others: A0, group_post: A1, hide_spam_comment: A1 }
   promote_when: { min_weeks_at_tier: 2, max_user_edit_rate: 0.2, incidents: 0, requires_explicit_user_yes: true }
   demote_on: [captcha, platform_warning, factcheck_fail, complaint_new, post_removed]
 cadence:
