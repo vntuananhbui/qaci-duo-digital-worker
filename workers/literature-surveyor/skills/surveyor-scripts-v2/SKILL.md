@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v9 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v10 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v6", "fetch.py": "fetch v3", "fig.py": "fig v4", "build_html.py": "build v2", "check_report.py": "check v6"}
+EXPECTED = {"search.py": "search v6", "fetch.py": "fetch v3", "fig.py": "fig v4", "build_html.py": "build v3", "check_report.py": "check v6"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",

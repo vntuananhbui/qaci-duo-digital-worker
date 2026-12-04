@@ -21,7 +21,7 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 1. **Plan figures by question.** Write figures/plan.json: per figure the question, takeaway, evidence, type (guide below), reason and status (published-data / derived-analysis / proposed / conceptual / illustrative). Every developed idea gets at least one figure chosen for that idea's own mechanism and question — a second figure for the same idea is fine when it answers a genuinely different question (e.g. a mechanism diagram plus a comparison chart), but do not add one merely to pad. When the topic has a concrete artifact, at least one figure shows the domain itself (a scene, screen, document, timeline or trace), not only boxes and arrows; otherwise use a worked-example figure. A field survey needs an evidence map, taxonomy or synthesis diagram. Reject unsupported quantitative comparisons; use a table instead, without dropping the idea's explanatory figure. Before fixing each figure's type, scan the full selection guide below and match it to the idea's actual mechanism — order of steps → workflow, calls over time → sequence, states and recovery → state machine, what prior work covers → evidence matrix, and so on. Defaulting every idea to the same encoding (an architecture diagram for each one is the usual failure) is a planning defect, not a style choice: it means the figure decorates the mechanism instead of showing it. When two entries in plan.json land on the same type, re-check both mechanisms before accepting it — a genuine match is fine, a convenience match is not.
 2. **Build editable figures.** Render every figure from a small JSON spec with the shared script: `python3 $S/fig.py figures/<id>.json figures/<id>.svg` ($S is research/scripts). It covers `flow` (workflow, pipeline, state machine, failure chain, architecture; `back` edges for loops and retries), `matrix` (evidence/capability matrix) `bars` (published, comparable numbers only) and `scene` (the domain itself drawn to scale: a court/field preset `badminton`, `tennis`, `table_tennis`, `soccer`, or `none` with your own `w`/`h` and `lines` for a screen, room, road or document; `items` with x/y/tag/label/kind, `paths` of points for trajectories or flows, dashed `regions`, `notes`). The recommended project always gets one `scene` figure — a worked example of one concrete moment in the owner's domain (e.g. players and shuttle positions in one rally and the metric the system reads from it), titled "MINH HỌA" when positions are invented — because a reader understands the idea from seeing the situation, not from boxes and arrows alone. Writing a new drawing script is the exception, only for a figure none of the four can show; never hand-place SVG coordinates. Spend at most ~1 minute per figure; a fix changes the JSON, not the script. SVG: viewBox, XML escaping, no external fonts or scripts; estimate text width as chars × 0.6 × font-size and wrap labels to ≤2 lines, enlarging the canvas rather than overlapping; figure title and panel titles in separate bands; one distinct color per legend category; figure text in the report language; proposed parts visibly distinct from existing ones. Save numeric data and scripts next to figures. Illustrations belong only in idea sections: prefer worked-example tables and unitless sketches; a numeric synthetic chart needs "MINH HỌA – dữ liệu giả lập" inside its title band, muted styling and no source line. Never mix illustrative and measured data or show a hypothetical curve as a result.
 3. **Record provenance.** figures/manifest.json: id, idea_id, path, caption, status, evidence IDs with locators, data file and script. Numeric rows carry metric, units, dataset/split, method and setting; incomparable experiments are separate panels or not compared.
-4. **Write the body, then the appendix, then build HTML.** Plan the word budget before writing (aim for ~2,200 words so the first draft passes the 2,600 ceiling; writing long and cutting later doubles the writing time), then write REPORT.md in one Write call (draft the whole body in one go from decisions.md, ideas.jsonl and evidence.jsonl, not section by section with re-reads), in one voice (quick depth never delegates sections/ drafts), then build REPORT.html with the *Build script* below (run `python3 $S/build_html.py .` in the topic folder; it needs no third-party module and already handles inline SVG, numbered captions, responsive scrollable tables and print styles). Place a figure as its own line `![caption](figures/<id>.svg)` (or `{{FIGURE:<id>}}`). Never write your own Markdown converter, install `markdown`, or tune CSS for narrow screens — the script's layout is already checked. Fix defects in place rather than regenerating files.
+4. **Write the body, then the appendix, then build HTML.** **Page opening (the build script styles it as a hero):** right after the `#` title write, before the first `##`: one 1–2 sentence lede paragraph with the answer; then 3 key-number lines `{{STAT: <value> | <label> | <short context>}}` (each value traced to evidence.jsonl or to this run's counts, e.g. sources read, the closest work's headline number); then one callout `> **Nên làm:** <the recommendation in one sentence>`. Do not number `##` headings yourself (the script adds 01, 02 …). In capability/comparison tables write cells as exactly `✓`, `một phần` or `—` so they render as colored pills; start a callout with `**Rủi ro:**` for the main risk. Plan the word budget before writing (aim for ~2,200 words so the first draft passes the 2,600 ceiling; writing long and cutting later doubles the writing time), then write REPORT.md in one Write call (draft the whole body in one go from decisions.md, ideas.jsonl and evidence.jsonl, not section by section with re-reads), in one voice (quick depth never delegates sections/ drafts), then build REPORT.html with the *Build script* below (run `python3 $S/build_html.py .` in the topic folder; it needs no third-party module and already handles inline SVG, numbered captions, responsive scrollable tables and print styles). Place a figure as its own line `![caption](figures/<id>.svg)` (or `{{FIGURE:<id>}}`). Never write your own Markdown converter, install `markdown`, or tune CSS for narrow screens — the script's layout is already checked. Fix defects in place rather than regenerating files.
    **Body** (idea discovery or proposals):
    1. **Mở đầu** — the core research question in one sentence; then 3–5 key numbers from the evidence (each with its source, as a short list or a `bars` figure) that show why the gap matters; then the mode's lead from the mode table in `research-surveyor-v2`, in ≤120 words. When the owner's question names its own structure (strengths vs. weaknesses, A vs. B, before vs. after), answer in exactly that structure — e.g. a strengths/weaknesses table — before any synthesis prose; the reader gets the asked-for shape immediately, not reconstructed from later sections.
    2. **Bức tranh nghiên cứu** — every paper name in this table and in Tài liệu tham khảo is a link (DOI, arXiv or publisher URL from evidence.jsonl); table of 8–12 papers covering every angle in brief.md (fewer only when the field is genuinely that small — say so in one line): paper (linked) · month/year · what it does · gap it leaves; include the foundational anchors from the anchor pass (marked "nền tảng") before the newer work, so the reader sees what everything builds on; ≤150 words (optionally a figure) on how the main approaches differ and the one disagreement that matters for the choice; then "Bài nên đọc trước": 2–3 closest papers, each with "Điều này có nghĩa là …". Then a short "### Ngoài paper" table of the 2–5 most useful non-paper sources from evidence.jsonl (source_type code, model, dataset or web): name (linked) · loại · stars/downloads or last update · what it lets the owner reuse or what it already covers. An open repo that already does part of an idea narrows that idea's novelty and shortens its build — say which in one clause.
@@ -275,21 +275,55 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v2
+# surveyor-script build v3
 import html, os, re, sys
-# Standalone REPORT.md -> REPORT.html with no third-party modules: inline SVG figures, responsive tables, print styles.
+# Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
+# styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 src = open(os.path.join(d, "REPORT.md"), encoding="utf-8").read()
-CSS = """body{font-family:Inter,'Segoe UI',Arial,sans-serif;max-width:920px;margin:0 auto;padding:24px 18px 60px;color:#0f172a;line-height:1.6;font-size:16px}
-h1{font-size:1.7em;line-height:1.25;margin:.2em 0 .4em}h2{font-size:1.3em;margin-top:2em;padding-bottom:.25em;border-bottom:2px solid #e2e8f0}h3{font-size:1.1em;margin-top:1.4em}
-a{color:#0369a1;overflow-wrap:anywhere}code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:.92em}
-pre{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;overflow-x:auto;white-space:pre-wrap}
-.tw{overflow-x:auto;margin:1em 0;border:1px solid #e2e8f0;border-radius:8px}table{border-collapse:collapse;width:100%;font-size:.93em}
-th,td{padding:8px 10px;overflow-wrap:anywhere;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}th{background:#f1f5f9;font-weight:600}
-figure{margin:1.4em 0;text-align:center}figure svg,figure img{max-width:100%;height:auto}figcaption{font-size:.88em;color:#475569;margin-top:.4em}
-blockquote{margin:1em 0;padding:.6em 1em;border-left:4px solid #0284c7;background:#f0f9ff;border-radius:0 8px 8px 0}
-@media (max-width:600px){body{font-size:15px;padding:14px 12px}th,td{padding:6px 7px}table{font-size:.85em}}
-@media print{body{max-width:none}a{color:#000}.tw{overflow:visible}figure,table{break-inside:avoid}}"""
+CSS = """:root{--paper:#fff;--band:#f5f7fa;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--hair:#e2e8f0;--acc:#2563eb;--acc-t:#1e40af;--acc2:#0d9488;--ok:#15803d;--okb:#dcfce7;--part:#b45309;--partb:#fef3c7;--no:#64748b;--nob:#f1f5f9;--warn:#b91c1c;--warnb:#fef2f2}
+@media (prefers-color-scheme:dark){:root{--paper:#0b1120;--band:#111a2e;--ink:#e2e8f0;--ink2:#cbd5e1;--mute:#94a3b8;--hair:#1e293b;--acc:#60a5fa;--acc-t:#93c5fd;--acc2:#2dd4bf;--ok:#4ade80;--okb:#052e16;--part:#fbbf24;--partb:#422006;--no:#94a3b8;--nob:#1e293b;--warn:#f87171;--warnb:#2a0f12}figure svg{background:#fff;border-radius:8px}}
+*{box-sizing:border-box}html{-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Arial,sans-serif;font-size:16.5px;line-height:1.7}
+.layout{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:48px}
+@media (min-width:1180px){.layout{grid-template-columns:220px minmax(0,1fr)}}
+nav.toc{display:none}@media (min-width:1180px){nav.toc{display:block;position:sticky;top:24px;align-self:start;margin-top:64px;font-size:13.5px;border-left:2px solid var(--hair);padding-left:14px}}
+nav.toc b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+nav.toc a{display:block;color:var(--ink2);text-decoration:none;padding:4px 0;line-height:1.35}nav.toc a:hover{color:var(--acc-t)}
+main{min-width:0;max-width:880px}
+header.hero{padding:64px 0 32px;border-bottom:1px solid var(--hair);margin-bottom:8px}
+.eyebrow{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc-t);margin-bottom:14px}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.12;letter-spacing:-.025em;margin:0 0 18px;font-weight:700;text-wrap:balance}
+header.hero p{font-size:1.12em;color:var(--ink2);max-width:68ch}
+section{padding:40px 0 8px;border-top:1px solid var(--hair)}section:first-of-type{border-top:0}
+h2{font-size:clamp(22px,2.4vw,30px);line-height:1.22;letter-spacing:-.02em;margin:0 0 18px;font-weight:700;text-wrap:balance;display:flex;gap:14px;align-items:baseline}
+h2 .n{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.55em;color:var(--acc);font-weight:500;flex:none}
+h3{font-size:1.12em;margin:1.8em 0 .5em;font-weight:650}h4{margin:1.4em 0 .4em}
+p,li{color:var(--ink2)}p{margin:0 0 1em;max-width:72ch}strong{color:var(--ink);font-weight:650}
+a{color:var(--acc-t);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;background:var(--band);padding:1px 6px;border-radius:5px;font-size:.86em}
+pre{background:var(--band);border:1px solid var(--hair);border-radius:10px;padding:14px;overflow-x:auto;white-space:pre-wrap;font-size:.88em}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:24px 0}
+.stat{background:var(--band);border:1px solid var(--hair);border-radius:14px;padding:18px 18px 16px}
+.stat .v{font-size:clamp(28px,3.4vw,38px);font-weight:700;letter-spacing:-.03em;color:var(--acc-t);line-height:1.05}
+.stat .l{font-size:.9em;color:var(--ink);font-weight:600;margin-top:8px;line-height:1.35}.stat .s{font-size:.8em;color:var(--mute);margin-top:4px;line-height:1.4}
+blockquote{margin:1.4em 0;padding:16px 20px;border-left:4px solid var(--acc);background:var(--band);border-radius:0 12px 12px 0;color:var(--ink2)}
+blockquote.do{border-color:var(--acc2)}blockquote.risk{border-color:var(--warn);background:var(--warnb)}
+blockquote.lead{font-size:1.08em;border:1px solid var(--hair);border-left:4px solid var(--acc);border-radius:12px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.tw{overflow-x:auto;margin:1.3em 0;border:1px solid var(--hair);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.9em}
+th{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.76em;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:500;background:var(--band);text-align:left;padding:10px 12px;border-bottom:1px solid var(--hair);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--hair);vertical-align:top;overflow-wrap:anywhere;color:var(--ink2)}tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--band)}
+td:first-child{color:var(--ink);font-weight:550}td.n{white-space:nowrap;font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--mute);font-weight:400}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.82em;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.part{background:var(--partb);color:var(--part)}.pill.no{background:var(--nob);color:var(--no)}
+figure{margin:2em 0;padding:18px;border:1px solid var(--hair);border-radius:14px;background:var(--paper);text-align:center}
+figure svg,figure img{max-width:100%;height:auto}figcaption{font-size:.86em;color:var(--mute);margin-top:12px;text-align:left}
+figcaption b{color:var(--ink);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.92em;margin-right:6px}
+section.refs ol,section.refs ul{font-size:.86em;padding-left:1.3em}section.refs li{margin:.35em 0}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--hair);font-size:.8em;color:var(--mute)}
+@media (max-width:640px){body{font-size:15.5px}header.hero{padding-top:32px}th,td{padding:8px 9px}figure{padding:10px}}
+@media print{nav.toc{display:none}.layout{display:block}body{font-size:12pt}a{color:#000}.tw{overflow:visible}figure,table,.stat,blockquote{break-inside:avoid}section{break-before:auto}}"""
 nfig = [0]
 def inline(t):
     codes = []
@@ -299,6 +333,10 @@ def inline(t):
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", t)
     return re.sub(r"\x00(\d+)\x00", lambda m: "<code>" + html.escape(codes[int(m.group(1))]) + "</code>", t)
+PILL = {"✓": "ok", "✔": "ok", "có": "ok", "yes": "ok", "một phần": "part", "partial": "part", "~": "part", "—": "no", "-": "no", "không": "no", "no": "no", "✗": "no"}
+def cell(c):
+    k = c.strip().lower()
+    return f"<span class='pill {PILL[k]}'>{html.escape(c.strip())}</span>" if k in PILL else inline(c)
 def figure(alt, path, caption):
     nfig[0] += 1
     p = os.path.join(d, path)
@@ -310,8 +348,8 @@ def figure(alt, path, caption):
     else:
         body = f"<p><em>Thiếu hình: {html.escape(path)}</em></p>"
     cap = caption or alt
-    return f"<figure>{body}<figcaption>Hình {nfig[0]}. {inline(cap)}</figcaption></figure>"
-lines, out, i = src.splitlines(), [], 0
+    return f"<figure>{body}<figcaption><b>Hình {nfig[0]}</b>{inline(cap)}</figcaption></figure>"
+lines, out, i, secs = src.splitlines(), [], 0, []
 while i < len(lines):
     l = lines[i]
     if not l.strip():
@@ -322,7 +360,21 @@ while i < len(lines):
         out.append("<pre><code>" + html.escape("\n".join(lines[i+1:j])) + "</code></pre>"); i = j + 1; continue
     m = re.match(r"(#{1,4})\s+(.*)", l)
     if m:
-        n = len(m.group(1)); out.append(f"<h{n}>{inline(m.group(2))}</h{n}>"); i += 1; continue
+        n = len(m.group(1)); text = re.sub(r"^\d+[.)]\s*", "", m.group(2)) if n == 2 else m.group(2)
+        if n == 1: out.append(f"<h1>{inline(text)}</h1>")
+        elif n == 2:
+            secs.append(text); sid = f"s{len(secs)}"
+            refs = re.search(r"tham khảo|references|nguồn", text, re.I)
+            out.append(f"\x01<section id='{sid}' class='{'refs' if refs else ''}'><h2><span class='n'>{len(secs):02d}</span>{inline(text)}</h2>")
+        else: out.append(f"<h{n}>{inline(text)}</h{n}>")
+        i += 1; continue
+    if l.strip().startswith("{{STAT:"):
+        cards = []
+        while i < len(lines) and lines[i].strip().startswith("{{STAT:"):
+            parts = [p.strip() for p in lines[i].strip()[7:].rstrip("}").split("|")] + ["", ""]
+            cards.append(f"<div class='stat'><div class='v'>{inline(parts[0])}</div><div class='l'>{inline(parts[1])}</div>"
+                         + (f"<div class='s'>{inline(parts[2])}</div>" if parts[2] else "") + "</div>"); i += 1
+        out.append("<div class='stats'>" + "".join(cards) + "</div>"); continue
     mf = re.match(r"\{\{FIGURE:([\w.-]+)\}\}$", l.strip())
     if mf:
         name = mf.group(1); path = next((f"figures/{name}{e}" for e in ("", ".svg", ".png") if os.path.isfile(os.path.join(d, "figures", name + e))), f"figures/{name}.svg")
@@ -339,7 +391,7 @@ while i < len(lines):
             rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")]); i += 1
         head, body = rows[0], [r for r in rows[1:] if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]
         t = "<div class='tw'><table><thead><tr>" + "".join(f"<th>{inline(c)}</th>" for c in head) + "</tr></thead><tbody>"
-        t += "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body)
+        t += "".join("<tr>" + "".join((f"<td class='n'>{c}</td>" if re.fullmatch(r"\d{1,3}", c) else f"<td>{cell(c)}</td>") for c in r) + "</tr>" for r in body)
         out.append(t + "</tbody></table></div>"); continue
     if re.match(r"\s*([-*]|\d+\.)\s+", l):
         tag = "ol" if re.match(r"\s*\d+\.", l) else "ul"; items = []
@@ -351,14 +403,29 @@ while i < len(lines):
     if l.startswith(">"):
         q = []
         while i < len(lines) and lines[i].startswith(">"): q.append(lines[i][1:].strip()); i += 1
-        out.append("<blockquote>" + inline(" ".join(q)) + "</blockquote>"); continue
+        txt = " ".join(q); low = txt.lower()[:40]
+        kind = "risk" if re.search(r"rủi ro|cảnh báo|lưu ý|risk", low) else "do" if re.search(r"nên làm|khuyến nghị|kết luận|recommend", low) else ""
+        if not any("<section" in o or "<h2" in o for o in out): kind = "lead"
+        out.append(f"<blockquote class='{kind}'>" + inline(txt) + "</blockquote>"); continue
     para = []
     while i < len(lines) and lines[i].strip() and not re.match(r"(#{1,4}\s|`{3}|\||!\[|>|\s*([-*]|\d+\.)\s)", lines[i]):
         para.append(lines[i].strip()); i += 1
     out.append("<p>" + inline(" ".join(para)) + "</p>")
 title = re.search(r"(?m)^#\s+(.*)", src)
+# Close sections: each \x01 marker opens one; everything before the first is the hero.
+body_html, opened = "", False
+for o in out:
+    if o.startswith("\x01"):
+        body_html += ("</section>" if opened else "</header>") + o[1:]; opened = True
+    else:
+        body_html += o + "\n"
+body_html = "<header class='hero'><div class='eyebrow'>QACI Surveyor · Báo cáo nghiên cứu</div>" + body_html + ("</section>" if opened else "</header>")
+toc = "<nav class='toc'><b>Mục lục</b>" + "".join(f"<a href='#s{k}'>{html.escape(re.sub(r'[*`]', '', t))}</a>" for k, t in enumerate(secs, 1)) + "</nav>"
+FONTS = ("<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
+         "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap' rel='stylesheet'>")
 doc = (f"<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-       f"<title>{html.escape(title.group(1) if title else 'Report')}</title><style>{CSS}</style></head><body>" + "\n".join(out) + "</body></html>")
+       f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}</style></head><body>"
+       f"<div class='layout'>{toc}<main>{body_html}<footer>Tạo bởi QACI Surveyor · số liệu và trích dẫn có trong work/evidence.jsonl</footer></main></div></body></html>")
 open(os.path.join(d, "REPORT.html"), "w", encoding="utf-8").write(doc)
 nlinks = doc.count('href="http')
 print(f"BUILD_OK figures={nfig[0]} links={nlinks} bytes={len(doc)}")
