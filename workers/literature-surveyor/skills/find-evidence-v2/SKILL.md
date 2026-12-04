@@ -18,15 +18,15 @@ Step 3 of `research-surveyor-v2` or a watch tick.
 brief.md (question, window start), sub-questions or angles.
 
 ## Procedure
-1. **Search concurrently inside the window.** Every source is filtered to the window and ranked by relevance (arXiv by relevance with the window inside the query); sorting the whole index by date surfaces irrelevant and mis-dated records. Cover 4–6 angles: task, mechanism, strongest competing method, failure mode, adjacent field, plus the strongest novelty counterargument; write 8–12 queries (2 per angle, one using the field's own terms, one using a synonym or the benchmark name). Each query is 3–6 words of field terminology — never words lifted from the owner's brief, project names, numbers or instructions ("Research X", "including 71% ASR" are not queries). Run all free-source queries at once with the script below (run `python3 $S/search.py work/queries.txt <window-start> > work/candidates_free.jsonl` from the topic folder, where $S is research/scripts), aiming for 40–60 deduplicated candidates. Rows carry `source_type` (paper, code, model, dataset): GitHub repos and Hugging Face models/datasets show what is already built, maintained and reusable — keep the 2–5 most relevant non-paper rows (stars/downloads, recent activity) as evidence too, since an existing open implementation or dataset changes what is novel and what is feasible. Copy its `SEARCH_HEALTH` line into search_log.md. A single source that errors while others return rows (e.g. arXiv 403 from this network) is noted in one line and skipped — OpenAlex already indexes arXiv; do not debug it with curl, other User-Agents or redirects. If it exits with `SEARCH_FAILED`, retry once; if still broken, say so plainly in chat and in search_log.md ("tìm kiếm học thuật lỗi: …") before continuing with web search/Exa — a broken scholarly search must never pass silently as a thin field. Add the current and previous year to web-search queries. Never disable TLS verification, ask for an API key or install a paid dependency. Each row already carries the source's own abstract when one exists (arXiv's summary, OpenAlex's reconstructed abstract, Crossref's abstract) — a free read_depth=abstract summary with no extra fetch, and usually enough to screen a candidate or support an abstract-level claim without ever opening the full paper.
+1. **Search concurrently inside the window.** Every source is filtered to the window and ranked by relevance (arXiv by relevance with the window inside the query); sorting the whole index by date surfaces irrelevant and mis-dated records. Cover 4–6 angles: task, mechanism, strongest competing method, failure mode, adjacent field, plus the strongest novelty counterargument; write 8–12 queries (2 per angle, one using the field's own terms, one using a synonym or the benchmark name). Each query is 3–6 words of field terminology — never words lifted from the owner's brief, project names, numbers or instructions ("Research X", "including 71% ASR" are not queries). Run all free-source queries at once with the script below (run `python3 $S/search.py work/queries.txt <window-start> work/seeds.txt > work/candidates_free.jsonl` from the topic folder, where $S is research/scripts), aiming for 40–60 deduplicated candidates. work/seeds.txt holds 3–6 exact titles of the papers or benchmarks the field already builds on (from the owner's material, your own knowledge, or the first web results); the script adds every in-window paper that cites them (source `snowball`) — this is how work that uses different words for the same idea gets found, and it is where the closest competitors usually hide. **Web wave (same message as the script, mandatory):** keyword APIs miss recent preprints whose titles use other terms, so in the same assistant message as the search.py call, issue 6–8 WebSearch calls in parallel (all tool calls in one message run concurrently): each phrases the problem or mechanism in different words ("<mechanism> LLM agent memory arXiv <year>", "<failure mode> benchmark <year>", "dependency-aware <x>", the benchmark names), not the brief's wording. Append every paper-like hit (title, url, date if shown, one-line snippet, source "web") to work/candidates_web.jsonl and screen it together with the script's rows. Titles that appear in web results but not in the script's pool are the most important rows of the screen: look them up before deciding they are off-topic. Rows carry `source_type` (paper, code, model, dataset): GitHub repos and Hugging Face models/datasets show what is already built, maintained and reusable — keep the 2–5 most relevant non-paper rows (stars/downloads, recent activity) as evidence too, since an existing open implementation or dataset changes what is novel and what is feasible. Copy its `SEARCH_HEALTH` line into search_log.md. A single source that errors while others return rows (e.g. arXiv 403 from this network) is noted in one line and skipped — OpenAlex already indexes arXiv; do not debug it with curl, other User-Agents or redirects. If it exits with `SEARCH_FAILED`, retry once; if still broken, say so plainly in chat and in search_log.md ("tìm kiếm học thuật lỗi: …") before continuing with web search/Exa — a broken scholarly search must never pass silently as a thin field. Add the current and previous year to web-search queries. Never disable TLS verification, ask for an API key or install a paid dependency. Each row already carries the source's own abstract when one exists (arXiv's summary, OpenAlex's reconstructed abstract, Crossref's abstract) — a free read_depth=abstract summary with no extra fetch, and usually enough to screen a candidate or support an abstract-level claim without ever opening the full paper.
 2. **Exa (optional, metered).** Tool-search `composio` once; Exa is absent only if no `COMPOSIO_*` tool returns or the call answers "not connected". When connected, call `COMPOSIO_SEARCH_TOOLS` once, then `EXA_SEARCH` via `COMPOSIO_MULTI_EXECUTE_TOOL` with `category: "research paper"`, `startPublishedDate: <window-start>`, `numResults` ≤10, ≤5 queries per call, no inline `text`/`highlights`. Use it for the recency pass, successor search, widening coverage past what the free sources found, and whenever a free source fails, rate-limits or returns a thin pool — Exa's own index is broader than any one free source, so a connected run should end up with more candidate papers, not just a fallback trickle. Prefer `EXA_GET_CONTENTS_ACTION` (one URL per call, full text back in one response) over a multi-call WebFetch chunk-by-chunk read for any paper it can serve: one Exa contents call is cheaper in agent turns than several "continue reading from where you left off" WebFetch calls, and it does not truncate mid-section the way a scraped HTML page can, so the extracted claims are more accurate. Fall back to WebFetch/arXiv HTML/PDF only when Exa is not connected or its contents call fails for that specific URL. Caps per run — quick: 5 searches / 4 contents; standard: 8 searches / 8 contents; deep: 12 searches / 15 contents (metered cost is logged; raise a depth's cap in a later revision if evidence shows it is too tight for real topics, not by habit). Write hits to candidates_exa.jsonl. Never call `COMPOSIO_REMOTE_BASH_TOOL` or `COMPOSIO_REMOTE_WORKBENCH`.
-3. **Screen.** Merge and deduplicate candidates; use each candidate's abstract (already in candidates_free.jsonl/candidates_exa.jsonl, no extra fetch) to shortlist before reading anyone in full. Screen all candidates by abstract and give each kept one `relevance` and `quality` (0–1) plus a one-line `keep_reason`; reject off-topic papers even when highly cited. Shortlist 10–15 that together cover every angle and close-read at most 3–5 diverse papers (hard cap, not a target). Rank and select by relevance to brief.md's question and sub-questions, never by citation count or venue fame; a highly-cited paper that does not address the question stays a background mention, not a close-read. If the most relevant candidate for a sub-question ends up unread while a more-cited but less relevant one was read in full, swap them before finishing this step. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). **Anchor pass (one call, ~1 minute):** list the 3–6 foundational methods or datasets that the shortlisted in-window papers name as their baseline, backbone or data source (e.g. a tracker or dataset every paper compares against). Write their names as queries to anchors.txt and run `python3 $S/search.py work/anchors.txt 2010-01-01 > work/candidates_anchor.jsonl` once; add each found anchor to evidence.jsonl at read_depth abstract with in_window false. A landscape that omits the method or dataset the whole field builds on reads as uninformed to a domain expert, even when every newer paper is correct. In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
-4. **Read and verify.** The full-text fetch script is the only way to get full text: never curl, download PDFs or save raw HTML paper by paper, and never WebFetch a paper the script can serve — one script call fetches all papers in ~1 second, per-paper downloads cost minutes. Most candidates stay at read_depth=abstract (the abstract already came with the search row). Pick at most 4–6 papers that need a full read — the lead idea's closest prior work (always) and any paper whose exact number, quote or table you will cite — write them as JSON lines (id, title, url or arXiv id, optional oa_url) to fulltext_wanted.jsonl and fetch them all at once with the *Full-text fetch script* below (`python3 $S/fetch.py work/fulltext_wanted.jsonl work/fulltext/`): it downloads in parallel and keeps only the title, method, experiment, result and limitation sections, ~12k characters per paper. Then read those short files in one pass — never open papers one by one with WebFetch, and never delegate reading to sub-agents. A paper the script cannot fetch (no arXiv HTML or open-access copy) gets one Exa contents call if connected, else stays at abstract depth and is labeled so. Check every claimed number at its exact table or paragraph with method, dataset, split and metric; re-derive metric definitions before calling a result inconsistent (pass@k rises with k, pass^k falls).
+3. **Screen.** The search script already deduplicated, ranked and wrote work/screen_<queries>.tsv (top 80 rows: cid, score, date, type, sources, title, 240-character abstract). Screen from that table and candidates_web.jsonl only — never open, cat, grep or rewrite candidates_*.jsonl (hundreds of KB of raw rows) and never write a "screened" copy of them; to see one row in full, `grep '"cid": "c17"'` it. Write the shortlist as work/shortlist.tsv: `cid<TAB>relevance<TAB>quality<TAB>keep_reason`, one short line per kept row. Screen all candidates by abstract and give each kept one `relevance` and `quality` (0–1) plus a one-line `keep_reason`; reject off-topic papers even when highly cited. Record 15–25 relevant sources at read_depth abstract straight from the screen table (cheap: the abstract is already there) so the landscape is broad, and fetch 6–8 papers with the focused fetch below (≈4.5k characters each, so 8 papers cost less than 3 used to in full). Rank and select by relevance to brief.md's question and sub-questions, never by citation count or venue fame; a highly-cited paper that does not address the question stays a background mention, not a close-read. If the most relevant candidate for a sub-question ends up unread while a more-cited but less relevant one was read in full, swap them before finishing this step. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). **Anchor pass (one call, ~1 minute):** list the 3–6 foundational methods or datasets that the shortlisted in-window papers name as their baseline, backbone or data source (e.g. a tracker or dataset every paper compares against). Write their names as queries to anchors.txt and run `python3 $S/search.py work/anchors.txt 2010-01-01 > work/candidates_anchor.jsonl` once; add each found anchor to evidence.jsonl at read_depth abstract with in_window false. A landscape that omits the method or dataset the whole field builds on reads as uninformed to a domain expert, even when every newer paper is correct. In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
+4. **Read and verify.** The full-text fetch script is the only way to get full text: never curl, download PDFs or save raw HTML paper by paper, and never WebFetch a paper the script can serve — one script call fetches all papers in ~1 second, per-paper downloads cost minutes. Most candidates stay at read_depth=abstract (the abstract already came with the search row). Pick the 6–8 papers that need a full read — the lead idea's closest prior work (always) and any paper whose exact number, quote or table you will cite — write them as JSON lines (id, title, url or arXiv id, optional oa_url) to fulltext_wanted.jsonl and fetch them all at once with the *Full-text fetch script* below (`python3 $S/fetch.py work/fulltext_wanted.jsonl work/fulltext/ 4500 "<6–10 focus words: the mechanism, metric and benchmark names you need>"`): it downloads in parallel and keeps the abstract and contributions plus only the sentences that carry numbers, limitations or the focus words, ~4,500 characters per paper (a full read of what matters, at a third of the tokens). Use limit 12000 and no focus words only for the lead idea's single closest paper, where the method details decide the difference. Then read those short files in one pass — never open papers one by one with WebFetch, and never delegate reading to sub-agents. A paper the script cannot fetch (no arXiv HTML or open-access copy) gets one Exa contents call if connected, else stays at abstract depth and is labeled so. Check every claimed number at its exact table or paragraph with method, dataset, split and metric; re-derive metric definitions before calling a result inconsistent (pass@k rises with k, pass^k falls).
 5. **Record.** Append after each batch, never only at the end. One JSON line per source: id, source_type (paper, code, model, dataset, web), title, authors, venue, date, url, access_date, read_depth (exactly `metadata`, `abstract` or `full`; `full` means the method and results sections were read — an introduction is not a full read), key_numbers ([{value, metric, dataset, locator}]), local_text_path, problem, method, assumptions, data_split, metric, results with locator or quote, limitations, gap_left, in_window (true/false), verification. Separate "the paper exists" from "the paper supports this claim". For decisive sources, capture how the mechanism transforms inputs into outputs, a source-supported example if present, resource/data requirements, failure conditions, the strongest relevant baseline and what the findings imply for the owner's decision. For the closest methods, collect the signals and actions they use, decision/update rules, estimation or training needs, experimental controls and what their published results do and do not establish. These go to the evidence ledger and, when present, the technical appendix; the report body shows only the capability table; do not claim a capability absent just because a paper omits it. Mark absent details unknown instead of filling them from memory; distinguish author-stated limitations from your inferred gap.
 
 ## Concurrent search script
 ```python
-# surveyor-script search v4
+# surveyor-script search v7
 import json, os, re, ssl, subprocess, sys, urllib.parse, urllib.request, concurrent.futures as cf
 import xml.etree.ElementTree as ET, datetime
 TODAY = datetime.date.today().isoformat()
@@ -124,6 +124,18 @@ def huggingface(q, since):
             if not d or d >= since:
                 yield {"title": r["id"], "date": d, "url": "https://huggingface.co/" + ("datasets/" if st == "dataset" else "") + r["id"],
                        "source": "huggingface", "source_type": st, "downloads": r.get("downloads"), "query": q, "abstract": None}
+def snowball(title, since):
+    # Forward citations: in-window papers that cite a seed paper. Finds work that uses different words for the same idea.
+    found = json.loads(get("https://api.openalex.org/works?per-page=1&search=" + urllib.parse.quote(title)))["results"]
+    if not found:
+        return
+    wid = found[0]["id"].rsplit("/", 1)[-1]
+    u = ("https://api.openalex.org/works?per-page=25&sort=publication_date:desc&filter=cites:" + wid
+         + ",from_publication_date:" + since + ",to_publication_date:" + TODAY)
+    for w in json.loads(get(u))["results"]:
+        yield {"title": w.get("title"), "date": w.get("publication_date"), "url": w.get("doi") or w.get("id"),
+               "venue": ((w.get("primary_location") or {}).get("source") or {}).get("display_name"),
+               "source": "snowball", "query": "cites: " + title[:80], "abstract": deinvert(w.get("abstract_inverted_index"))}
 def run(fn, q, since):
     try:
         return list(fn(q, since))
@@ -135,6 +147,10 @@ with cf.ThreadPoolExecutor(12) as pool:
     jobs = [pool.submit(run, fn, q, sys.argv[2]) for q in queries for fn in (arxiv, openalex, crossref)]
     # Beyond papers: code, models and datasets for the first 6 queries (GitHub's free search limit).
     jobs += [pool.submit(run, fn, q, sys.argv[2]) for q in queries[:6] for fn in (github, huggingface)]
+    # Optional 3rd argument: seeds.txt, one paper title per line (benchmarks, closest works); citing papers come back as source "snowball".
+    seeds = [l.strip() for l in open(sys.argv[3]) if l.strip()][:8] if len(sys.argv) > 3 else []
+    jobs += [pool.submit(run, snowball, t, sys.argv[2]) for t in seeds]
+    rows = []
     for job in cf.as_completed(jobs):
         for row in job.result():
             if row.get("error"):
@@ -142,9 +158,33 @@ with cf.ThreadPoolExecutor(12) as pool:
             elif row.get("title"):
                 row.setdefault("source_type", "paper")
                 hits[row["source"]] = hits.get(row["source"], 0) + 1
-            else:
-                continue
-            print(json.dumps(row, ensure_ascii=False))
+                rows.append(row)
+# Deduplicate by normalized title and rank: hit by more queries/sources and more query words in title+abstract ranks higher.
+words = {w for q in queries for w in re.findall(r"[a-z0-9]{4,}", q.lower())}
+merged = {}
+for row in rows:
+    key = re.sub(r"[^a-z0-9]", "", (row["title"] or "").lower())[:80]
+    m = merged.setdefault(key, dict(row, queries=set(), sources=set()))
+    m["queries"].add(row.get("query")); m["sources"].add(row["source"])
+    if not m.get("abstract") and row.get("abstract"): m["abstract"] = row["abstract"]
+    if row["source"] == "arxiv": m["arxiv"] = row.get("url")  # keep the arXiv link so fetch.py can get full text
+def score(m):
+    text = ((m["title"] or "") + " " + (m.get("abstract") or "")).lower()
+    return 2 * len(m["queries"]) + len(m["sources"]) + sum(w in text for w in words) + (3 if "snowball" in m["sources"] else 0)
+ranked = sorted(merged.values(), key=score, reverse=True)
+for i, m in enumerate(ranked, 1):
+    m["cid"] = f"c{i}"; m["score"] = score(m); m["queries"] = sorted(map(str, m["queries"])); m["sources"] = sorted(m["sources"])
+    print(json.dumps(m, ensure_ascii=False))
+# Compact screening table: the ONLY candidate file the model reads (~20 KB instead of ~700 KB of raw rows).
+os.makedirs("work", exist_ok=True)
+name = "work/screen_" + os.path.splitext(os.path.basename(sys.argv[1]))[0] + ".tsv"
+with open(name, "w", encoding="utf-8") as f:
+    f.write("cid\tscore\tdate\ttype\tsources\ttitle\tabstract\n")
+    for m in ranked[:80]:
+        clean = lambda t, n: " ".join(str(t or "").split())[:n]
+        f.write("\t".join([m["cid"], str(m["score"]), str(m.get("date") or "")[:10], m["source_type"], ",".join(m["sources"]),
+                           clean(m["title"], 140), clean(m.get("abstract"), 240)]) + "\n")
+print("SCREEN_TABLE " + name + f" ({min(80, len(ranked))} of {len(ranked)} deduplicated rows)", file=sys.stderr)
 # Health line on stderr: copy it into search_log.md. A source with 0 hits and errors is BROKEN, not "no results".
 print("SEARCH_HEALTH " + json.dumps({"queries": len(queries), "hits": hits, "errors": errors}), file=sys.stderr)
 if sum(hits.get(k, 0) for k in ("arxiv", "openalex", "crossref")) < 10:
@@ -154,7 +194,7 @@ if sum(hits.get(k, 0) for k in ("arxiv", "openalex", "crossref")) < 10:
 
 ## Full-text fetch script
 ```python
-# surveyor-script fetch v2
+# surveyor-script fetch v4
 import json, os, re, ssl, subprocess, sys, urllib.request, concurrent.futures as cf
 from html import unescape
 UA = {"User-Agent": "research-surveyor/2"}
@@ -190,6 +230,25 @@ def sections(html):
         if KEEP.search(title) or k == 1:
             out.append(f"## {title}\n{body}")
     return out
+NUM = re.compile(r"\d+(\.\d+)?\s?(%|pp|points?|x\b)|outperform|improv|baseline|accuracy|f1|success rate", re.I)
+LIM = re.compile(r"limitation|future work|we do not|does not|fail|out of scope|cannot", re.I)
+def focus_cut(secs, focus, limit):
+    # Query-focused reading: keep the opening (abstract + contributions), then the paragraphs that carry numbers,
+    # limitations or the focus words, best first, until the budget is spent. Cuts ~12k chars of sections to ~4k.
+    head = secs[0][:1800]
+    fw = set(re.findall(r"[a-z0-9]{4,}", focus.lower()))
+    paras = []
+    for s in secs[1:]:
+        title = s.split("\n", 1)[0]
+        for p in re.split(r"(?<=[.!?])\s+(?=[A-Z])", s.split("\n", 1)[-1]):
+            if len(p) < 60: continue
+            score = 2 * bool(NUM.search(p)) + 2 * bool(LIM.search(p)) + sum(w in p.lower() for w in fw)
+            if score: paras.append((score, title, p[:600]))
+    out, used, last = [head], len(head), None
+    for score, title, p in sorted(paras, key=lambda x: -x[0]):
+        if used > limit: break
+        out.append((title + "\n" if title != last else "") + p); used += len(p); last = title
+    return "\n\n".join(out)
 def arxiv_id(row):
     m = re.search(r"(\d{4}\.\d{4,5})", " ".join(str(row.get(k, "")) for k in ("url", "doi", "id", "arxiv")))
     return m.group(1) if m else None
@@ -205,7 +264,7 @@ def fetch(row, outdir, limit):
         except Exception as err:
             last = str(err)
             continue
-        text = "\n\n".join(secs)[:limit]
+        text = focus_cut(secs, FOCUS, limit) if FOCUS else "\n\n".join(secs)[:limit]
         if len(text) < 1500:
             last = "too short (probably no HTML full text)"
             continue
@@ -215,17 +274,18 @@ def fetch(row, outdir, limit):
     return {"id": rid, "ok": False, "error": locals().get("last", "no full-text URL (no arXiv id or oa_url)")}
 rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 outdir = sys.argv[2]; os.makedirs(outdir, exist_ok=True)
-limit = int(sys.argv[3]) if len(sys.argv) > 3 else 12000
-with cf.ThreadPoolExecutor(8) as pool:
+limit = int(sys.argv[3]) if len(sys.argv) > 3 else 4500
+FOCUS = sys.argv[4] if len(sys.argv) > 4 else ""
+with cf.ThreadPoolExecutor(14) as pool:
     for res in pool.map(lambda r: fetch(r, outdir, limit), rows):
         print(json.dumps(res, ensure_ascii=False))
 ```
 
 ## Output
-candidates_free.jsonl, fulltext/,, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies.
+candidates_free.jsonl, candidates_web.jsonl, seeds.txt, fulltext/, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies.
 
 ## Quality checklist
-- [ ] Searches were filtered to the window; successors of older key papers were checked.
+- [ ] Searches were filtered to the window; the web wave ran; seeds.txt was snowballed; successors of older key papers were checked.
 - [ ] Closest prior work is read in full or explicitly marked unread.
 - [ ] Every number used later has a locator; metric definitions were checked.
 
