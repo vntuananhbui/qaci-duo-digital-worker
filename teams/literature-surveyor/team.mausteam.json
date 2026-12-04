@@ -1,0 +1,27 @@
+{
+  "format": "qaci-duo.team",
+  "version": 1,
+  "team": {
+    "name": "Surveyor",
+    "description": "Turn verified literature into defensible research ideas, visual proposals and evolving research reports.",
+    "members": [
+      {
+        "key": "literature-surveyor",
+        "name": "Surveyor",
+        "title": "Surveyor",
+        "description": "Surveys literature, develops and challenges research ideas, writes illustrated reports, and maintains topic memory through optional six-hour research watches. Separates published evidence from hypotheses and proposed experiments. Does not train models, run costly experiments, or publish research without authorization.",
+        "appearance": {
+          "color": "cyan"
+        }
+      }
+    ],
+    "room": {
+      "name": "Surveyor",
+      "bulletin": "",
+      "defaultResponder": {
+        "kind": "member",
+        "member": "literature-surveyor"
+      }
+    }
+  }
+}

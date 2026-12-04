@@ -1,0 +1,109 @@
+{
+  "format": "qaci-duo.catalog",
+  "version": 1,
+  "teams": [
+    {
+      "slug": "social-media-marketer",
+      "name": "Social Media Marketer",
+      "release": "2.4.0",
+      "summary": "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it.",
+      "category": "Marketing",
+      "setupMinutes": 20,
+      "featured": true,
+      "package": "packages/social-media-marketer.json",
+      "manifest": "teams/social-media-marketer/team.mausteam.json",
+      "readme": "teams/social-media-marketer/README.md",
+      "members": 1,
+      "skills": [
+        "teams/social-media-marketer/skills/campaign-setup/SKILL.md",
+        "teams/social-media-marketer/skills/campaign-templates/SKILL.md",
+        "teams/social-media-marketer/skills/autonomy-policy/SKILL.md",
+        "teams/social-media-marketer/skills/heartbeat-steering/SKILL.md",
+        "teams/social-media-marketer/skills/social-listening/SKILL.md",
+        "teams/social-media-marketer/skills/news-hook/SKILL.md",
+        "teams/social-media-marketer/skills/plan-content-calendar/SKILL.md",
+        "teams/social-media-marketer/skills/daily-news-post/SKILL.md",
+        "teams/social-media-marketer/skills/posting-times/SKILL.md",
+        "teams/social-media-marketer/skills/format-rotation/SKILL.md",
+        "teams/social-media-marketer/skills/post-formats/SKILL.md",
+        "teams/social-media-marketer/skills/write-video-script/SKILL.md",
+        "teams/social-media-marketer/skills/video-handoff/SKILL.md",
+        "teams/social-media-marketer/skills/brand-facts/SKILL.md",
+        "teams/social-media-marketer/skills/expert-knowledge/SKILL.md",
+        "teams/social-media-marketer/skills/fact-check/SKILL.md",
+        "teams/social-media-marketer/skills/plain-writing/SKILL.md",
+        "teams/social-media-marketer/skills/publish-social-post/SKILL.md",
+        "teams/social-media-marketer/skills/browser-posting/SKILL.md",
+        "teams/social-media-marketer/skills/triage-comments/SKILL.md",
+        "teams/social-media-marketer/skills/learn-from-feedback/SKILL.md",
+        "teams/social-media-marketer/skills/growth-check/SKILL.md",
+        "teams/social-media-marketer/skills/image-card/SKILL.md",
+        "teams/social-media-marketer/skills/social-weekly-report/SKILL.md",
+        "teams/social-media-marketer/skills/keyword-research/SKILL.md",
+        "teams/social-media-marketer/skills/write-long-form-content/SKILL.md",
+        "teams/social-media-marketer/skills/autopilot-core/SKILL.md",
+        "teams/social-media-marketer/skills/autopilot-guard/SKILL.md",
+        "teams/social-media-marketer/skills/autopilot-heartbeat/SKILL.md",
+        "teams/social-media-marketer/skills/autopilot-report/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Facebook",
+          "Instagram",
+          "LinkedIn",
+          "Threads",
+          "TikTok",
+          "Exa",
+          "Google Analytics",
+          "Google Sheets"
+        ]
+      }
+    },
+    {
+      "slug": "literature-surveyor",
+      "name": "Surveyor",
+      "release": "3.10.2",
+      "summary": "Turn verified literature into defensible research ideas, visual proposals and evolving research reports.",
+      "category": "Research",
+      "setupMinutes": 3,
+      "package": "packages/literature-surveyor.json",
+      "manifest": "teams/literature-surveyor/team.mausteam.json",
+      "readme": "teams/literature-surveyor/README.md",
+      "members": 1,
+      "skills": [
+        "teams/literature-surveyor/skills/research-surveyor-v2/SKILL.md",
+        "teams/literature-surveyor/skills/find-evidence-v2/SKILL.md",
+        "teams/literature-surveyor/skills/render-research-report-v2/SKILL.md",
+        "teams/literature-surveyor/skills/review-research-v2/SKILL.md",
+        "teams/literature-surveyor/skills/watch-research-v2/SKILL.md",
+        "teams/literature-surveyor/skills/surveyor-scripts-v2/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Exa"
+        ]
+      }
+    },
+    {
+      "slug": "video-maker",
+      "name": "Video Maker",
+      "release": "1.3.0",
+      "summary": "From a product, an idea or an article to angles, a sourced script and a 30–120 second narrated video — never rendered without your yes.",
+      "category": "Marketing",
+      "setupMinutes": 5,
+      "package": "packages/video-maker.json",
+      "manifest": "teams/video-maker/team.mausteam.json",
+      "readme": "teams/video-maker/README.md",
+      "members": 1,
+      "skills": [
+        "teams/video-maker/skills/plan-video/SKILL.md",
+        "teams/video-maker/skills/generate-video/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Exa"
+        ]
+      }
+    }
+  ]
+}
