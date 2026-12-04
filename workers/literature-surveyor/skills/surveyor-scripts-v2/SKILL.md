@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v8 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v9 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v5", "fetch.py": "fetch v2", "fig.py": "fig v4", "build_html.py": "build v2", "check_report.py": "check v5"}
+EXPECTED = {"search.py": "search v6", "fetch.py": "fetch v3", "fig.py": "fig v4", "build_html.py": "build v2", "check_report.py": "check v6"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -286,7 +286,7 @@ def search_new(d, qfile, since, seen_key):
     st = st_of(d); seen = set((st.get("heartbeat") or {}).get(seen_key, []))
     if not seen:
         seen = {(e.get("url") or e.get("title") or "").lower() for e in jl(os.path.join(d, "work", "evidence.jsonl"))}
-    out = subprocess.run([sys.executable, os.path.join(SCRIPTS, "search.py"), qfile, since], capture_output=True, text=True, timeout=240)
+    out = subprocess.run([sys.executable, os.path.join(SCRIPTS, "search.py"), os.path.abspath(qfile), since], capture_output=True, text=True, timeout=240, cwd=d)
     health = next((l for l in out.stderr.splitlines() if l.startswith("SEARCH_HEALTH")), "")
     new = []
     for r in (json.loads(l) for l in out.stdout.splitlines() if l.startswith("{")):
