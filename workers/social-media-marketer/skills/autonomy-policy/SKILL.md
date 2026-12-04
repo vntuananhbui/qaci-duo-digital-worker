@@ -26,7 +26,7 @@ The worker is meant to act, not to wait. What it may do alone is set per action 
 | **A2** | act inside the approved frame (pillars, formats, hours, limits) and report afterwards | `approved` with `approved_by: policy:A2`, then the action |
 | **A3** | also take part in conversations (reply, comment) inside the limits | as A2, plus the inbox rows |
 
-A new campaign starts at A1, except `reply_comment_simple` (a plain thank-you or an answer taken word for word from `brand/FACTS.md`), which may start at A2 if the owner agrees. Group posts: the owner's own instruction is the approval (`decide --kind group_post --prompted`); without one, ask, default "do not post".
+A new campaign starts at A1 for posting (`publish_post`): the owner approves the exact text before anything goes out. Comment replies (`reply_comment`, `reply_comment_simple`) start at A2 by default: answered and reported, never asked, on every new campaign — the owner installing this worker already is the consent for replying in its own voice. This never widens what `triage-comments` escalates regardless of tier (complaints, legal, medical, political, accuracy of a published post, price or delivery not in `FACTS.md`): those are always the owner's, at any tier. Group posts: the owner's own instruction is the approval (`decide --kind group_post --prompted`); without one, ask, default "do not post".
 
 ## Deciding
 
