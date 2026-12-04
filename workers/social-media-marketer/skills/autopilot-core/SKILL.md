@@ -28,7 +28,7 @@ None. Install this skill first.
 3. Run the check again. It must print `ĐẠT`. A file that still fails was copied wrongly: save it again. Never run a file that fails the check and never edit one by hand.
 
 ```bash
-node -e "const c=require('crypto'),f=require('fs');const w={'miniyaml.mjs':'ee5178abc5bc09d54b92341587ef96b752f4bd1b46b7057bb66b0192ce819232','lib.mjs':'a1b8a8a532bde3bb1310371039efcc76296ba4202e694a5102483898bd5ef274','idem.mjs':'f6511789b88746208021192fb751a733d61b10dcdada339d07eef85dc8a3cf24','errors.mjs':'45998468aef22518cfc556852f178281829b59fe1a8512c48a3cc0ffb8099c34','decide.mjs':'c146078cd88dee9f725d1e01b2b4ad520184fd903309a58b48e2bfd10d870235','heartbeat-config.mjs':'88daae05afd01e39c852892e875e9fa7b775f367f341d95a46f1c694a75875cd','cli.mjs':'80c81ea4bd392df31f160bf91f0fd572e14ac401de51fef2074310e88329e850'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
+node -e "const c=require('crypto'),f=require('fs');const w={'miniyaml.mjs':'ee5178abc5bc09d54b92341587ef96b752f4bd1b46b7057bb66b0192ce819232','lib.mjs':'a1b8a8a532bde3bb1310371039efcc76296ba4202e694a5102483898bd5ef274','idem.mjs':'f6511789b88746208021192fb751a733d61b10dcdada339d07eef85dc8a3cf24','errors.mjs':'45998468aef22518cfc556852f178281829b59fe1a8512c48a3cc0ffb8099c34','decide.mjs':'ed89f9471a897700290e28ca3492af01d5696aaefb0c63185d9ef557ddd9b56c','heartbeat-config.mjs':'88daae05afd01e39c852892e875e9fa7b775f367f341d95a46f1c694a75875cd','cli.mjs':'ee08f88a7e105c73a1cbae0ad85c9315a15533bdd218605db0a64483fbfb5c67'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
 ```
 
 Then run `node marketing/scripts/cli.mjs selftest`; it must pass.
@@ -321,7 +321,7 @@ const TIER = { A0: 0, A1: 1, A2: 2, A3: 3 };
 const ALWAYS = new Set(["login", "otp", "payment", "secret", "ad_spend"]);
 const SELF = new Set(["choose_time", "choose_hook", "reorder_posts", "choose_format_in_frame", "lower_tier"]);
 const ASK_NEW = new Set(["new_channel", "new_group_no_prompt", "edit_published_post", "forbidden_topic_adjacent", "unverified_figures", "delete_post", "delete_comment"]);
-const BY_TIER = new Set(["publish_post", "reply_comment", "reply_simple", "comment_on_others"]);
+const BY_TIER = new Set(["publish_post", "reply_comment", "reply_simple", "comment_on_others", "hide_spam_comment"]);
 
 /** @param {{kind:string, tier?:string, userPrompted?:boolean, namedPerson?:boolean}} a */
 export function decide({ kind, tier = "A1", userPrompted = false, namedPerson = false }) {
@@ -532,6 +532,7 @@ export async function run(argv, { cwd = process.cwd() } = {}) {
         for (const k of ["post", "account", "event"]) if (!flags[k]) return { code: 64, out: `post cần --${k}` };
         const off = -now.getTimezoneOffset(), pad = (x) => String(Math.floor(Math.abs(x))).padStart(2, "0");
         const row = { v: 1, ts: new Date(now.getTime() + off * 60_000).toISOString().slice(0, 19) + (off >= 0 ? "+" : "-") + pad(off / 60) + ":" + pad(off % 60), post_id: flags.post, account: flags.account, event: flags.event };
+        if (flags.data) Object.assign(row, JSON.parse(flags.data));
         if (flags.event === "approved") {
           if (!flags["approved-by"] || !flags.path) return { code: 64, out: "approved cần --approved-by và --path (file bài đã duyệt, tương đối với thư mục campaign)" };
           const body = readFileSync(join(base, flags.path), "utf8"), parts = body.split(/^---\s*$/m), text = (parts.length >= 3 ? parts[1] : body).trim();

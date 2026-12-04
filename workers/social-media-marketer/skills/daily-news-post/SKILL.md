@@ -55,12 +55,16 @@ Run `node marketing/scripts/cli.mjs gate <campaign>` first. Open each skill name
 7. **Check and rewrite.** Company facts with `brand-facts`; claims with `fact-check` (the news item's primary
    source is claim 1; save `claims/<post-id>.json`); then `plain-writing` for the account's reader.
 8. **Record it by tier** (`campaign.yaml: autonomy.per_action.publish_post`). Save `drafts/<post-id>.md`, then
-   append to `posts.jsonl` a `drafted` event (`pillar, format, topic, scheduled_for, draft_path, applied_learnings`).
-   `[Owner fills` in the text: add `blocked` and list it in `NEXT.md`. **A0:** stop. **A1:** add
-   `awaiting_approval` and show the owner the exact text, image brief, claims (claim, url, quote), format reason and
-   facts used. **A2:** after `fact-check` passes, freeze `approved/<post-id>.md` and add `approved` with
-   `approved_by: policy:A2`, `approved_path`, `text_sha256`, `edited: false`. Mark the backlog idea `used` with a new
-   line. Do not publish: `publish-social-post` runs `can-act` and `idem` and posts at `scheduled_for`.
+   append to `posts.jsonl` a `drafted` event (`pillar, format, topic, scheduled_for, draft_path, applied_learnings`;
+   for a HOT item (news-scan's HOT rule) also `--data '{"hot":true}'`, so the deadline below is real). `[Owner
+   fills` in the text: add `blocked` and list it in `NEXT.md`. **A0:** stop. **A1:** add `awaiting_approval` and show
+   the owner the exact text, image brief, claims (claim, url, quote), format reason and facts used. For a HOT item
+   only, also state the deadline and default plainly: "... duyệt để đăng lúc `<scheduled_for>` không? Nếu không trả
+   lời kịp giờ, mình sẽ đăng đúng bản nháp này lúc đó (mặc định cho tin nóng); nhắn mình bất cứ lúc nào trước đó nếu
+   muốn sửa hoặc huỷ." — a non-HOT post never gets this phrasing: it keeps waiting with no default, as usual. **A2:**
+   after `fact-check` passes, freeze `approved/<post-id>.md` and add `approved` with `approved_by: policy:A2`,
+   `approved_path`, `text_sha256`, `edited: false`. Mark the backlog idea `used` with a new line. Do not publish:
+   `publish-social-post` runs `can-act` and `idem` and posts at `scheduled_for`.
 
 ## Output
 

@@ -27,7 +27,7 @@ These skills must be installed first: `autopilot-core`, `autopilot-guard`. `node
 3. Run the check again. It must print `ĐẠT`. A file that still fails was copied wrongly: save it again. Never run a file that fails the check and never edit one by hand.
 
 ```bash
-node -e "const c=require('crypto'),f=require('fs');const w={'pulse-check.mjs':'d44fc0c1e8b1b671a92fec9587ddaf511b8499e84e773e9e36890a1f7c599ded','heartbeat.mjs':'b31f24db38d19d17a90e7cba9fe45b7d6c60d7db197c8d16be5b3669686c91b6'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
+node -e "const c=require('crypto'),f=require('fs');const w={'pulse-check.mjs':'3d96e91b1aadac91a388c9dd01be1e97afef680d85f48ce720d2bf25682a7aef','heartbeat.mjs':'8fbdba57edbe21c45d28f90a6ac12ada7a569e08cf7b389ea1be5374efb1f6e4'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
 ```
 
 ## Commands
@@ -40,8 +40,6 @@ Run from your `workerFilesFolder` (cd into it first): `node marketing/scripts/cl
 | `pulse <campaign> [--comments file.json]` | The cheap checks alone (due posts, missing numbers, new comments). `file.json` is `{"<account>": [{"src_id","post_id","text"}]}` | 0 |
 
 ## Procedure
-
-**Work silently through the whole beat**, including a long `work` list (drafting, freezing, publishing, rollup): no "Now I will…", "Now drafting…", "Lint is clean, now…" line between tool calls, however many items or tool calls it takes, or whether a compaction happens mid-beat. One reply at the end (or the single line `NOTHING NEW`).
 
 **Keep a beat cheap.** Your first command is `cd <workerFilesFolder> && node marketing/scripts/cli.mjs tick <campaign>`, one per active campaign: no reading files, no `doctor`, no Facebook call before it. Read or fetch only what the decision names. Never `tail` or `cat` a file that may not exist yet (`inbox.jsonl`, `metrics.jsonl`): `tick` already reads them. A non-zero exit of `tick` is its answer, not a failure: read `decision`.
 - `nothing_new`: reply with the single line `NOTHING NEW`. Write nothing.
@@ -82,7 +80,7 @@ export async function pulseCheck({ root, campaign, now: nowIn = new Date(), fetc
   const byPost = new Map();
   for (const p of [...posts].sort((a, b) => a.ts.localeCompare(b.ts))) {
     const cur = byPost.get(p.post_id) ?? { id: p.post_id, account: p.account };
-    cur.last = p.event; if (p.event === "drafted") { cur.scheduled_for = p.scheduled_for; cur.format = p.format; }
+    cur.last = p.event; if (p.event === "drafted") { cur.scheduled_for = p.scheduled_for; cur.format = p.format; cur.hot = p.hot === true; }
     if (p.event === "approved") cur.approved = true;
     if (p.event === "published") cur.published_at = p.ts;
     byPost.set(p.post_id, cur);
@@ -96,8 +94,16 @@ export async function pulseCheck({ root, campaign, now: nowIn = new Date(), fetc
     }
     if (["blocked", "skipped", "failed", "deleted"].includes(p.last)) continue;
     if (!p.scheduled_for || toDate(p.scheduled_for) > now) continue;
-    if (!p.approved && p.last !== "scheduled") { notes.push({ type: "overdue_waiting_approval", post_id: p.id }); continue; }
     const isGroup = accountKind(root, p.account) === "group";
+    if (!p.approved && p.last !== "scheduled") {
+      const tier = cfg.autonomy?.per_action?.publish_post ?? cfg.autonomy?.default_tier;
+      if (p.hot && tier === "A1" && !isGroup) {
+        work.push({ type: "hot_timeout_publish", post_id: p.id, account: p.account, model: true, tools: true,
+          do: `This HOT news draft's own deadline (its scheduled_for) has passed with no owner answer. The owner was told the exact default when asked (publish this draft at its deadline) — this is the one named case where silence executes the stated default (autonomy-policy "Asking well" + "Never: treat silence as approval at A1" exception). If not already done, freeze the exact previewed text into approved/${p.id}.md, then run: node marketing/scripts/cli.mjs post ${campaign} --post ${p.id} --account ${p.account} --event approved --approved-by policy:hot_timeout --path approved/${p.id}.md. Then can-act and idem as usual, publish with publish-social-post, and tell the owner once, plainly, that it published by default at the deadline because there was no reply.` });
+        continue;
+      }
+      notes.push({ type: "overdue_waiting_approval", post_id: p.id }); continue;
+    }
     const type = isGroup ? "group_post" : "publish_post";
     const can = canAct({ root, campaign, account: p.account, type, now, hasApproval: true, userPrompted: isGroup, format: p.format });
     if (!can.ok) { notes.push({ type: "not_allowed_now", post_id: p.id, reason: can.reason }); continue; }
@@ -221,7 +227,7 @@ export async function tick({ root, campaign, now: nowIn = new Date(), comments }
   const builtin = [];
   if (ns.enabled !== false && !hb.items.some((it) => it.id === "news-scan")) {
     if (queries.length) builtin.push({ id: "news-scan", every: ns.every, window: ns.window, notify: "silent", builtin: true,
-      do: `scan news_queries (${queries.length} phrases) with social-listening/news-hook; write ideas that pass the four tests to backlog.jsonl. HOT = on a pillar and reported by at least ${ns.hot_sources} independent sources within ${ns.hot_hours}h: draft a post now (news-hook); publish it if can-act allows auto-posting for that account, otherwise send the owner the draft once. When a hot topic is not covered by news_queries, add one phrase to campaign.yaml (decision row).` });
+      do: `scan news_queries (${queries.length} phrases) with social-listening/news-hook; write ideas that pass the four tests to backlog.jsonl. HOT = on a pillar and reported by at least ${ns.hot_sources} independent sources within ${ns.hot_hours}h: draft a post now (news-hook, with --data '{"hot":true}' on the drafted event); publish it if can-act allows auto-posting for that account; at A1 send the owner the draft once, stating its deadline (scheduled_for) and that it publishes by default at that time if there is no reply (daily-news-post step 8) — later beats surface it again as hot_timeout_publish once the deadline passes. When a hot topic is not covered by news_queries, add one phrase to campaign.yaml (decision row).` });
     else pulse.notes.push({ type: "news_queries_empty", fix: "fill campaign.yaml news_queries (4 to 8 phrases) as an assumption" });
   }
   // việc của owner trong checklist (+ việc cố định)
