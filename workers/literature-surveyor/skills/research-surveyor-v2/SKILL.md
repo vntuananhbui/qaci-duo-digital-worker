@@ -10,7 +10,7 @@ author: QACI Duo
 
 # Research a field and develop defensible ideas
 
-This is the coordinator. Detailed procedures live in sibling skills (read their SKILL.md from Imported skills when you reach that step): `find-evidence-v2` (search, reading, evidence ledger), `render-research-report-v2` (report structure, figures, delivery), `review-research-v2` (independent pre-delivery review), `watch-research-v2` (recurring updates).
+This is the coordinator. Read each sibling skill once, when its step starts, and keep what it says; never re-open, cat or grep a skill file mid-run (that cost ~3 minutes per run). Detailed procedures live in sibling skills (read their SKILL.md from Imported skills when you reach that step): `find-evidence-v2` (search, reading, evidence ledger), `render-research-report-v2` (report structure, figures, delivery), `review-research-v2` (independent pre-delivery review), `watch-research-v2` (recurring updates).
 
 ## When to use
 Survey a field, discover paper ideas from interests, check novelty, develop a proposal or revise an existing report.
