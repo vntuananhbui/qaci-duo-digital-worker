@@ -1,7 +1,7 @@
 ---
 name: plain-writing
 title: Rewrite for the channel's reader, without machine voice
-description: Rewrite a draft for the channel's reader in the owner's voice learned from VOICE_SAMPLES, strip machine-voice patterns, and prove with a before/after check that every number, date, name, quote and source is unchanged.
+description: Rewrite a draft in the owner's voice.
 triggers: plain writing, does not sound like ai, sound human, rewrite this draft, remove ai voice, make it sound natural, rewrite for linkedin, rewrite for facebook
 tags: marketing, social-media, writing, voice
 license: Unspecified
@@ -15,7 +15,7 @@ the patterns that make text sound machine-written. The facts do not move.
 
 ## When to use
 
-- The last step before any post, script or reply goes to the owner for approval.
+- The last step before any post, script or reply goes to the owner for approval (A1) or is auto-approved (A2).
 - The owner pastes a draft and says "make it not sound like AI".
 - **Not for:** checking facts (`fact-check`) or choosing a format (`format-rotation`).
 
@@ -24,13 +24,13 @@ the patterns that make text sound machine-written. The facts do not move.
 | Input | Required | Default |
 |---|---|---|
 | The draft and its channel | yes | — |
-| Voice samples | no | `marketing/VOICE_SAMPLES/` (posts the owner wrote); none: say the voice is generic until samples arrive |
+| Voice samples | no | `marketing/brand/VOICE_SAMPLES/` (posts the owner wrote); none: say the voice is generic until samples arrive |
 
 ## Procedure
 
-1. **Learn the voice first.** Read the files in `marketing/VOICE_SAMPLES/` (up to 10). Note in 5 lines: sentence
+1. **Learn the voice first.** Read the files in `marketing/brand/VOICE_SAMPLES/` (up to 10). Note in 5 lines: sentence
    length, how posts open, pronouns (we / I), how terms are explained, how posts end. Save it as
-   `marketing/VOICE_SAMPLES/VOICE_NOTES.md` and reuse it until samples change.
+   `marketing/brand/VOICE_SAMPLES/VOICE_NOTES.md` and reuse it until samples change.
 2. **Rewrite for the reader:**
 
    | Channel | Reader | Rule |
@@ -96,7 +96,7 @@ Kept unchanged: numbers, dates, names, quotes, sources (voice_check: none lost)
 
 **Never**
 - Change a number, date, name, quote or source while rewriting, or add a new claim.
-- Edit the text of a post the owner has already approved: a change makes it a new draft that needs approval again.
+- Edit the text of a post that has an `approved` event (the frozen copy in `approved/`): any change after approval, at A1 or A2, is a new draft and goes through approval again. At A2 the bot writes the `approved` event itself (`policy:A2`) only after this rewrite and `fact-check` are done, so the rewrite never happens after it.
 
 ## Example
 

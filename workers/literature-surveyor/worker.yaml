@@ -1,5 +1,5 @@
 id: literature-surveyor
-release: 3.2.0
+release: 3.10.2
 name: Surveyor
 title: Surveyor
 tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
@@ -21,7 +21,7 @@ apps:
     reason: "Optional, metered: date-filtered semantic search for the newest papers and full text when arXiv/publisher pages are blocked. Capped per run and logged."
     optional: true
 playbooks: [research-surveyor-v2]
-skills: [research-surveyor-v2, find-evidence-v2, render-research-report-v2, review-research-v2, watch-research-v2]
+skills: [research-surveyor-v2, find-evidence-v2, render-research-report-v2, review-research-v2, watch-research-v2, surveyor-scripts-v2]
 examples:
   - title: Find a research direction
     input: Tôi làm agentic AI và thích badminton tracking. Tìm gap, đề xuất hướng khả thi và vẽ kiến trúc phương pháp.
@@ -29,3 +29,1963 @@ examples:
   - title: Follow a topic
     input: Theo dõi chủ đề hiện tại mỗi 6 giờ và báo khi có paper làm thay đổi novelty hoặc cách thực nghiệm.
     output: One topic-bound automation, its verified next run, a persistent evidence ledger and meaningful-change notifications.
+files:
+  # GENERATED from the `# surveyor-script` blocks in skills/*/SKILL.md (same text; the skills stay the source).
+  - path: research/scripts/search.py
+    content: |
+      # surveyor-script search v7
+      import json, os, re, ssl, subprocess, sys, urllib.parse, urllib.request, concurrent.futures as cf
+      import xml.etree.ElementTree as ET, datetime
+      TODAY = datetime.date.today().isoformat()
+      UA = {"User-Agent": "research-surveyor/2"}
+      def ssl_context():
+          # Some Pythons (e.g. python.org builds) ship without a CA bundle; use a verified one, never disable checks.
+          try:
+              import certifi
+              return ssl.create_default_context(cafile=certifi.where())
+          except Exception:
+              pass
+          for path in ("/etc/ssl/cert.pem", "/opt/homebrew/etc/openssl@3/cert.pem", "/usr/local/etc/openssl@3/cert.pem",
+                       "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
+              if os.path.isfile(path):
+                  return ssl.create_default_context(cafile=path)
+          return ssl.create_default_context()
+      CTX = ssl_context()
+      import threading, time
+      # Per-source concurrency caps: 12 parallel calls to one API trigger 429/503 (OpenAlex, arXiv).
+      LIMIT = {"export.arxiv.org": threading.Semaphore(2), "api.openalex.org": threading.Semaphore(3), "api.crossref.org": threading.Semaphore(4),
+               "api.github.com": threading.Semaphore(1), "huggingface.co": threading.Semaphore(2)}
+      def get(url):
+          sem = LIMIT.get(urllib.parse.urlparse(url).netloc, threading.Semaphore(4))
+          for attempt in range(4):
+              try:
+                  with sem:
+                      return fetch_once(url)
+              except urllib.error.HTTPError as err:
+                  if err.code not in (429, 500, 502, 503) or attempt == 3:
+                      raise
+              except (TimeoutError, OSError):
+                  if attempt == 3:
+                      raise
+              time.sleep(1.5 * 2 ** attempt)  # back off on rate limits and timeouts
+      def fetch_once(url):
+          try:
+              with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20, context=CTX) as r:
+                  return r.read()
+          except urllib.error.URLError as err:
+              if isinstance(err, urllib.error.HTTPError) or "CERTIFICATE_VERIFY_FAILED" not in str(err):
+                  raise
+              # curl verifies TLS with the system trust store, which this Python lacks.
+              return subprocess.run(["curl", "-sSfL", "--max-time", "20", "-A", UA["User-Agent"], url],
+                                    check=True, capture_output=True).stdout
+      def arxiv(q, since):
+          # Relevance-ranked, every word required, window applied in the query (sorting by date returns off-topic papers).
+          terms = " AND ".join("all:" + w for w in q.split())
+          window = "submittedDate:[" + since.replace("-", "") + "0000 TO " + TODAY.replace("-", "") + "2359]"
+          u = ("https://export.arxiv.org/api/query?search_query=" + urllib.parse.quote("(" + terms + ") AND " + window)
+               + "&sortBy=relevance&max_results=20")
+          ns = {"a": "http://www.w3.org/2005/Atom"}
+          for e in ET.fromstring(get(u)).findall("a:entry", ns):
+              d = e.findtext("a:published", "", ns)[:10]
+              if d >= since:
+                  yield {"title": " ".join(e.findtext("a:title", "", ns).split()), "date": d,
+                         "url": e.findtext("a:id", "", ns), "source": "arxiv", "query": q,
+                         "abstract": " ".join(e.findtext("a:summary", "", ns).split()) or None}
+      def deinvert(idx):
+          if not idx:
+              return None
+          pos = {}
+          for w, ps in idx.items():
+              for p in ps:
+                  pos[p] = w
+          return " ".join(pos[p] for p in sorted(pos))
+      def openalex(q, since):
+          u = ("https://api.openalex.org/works?search=" + urllib.parse.quote(q)
+               + "&filter=from_publication_date:" + since + ",to_publication_date:" + TODAY + "&per-page=20")
+          for w in json.loads(get(u))["results"]:
+              yield {"title": w.get("title"), "date": w.get("publication_date"), "url": w.get("doi") or w.get("id"),
+                     "venue": ((w.get("primary_location") or {}).get("source") or {}).get("display_name"),
+                     "source": "openalex", "query": q, "abstract": deinvert(w.get("abstract_inverted_index"))}
+      def crossref(q, since):
+          u = ("https://api.crossref.org/works?rows=20&filter=from-pub-date:" + since + ",until-pub-date:" + TODAY
+               + "&query=" + urllib.parse.quote(q))
+          for w in json.loads(get(u))["message"]["items"]:
+              abstract = " ".join(re.sub(r"<[^>]+>", " ", w.get("abstract") or "").split()) or None
+              yield {"title": (w.get("title") or [""])[0], "date": "-".join(map(str, (w.get("issued", {}).get("date-parts") or [[]])[0])),
+                     "url": "https://doi.org/" + w["DOI"], "source": "crossref", "query": q, "abstract": abstract}
+      def github(q, since):
+          # Code: repos matching the query, updated inside the window, most-starred first (unauthenticated: 10 searches/min).
+          u = ("https://api.github.com/search/repositories?per_page=8&sort=stars&q="
+               + urllib.parse.quote(q + " pushed:>=" + since))
+          for r in json.loads(get(u)).get("items", []):
+              yield {"title": r["full_name"] + " — " + (r.get("description") or "")[:160], "date": (r.get("pushed_at") or "")[:10],
+                     "url": r["html_url"], "source": "github", "source_type": "code", "stars": r.get("stargazers_count"),
+                     "query": q, "abstract": r.get("description")}
+      def huggingface(q, since):
+          # Released models and datasets; HF search matches names, so use the 2 most specific words.
+          term = " ".join(sorted(q.split(), key=len, reverse=True)[:2])
+          for kind, st in (("models", "model"), ("datasets", "dataset")):
+              u = "https://huggingface.co/api/" + kind + "?limit=6&sort=downloads&search=" + urllib.parse.quote(term)
+              for r in json.loads(get(u)):
+                  d = (r.get("lastModified") or r.get("createdAt") or "")[:10]
+                  if not d or d >= since:
+                      yield {"title": r["id"], "date": d, "url": "https://huggingface.co/" + ("datasets/" if st == "dataset" else "") + r["id"],
+                             "source": "huggingface", "source_type": st, "downloads": r.get("downloads"), "query": q, "abstract": None}
+      def snowball(title, since):
+          # Forward citations: in-window papers that cite a seed paper. Finds work that uses different words for the same idea.
+          found = json.loads(get("https://api.openalex.org/works?per-page=1&search=" + urllib.parse.quote(title)))["results"]
+          if not found:
+              return
+          wid = found[0]["id"].rsplit("/", 1)[-1]
+          u = ("https://api.openalex.org/works?per-page=25&sort=publication_date:desc&filter=cites:" + wid
+               + ",from_publication_date:" + since + ",to_publication_date:" + TODAY)
+          for w in json.loads(get(u))["results"]:
+              yield {"title": w.get("title"), "date": w.get("publication_date"), "url": w.get("doi") or w.get("id"),
+                     "venue": ((w.get("primary_location") or {}).get("source") or {}).get("display_name"),
+                     "source": "snowball", "query": "cites: " + title[:80], "abstract": deinvert(w.get("abstract_inverted_index"))}
+      def run(fn, q, since):
+          try:
+              return list(fn(q, since))
+          except Exception as err:
+              return [{"error": str(err), "source": fn.__name__, "query": q}]
+      queries = [l.strip() for l in open(sys.argv[1]) if l.strip()]
+      hits, errors = {}, {}
+      with cf.ThreadPoolExecutor(12) as pool:
+          jobs = [pool.submit(run, fn, q, sys.argv[2]) for q in queries for fn in (arxiv, openalex, crossref)]
+          # Beyond papers: code, models and datasets for the first 6 queries (GitHub's free search limit).
+          jobs += [pool.submit(run, fn, q, sys.argv[2]) for q in queries[:6] for fn in (github, huggingface)]
+          # Optional 3rd argument: seeds.txt, one paper title per line (benchmarks, closest works); citing papers come back as source "snowball".
+          seeds = [l.strip() for l in open(sys.argv[3]) if l.strip()][:8] if len(sys.argv) > 3 else []
+          jobs += [pool.submit(run, snowball, t, sys.argv[2]) for t in seeds]
+          rows = []
+          for job in cf.as_completed(jobs):
+              for row in job.result():
+                  if row.get("error"):
+                      errors[row["source"]] = errors.get(row["source"], 0) + 1
+                  elif row.get("title"):
+                      row.setdefault("source_type", "paper")
+                      hits[row["source"]] = hits.get(row["source"], 0) + 1
+                      rows.append(row)
+      # Deduplicate by normalized title and rank: hit by more queries/sources and more query words in title+abstract ranks higher.
+      words = {w for q in queries for w in re.findall(r"[a-z0-9]{4,}", q.lower())}
+      merged = {}
+      for row in rows:
+          key = re.sub(r"[^a-z0-9]", "", (row["title"] or "").lower())[:80]
+          m = merged.setdefault(key, dict(row, queries=set(), sources=set()))
+          m["queries"].add(row.get("query")); m["sources"].add(row["source"])
+          if not m.get("abstract") and row.get("abstract"): m["abstract"] = row["abstract"]
+          if row["source"] == "arxiv": m["arxiv"] = row.get("url")  # keep the arXiv link so fetch.py can get full text
+      def score(m):
+          text = ((m["title"] or "") + " " + (m.get("abstract") or "")).lower()
+          return 2 * len(m["queries"]) + len(m["sources"]) + sum(w in text for w in words) + (3 if "snowball" in m["sources"] else 0)
+      ranked = sorted(merged.values(), key=score, reverse=True)
+      for i, m in enumerate(ranked, 1):
+          m["cid"] = f"c{i}"; m["score"] = score(m); m["queries"] = sorted(map(str, m["queries"])); m["sources"] = sorted(m["sources"])
+          print(json.dumps(m, ensure_ascii=False))
+      # Compact screening table: the ONLY candidate file the model reads (~20 KB instead of ~700 KB of raw rows).
+      os.makedirs("work", exist_ok=True)
+      name = "work/screen_" + os.path.splitext(os.path.basename(sys.argv[1]))[0] + ".tsv"
+      with open(name, "w", encoding="utf-8") as f:
+          f.write("cid\tscore\tdate\ttype\tsources\ttitle\tabstract\n")
+          for m in ranked[:80]:
+              clean = lambda t, n: " ".join(str(t or "").split())[:n]
+              f.write("\t".join([m["cid"], str(m["score"]), str(m.get("date") or "")[:10], m["source_type"], ",".join(m["sources"]),
+                                 clean(m["title"], 140), clean(m.get("abstract"), 240)]) + "\n")
+      print("SCREEN_TABLE " + name + f" ({min(80, len(ranked))} of {len(ranked)} deduplicated rows)", file=sys.stderr)
+      # Health line on stderr: copy it into search_log.md. A source with 0 hits and errors is BROKEN, not "no results".
+      print("SEARCH_HEALTH " + json.dumps({"queries": len(queries), "hits": hits, "errors": errors}), file=sys.stderr)
+      if sum(hits.get(k, 0) for k in ("arxiv", "openalex", "crossref")) < 10:
+          print("SEARCH_FAILED: scholarly sources returned under 10 rows; report this, do not silently fall back.", file=sys.stderr)
+          sys.exit(2)
+  - path: research/scripts/fetch.py
+    content: |
+      # surveyor-script fetch v4
+      import json, os, re, ssl, subprocess, sys, urllib.request, concurrent.futures as cf
+      from html import unescape
+      UA = {"User-Agent": "research-surveyor/2"}
+      def ctx():
+          try:
+              import certifi
+              return ssl.create_default_context(cafile=certifi.where())
+          except Exception:
+              for p in ("/etc/ssl/cert.pem", "/opt/homebrew/etc/openssl@3/cert.pem", "/etc/ssl/certs/ca-certificates.crt"):
+                  if os.path.isfile(p):
+                      return ssl.create_default_context(cafile=p)
+          return ssl.create_default_context()
+      CTX = ctx()
+      def get(url):
+          try:
+              with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25, context=CTX) as r:
+                  return r.read().decode("utf-8", "replace")
+          except urllib.error.URLError as err:
+              if "CERTIFICATE_VERIFY_FAILED" not in str(err):
+                  raise
+              return subprocess.run(["curl", "-sSfL", "--max-time", "25", "-A", UA["User-Agent"], url],
+                                    check=True, capture_output=True).stdout.decode("utf-8", "replace")
+      KEEP = re.compile(r"method|approach|framework|model|experiment|evaluat|result|ablation|dataset|benchmark|limitation|discussion|conclusion", re.I)
+      def sections(html):
+          html = re.sub(r"(?is)<(script|style|nav|header|footer|math|button)[^>]*>.*?</\1>", " ", html)
+          m = re.search(r"(?is)<article[^>]*>(.*)</article>", html)
+          html = m.group(1) if m else html
+          clean = lambda t: " ".join(unescape(re.sub(r"<[^>]+>", " ", t)).split())
+          bits = re.split(r"(?is)<h([1-4])[^>]*>(.*?)</h\1>", html)
+          out = [f"## (start)\n{clean(bits[0])[:2500]}"]
+          for k in range(1, len(bits) - 2, 3):
+              title, body = clean(bits[k + 1])[:120], clean(bits[k + 2])
+              if KEEP.search(title) or k == 1:
+                  out.append(f"## {title}\n{body}")
+          return out
+      NUM = re.compile(r"\d+(\.\d+)?\s?(%|pp|points?|x\b)|outperform|improv|baseline|accuracy|f1|success rate", re.I)
+      LIM = re.compile(r"limitation|future work|we do not|does not|fail|out of scope|cannot", re.I)
+      def focus_cut(secs, focus, limit):
+          # Query-focused reading: keep the opening (abstract + contributions), then the paragraphs that carry numbers,
+          # limitations or the focus words, best first, until the budget is spent. Cuts ~12k chars of sections to ~4k.
+          head = secs[0][:1800]
+          fw = set(re.findall(r"[a-z0-9]{4,}", focus.lower()))
+          paras = []
+          for s in secs[1:]:
+              title = s.split("\n", 1)[0]
+              for p in re.split(r"(?<=[.!?])\s+(?=[A-Z])", s.split("\n", 1)[-1]):
+                  if len(p) < 60: continue
+                  score = 2 * bool(NUM.search(p)) + 2 * bool(LIM.search(p)) + sum(w in p.lower() for w in fw)
+                  if score: paras.append((score, title, p[:600]))
+          out, used, last = [head], len(head), None
+          for score, title, p in sorted(paras, key=lambda x: -x[0]):
+              if used > limit: break
+              out.append((title + "\n" if title != last else "") + p); used += len(p); last = title
+          return "\n\n".join(out)
+      def arxiv_id(row):
+          m = re.search(r"(\d{4}\.\d{4,5})", " ".join(str(row.get(k, "")) for k in ("url", "doi", "id", "arxiv")))
+          return m.group(1) if m else None
+      def fetch(row, outdir, limit):
+          rid = row.get("id") or arxiv_id(row) or re.sub(r"\W+", "_", row.get("title", "paper"))[:40]
+          aid = arxiv_id(row)
+          urls = [f"https://arxiv.org/html/{aid}"] if aid else []
+          if row.get("oa_url"):
+              urls.append(row["oa_url"])
+          for u in urls:
+              try:
+                  secs = sections(get(u))
+              except Exception as err:
+                  last = str(err)
+                  continue
+              text = focus_cut(secs, FOCUS, limit) if FOCUS else "\n\n".join(secs)[:limit]
+              if len(text) < 1500:
+                  last = "too short (probably no HTML full text)"
+                  continue
+              path = os.path.join(outdir, f"{rid}.txt")
+              open(path, "w").write(f"# {row.get('title', '')}\nsource: {u}\n\n{text}")
+              return {"id": rid, "ok": True, "path": path, "chars": len(text), "source": u}
+          return {"id": rid, "ok": False, "error": locals().get("last", "no full-text URL (no arXiv id or oa_url)")}
+      rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+      outdir = sys.argv[2]; os.makedirs(outdir, exist_ok=True)
+      limit = int(sys.argv[3]) if len(sys.argv) > 3 else 4500
+      FOCUS = sys.argv[4] if len(sys.argv) > 4 else ""
+      with cf.ThreadPoolExecutor(14) as pool:
+          for res in pool.map(lambda r: fetch(r, outdir, limit), rows):
+              print(json.dumps(res, ensure_ascii=False))
+  - path: research/scripts/fig.py
+    content: |
+      # surveyor-script fig v8
+      import json, sys, textwrap
+      from html import escape
+      C = {"existing": ("#f1f5f9", "#64748b"), "proposed": ("#dbeafe", "#2563eb"), "data": ("#dcfce7", "#16a34a"),
+           "risk": ("#fee2e2", "#dc2626"), "human": ("#fef3c7", "#d97706"), "input": ("#ffedd5", "#ea580c"), "output": ("#dcfce7", "#16a34a")}
+      INK = {"existing": "#334155", "proposed": "#1e40af", "data": "#166534", "risk": "#b91c1c", "human": "#92400e", "input": "#c2410c", "output": "#166534"}
+      FONT = "font-family=\"'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif\""
+      def wrap(s, n): return textwrap.wrap(str(s), n)[:3] or [""]
+      def head(w, h, title, sub):
+          out = [f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='100%' style='max-width:{w}px' {FONT}>",
+                 f"<rect width='{w}' height='{h}' fill='#fff'/>",
+                 f"<text x='24' y='36' font-size='21' font-weight='700' fill='#0f172a'>{escape(title)}</text>"]
+          if sub: out.append(f"<text x='24' y='60' font-size='14' fill='#64748b'>{escape(sub)}</text>")
+          return out
+      def node_box(out, x, y, W, H, n):
+          kind = n.get("kind", "existing"); fill, stroke = C.get(kind, C["existing"]); ink = INK.get(kind, "#334155")
+          dash = " stroke-dasharray='7 4'" if kind == "proposed" and n.get("dashed") else ""
+          out.append(f"<rect x='{x}' y='{y}' width='{W}' height='{H}' rx='14' fill='{fill}' stroke='{stroke}' stroke-width='2.2'{dash}/>")
+          label = str(n["label"]); sub = n.get("sub", "")
+          if not sub and " — " in label: label, sub = label.split(" — ", 1)
+          t = textwrap.wrap(label, int(W / 9.2))[:4] or [""]; sb = textwrap.wrap(sub, int(W / 7.6))[:3] if sub else []
+          lines = [(ln, 16, 700, ink) for ln in t] + [(ln, 13.5, 400, "#334155") for ln in sb]
+          total = sum(sz * 1.3 for _, sz, _, _ in lines); yy = y + H / 2 - total / 2
+          for ln, sz, wt, col in lines:
+              yy += sz * 1.3
+              out.append(f"<text x='{x+W/2}' y='{yy-4}' font-size='{sz}' font-weight='{wt}' text-anchor='middle' fill='{col}'>{escape(ln)}</text>")
+      def legend(out, kinds, s, y):
+          lx = 24
+          for k in kinds:
+              lab = s.get("legend", {}).get(k, {"existing": "đã có", "proposed": "phần đề xuất", "input": "đầu vào", "data": "dữ liệu", "risk": "rủi ro / xoá", "output": "đầu ra", "human": "con người"}.get(k, k))
+              out.append(f"<rect x='{lx}' y='{y}' width='14' height='14' rx='4' fill='{C.get(k, C['existing'])[0]}' stroke='{C.get(k, C['existing'])[1]}' stroke-width='1.6'/>"
+                         f"<text x='{lx+21}' y='{y+12}' font-size='13' fill='#334155'>{escape(lab)}</text>")
+              lx += 40 + 7.4 * len(lab)
+      def flow(s):
+          # Top-down layered layout (reads like a slide on any screen): each rank is a row, siblings side by side, elbow connectors.
+          nodes = {n["id"]: n for n in s["nodes"]}; edges = s.get("edges", [])
+          edges = [list(e) + [""] * (3 - len(e)) if len(e) < 3 else list(e) for e in edges if e[0] in nodes and e[1] in nodes]
+          # mark cycle-closing edges as back edges (DFS in declaration order) so loops never break the layout
+          state = {}
+          def dfs(u):
+              state[u] = 1
+              for e in edges:
+                  if e[0] != u or (len(e) > 3 and e[3] == "back"): continue
+                  v = e[1]
+                  if state.get(v) == 1: e[3:] = ["back"]
+                  elif v not in state: dfs(v)
+              state[u] = 2
+          for i in nodes:
+              if i not in state: dfs(i)
+          rank = {i: 0 for i in nodes}
+          for _ in nodes:
+              for e in edges:
+                  a, b = e[0], e[1]
+                  if rank[b] <= rank[a] and not (len(e) > 3 and e[3] == "back"): rank[b] = rank[a] + 1
+          order = sorted(set(rank.values())); rank = {i: order.index(r) for i, r in rank.items()}
+          rows = {}
+          for i in nodes: rows.setdefault(rank[i], []).append(i)
+          widest = max(len(v) for v in rows.values())
+          W = 250 if widest <= 2 else 210 if widest == 3 else 172
+          def nlines(n):
+              lab = str(n["label"]); sub = n.get("sub", "")
+              if not sub and " — " in lab: lab, sub = lab.split(" — ", 1)
+              return len(textwrap.wrap(lab, int(W / 9.2))[:4]) * 21 + (len(textwrap.wrap(sub, int(W / 7.6))[:3]) * 18 if sub else 0)
+          H, GX, GY = max(78, max(nlines(n) for n in nodes.values()) + 30), 28, 58
+          w = max(640, 48 + widest * (W + GX) - GX); top = 84 if s.get("subtitle") else 64
+          pos = {}
+          for r, ids in rows.items():
+              rw = len(ids) * (W + GX) - GX; x0 = (w - rw) / 2
+              for k, i in enumerate(ids): pos[i] = (x0 + k * (W + GX), top + r * (H + GY))
+          h = top + len(rows) * (H + GY) - GY + 64
+          out = head(w, h, s["title"], s.get("subtitle"))
+          out.append("<defs><marker id='a' viewBox='0 0 10 10' refX='8.5' refY='5' markerWidth='8' markerHeight='8' orient='auto'><path d='M0,0L10,5L0,10z' fill='#475569'/></marker></defs>")
+          for e in edges:
+              (x1, y1), (x2, y2) = pos[e[0]], pos[e[1]]
+              back = len(e) > 3 and e[3] == "back"
+              col = C.get(nodes[e[1]].get("kind", "existing"), C["existing"])[1] if not back else "#94a3b8"
+              if back:
+                  sx, ex = x1 + W, x2 + W; side = max(sx, ex) + 22
+                  d = f"M{sx},{y1+H/2} H{side} V{y2+H/2} H{ex+2}"
+              elif rank[e[1]] > rank[e[0]]:
+                  sx, ex = x1 + W / 2, x2 + W / 2; my = y1 + H + GY / 2
+                  d = f"M{sx},{y1+H} V{my} H{ex} V{y2-2}"
+              else:
+                  d = f"M{x1+W},{y1+H/2} H{x2-2}"
+              dash = 'stroke-dasharray="6 4" ' if back else ''
+              out.append(f"<path d='{d}' fill='none' stroke='{col}' stroke-width='2.2' stroke-linejoin='round' {dash}marker-end='url(#a)'/>")
+              if len(e) > 2 and e[2]:
+                  lx, ly = ((x2 + W / 2 + 8, y2 - 12) if not back else (max(x1, x2) + W + 28, (y1 + y2 + H) / 2))
+                  anchor = "start"
+                  out.append(f"<text x='{lx}' y='{ly}' font-size='12.5' fill='#475569' text-anchor='{anchor}' paint-order='stroke' stroke='#fff' stroke-width='5'>{escape(e[2])}</text>")
+          for i, n in nodes.items():
+              node_box(out, *pos[i], W, H, n)
+          legend(out, sorted({n.get("kind", "existing") for n in nodes.values()}), s, h - 34)
+          return out + ["</svg>"]
+      def matrix(s):
+          rows, cols, cells = s["rows"], s["cols"], s["cells"]
+          RW = min(330, max(170, int(max(len(str(r)) for r in rows) * 7.6 / 2) + 40)); CW, RH = 132, 48
+          w = 48 + RW + CW * len(cols); top = 84 if s.get("subtitle") else 64; h = top + 44 + RH * len(rows) + 50
+          out = head(w, h, s["title"], s.get("subtitle"))
+          tone = {"✓": ("#dcfce7", "#15803d"), "một phần": ("#fef3c7", "#b45309"), "—": ("#f1f5f9", "#94a3b8"), "?": ("#fff", "#94a3b8")}
+          for j, c in enumerate(cols):
+              hl = s.get("highlight_col") == j or "đề xuất" in str(c).lower() or "proposed" in str(c).lower()
+              if hl: out.append(f"<rect x='{24+RW+j*CW}' y='{top-4}' width='{CW}' height='{44+RH*len(rows)+8}' rx='12' fill='#eff6ff' stroke='#2563eb' stroke-width='1.6'/>")
+              for k, ln in enumerate(wrap(c, 15)[:2]):
+                  out.append(f"<text x='{24+RW+j*CW+CW/2}' y='{top+18+k*16}' font-size='13.5' font-weight='700' text-anchor='middle' fill='{'#1e40af' if hl else '#0f172a'}'>{escape(ln)}</text>")
+          for i, r in enumerate(rows):
+              y = top + 44 + RH * i
+              if i % 2 == 0: out.append(f"<rect x='16' y='{y}' width='{RW}' height='{RH}' rx='8' fill='#f8fafc'/>")
+              hl = s.get("highlight_row") == i
+              lines = wrap(r, int(RW / 7.6))[:2]
+              for k, ln in enumerate(lines):
+                  out.append(f"<text x='26' y='{y+RH/2+5+(k-(len(lines)-1)/2)*16}' font-size='13.5' font-weight='{700 if hl else 500}' fill='#0f172a'>{escape(ln)}</text>")
+              for j, v in enumerate(cells[i]):
+                  bg, fg = tone.get(v, ("#fff", "#334155")); cx = 24 + RW + j * CW + CW / 2
+                  out.append(f"<rect x='{cx-44}' y='{y+9}' width='88' height='{RH-18}' rx='{(RH-18)/2}' fill='{bg}'/>"
+                             f"<text x='{cx}' y='{y+RH/2+5}' font-size='{16 if v in ('✓', '—') else 13}' font-weight='700' text-anchor='middle' fill='{fg}'>{escape(v)}</text>")
+          out.append(f"<text x='24' y='{h-18}' font-size='12.5' fill='#64748b'>{escape(s.get('note', '✓ có · một phần · — không thấy trong nguồn đã đọc'))}</text>")
+          return out + ["</svg>"]
+      def venn(s):
+          # 2–3 overlapping research strands with the gap in the shared centre: {"sets":[{"label","sub"}], "center":{"label","sub"}}.
+          sets = s["sets"][:3]; w, h = 860, 640 if len(sets) == 3 else 480; R = 170
+          cols = [("#2563eb", "#dbeafe"), ("#16a34a", "#dcfce7"), ("#9333ea", "#f3e8ff")]
+          pts = [(335, 270), (525, 270), (430, 425)] if len(sets) == 3 else [(340, 280), (520, 280)]
+          out = head(w, h, s["title"], s.get("subtitle"))
+          for (cx, cy), (st, fl) in zip(pts, cols):
+              out.append(f"<circle cx='{cx}' cy='{cy}' r='{R}' fill='{fl}' fill-opacity='0.55' stroke='{st}' stroke-width='2.2'/>")
+          lab = [(255, 215), (605, 215), (430, 530)] if len(sets) == 3 else [(250, 275), (610, 275)]
+          for (x, y), st, (c, _) in zip(lab, sets, cols):
+              for k, ln in enumerate(wrap(st["label"], 14)[:2]):
+                  out.append(f"<text x='{x}' y='{y+k*20}' font-size='17' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ln)}</text>")
+              if st.get("sub"):
+                  for k, ln in enumerate(wrap(st['sub'], 18)[:2]): out.append(f"<text x='{x}' y='{y+44+k*17}' font-size='13' font-weight='600' text-anchor='middle' fill='{c}'>{escape(ln)}</text>")
+          c = s.get("center")
+          if c:
+              cx, cy = (430, 325) if len(sets) == 3 else (430, 280)
+              out.append(f"<rect x='{cx-92}' y='{cy-36}' width='184' height='72' rx='12' fill='#fff7ed' stroke='#ea580c' stroke-width='2.2'/>"
+                         f"<text x='{cx}' y='{cy-8}' font-size='15' font-weight='700' text-anchor='middle' fill='#c2410c'>{escape(c['label'][:22])}</text>")
+              for k, ln in enumerate(wrap(c.get("sub", ""), 24)[:2]):
+                  out.append(f"<text x='{cx}' y='{cy+13+k*15}' font-size='12.5' text-anchor='middle' fill='#9a3412'>{escape(ln)}</text>")
+          if s.get("note"): out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
+          return out + ["</svg>"]
+
+      PALETTE = ["#2563eb", "#16a34a", "#9333ea", "#0891b2", "#be185d", "#db2777", "#ca8a04", "#4f46e5"]
+      def timeline(s):
+          # {"events":[{"date":"2023-05","label":"Paper","sub":"what it added","kind":"existing|proposed"}]}
+          ev = s["events"][:10]; n = len(ev); w = 980; step = (w - 120) / max(n - 1, 1); h = 360
+          out = head(w, h, s["title"], s.get("subtitle")); y = 195
+          out.append(f"<line x1='50' y1='{y}' x2='{w-50}' y2='{y}' stroke='#cbd5e1' stroke-width='4' stroke-linecap='round'/>")
+          for i, e in enumerate(ev):
+              x = 60 + i * step; col = "#ea580c" if e.get("kind") == "proposed" else PALETTE[i % len(PALETTE)]; up = i % 2 == 0
+              ty = y - 40 if up else y + 50
+              out.append(f"<line x1='{x}' y1='{y}' x2='{x}' y2='{y-28 if up else y+28}' stroke='{col}' stroke-width='2'/>"
+                         f"<circle cx='{x}' cy='{y}' r='9' fill='{col}' stroke='#fff' stroke-width='3'/>"
+                         f"<text x='{x}' y='{y+(26 if up else -16)}' font-size='12' font-weight='700' text-anchor='middle' fill='{col}'>{escape(str(e.get('date','')))}</text>")
+              lines = wrap(e["label"], 16)[:2] + [("·" + l) for l in wrap(e.get("sub", ""), 18)[:2]]
+              for k, ln in enumerate(lines if not up else lines[::-1]):
+                  sub = ln.startswith("·"); ln = ln.lstrip("·")
+                  yy = ty - k * 19 if up else ty + k * 19
+                  out.append(f"<text x='{x}' y='{yy}' font-size='{13.5 if sub else 16}' font-weight='{400 if sub else 700}' text-anchor='middle' fill='{'#475569' if sub else '#0f172a'}'>{escape(ln)}</text>")
+          if s.get("note"): out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
+          return out + ["</svg>"]
+      def quadrant(s):
+          # positioning map: {"x":{"label","low","high"},"y":{...},"points":[{"label","x":0-1,"y":0-1,"kind"}],"quadrants":["TL","TR","BL","BR"]}
+          w, h = 860, 640; X0, Y0, PW, PH = 110, 80, 680, 470
+          out = head(w, h, s["title"], s.get("subtitle"))
+          tints = ["#eff6ff", "#fff7ed", "#f8fafc", "#f0fdf4"]
+          for k, (qx, qy) in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):
+              out.append(f"<rect x='{X0+qx*PW/2}' y='{Y0+qy*PH/2}' width='{PW/2}' height='{PH/2}' fill='{tints[k]}'/>")
+              q = (s.get("quadrants") or ["", "", "", ""])[k]
+              if q: out.append(f"<text x='{X0+qx*PW/2+12}' y='{Y0+qy*PH/2+22}' font-size='12.5' font-weight='600' fill='#94a3b8'>{escape(q)}</text>")
+          out.append(f"<rect x='{X0}' y='{Y0}' width='{PW}' height='{PH}' fill='none' stroke='#cbd5e1' stroke-width='1.5'/>"
+                     f"<line x1='{X0+PW/2}' y1='{Y0}' x2='{X0+PW/2}' y2='{Y0+PH}' stroke='#cbd5e1' stroke-dasharray='4 4'/>"
+                     f"<line x1='{X0}' y1='{Y0+PH/2}' x2='{X0+PW}' y2='{Y0+PH/2}' stroke='#cbd5e1' stroke-dasharray='4 4'/>")
+          ax, ay = s["x"], s["y"]
+          out.append(f"<text x='{X0+PW/2}' y='{Y0+PH+44}' font-size='14' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ax['label'])} →</text>"
+                     f"<text x='{X0}' y='{Y0+PH+22}' font-size='12' fill='#64748b'>{escape(ax.get('low',''))}</text>"
+                     f"<text x='{X0+PW}' y='{Y0+PH+22}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ax.get('high',''))}</text>"
+                     f"<text transform='translate({X0-50},{Y0+PH/2}) rotate(-90)' font-size='14' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ay['label'])} →</text>"
+                     f"<text x='{X0-8}' y='{Y0+PH}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ay.get('low',''))}</text>"
+                     f"<text x='{X0-8}' y='{Y0+12}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ay.get('high',''))}</text>")
+          for i, pt in enumerate(s["points"]):
+              x = X0 + 20 + pt["x"] * (PW - 40); y = Y0 + PH - 20 - pt["y"] * (PH - 40); prop = pt.get("kind") == "proposed"
+              col = "#ea580c" if prop else PALETTE[i % len(PALETTE)]
+              out.append(f"<circle cx='{x}' cy='{y}' r='{13 if prop else 9}' fill='{col}' fill-opacity='{1 if prop else 0.85}' stroke='#fff' stroke-width='3'/>"
+                         f"<text x='{x+16}' y='{y+5}' font-size='{14 if prop else 13}' font-weight='{800 if prop else 600}' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(pt['label'][:28])}</text>")
+          if s.get("note"): out.append(f"<text x='24' y='{h-14}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
+          return out + ["</svg>"]
+      def cards(s):
+          # side-by-side comparison cards: {"cards":[{"title","tag","points":["..."],"kind"}]}
+          cs = s["cards"][:4]; n = len(cs); CW = 250; G = 22; w = 48 + n * CW + (n - 1) * G
+          h = 260 + max(sum(17 * len(textwrap.wrap(p, 29)[:3]) + 8 for p in c.get("points", [])[:5]) for c in cs)
+          out = head(w, h, s["title"], s.get("subtitle"))
+          for i, c in enumerate(cs):
+              x = 24 + i * (CW + G); prop = c.get("kind") == "proposed"; col = "#ea580c" if prop else PALETTE[i % len(PALETTE)]
+              out.append(f"<rect x='{x}' y='84' width='{CW}' height='{h-120}' rx='16' fill='{'#fff7ed' if prop else '#fff'}' stroke='{col}' stroke-width='{2.6 if prop else 1.6}'/>"
+                         f"<rect x='{x}' y='84' width='{CW}' height='10' rx='5' fill='{col}'/>")
+              if c.get("tag"): out.append(f"<rect x='{x+16}' y='108' width='{min(CW-32, 24+8.6*len(c['tag']))}' height='24' rx='12' fill='{col}' fill-opacity='0.14'/><text x='{x+26}' y='125' font-size='12' font-weight='700' fill='{col}'>{escape(c['tag'])}</text>")
+              yy = 162
+              for ln in wrap(c["title"], 24)[:2]:
+                  out.append(f"<text x='{x+16}' y='{yy}' font-size='16.5' font-weight='800' fill='#0f172a'>{escape(ln)}</text>"); yy += 21
+              yy += 10
+              for p in c.get("points", [])[:5]:
+                  ls = textwrap.wrap(p, 29)[:3]
+                  out.append(f"<circle cx='{x+21}' cy='{yy-4}' r='3.5' fill='{col}'/>")
+                  for ln in ls:
+                      out.append(f"<text x='{x+32}' y='{yy}' font-size='13' fill='#334155'>{escape(ln)}</text>"); yy += 17
+                  yy += 8
+          if s.get("note"): out.append(f"<text x='24' y='{h-14}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
+          return out + ["</svg>"]
+      def radar(s):
+          # {"axes":["..."],"series":[{"label","values":[0-5],"kind"}],"max":5}
+          import math
+          axes = s["axes"]; n = len(axes); M = s.get("max", 5); cx, cy, R = 360, 340, 210; w, h = 900, 640
+          out = head(w, h, s["title"], s.get("subtitle"))
+          P = lambda i, r: (cx + r * math.sin(2 * math.pi * i / n), cy - r * math.cos(2 * math.pi * i / n))
+          for lv in range(1, M + 1):
+              pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in (P(i, R * lv / M) for i in range(n)))
+              out.append(f"<polygon points='{pts}' fill='{'#f8fafc' if lv % 2 else '#fff'}' stroke='#e2e8f0'/>")
+          for i, a in enumerate(axes):
+              x, y = P(i, R); lx, ly = P(i, R + 30)
+              anchor = "middle" if abs(lx - cx) < 20 else ("start" if lx > cx else "end")
+              out.append(f"<line x1='{cx}' y1='{cy}' x2='{x:.1f}' y2='{y:.1f}' stroke='#e2e8f0'/>")
+              for k, ln in enumerate(wrap(a, 18)[:2]):
+                  out.append(f"<text x='{lx:.1f}' y='{ly+4+k*15:.1f}' font-size='13' font-weight='600' text-anchor='{anchor}' fill='#334155'>{escape(ln)}</text>")
+          for j, se in enumerate(s["series"][:4]):
+              prop = se.get("kind") == "proposed"; col = "#ea580c" if prop else PALETTE[j % len(PALETTE)]
+              pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in (P(i, R * min(v, M) / M) for i, v in enumerate(se["values"])))
+              out.append(f"<polygon points='{pts}' fill='{col}' fill-opacity='{0.22 if prop else 0.1}' stroke='{col}' stroke-width='{3 if prop else 2}'/>")
+              ly = 110 + j * 30
+              out.append(f"<rect x='690' y='{ly-12}' width='16' height='16' rx='4' fill='{col}'/><text x='714' y='{ly+1}' font-size='13.5' font-weight='{800 if prop else 600}' fill='#0f172a'>{escape(se['label'][:22])}</text>")
+          out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s.get('note', 'Điểm 0–' + str(M) + ' do người viết ước lượng từ nguồn đã đọc'))}</text>")
+          return out + ["</svg>"]
+
+      def _axes(out, X0, Y0, PW, PH, xmin, xmax, ymin, ymax, xl, yl, ticks=5):
+          ticks = max(1, round((ymax - ymin) / ((ymax - ymin) / 5)))
+          for k in range(ticks + 1):
+              yv = ymin + (ymax - ymin) * k / ticks; y = Y0 + PH - PH * k / ticks
+              out.append(f"<line x1='{X0}' y1='{y:.1f}' x2='{X0+PW}' y2='{y:.1f}' stroke='#eef2f7'/><text x='{X0-8}' y='{y+4:.1f}' font-size='12' text-anchor='end' fill='#64748b'>{yv:.4g}</text>")
+              xv = xmin + (xmax - xmin) * k / ticks; x = X0 + PW * k / ticks
+              out.append(f"<text x='{x:.1f}' y='{Y0+PH+20}' font-size='12' text-anchor='middle' fill='#64748b'>{xv:.4g}</text>")
+          out.append(f"<line x1='{X0}' y1='{Y0+PH}' x2='{X0+PW}' y2='{Y0+PH}' stroke='#94a3b8'/><line x1='{X0}' y1='{Y0}' x2='{X0}' y2='{Y0+PH}' stroke='#94a3b8'/>"
+                     f"<text x='{X0+PW/2}' y='{Y0+PH+46}' font-size='13.5' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(xl)}</text>"
+                     f"<text transform='translate({X0-52},{Y0+PH/2}) rotate(-90)' font-size='13.5' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(yl)}</text>")
+      def _rng(vals, pad=0.08):
+          import math
+          lo, hi = min(vals), max(vals); d = (hi - lo) or abs(hi) or 1; lo, hi = lo - d * pad, hi + d * pad
+          raw = (hi - lo) / 5; mag = 10 ** math.floor(math.log10(raw)); step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+          return math.floor(lo / step) * step, math.ceil(hi / step) * step
+      def scatter(s):
+          # published numbers only: {"x":{"label"},"y":{"label"},"points":[{"label","x","y","kind"}],"frontier":true,"source"}
+          pts = s["points"]; w, h = 900, 600; X0, Y0, PW, PH = 100, 80, 700, 420
+          xmin, xmax = _rng([p["x"] for p in pts]); ymin, ymax = _rng([p["y"] for p in pts])
+          out = head(w, h, s["title"], s.get("subtitle")); _axes(out, X0, Y0, PW, PH, xmin, xmax, ymin, ymax, s["x"]["label"], s["y"]["label"])
+          X = lambda v: X0 + (v - xmin) / (xmax - xmin) * PW; Y = lambda v: Y0 + PH - (v - ymin) / (ymax - ymin) * PH
+          if s.get("frontier"):
+              best, fr = -1e18, []
+              for p in sorted(pts, key=lambda p: -p["x"]):
+                  if p["y"] > best: fr.append(p); best = p["y"]
+              fr.sort(key=lambda p: p["x"])
+              out.append("<polyline points='" + " ".join(f"{X(p['x']):.1f},{Y(p['y']):.1f}" for p in fr) + "' fill='none' stroke='#94a3b8' stroke-width='2' stroke-dasharray='6 4'/>")
+          for i, p in enumerate(pts):
+              col = "#ea580c" if p.get("kind") == "proposed" else PALETTE[i % len(PALETTE)]
+              out.append(f"<circle cx='{X(p['x']):.1f}' cy='{Y(p['y']):.1f}' r='8' fill='{col}' stroke='#fff' stroke-width='2.5'/>"
+                         f"<text x='{X(p['x'])+12:.1f}' y='{Y(p['y'])+4:.1f}' font-size='12.5' font-weight='600' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(str(p['label'])[:26])}</text>")
+          out.append(f"<text x='24' y='{h-14}' font-size='12' fill='#64748b'>{escape(s.get('source', ''))}</text>")
+          return out + ["</svg>"]
+      def line(s):
+          # {"x":{"label"},"y":{"label"},"series":[{"label","points":[[x,y],...]}],"source"}
+          ser = s["series"][:6]; w, h = 900, 580; X0, Y0, PW, PH = 100, 80, 600, 400
+          xs = [p[0] for se in ser for p in se["points"]]; ys = [p[1] for se in ser for p in se["points"]]
+          xmin, xmax = _rng(xs, 0); ymin, ymax = _rng(ys)
+          out = head(w, h, s["title"], s.get("subtitle")); _axes(out, X0, Y0, PW, PH, xmin, xmax, ymin, ymax, s["x"]["label"], s["y"]["label"])
+          X = lambda v: X0 + (v - xmin) / (xmax - xmin) * PW; Y = lambda v: Y0 + PH - (v - ymin) / (ymax - ymin) * PH
+          for j, se in enumerate(ser):
+              col = "#ea580c" if se.get("kind") == "proposed" else PALETTE[j % len(PALETTE)]; P = sorted(se["points"])
+              out.append("<polyline points='" + " ".join(f"{X(a):.1f},{Y(b):.1f}" for a, b in P) + f"' fill='none' stroke='{col}' stroke-width='3' stroke-linejoin='round'/>")
+              out += [f"<circle cx='{X(a):.1f}' cy='{Y(b):.1f}' r='4.5' fill='{col}'/>" for a, b in P]
+              out.append(f"<rect x='{X0+PW+24}' y='{Y0+j*28}' width='14' height='14' rx='4' fill='{col}'/><text x='{X0+PW+44}' y='{Y0+j*28+12}' font-size='13' fill='#0f172a'>{escape(se['label'][:20])}</text>")
+          out.append(f"<text x='24' y='{h-14}' font-size='12' fill='#64748b'>{escape(s.get('source', ''))}</text>")
+          return out + ["</svg>"]
+      def heatmap(s):
+          # {"rows":[...],"cols":[...],"values":[[num|null]],"unit":"%","higher_better":true,"source"}
+          rows, cols, vals = s["rows"], s["cols"], s["values"]; RW, CW, RH = 200, 112, 40
+          w = 48 + RW + CW * len(cols); h = 150 + RH * len(rows)
+          flat = [v for r in vals for v in r if isinstance(v, (int, float))]; lo, hi = (min(flat), max(flat)) if flat else (0, 1)
+          out = head(w, h, s["title"], s.get("subtitle")); y0 = 84
+          for j, c in enumerate(cols):
+              for k, ln in enumerate(wrap(c, 14)[:2]): out.append(f"<text x='{24+RW+j*CW+CW/2}' y='{y0+k*15}' font-size='12.5' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ln)}</text>")
+          for i, r in enumerate(rows):
+              y = y0 + 30 + i * RH
+              out.append(f"<text x='{24+RW-12}' y='{y+RH/2+4}' font-size='13' text-anchor='end' fill='#0f172a'>{escape(str(r)[:26])}</text>")
+              for j, v in enumerate(vals[i]):
+                  if isinstance(v, (int, float)):
+                      t = (v - lo) / ((hi - lo) or 1); t = t if s.get("higher_better", True) else 1 - t
+                      col = f"hsl({int(8 + t * 150)},70%,{int(88 - t * 30)}%)"; txt = f"{v:g}{s.get('unit', '')}"
+                  else: col, txt = "#f8fafc", "—"
+                  out.append(f"<rect x='{24+RW+j*CW+3}' y='{y+3}' width='{CW-6}' height='{RH-6}' rx='6' fill='{col}'/><text x='{24+RW+j*CW+CW/2}' y='{y+RH/2+5}' font-size='13' font-weight='600' text-anchor='middle' fill='#0f172a'>{escape(txt)}</text>")
+          out.append(f"<text x='24' y='{h-16}' font-size='12' fill='#64748b'>{escape(s.get('source', ''))}</text>")
+          return out + ["</svg>"]
+      def tree(s):
+          # taxonomy: {"root":"...","children":[{"label","sub","children":[{"label"}]}]}
+          kids = s["children"][:6]; n = len(kids); CW = 200; G = 18; w = max(760, 48 + n * CW + (n - 1) * G)
+          leaves = max((len(k.get("children", [])) for k in kids), default=0); h = 300 + leaves * 40
+          out = head(w, h, s["title"], s.get("subtitle")); rx = w / 2
+          out.append(f"<rect x='{rx-150}' y='80' width='300' height='48' rx='12' fill='#0f172a'/><text x='{rx}' y='110' font-size='15.5' font-weight='700' text-anchor='middle' fill='#fff'>{escape(s['root'][:36])}</text>")
+          x0 = (w - (n * CW + (n - 1) * G)) / 2
+          for i, k in enumerate(kids):
+              x = x0 + i * (CW + G); col = PALETTE[i % len(PALETTE)]; cx = x + CW / 2
+              out.append(f"<path d='M{rx},128 V150 H{cx} V170' fill='none' stroke='#cbd5e1' stroke-width='2'/>"
+                         f"<rect x='{x}' y='170' width='{CW}' height='56' rx='12' fill='{col}' fill-opacity='.12' stroke='{col}' stroke-width='2'/>")
+              for q, ln in enumerate(wrap(k["label"], 22)[:2]): out.append(f"<text x='{cx}' y='{193+q*17}' font-size='14' font-weight='700' text-anchor='middle' fill='{col}'>{escape(ln)}</text>")
+              for m, c in enumerate(k.get("children", [])[:8]):
+                  yy = 246 + m * 40
+                  out.append(f"<path d='M{x+14},226 V{yy+16} H{x+24}' fill='none' stroke='{col}' stroke-opacity='.5' stroke-width='1.6'/>"
+                             f"<rect x='{x+24}' y='{yy}' width='{CW-24}' height='32' rx='8' fill='#fff' stroke='#e2e8f0'/><text x='{x+34}' y='{yy+21}' font-size='12.5' fill='#334155'>{escape(str(c.get('label', c))[:26])}</text>")
+          return out + ["</svg>"]
+
+      def funnel(s):
+          # PRISMA-style search funnel from real pipeline counts: {"stages":[{"label","n","note"}]}
+          st = s["stages"]; w = 860; h = 110 + len(st) * 74; out = head(w, h, s["title"], s.get("subtitle"))
+          mx = max(x["n"] for x in st) or 1; cols = ["#4f46e5", "#2563eb", "#0891b2", "#0d9488", "#16a34a", "#65a30d"]
+          for i, x in enumerate(st):
+              bw = 220 + 380 * (x["n"] / mx) ** 0.5; y = 84 + i * 74; cx = 330
+              out.append(f"<rect x='{cx-bw/2}' y='{y}' width='{bw}' height='50' rx='12' fill='{cols[i % 6]}' fill-opacity='.12' stroke='{cols[i % 6]}' stroke-width='2'/>"
+                         f"<text x='{cx}' y='{y+22}' font-size='14' font-weight='700' text-anchor='middle' fill='{cols[i % 6]}'>{escape(x['label'])}</text>"
+                         f"<text x='{cx}' y='{y+40}' font-size='13' text-anchor='middle' fill='#334155'>n = {x['n']:,}</text>")
+              if x.get("note"):
+                  out.append(f"<rect x='{cx+bw/2+16}' y='{y+12}' width='{min(270, 20+6.6*len(x['note']))}' height='26' rx='13' fill='#fef2f2' stroke='#fecaca'/><text x='{cx+bw/2+28}' y='{y+29}' font-size='12' fill='#b91c1c'>{escape(x['note'][:40])}</text>")
+              if i: out.append(f"<line x1='{cx}' y1='{y-24}' x2='{cx}' y2='{y-2}' stroke='#94a3b8' stroke-width='2'/>")
+          return out + ["</svg>"]
+      def trend(s):
+          # papers per year with cumulative line: {"years":[..],"counts":[..],"note"}
+          ys, cs = s["years"], s["counts"]; n = len(ys); w, h = 860, 470; X0, Y0, PW, PH = 80, 84, 680, 300
+          out = head(w, h, s["title"], s.get("subtitle")); mx = max(cs) or 1; cum = [sum(cs[:i+1]) for i in range(n)]; cm = cum[-1] or 1
+          bw = PW / n * 0.56
+          for k in range(5):
+              y = Y0 + PH - PH * k / 4
+              out.append(f"<line x1='{X0}' y1='{y}' x2='{X0+PW}' y2='{y}' stroke='#eef2f7'/><text x='{X0-10}' y='{y+4}' font-size='12' text-anchor='end' fill='#64748b'>{round(mx*k/4)}</text>"
+                         f"<text x='{X0+PW+10}' y='{y+4}' font-size='12' fill='#16a34a'>{round(cm*k/4)}</text>")
+          pts = []
+          for i in range(n):
+              cx = X0 + PW * (i + .5) / n; bh = PH * cs[i] / mx
+              out.append(f"<rect x='{cx-bw/2}' y='{Y0+PH-bh}' width='{bw}' height='{bh}' rx='6' fill='#6366f1'/><text x='{cx}' y='{Y0+PH+20}' font-size='12.5' text-anchor='middle' fill='#334155'>{escape(str(ys[i]))}</text>"
+                         f"<text x='{cx}' y='{Y0+PH-bh-6}' font-size='12' font-weight='700' text-anchor='middle' fill='#4338ca'>{cs[i]}</text>")
+              pts.append(f"{cx:.1f},{Y0+PH-PH*cum[i]/cm:.1f}")
+          out.append(f"<polyline points='{' '.join(pts)}' fill='none' stroke='#16a34a' stroke-width='3'/>" + "".join(f"<circle cx='{p.split(',')[0]}' cy='{p.split(',')[1]}' r='4.5' fill='#16a34a'/>" for p in pts))
+          out.append(f"<rect x='{X0}' y='{h-40}' width='14' height='14' rx='3' fill='#6366f1'/><text x='{X0+20}' y='{h-28}' font-size='12.5' fill='#334155'>Số bài / năm</text>"
+                     f"<rect x='{X0+130}' y='{h-40}' width='14' height='14' rx='3' fill='#16a34a'/><text x='{X0+150}' y='{h-28}' font-size='12.5' fill='#334155'>Tích lũy</text>"
+                     f"<text x='{X0+240}' y='{h-28}' font-size='12' fill='#64748b'>{escape(s.get('note', ''))}</text>")
+          return out + ["</svg>"]
+      def donut(s):
+          # {"items":[{"label","value"}],"center":"text"}
+          import math
+          it = s["items"][:8]; tot = sum(i["value"] for i in it) or 1; w, h = 820, 440; cx, cy, R, r = 230, 250, 150, 88
+          out = head(w, h, s["title"], s.get("subtitle")); a0 = -math.pi / 2
+          for k, i in enumerate(it):
+              a1 = a0 + 2 * math.pi * i["value"] / tot; col = PALETTE[k % len(PALETTE)]; large = 1 if a1 - a0 > math.pi else 0
+              P = lambda a, rr: (cx + rr * math.cos(a), cy + rr * math.sin(a))
+              (x0, y0), (x1, y1), (x2, y2), (x3, y3) = P(a0, R), P(a1, R), P(a1, r), P(a0, r)
+              out.append(f"<path d='M{x0:.1f},{y0:.1f} A{R},{R} 0 {large} 1 {x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f} A{r},{r} 0 {large} 0 {x3:.1f},{y3:.1f}Z' fill='{col}' stroke='#fff' stroke-width='3'/>")
+              out.append(f"<rect x='450' y='{110+k*34}' width='16' height='16' rx='4' fill='{col}'/><text x='476' y='{123+k*34}' font-size='13.5' fill='#0f172a'>{escape(i['label'][:30])} <tspan fill='#64748b'>({round(100*i['value']/tot)}%)</tspan></text>")
+              a0 = a1
+          out.append(f"<text x='{cx}' y='{cy-2}' font-size='26' font-weight='800' text-anchor='middle' fill='#0f172a'>{tot:g}</text><text x='{cx}' y='{cy+20}' font-size='12.5' text-anchor='middle' fill='#64748b'>{escape(s.get('center', 'bài'))}</text>")
+          return out + ["</svg>"]
+      def sankey(s):
+          # 3 columns: {"cols":["Thách thức","Kỹ thuật","Ứng dụng"],"links":[["a","b",w],["b","c",w]]}
+          links = s["links"]; names = s["cols"]; w, h = 900, 470; out = head(w, h, s["title"], s.get("subtitle"))
+          col = {}
+          for a, b, _ in links:
+              col.setdefault(a, 0); col[b] = max(col.get(b, 0), col[a] + 1)
+          levels = {}
+          for n_, c in col.items(): levels.setdefault(c, []).append(n_)
+          L = max(levels) + 1; xs = [40 + k * (w - 240) / max(L - 1, 1) for k in range(L)]; pos = {}
+          for c, ns in levels.items():
+              for i, n_ in enumerate(ns): pos[n_] = (xs[c], 110 + i * (320 / max(len(ns), 1)))
+          tone = {}
+          for i, n_ in enumerate(levels.get(0, [])): tone[n_] = PALETTE[i % len(PALETTE)]
+          for a, b, wt in links:
+              tone.setdefault(b, tone.get(a, "#94a3b8"))
+              (x1, y1), (x2, y2) = pos[a], pos[b]; sw = 4 + 3 * float(wt)
+              out.append(f"<path d='M{x1+150},{y1+20} C{(x1+x2)/2+75},{y1+20} {(x1+x2)/2+75},{y2+20} {x2},{y2+20}' fill='none' stroke='{tone[a]}' stroke-opacity='.35' stroke-width='{sw}'/>")
+          for n_, (x, y) in pos.items():
+              out.append(f"<rect x='{x}' y='{y}' width='150' height='40' rx='10' fill='{tone.get(n_, '#334155')}'/><text x='{x+75}' y='{y+25}' font-size='13' font-weight='700' text-anchor='middle' fill='#fff'>{escape(n_[:20])}</text>")
+          for k, nm in enumerate(names[:L]): out.append(f"<text x='{xs[k]}' y='92' font-size='11.5' font-weight='700' letter-spacing='1.5' fill='#64748b'>{escape(nm.upper())}</text>")
+          return out + ["</svg>"]
+      def roadmap(s):
+          # {"horizons":[{"tag":"Ngắn hạn","title","text"}]}
+          hz = s["horizons"][:4]; n = len(hz); CW = 260; G = 18; w = 48 + n * CW + (n - 1) * G; h = 300
+          out = head(w, h, s["title"], s.get("subtitle")); cols = ["#2563eb", "#7c3aed", "#db2777", "#ea580c"]
+          out.append(f"<line x1='24' y1='104' x2='{w-24}' y2='104' stroke='#e2e8f0' stroke-width='4'/>")
+          for i, z in enumerate(hz):
+              x = 24 + i * (CW + G); c = cols[i % 4]
+              out.append(f"<circle cx='{x+20}' cy='104' r='9' fill='{c}'/><rect x='{x}' y='128' width='{CW}' height='{h-150}' rx='14' fill='{c}' fill-opacity='.07' stroke='{c}' stroke-opacity='.4'/>"
+                         f"<rect x='{x+14}' y='142' width='{24+7.4*len(z.get('tag',''))}' height='22' rx='6' fill='{c}'/><text x='{x+26}' y='157' font-size='11.5' font-weight='700' fill='#fff'>{escape(z.get('tag','').upper())}</text>")
+              yy = 188
+              for ln in wrap(z["title"], 28)[:2]: out.append(f"<text x='{x+14}' y='{yy}' font-size='14.5' font-weight='700' fill='#0f172a'>{escape(ln)}</text>"); yy += 19
+              for ln in textwrap.wrap(z.get("text", ""), 36)[:4]: out.append(f"<text x='{x+14}' y='{yy+4}' font-size='12.5' fill='#475569'>{escape(ln)}</text>"); yy += 17
+          return out + ["</svg>"]
+      def bars(s):
+          items = s["items"]; vmax = max(i["value"] for i in items) or 1
+          LW, BW, RH = 230, 360, 30
+          w = LW + BW + 120; h = 100 + RH * len(items) + 30
+          out = head(w, h, s["title"], s.get("subtitle"))
+          for k, it in enumerate(items):
+              y = 70 + k * RH; bw = BW * it["value"] / vmax
+              out.append(f"<text x='{LW}' y='{y+RH/2+4}' font-size='12' text-anchor='end' fill='#0f172a'>{escape(it['label'][:38])}</text>"
+                         f"<rect x='{LW+10}' y='{y+5}' width='{bw}' height='{RH-10}' rx='3' fill='{it.get('color', '#ea580c' if it.get('kind') == 'proposed' else PALETTE[k % len(PALETTE)])}'/>"
+                         f"<text x='{LW+16+bw}' y='{y+RH/2+4}' font-size='12' font-weight='600' fill='#0f172a'>{it['value']}{escape(s.get('unit', ''))}</text>")
+          out.append(f"<text x='20' y='{h-14}' font-size='11' fill='#475569'>{escape(s.get('source', ''))}</text>")
+          return out + ["</svg>"]
+      def scene(s):
+          # Domain scene in real units (e.g. metres on a court, pixels on a screen): field lines, regions, items, paths, notes.
+          f = s.get("field", {}); preset = f.get("preset", "none")
+          PRESETS = {"badminton": (13.4, 6.1), "tennis": (23.77, 10.97), "table_tennis": (2.74, 1.525), "soccer": (105, 68)}
+          fw, fh = f.get("w", PRESETS.get(preset, (100, 60))[0]), f.get("h", PRESETS.get(preset, (100, 60))[1])
+          PW = 640; k = PW / fw; PH = fh * k; X0, Y0 = 30, 76
+          w, h = int(PW + 60), int(PH + Y0 + 64)
+          X = lambda x: X0 + x * k; Y = lambda y: Y0 + y * k
+          out = head(w, h, s["title"], s.get("subtitle"))
+          out.append(f"<defs><marker id='sa' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'><path d='M0,0L10,5L0,10z' fill='#0f172a'/></marker></defs>")
+          out.append(f"<rect x='{X0}' y='{Y0}' width='{PW}' height='{PH}' fill='{f.get('color', '#ecfdf5' if preset != 'none' else '#f8fafc')}' stroke='#334155' stroke-width='2'/>")
+          lines = list(f.get("lines", []))
+          if preset == "badminton":
+              L, W = fw, fh; sl = 0.46  # singles sideline inset, short service line 1.98 m from net, doubles long service 0.76 m from back
+              lines += [[L/2, 0, L/2, W], [0, sl, L, sl], [0, W-sl, L, W-sl], [L/2-1.98, 0, L/2-1.98, W], [L/2+1.98, 0, L/2+1.98, W],
+                        [0.76, 0, 0.76, W], [L-0.76, 0, L-0.76, W], [0, W/2, L/2-1.98, W/2], [L/2+1.98, W/2, L, W/2]]
+          elif preset in ("tennis", "table_tennis", "soccer"):
+              lines += [[fw/2, 0, fw/2, fh]]
+          for x1, y1, x2, y2 in lines:
+              net = preset != "none" and abs(x1 - fw/2) < 1e-6 and abs(x2 - fw/2) < 1e-6
+              out.append(f"<line x1='{X(x1)}' y1='{Y(y1)}' x2='{X(x2)}' y2='{Y(y2)}' stroke='{'#0f172a' if net else '#64748b'}' stroke-width='{3 if net else 1.2}'/>")
+          for r in s.get("regions", []):
+              fill, stroke = C.get(r.get("kind", "existing"), C["existing"])
+              lab = r.get("label", ""); right = X(r["x"]) + 6 + len(lab) * 6.6 > X0 + PW  # keep the label inside the court
+              tx, anchor = (X(r["x"] + r["w"]) - 6, "end") if right else (X(r["x"]) + 6, "start")
+              out.append(f"<rect x='{X(r['x'])}' y='{Y(r['y'])}' width='{r['w']*k}' height='{r['h']*k}' rx='6' fill='{fill}' fill-opacity='0.75' stroke='{stroke}' stroke-dasharray='5 3'/>"
+                         f"<text x='{tx}' y='{Y(r['y'])+15}' font-size='11' fill='{stroke}' font-weight='600' text-anchor='{anchor}' paint-order='stroke' stroke='#fff' stroke-width='3'>{escape(lab)}</text>")
+          for p in s.get("paths", []):
+              pts = p["points"]; stroke = C.get(p.get("kind", "existing"), C["existing"])[1]
+              xy = [(X(x), Y(y)) for x, y in pts]
+              (ax, ay), (bx, by) = xy[-2], xy[-1]; L = max(1e-6, ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5)
+              if any(abs(X(i["x"]) - bx) < 16 and abs(Y(i["y"]) - by) < 16 for i in s.get("items", [])):  # stop the arrow at the marker's edge
+                  xy[-1] = (bx - (bx - ax) / L * 14, by - (by - ay) / L * 14)
+              d = "M" + " L".join(f"{x},{y}" for x, y in xy)
+              dash = " stroke-dasharray='6 4'" if p.get("dash") else ""
+              out.append(f"<path d='{d}' fill='none' stroke='{stroke}' stroke-width='2.2'{dash} marker-end='url(#sa)'/>")
+              if p.get("label"):
+                  mx, my = pts[len(pts)//2]
+                  out.append(f"<text x='{X(mx)}' y='{Y(my)-8}' font-size='11' text-anchor='middle' fill='{stroke}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(p['label'])}</text>")
+          for it in s.get("items", []):
+              fill, stroke = C.get(it.get("kind", "existing"), C["existing"]); x, y = X(it["x"]), Y(it["y"])
+              r = it.get("r", 11)
+              shape = (f"<rect x='{x-r}' y='{y-r}' width='{2*r}' height='{2*r}' rx='3' fill='{stroke}'/>" if it.get("shape") == "square"
+                       else f"<circle cx='{x}' cy='{y}' r='{r}' fill='{stroke}' stroke='#fff' stroke-width='2'/>")
+              out.append(shape + f"<text x='{x}' y='{y+4}' font-size='10' font-weight='700' text-anchor='middle' fill='#fff'>{escape(str(it.get('tag', ''))[:3])}</text>")
+              if it.get("label"):
+                  out.append(f"<text x='{x}' y='{y+r+14}' font-size='11' text-anchor='middle' fill='#0f172a' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(it['label'])}</text>")
+          for n in s.get("notes", []):
+              for j, ln in enumerate(wrap(n["text"], 34)):
+                  out.append(f"<text x='{X(n['x'])}' y='{Y(n['y'])+j*14}' font-size='11' fill='#334155' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(ln)}</text>")
+          kinds = sorted({o.get("kind", "existing") for grp in ("items", "paths", "regions") for o in s.get(grp, [])}); lx = 20
+          for kd in kinds:
+              lab = s.get("legend", {}).get(kd, kd)
+              out.append(f"<rect x='{lx}' y='{h-24}' width='12' height='12' rx='3' fill='{C[kd][1]}'/><text x='{lx+17}' y='{h-14}' font-size='11' fill='#334155'>{escape(lab)}</text>")
+              lx += 30 + 7 * len(lab)
+          return out + ["</svg>"]
+      spec = json.load(open(sys.argv[1]))
+      open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap}[spec["type"]](spec)))
+  - path: research/scripts/check_report.py
+    content: |
+      # surveyor-script check v7
+      import json, os, re, sys
+      d = sys.argv[1] if len(sys.argv) > 1 else "."
+      md = open(os.path.join(d, "REPORT.md")).read()
+      html = open(os.path.join(d, "REPORT.html")).read()
+      body = md.split("## Tài liệu tham khảo")[0]
+      sec = re.search(r"(?s)\n## [^\n]*Bức tranh[^\n]*\n(.*?)\n## ", md)
+      land = sec.group(1) if sec else ""
+      rows = [l for l in land.splitlines() if l.startswith("|") and "](http" in l]
+      problems = []
+      if len(rows) < 8: problems.append(f"Bức tranh nghiên cứu needs a table of 8–12 papers with linked names; found {len(rows)} linked table rows")
+      nlinks = html.count('href="http')
+      if nlinks < 8: problems.append(f"REPORT.html has {nlinks} external links; every paper name must be a clickable link")
+      if not any(os.path.exists(os.path.join(d, sub, f)) for sub in ("work", ".") for f in ("candidates_anchor.jsonl", "anchors.txt")): problems.append("anchor pass not run (no candidates_anchor.jsonl)")
+      if "nền tảng" not in land.lower(): problems.append("no foundational anchor marked \"nền tảng\" in Bức tranh nghiên cứu")
+      # comparison audit: a comparison sentence must carry both sides' numbers; cross-size/architecture comparisons must be flagged
+      for orig in re.split(r"(?<=[.!?])\s+|\n", body.split("## Kế hoạch")[0]):
+          sent = re.sub(r"\]\([^)]*\)", "]", orig)
+          if re.search(r"(?i)\b(so với|vs\.?|hơn|kém hơn)\b", sent) and re.search(r"\d", sent):
+              nums = re.findall(r"\d+(?:[.,]\d+)?\s*%?", sent)
+              if len(nums) < 2: print(f"REPORT_CHECK WARN one-sided comparison: {orig.strip()[:600]}")
+              elif re.search(r"\b\d+(\.\d+)?\s*[BM]\b.*\b\d+(\.\d+)?\s*[BM]\b", sent) and "không cùng điều kiện" not in sent:
+                  print(f"REPORT_CHECK WARN compares different model sizes without '(không cùng điều kiện)': {orig.strip()[:600]}")
+      words = len(re.sub(r"\]\([^)]*\)", "]", body).split())
+      if words > 3400: problems.append(f"body is {words} words; far over the quick ceiling of 2600 — cut repetition and the longest sections in one rewrite")
+      elif words > 2600: print(f"REPORT_CHECK WARN body is {words} words (ceiling 2600); note it in review.md, do not loop on cutting")
+      def types(f):
+          p = os.path.join(d, "work", f)
+          return [json.loads(l).get("source_type", "paper") for l in open(p, encoding="utf-8") if l.strip().startswith("{")] if os.path.exists(p) else []
+      ev, cand = types("evidence.jsonl"), types("candidates_free.jsonl")
+      if any(t != "paper" for t in cand) and not any(t != "paper" for t in ev): problems.append("search found code/models/datasets but evidence.jsonl records none; add the 2–5 most relevant with source_type")
+      if any(t != "paper" for t in ev) and "ngoài paper" not in md.lower(): problems.append("no \"Ngoài paper\" table for the non-paper sources in evidence.jsonl")
+      copies = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs if f in ("rs.py", "search.py", "fetch.py", "fig.py", "build_html.py", "check_report.py") and "versions" not in r]
+      if copies: problems.append("scripts copied into the topic folder (" + ", ".join(copies[:4]) + "); run them from research/scripts/ and delete the copies")
+      if any(f.startswith("candidates_screened") for f in os.listdir(os.path.join(d, "work"))) if os.path.isdir(os.path.join(d, "work")) else False: problems.append("work/candidates_screened* exists: screen from screen_*.tsv into shortlist.tsv, never rewrite raw candidate rows")
+      pa = os.path.join(d, "work", "prior_art.md")
+      pa_txt = open(pa, encoding="utf-8").read() if os.path.exists(pa) else ""
+      SURVEY = os.path.exists(os.path.join(d, "work", "mode.txt")) and open(os.path.join(d, "work", "mode.txt")).read().strip() == "survey"
+      if not SURVEY and not re.search(r"verdict:\W*(clear|overlap|scooped)", pa_txt, re.I): problems.append("no work/prior_art.md with a verdict line: run the prior-art kill search (research-surveyor-v2 step 5) before claiming novelty")
+      ABS = r"(không|chưa) (có )?(ai|dòng|bài|công trình|nghiên cứu|hệ thống|paper) nào|chưa (ai|từng có ai)|(là )?(phương án|cách|hướng|công trình) duy nhất|đầu tiên (đề xuất|làm|giải quyết)|no (prior )?work has|first to"
+      hit = re.search(ABS, body, re.I)
+      if hit: problems.append(f"absolute novelty claim \"{hit.group(0)}\": say \"trong N nguồn đã đọc, chưa thấy …\" and name the closest work instead")
+      if re.search(r"verdict:\W*scooped", pa_txt, re.I) and "scooped" not in open(os.path.join(d, "work", "decisions.md"), encoding="utf-8").read() if os.path.exists(os.path.join(d, "work", "decisions.md")) else False: problems.append("prior_art.md marks an idea scooped but decisions.md does not record dropping or narrowing it")
+      if re.search(r"(?m)^## .*Phụ lục", md): problems.append("technical appendix present but the owner did not ask for one")
+      print("REPORT_CHECK " + ("OK" if not problems else "FAIL\n- " + "\n- ".join(problems)))
+      sys.exit(1 if problems else 0)
+  - path: research/scripts/build_html.py
+    content: |
+      # surveyor-script build v4
+      import html, json, os, re, sys
+      # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
+      # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
+      d = sys.argv[1] if len(sys.argv) > 1 else "."
+      src = open(os.path.join(d, "REPORT.md"), encoding="utf-8").read()
+      CSS = """:root{--paper:#fff;--band:#f5f7fa;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--hair:#e2e8f0;--acc:#2563eb;--acc-t:#1e40af;--acc2:#0d9488;--ok:#15803d;--okb:#dcfce7;--part:#b45309;--partb:#fef3c7;--no:#64748b;--nob:#f1f5f9;--warn:#b91c1c;--warnb:#fef2f2}
+      @media (prefers-color-scheme:dark){:root{--paper:#0b1120;--band:#111a2e;--ink:#e2e8f0;--ink2:#cbd5e1;--mute:#94a3b8;--hair:#1e293b;--acc:#60a5fa;--acc-t:#93c5fd;--acc2:#2dd4bf;--ok:#4ade80;--okb:#052e16;--part:#fbbf24;--partb:#422006;--no:#94a3b8;--nob:#1e293b;--warn:#f87171;--warnb:#2a0f12}figure svg{background:#fff;border-radius:8px}}
+      *{box-sizing:border-box}html{-webkit-font-smoothing:antialiased}
+      body{margin:0;background:var(--paper);color:var(--ink);font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Arial,sans-serif;font-size:16.5px;line-height:1.7}
+      .layout{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:48px}
+      @media (min-width:1180px){.layout{grid-template-columns:220px minmax(0,1fr)}}
+      nav.toc{display:none}@media (min-width:1180px){nav.toc{display:block;position:sticky;top:24px;align-self:start;margin-top:64px;font-size:13.5px;border-left:2px solid var(--hair);padding-left:14px}}
+      nav.toc b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+      nav.toc a{display:block;color:var(--ink2);text-decoration:none;padding:4px 0;line-height:1.35}nav.toc a:hover{color:var(--acc-t)}
+      main{min-width:0;max-width:880px}
+      header.hero{padding:64px 0 32px;border-bottom:1px solid var(--hair);margin-bottom:8px}
+      .eyebrow{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc-t);margin-bottom:14px}
+      h1{font-size:clamp(30px,4vw,46px);line-height:1.12;letter-spacing:-.025em;margin:0 0 18px;font-weight:700;text-wrap:balance}
+      header.hero p{font-size:1.12em;color:var(--ink2);max-width:68ch}
+      section{padding:40px 0 8px;border-top:1px solid var(--hair)}section:first-of-type{border-top:0}
+      h2{font-size:clamp(22px,2.4vw,30px);line-height:1.22;letter-spacing:-.02em;margin:0 0 18px;font-weight:700;text-wrap:balance;display:flex;gap:14px;align-items:baseline}
+      h2 .n{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.55em;color:var(--acc);font-weight:500;flex:none}
+      h3{font-size:1.12em;margin:1.8em 0 .5em;font-weight:650}h4{margin:1.4em 0 .4em}
+      p,li{color:var(--ink2)}p{margin:0 0 1em;max-width:72ch}strong{color:var(--ink);font-weight:650}
+      a{color:var(--acc-t);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+      code{font-family:'JetBrains Mono',ui-monospace,monospace;background:var(--band);padding:1px 6px;border-radius:5px;font-size:.86em}
+      pre{background:var(--band);border:1px solid var(--hair);border-radius:10px;padding:14px;overflow-x:auto;white-space:pre-wrap;font-size:.88em}
+      .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:24px 0}
+      .stat{background:var(--band);border:1px solid var(--hair);border-radius:14px;padding:18px 18px 16px}
+      .stat .v{font-size:clamp(28px,3.4vw,38px);font-weight:700;letter-spacing:-.03em;color:var(--acc-t);line-height:1.05}
+      .stat .l{font-size:.9em;color:var(--ink);font-weight:600;margin-top:8px;line-height:1.35}.stat .s{font-size:.8em;color:var(--mute);margin-top:4px;line-height:1.4}
+      blockquote{margin:1.4em 0;padding:16px 20px;border-left:4px solid var(--acc);background:var(--band);border-radius:0 12px 12px 0;color:var(--ink2)}
+      blockquote.do{border-color:var(--acc2)}blockquote.risk{border-color:var(--warn);background:var(--warnb)}
+      blockquote.lead{font-size:1.08em;border:1px solid var(--hair);border-left:4px solid var(--acc);border-radius:12px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+      .tw{overflow-x:auto;margin:1.3em 0;border:1px solid var(--hair);border-radius:12px}
+      table{border-collapse:collapse;width:100%;font-size:.9em}
+      th{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.76em;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:500;background:var(--band);text-align:left;padding:10px 12px;border-bottom:1px solid var(--hair);white-space:nowrap}
+      td{padding:10px 12px;border-bottom:1px solid var(--hair);vertical-align:top;overflow-wrap:anywhere;color:var(--ink2)}tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--band)}
+      td:first-child{color:var(--ink);font-weight:550}td.n{white-space:nowrap;font-family:'JetBrains Mono',ui-monospace,monospace;color:var(--mute);font-weight:400}
+      .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.82em;font-weight:600;white-space:nowrap}
+      .pill.ok{background:var(--okb);color:var(--ok)}.pill.part{background:var(--partb);color:var(--part)}.pill.no{background:var(--nob);color:var(--no)}
+      figure{margin:2em 0;padding:18px;border:1px solid var(--hair);border-radius:14px;background:var(--paper);text-align:center}
+      figure svg,figure img{max-width:100%;height:auto}figcaption{font-size:.86em;color:var(--mute);margin-top:12px;text-align:left}
+      figcaption b{color:var(--ink);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.92em;margin-right:6px}
+      section.refs ol,section.refs ul{font-size:.86em;padding-left:1.3em}section.refs li{margin:.35em 0}
+      footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--hair);font-size:.8em;color:var(--mute)}
+      @media (max-width:640px){body{font-size:15.5px}header.hero{padding-top:32px}th,td{padding:8px 9px}figure{padding:10px}}
+      @media print{nav.toc{display:none}.layout{display:block}body{font-size:12pt}a{color:#000}.tw{overflow:visible}figure,table,.stat,blockquote{break-inside:avoid}section{break-before:auto}}"""
+      nfig = [0]
+      def inline(t):
+          codes = []
+          t = re.sub(r"`([^`]+)`", lambda m: codes.append(m.group(1)) or f"\x00{len(codes)-1}\x00", t)
+          t = html.escape(t, quote=False)
+          t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', t)
+          t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
+          t = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", t)
+          return re.sub(r"\x00(\d+)\x00", lambda m: "<code>" + html.escape(codes[int(m.group(1))]) + "</code>", t)
+      PILL = {"✓": "ok", "✔": "ok", "có": "ok", "yes": "ok", "một phần": "part", "partial": "part", "~": "part", "—": "no", "-": "no", "không": "no", "no": "no", "✗": "no"}
+      def cell(c):
+          k = c.strip().lower()
+          return f"<span class='pill {PILL[k]}'>{html.escape(c.strip())}</span>" if k in PILL else inline(c)
+      def figure(alt, path, caption):
+          nfig[0] += 1
+          p = os.path.join(d, path)
+          if path.endswith(".svg") and os.path.exists(p):
+              body = re.sub(r"<\?xml[^>]*\?>", "", open(p, encoding="utf-8").read())
+          elif os.path.exists(p):
+              import base64
+              body = f'<img alt="{html.escape(alt)}" src="data:image/png;base64,{base64.b64encode(open(p, "rb").read()).decode()}">'
+          else:
+              body = f"<p><em>Thiếu hình: {html.escape(path)}</em></p>"
+          cap = caption or ""
+          if not cap and os.path.exists(p[:-4] + ".json"):
+              try: cap = json.load(open(p[:-4] + ".json", encoding="utf-8")).get("subtitle", "")
+              except Exception: cap = ""
+          cap = (" · " + cap) if cap else ""
+          return f"<figure>{body}<figcaption><b>Hình {nfig[0]}</b>{inline(cap)}</figcaption></figure>"
+      lines, out, i, secs = src.splitlines(), [], 0, []
+      while i < len(lines):
+          l = lines[i]
+          if not l.strip():
+              i += 1; continue
+          if l.startswith("`" * 3):
+              j = i + 1
+              while j < len(lines) and not lines[j].startswith("`" * 3): j += 1
+              out.append("<pre><code>" + html.escape("\n".join(lines[i+1:j])) + "</code></pre>"); i = j + 1; continue
+          m = re.match(r"(#{1,4})\s+(.*)", l)
+          if m:
+              n = len(m.group(1)); text = re.sub(r"^\d+[.)]\s*", "", m.group(2)) if n == 2 else m.group(2)
+              if n == 1: out.append(f"<h1>{inline(text)}</h1>")
+              elif n == 2:
+                  secs.append(text); sid = f"s{len(secs)}"
+                  refs = re.search(r"tham khảo|references|nguồn", text, re.I)
+                  out.append(f"\x01<section id='{sid}' class='{'refs' if refs else ''}'><h2><span class='n'>{len(secs):02d}</span>{inline(text)}</h2>")
+              else: out.append(f"<h{n}>{inline(text)}</h{n}>")
+              i += 1; continue
+          if l.strip().startswith("{{STAT:"):
+              cards = []
+              while i < len(lines) and lines[i].strip().startswith("{{STAT:"):
+                  parts = [p.strip() for p in lines[i].strip()[7:].rstrip("}").split("|")] + ["", ""]
+                  cards.append(f"<div class='stat'><div class='v'>{inline(parts[0])}</div><div class='l'>{inline(parts[1])}</div>"
+                               + (f"<div class='s'>{inline(parts[2])}</div>" if parts[2] else "") + "</div>"); i += 1
+              out.append("<div class='stats'>" + "".join(cards) + "</div>"); continue
+          mf = re.match(r"\{\{FIGURE:([\w.-]+)\}\}$", l.strip())
+          if mf:
+              name = mf.group(1); path = next((f"figures/{name}{e}" for e in ("", ".svg", ".png") if os.path.isfile(os.path.join(d, "figures", name + e))), f"figures/{name}.svg")
+              l = f"![{name}]({path})"
+          m = re.match(r"!\[([^\]]*)\]\(([^)]+)\)\s*$", l.strip())
+          if m:
+              cap = ""
+              if i + 1 < len(lines) and re.match(r"^\*[^*].*\*$", lines[i+1].strip()):
+                  cap = lines[i+1].strip()[1:-1]; i += 1
+              out.append(figure(m.group(1), m.group(2), cap)); i += 1; continue
+          if l.lstrip().startswith("|"):
+              rows = []
+              while i < len(lines) and lines[i].lstrip().startswith("|"):
+                  rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")]); i += 1
+              head, body = rows[0], [r for r in rows[1:] if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]
+              t = "<div class='tw'><table><thead><tr>" + "".join(f"<th>{inline(c)}</th>" for c in head) + "</tr></thead><tbody>"
+              t += "".join("<tr>" + "".join((f"<td class='n'>{c}</td>" if re.fullmatch(r"\d{1,3}", c) else f"<td>{cell(c)}</td>") for c in r) + "</tr>" for r in body)
+              out.append(t + "</tbody></table></div>"); continue
+          if re.match(r"\s*([-*]|\d+\.)\s+", l):
+              tag = "ol" if re.match(r"\s*\d+\.", l) else "ul"; items = []
+              while i < len(lines) and (re.match(r"\s*([-*]|\d+\.)\s+", lines[i]) or (lines[i].startswith("  ") and lines[i].strip())):
+                  if re.match(r"\s*([-*]|\d+\.)\s+", lines[i]): items.append(re.sub(r"^\s*([-*]|\d+\.)\s+", "", lines[i]))
+                  else: items[-1] += " " + lines[i].strip()
+                  i += 1
+              out.append(f"<{tag}>" + "".join(f"<li>{inline(x)}</li>" for x in items) + f"</{tag}>"); continue
+          if l.startswith(">"):
+              q = []
+              while i < len(lines) and lines[i].startswith(">"): q.append(lines[i][1:].strip()); i += 1
+              txt = " ".join(q); low = txt.lower()[:40]
+              kind = "risk" if re.search(r"rủi ro|cảnh báo|lưu ý|risk", low) else "do" if re.search(r"nên làm|khuyến nghị|kết luận|recommend", low) else ""
+              if not any("<section" in o or "<h2" in o for o in out): kind = "lead"
+              out.append(f"<blockquote class='{kind}'>" + inline(txt) + "</blockquote>"); continue
+          para = []
+          while i < len(lines) and lines[i].strip() and not re.match(r"(#{1,4}\s|`{3}|\||!\[|>|\s*([-*]|\d+\.)\s)", lines[i]):
+              para.append(lines[i].strip()); i += 1
+          out.append("<p>" + inline(" ".join(para)) + "</p>")
+      title = re.search(r"(?m)^#\s+(.*)", src)
+      # Close sections: each \x01 marker opens one; everything before the first is the hero.
+      body_html, opened = "", False
+      for o in out:
+          if o.startswith("\x01"):
+              body_html += ("</section>" if opened else "</header>") + o[1:]; opened = True
+          else:
+              body_html += o + "\n"
+      body_html = "<header class='hero'><div class='eyebrow'>QACI Surveyor · Báo cáo nghiên cứu</div>" + body_html + ("</section>" if opened else "</header>")
+      toc = "<nav class='toc'><b>Mục lục</b>" + "".join(f"<a href='#s{k}'>{html.escape(re.sub(r'[*`]', '', t))}</a>" for k, t in enumerate(secs, 1)) + "</nav>"
+
+      THEMES = {
+       "slate": ("Plus+Jakarta+Sans:wght@400;500;600;700", ""),
+       "editorial": ("Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Serif+4:wght@400;600", """
+      :root{--paper:#fbf8f3;--band:#f3ede3;--ink:#1c1917;--ink2:#3f3a36;--mute:#78716c;--hair:#e7dfd3;--acc:#c2410c;--acc-t:#9a3412;--acc2:#4d7c0f}
+      body{font-family:'Source Serif 4',Georgia,serif;font-size:18px}
+      h1,h2,h3,.stat .v{font-family:'Fraunces',Georgia,serif;letter-spacing:-.01em}
+      header.hero{text-align:center;padding:80px 0 40px}header.hero p{margin:0 auto}.eyebrow{color:var(--acc)}
+      .stats{border-top:2px solid var(--ink);border-bottom:1px solid var(--hair);padding:18px 0}.stat{background:none;border:0;border-right:1px solid var(--hair);border-radius:0;text-align:center}.stat:last-child{border-right:0}
+      h2{border-bottom:1px solid var(--ink);padding-bottom:10px}h2 .n{font-family:'Fraunces',serif;font-size:.8em;color:var(--acc)}
+      blockquote.lead{background:#fff;border-left-color:var(--acc)}th{font-family:inherit;text-transform:none;letter-spacing:0;font-size:.85em;font-weight:600;color:var(--ink)}
+      @media (prefers-color-scheme:dark){:root{--paper:#1a1714;--band:#24201c;--ink:#f5efe6;--ink2:#d6cfc4;--mute:#a8a29e;--hair:#3a332c;--acc:#fb923c;--acc-t:#fdba74}blockquote.lead{background:var(--band)}}"""),
+       "lab": ("Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600", """
+      :root{--acc:#0d9488;--acc-t:#0f766e;--acc2:#7c3aed}
+      body{font-family:'IBM Plex Sans',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+      header.hero{background:linear-gradient(135deg,#0f172a 0%,#134e4a 100%);color:#f8fafc;border-radius:0 0 24px 24px;padding:56px 40px 40px;margin:0 -8px 8px;border:0}
+      header.hero h1,header.hero strong{color:#fff}header.hero p{color:#cbd5e1}header.hero .eyebrow{color:#5eead4}header.hero a{color:#99f6e4}
+      .stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-left:4px solid #2dd4bf}.stat .v{color:#5eead4}.stat .l{color:#f1f5f9}.stat .s{color:#94a3b8}
+      header.hero blockquote.lead{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);border-left-color:#2dd4bf;color:#e2e8f0}
+      h2 .n{background:var(--acc);color:#fff;border-radius:8px;padding:2px 8px;font-size:.5em}"""),
+       "dark": ("Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600", """
+      :root{--paper:#0d1117;--band:#161b22;--ink:#f0f6fc;--ink2:#c9d1d9;--mute:#8b949e;--hair:#30363d;--acc:#38bdf8;--acc-t:#7dd3fc;--acc2:#f472b6;--ok:#4ade80;--okb:#052e16;--part:#fbbf24;--partb:#422006;--nob:#21262d;--warn:#f87171;--warnb:#2a0f12}
+      body{font-family:'Inter',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+      header.hero{border-bottom:2px solid var(--acc)}h1{font-size:clamp(32px,4.4vw,52px)}
+      .stat{background:var(--band);border-color:var(--hair)}.stat .v{color:var(--acc)}
+      figure{background:var(--band)!important;border-color:var(--hair)!important}figure svg{background:#fff;border-radius:10px}
+      blockquote.lead{background:var(--band);border-left-color:var(--acc)}tbody tr:hover td{background:#1c2128}"""),
+       "sidehead": ("Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600", """
+      :root{--acc:#0f766e;--acc-t:#115e59;--paper:#fbfbf9;--band:#f1f3ef}
+      body{font-family:'IBM Plex Sans',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+      .layout{max-width:1180px}@media (min-width:1180px){.layout{grid-template-columns:minmax(0,1fr)}nav.toc{display:none}}main{max-width:1120px}
+      h1{font-size:clamp(34px,4.6vw,56px);max-width:16ch;letter-spacing:-.03em}
+      @media (min-width:900px){section{display:grid;grid-template-columns:300px minmax(0,1fr);column-gap:48px}section>h2{grid-column:1;grid-row:1/span 60;align-self:start;position:sticky;top:24px;display:block}section>h2 .n{display:block;margin-bottom:6px}section>*:not(h2){grid-column:2}}
+      .stats{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.stat{background:none;border:0;border-top:1px solid var(--ink);border-radius:0;padding:14px 0}
+      blockquote.lead{background:none;border:0;border-left:2px solid var(--acc);border-radius:0}"""),
+       "magazine": ("Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600", """
+      :root{--acc:#7c3aed;--acc-t:#6d28d9;--acc2:#db2777;--band:#faf5ff;--hair:#ede9fe}
+      body{font-family:'Inter',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
+      h1{font-size:clamp(34px,5vw,58px);background:linear-gradient(90deg,#6d28d9,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+      .stat{border:0;color:#fff}.stat:nth-child(1){background:#6d28d9}.stat:nth-child(2){background:#db2777}.stat:nth-child(3){background:#ea580c}.stat:nth-child(4){background:#0891b2}
+      .stat .v,.stat .l{color:#fff}.stat .s{color:rgba(255,255,255,.85)}
+      h2 .n{font-size:1.6em;font-weight:700;color:transparent;-webkit-text-stroke:1.5px var(--acc);font-family:'Space Grotesk',sans-serif}
+      blockquote.lead{border-left-color:var(--acc2);background:linear-gradient(90deg,#faf5ff,#fff)}
+      @media (prefers-color-scheme:dark){:root{--band:#1e1530;--hair:#2e2347}blockquote.lead{background:var(--band)}}"""),
+      }
+      import hashlib
+      _tf = os.path.join(d, "work", "theme.txt")
+      _saved = open(_tf).read().strip() if os.path.exists(_tf) else ""
+      THEME = os.environ.get("REPORT_THEME") or (sys.argv[2] if len(sys.argv) > 2 else "") or (_saved if _saved in THEMES else "") or list(THEMES)[int(hashlib.md5((title.group(1) if title else "").encode()).hexdigest(), 16) % len(THEMES)]
+      try:
+          os.makedirs(os.path.dirname(_tf), exist_ok=True); open(_tf, "w").write(THEME)  # an edited report keeps its look
+      except OSError: pass
+      FONTS = ("<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
+               "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=" + THEMES.get(THEME, THEMES['slate'])[0] + "&display=swap' rel='stylesheet'>")
+      doc = (f"<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+             f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}{THEMES.get(THEME, THEMES['slate'])[1]}</style></head><body>"
+             f"<div class='layout'>{toc}<main>{body_html}<footer>Tạo bởi QACI Surveyor · số liệu và trích dẫn có trong work/evidence.jsonl</footer></main></div></body></html>")
+      open(os.path.join(d, "REPORT.html"), "w", encoding="utf-8").write(doc)
+      nlinks = doc.count('href="http')
+      print(f"BUILD_OK theme={THEME} figures={nfig[0]} links={nlinks} bytes={len(doc)}")
+      # One small QA screenshot of the top of the page (hero, first table) as JPEG; the model views only this file.
+      import shutil, subprocess
+      chrome = next((p for p in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome") or "",
+                                 shutil.which("chromium") or "", shutil.which("chromium-browser") or "") if p and os.path.exists(p)), None)
+      if chrome:
+          qa = os.path.join(d, "work", "qa"); os.makedirs(qa, exist_ok=True); png = os.path.join(qa, "page.png"); jpg = os.path.join(qa, "page.jpg")
+          subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--window-size=1100,2000", f"--screenshot={png}",
+                          "file://" + os.path.abspath(os.path.join(d, "REPORT.html"))], capture_output=True, timeout=60)
+          if os.path.exists(png):
+              if shutil.which("sips"): subprocess.run(["sips", "-Z", "1400", "-s", "format", "jpeg", png, "--out", jpg], capture_output=True)
+              else:
+                  try:
+                      from PIL import Image
+                      im = Image.open(png).convert("RGB"); im.thumbnail((1400, 1400)); im.save(jpg, quality=80)
+                  except Exception: jpg = png
+              if jpg != png and os.path.exists(jpg): os.remove(png)
+              print("QA_SHOT " + os.path.relpath(jpg, d))
+      else:
+          print("QA_SHOT none (no headless Chrome); inspect figures only")
+  - path: research/scripts/rs.py
+    content: |
+      # surveyor-script rs v16 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+      # Root = the research/ folder this script lives under. Commands:
+      #   doctor                                  which shared scripts are missing or outdated
+      #   find "<words>"                          existing topics that match (reuse one instead of a new id)
+      #   open <topic> --thread T --question Q    claim a topic for this thread: TOPIC_DIR, ARCHIVED or BUSY
+      #   close <topic> --thread T                after delivery: score quality, prune work files, release lock, rebuild INDEX
+      #   backlog <topic> add --type K --gain 1-5 --cost MIN --note "..."     record one concrete improvement
+      #   backlog <topic> done <id> --result "..." --improved yes|no          record what an improvement achieved
+      #   backlog <topic> list                    open items, best first
+      #   watch <topic> on|off                    proactive heartbeat for this topic (on by default after delivery)
+      #   heartbeat init|show                     create research/heartbeat.md from the template / print the settings in force
+      #   quality <topic>                         recompute the topic's measured quality
+      #   tick                                    one heartbeat beat: NOTHING NEW, or WORK lines (code decides, the model acts)
+      #   gc                                      storage hygiene: versions, full texts, logs, size cap
+      #   index                                   rebuild INDEX.md
+      import datetime as dt, json, os, re, shutil, subprocess, sys, time
+      ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+      SCRIPTS = os.path.join(ROOT, "scripts")
+      EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v4", "fig.py": "fig v8", "build_html.py": "build v4", "check_report.py": "check v7", "fast.py": "fast v4", "audit.py": "audit v1"}
+      STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
+      LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
+      KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
+                   "anchors.txt", "idea_queries.txt", "backlog.jsonl", "check.txt", "new_items.jsonl"}
+      HB_TEMPLATE = """---
+      schema_version: 1
+      enabled: true
+      schedule: "0 */2 * * *"
+      slow_schedule: "0 9 * * *"
+      idle_days_before_slow: 3
+      quiet_hours: { start: "23:00", end: "07:00" }
+      max_model_runs_per_day: 2
+      stall_minutes: 25
+      scoop: { enabled: true, every: "1d" }
+      improve: { enabled: true, every: "1d", window: "08:00-22:00", max_item_minutes: 15, stop_after_flat: 3 }
+      scan: { enabled: true, every: "7d" }
+      storage: { cap_mb: 300, keep_full_versions: 3 }
+      ---
+      # Heartbeat
+
+      Every beat costs one AI turn (~40k tokens) even when nothing is due, so beats run only at `schedule` (cron, owner's timezone) and drop to `slow_schedule` after `idle_days_before_slow` quiet days; quiet hours below only hold back optional work.
+      Built in, no checklist line needed: stalled runs, sources down, scoop of the recommended idea (papers, code, datasets, products),
+      one backlog improvement per beat, a weekly scan of new papers/code/datasets/products/challenges, storage clean-up.
+      Add a line below only when all three hold: it repeats; it can be checked from facts without asking the owner; missing it by hours costs something.
+      Syntax: `- id: <name> | every: <1h|1d|7d> | window: HH:MM-HH:MM | notify: silent|owner | do: <what>` (never shorter than 1h).
+      A date the owner gave: `- id: <name> | deadline: YYYY-MM-DD | topic: <topic-id> | do: <what>` (reminders 14, 7, 2 and 1 days before).
+
+      ## The owner's checklist
+      """
+      HB_DEFAULTS = {"enabled": True, "schedule": "0 */2 * * *", "slow_schedule": "0 9 * * *", "idle_days_before_slow": 3, "quiet_hours": {"start": "23:00", "end": "07:00"}, "max_model_runs_per_day": 2,
+                     "stall_minutes": 25, "scoop": {"enabled": True, "every": "1d"},
+                     "improve": {"enabled": True, "every": "1d", "window": "08:00-22:00", "max_item_minutes": 15, "stop_after_flat": 3},
+                     "scan": {"enabled": True, "every": "7d"}, "storage": {"cap_mb": 300, "keep_full_versions": 3}}
+      def every_min(v):
+          m = re.fullmatch(r"(\d+)\s*([mhd])", str(v or "").strip())
+          return int(m.group(1)) * {"m": 1, "h": 60, "d": 1440}[m.group(2)] if m else None
+      def yaml_val(v):
+          v = v.strip()
+          if v.startswith("{") and v.endswith("}"):
+              return {k.strip(): yaml_val(x) for k, x in (part.split(":", 1) for part in re.split(r",\s*(?=\w+\s*:)", v[1:-1]) if ":" in part)}
+          if v.startswith("[") and v.endswith("]"): return [yaml_val(x) for x in v[1:-1].split(",") if x.strip()]
+          if v in ("true", "false"): return v == "true"
+          if re.fullmatch(r"-?\d+", v): return int(v)
+          return v.strip('"\'')
+      def hb():
+          """research/heartbeat.md: YAML header (settings) + the owner's checklist. A missing file means the defaults."""
+          p = os.path.join(ROOT, "heartbeat.md")
+          text = open(p, encoding="utf-8").read() if os.path.exists(p) else HB_TEMPLATE
+          m = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S)
+          out = json.loads(json.dumps(HB_DEFAULTS)); out.update(items=[], problems=[])
+          for line in (m.group(1) if m else "").splitlines():
+              if ":" not in line or line.lstrip().startswith("#"): continue
+              k, v = line.split(":", 1); k = k.strip(); v = yaml_val(v)
+              if k == "schema_version": continue
+              if k not in HB_DEFAULTS: out["problems"].append(f"unknown key ignored: {k}"); continue
+              out[k] = {**out[k], **v} if isinstance(out[k], dict) and isinstance(v, dict) else v
+          for line in (m.group(2) if m else "").splitlines():
+              it = re.match(r"^\s*-\s*(?:\[[ xX]\]\s*)?(id:\s*.+)$", line)
+              if not it: continue
+              item = {k.strip(): v.strip() for k, v in (part.split(":", 1) for part in re.split(r"\s\|\s", it.group(1)) if ":" in part)}
+              if item.get("every") and (every_min(item["every"]) or 0) < 60: out["problems"].append(f"{item.get('id')}: every must be 1h or longer")
+              elif item.get("deadline") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", item["deadline"]): out["problems"].append(f"{item.get('id')}: deadline must be YYYY-MM-DD")
+              elif not item.get("every") and not item.get("deadline"): out["problems"].append(f"{item.get('id')}: needs every or deadline")
+              else: out["items"].append(item)
+          return out
+      def hb_state(update=None):
+          p = os.path.join(ROOT, ".heartbeat-state.json"); st = rd(p, {}) or {}
+          if update is not None: st.update(update); wr(p, st)
+          return st
+      def in_window(win):
+          if not win or "-" not in str(win): return True
+          a, b = str(win).split("-"); hm = now().strftime("%H:%M")
+          return (a <= hm < b) if a <= b else (hm >= a or hm < b)
+      now = lambda: dt.datetime.now().astimezone()
+      iso = lambda t: t.isoformat(timespec="seconds")
+      def tid_ok(t): return bool(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+){1,5}", t or ""))
+      def rd(p, default=None):
+          try:
+              with open(p, encoding="utf-8") as f: return json.load(f)
+          except Exception: return default
+      def wr(p, obj):
+          tmp = p + ".tmp"
+          with open(tmp, "w", encoding="utf-8") as f: json.dump(obj, f, ensure_ascii=False, indent=2)
+          os.replace(tmp, p)  # atomic: another thread never reads half a file
+      def jl(p):
+          out = []
+          if os.path.exists(p):
+              for line in open(p, encoding="utf-8"):
+                  try: out.append(json.loads(line))
+                  except Exception: pass
+          return out
+      def wjl(p, rows):
+          tmp = p + ".tmp"
+          with open(tmp, "w", encoding="utf-8") as f:
+              for r in rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+          os.replace(tmp, p)
+      def size(p): return sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(p) for f in fs if os.path.exists(os.path.join(r, f))) if os.path.isdir(p) else (os.path.getsize(p) if os.path.exists(p) else 0)
+      def rm(p): shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+      def topics():
+          for n in sorted(os.listdir(ROOT)):
+              d = os.path.join(ROOT, n)
+              if n != "scripts" and os.path.isdir(d) and not n.startswith("."): yield n, d
+      def st_of(d): return rd(os.path.join(d, "state.json"), {}) or {}
+      def mins_since(p_or_iso):
+          if not p_or_iso: return 1e9
+          t = os.path.getmtime(p_or_iso) if os.path.exists(str(p_or_iso)) else dt.datetime.fromisoformat(p_or_iso).timestamp()
+          return (now().timestamp() - t) / 60
+      def last_activity(d):
+          # minutes since ANY file in the topic changed (ignores versions/); the bot need not update progress.json
+          ts = [os.path.getmtime(os.path.join(r, f)) for r, ds, fs in os.walk(d) if "versions" not in r.split(os.sep) for f in fs]
+          return (time.time() - max(ts)) / 60 if ts else 1e9
+      def lock_state(d):
+          lk = rd(os.path.join(d, ".lock"))
+          if not lk: return None
+          return None if min(last_activity(d), mins_since(lk["at"])) > LOCK_STALE_MIN else lk
+      # ---------- topics ----------
+      def doctor():
+          bad = [f"{n} (want '# surveyor-script {t}' on line 1)" for n, t in EXPECTED.items()
+                 if t not in (open(os.path.join(SCRIPTS, n), encoding="utf-8").readline() if os.path.exists(os.path.join(SCRIPTS, n)) else "")]
+          print("DOCTOR OK" if not bad else "DOCTOR MISSING_OR_OLD " + "; ".join(bad) + "\nrun the one-line install command from research-surveyor-v2 (Install the scripts); never Read a skill to copy a script or write one by hand")
+      def find(words):
+          ws = [w.lower() for w in re.findall(r"\w{3,}", words)]; hits = []
+          for n, d in topics():
+              b = os.path.join(d, "brief.md")
+              text = n.replace("-", " ") + " " + (open(b, encoding="utf-8").read()[:1500].lower() if os.path.exists(b) else "")
+              s = sum(w in text for w in ws)
+              if s: hits.append((s, n, st_of(d).get("status", "?")))
+          for s, n, stt in sorted(hits, reverse=True)[:5]: print(f"MATCH {n} score={s} status={stt}")
+          if not hits: print("NO_MATCH")
+      def open_topic(t, thread, question):
+          if not tid_ok(t): sys.exit("BAD_ID use 2-6 lowercase english field keywords joined by '-', e.g. badminton-tracking-tactics")
+          d = os.path.join(ROOT, t)
+          for sub in ("work", "figures"): os.makedirs(os.path.join(d, sub), exist_ok=True)
+          lk = lock_state(d)
+          if lk and lk.get("thread") != thread:
+              print(f"BUSY {t} is being worked on by {lk.get('thread')} since {lk['at']}; tell the owner and stop, or use another topic id"); sys.exit(3)
+          st = st_of(d)
+          if thread != "heartbeat" and st.get("status") == "delivered" and os.path.exists(os.path.join(d, "REPORT.html")):
+              v = int(st.get("report_version", 1)); vd = os.path.join(d, "versions", f"v{v}"); os.makedirs(vd, exist_ok=True)
+              for n in ("REPORT.html", "REPORT.md", "REPORT.pdf", "SUMMARY.md", "brief.md", "figures"):
+                  if os.path.exists(os.path.join(d, n)): shutil.move(os.path.join(d, n), os.path.join(vd, n))
+              shutil.copytree(os.path.join(d, "work"), os.path.join(vd, "work"), dirs_exist_ok=True)  # new run builds on the same ledger
+              os.makedirs(os.path.join(d, "figures"), exist_ok=True)
+              st.update(report_version=v + 1, minor=0); print(f"ARCHIVED report v{v} to versions/v{v}; work/ is kept — grep work/evidence.jsonl before re-reading a paper")
+          st.update(topic=t, thread=thread, question=question or st.get("question", ""), started_at=iso(now()))
+          st["status"] = "improving" if thread == "heartbeat" else "in_progress"
+          st.setdefault("report_version", 1); st.setdefault("threads", [])
+          if thread and thread != "heartbeat" and thread not in st["threads"]: st["threads"] = (st["threads"] + [thread])[-10:]
+          wr(os.path.join(d, "state.json"), st); wr(os.path.join(d, ".lock"), {"thread": thread, "at": iso(now())})
+          wr(os.path.join(d, "progress.json"), {"phase": "frame", "status": "in_progress", "started_at": st["started_at"], "thread": thread})
+          index(); print(f"TOPIC_DIR {d}\nWORK_DIR {os.path.join(d, 'work')}\nSCRIPTS {SCRIPTS}")
+      def prune_topic(d):
+          freed, w = 0, os.path.join(d, "work")
+          keep_root = {"REPORT.html", "REPORT.md", "REPORT.pdf", "SUMMARY.md", "brief.md", "state.json", "progress.json", ".lock", "figures", "work", "versions"}
+          for base, keep in ((d, keep_root), (w, KEEP_WORK)):
+              for n in (os.listdir(base) if os.path.isdir(base) else []):
+                  if n not in keep: freed += size(os.path.join(base, n)); rm(os.path.join(base, n))
+          fd = os.path.join(d, "figures")
+          for n in (os.listdir(fd) if os.path.isdir(fd) else []):
+              if n.endswith(".png") or n.endswith(".py"): freed += size(os.path.join(fd, n)); rm(os.path.join(fd, n))
+          return freed
+      def refresh_summary(d, st, result=None):
+          p = os.path.join(d, "SUMMARY.md")
+          if not os.path.exists(p): return
+          s = open(p, encoding="utf-8").read(); ver = f"v{st.get('report_version', 1)}.{st.get('minor', 0)}"
+          s = re.sub(r"(?m)^# SUMMARY.*$", f"# SUMMARY — {os.path.basename(d)} ({ver})", s, count=1)
+          ob = [b for b in jl(os.path.join(d, "work", "backlog.jsonl")) if b.get("status") == "open"]
+          line = f"**Backlog mở ({len(ob)}):** " + "; ".join(f"{b['id']} {b['note'][:70]}" for b in ob)
+          s = re.sub(r"(?m)^\*\*Backlog mở.*$", lambda m: line, s) if re.search(r"(?m)^\*\*Backlog mở", s) else s.rstrip() + "\n\n" + line + "\n"
+          if result:
+              s = s.rstrip() + f"\n- {now():%Y-%m-%d} {ver}: {result[:200]}\n" if "**Heartbeat log:**" in s else s.rstrip() + f"\n\n**Heartbeat log:**\n- {now():%Y-%m-%d} {ver}: {result[:200]}\n"
+          with open(p, "w", encoding="utf-8") as f: f.write(s)
+      def close(t, thread, bump=False, result=None):
+          d = os.path.join(ROOT, t)
+          if bump:  # heartbeat edit: rebuild + check + minor version in one step
+              b = subprocess.run([sys.executable, os.path.join(SCRIPTS, "build_html.py"), d], capture_output=True, text=True)
+              c = subprocess.run([sys.executable, os.path.join(SCRIPTS, "check_report.py"), d], capture_output=True, text=True)
+              open(os.path.join(d, "work", "check.txt"), "w", encoding="utf-8").write(c.stdout + c.stderr)
+              print((b.stdout + b.stderr).strip().splitlines()[-1:] and (b.stdout + b.stderr).strip().splitlines()[-1])
+              print(c.stdout.strip())
+              if c.returncode: print("FIX the listed items with one script, then rerun this close command"); return
+              st = st_of(d); st["minor"] = int(st.get("minor", 0)) + 1; wr(os.path.join(d, "state.json"), st)
+          freed = prune_topic(d); q = quality(t, quiet=True)
+          st = st_of(d)
+          if bump or result: refresh_summary(d, st, result)
+          st["status"] = "delivered" if os.path.exists(os.path.join(d, "REPORT.html")) else "stopped"
+          st["delivered_at"] = iso(now()); st.setdefault("watch", {"enabled": True})  # proactive by default; the owner can turn it off
+          wr(os.path.join(d, "state.json"), st)
+          pr = rd(os.path.join(d, "progress.json"), {}) or {}; pr.update(phase="delivered", status="done"); wr(os.path.join(d, "progress.json"), pr)
+          lk = rd(os.path.join(d, ".lock"))
+          if lk and lk.get("thread") in (thread, None, ""): os.remove(os.path.join(d, ".lock"))
+          index(); print(f"CLOSED {t} freed={freed // 1024} KB status={st['status']} quality={q['score']} open_backlog={q['backlog_open']}")
+      # ---------- quality and backlog ----------
+      def quality(t, quiet=False):
+          d = os.path.join(ROOT, t); w = os.path.join(d, "work")
+          ev = jl(os.path.join(w, "evidence.jsonl")); ideas = jl(os.path.join(w, "ideas.jsonl")); bl = jl(os.path.join(w, "backlog.jsonl"))
+          full = sum(1 for e in ev if e.get("read_depth") == "full")
+          types = sorted({e.get("source_type", "paper") for e in ev})
+          prov = sum(1 for i in ideas if "provisional" in str(i.get("status", "")).lower())
+          chk = open(os.path.join(w, "check.txt"), encoding="utf-8").read() if os.path.exists(os.path.join(w, "check.txt")) else ""
+          warn = chk.count("WARN") + chk.count("\n- ")
+          openb = [b for b in bl if b.get("status") == "open"]
+          # 0-100: depth of reading, breadth of source types, settled ideas, clean checks
+          score = round(min(40, 40 * full / 6) + min(20, 5 * len(types)) + (20 if ideas and not prov else 10 if ideas else 0) + max(0, 20 - 5 * warn))
+          q = {"score": score, "evidence": len(ev), "full_reads": full, "source_types": types, "provisional_ideas": prov,
+               "check_warnings": warn, "backlog_open": len(openb), "at": iso(now())}
+          st = st_of(d); hist = (st.get("quality_history") or [])[-19:] + [q]; st.update(quality=q, quality_history=hist)
+          wr(os.path.join(d, "state.json"), st)
+          if not quiet: print("QUALITY " + json.dumps(q, ensure_ascii=False))
+          return q
+      def backlog(t, a, opt):
+          p = os.path.join(ROOT, t, "work", "backlog.jsonl"); rows = jl(p)
+          if a[0] == "add":
+              note = opt("--note")
+              if any(r.get("note") == note and r.get("status") == "open" for r in rows): print("EXISTS"); return
+              rid = f"b{len(rows) + 1}"
+              rows.append({"id": rid, "type": opt("--type") or "other", "gain": int(opt("--gain") or 3), "cost_min": int(opt("--cost") or 10),
+                           "note": note, "status": "open", "added": iso(now())})
+              wjl(p, rows); print(f"ADDED {rid}")
+          elif a[0] == "done":
+              requeue = opt("--requeue-days")  # the checked thing (a paper, a repo) is not ready yet; retry automatically instead of closing forever
+              for r in rows:
+                  if r["id"] == a[1]:
+                      r.setdefault("log", []).append({"at": iso(now()), "result": opt("--result")})
+                      if requeue:
+                          r.update(status="open", result=opt("--result"), improved=False,
+                                   snoozed_until=(now() + dt.timedelta(days=int(requeue))).date().isoformat())
+                          r.pop("done", None)
+                      else:
+                          r.update(status="done", result=opt("--result"), improved=opt("--improved") == "yes", done=iso(now()))
+              wjl(p, rows); quality(t)
+          else:
+              for r in sorted((r for r in rows if r.get("status") == "open"), key=lambda r: -r["gain"] / max(1, r["cost_min"])):
+                  snooze = f" (snoozed until {r['snoozed_until']})" if r.get("snoozed_until", "") > now().date().isoformat() else ""
+                  print(f"{r['id']} [{r['type']}] gain={r['gain']} cost={r['cost_min']}m {r['note']}{snooze}")
+      def next_item(d, max_min=15):
+          today = now().date().isoformat()
+          rows = [r for r in jl(os.path.join(d, "work", "backlog.jsonl")) if r.get("status") == "open" and r.get("cost_min", 10) <= max_min
+                  and r.get("snoozed_until", "") <= today]
+          return max(rows, key=lambda r: r["gain"] / max(1, r["cost_min"])) if rows else None
+      def stable(d, flat=3):
+          done = [r for r in jl(os.path.join(d, "work", "backlog.jsonl")) if r.get("status") == "done"][-flat:]
+          return len(done) == flat and not any(r.get("improved") for r in done)
+      # ---------- heartbeat ----------
+      def quiet(cfg): return not in_window(f"{cfg['quiet_hours']['end']}-{cfg['quiet_hours']['start']}")
+      def due(st, key, every):
+          return mins_since((st.get("heartbeat") or {}).get(key)) >= (every_min(every) or 1440)
+      def mark(d, key, extra=None):
+          st = st_of(d); h = st.get("heartbeat") or {}; h[key] = iso(now()); h.update(extra or {}); st["heartbeat"] = h
+          wr(os.path.join(d, "state.json"), st)
+      def search_new(d, qfile, since, seen_key):
+          st = st_of(d); seen = set((st.get("heartbeat") or {}).get(seen_key, []))
+          if not seen:
+              seen = {(e.get("url") or e.get("title") or "").lower() for e in jl(os.path.join(d, "work", "evidence.jsonl"))}
+          out = subprocess.run([sys.executable, os.path.join(SCRIPTS, "search.py"), os.path.abspath(qfile), since], capture_output=True, text=True, timeout=240, cwd=d)
+          health = next((l for l in out.stderr.splitlines() if l.startswith("SEARCH_HEALTH")), "")
+          new = []
+          for r in (json.loads(l) for l in out.stdout.splitlines() if l.startswith("{")):
+              key = (r.get("url") or r.get("title") or "").lower()
+              words = re.findall(r"[a-z0-9]{4,}", (r.get("query") or "").lower())
+              text = ((r.get("title") or "") + " " + (r.get("abstract") or "") + " " + (r.get("description") or "")).lower()
+              if words and sum(x in text for x in words) < (len(words) if len(words) <= 2 else len(words) - 1): continue
+              if key and key not in seen: new.append(r); seen.add(key)
+          mark(d, seen_key + "_at", {seen_key: sorted(seen)[-3000:]})
+          return new, health
+      def improve_brief(n, d, it):
+          # Everything one IMPROVE beat needs, so it never reads skills, INDEX or the whole report.
+          keys = {w for w in re.findall(r"[A-Za-z][\w./-]{3,}", it["note"]) if re.search(r"[A-Z0-9/]", w[1:]) or "-" in w}
+          def hits(p, limit, cut):
+              if not os.path.exists(p) or not keys: return []
+              return [f"  {i}: {l.strip()[:cut]}" for i, l in enumerate(open(p, encoding="utf-8"), 1) if any(k.lower() in l.lower() for k in keys)][:limit]
+          rep = hits(os.path.join(d, "REPORT.md"), 8, 260); ev = hits(os.path.join(d, "work", "evidence.jsonl"), 4, 200)
+          cmd = f"python3 {os.path.join(SCRIPTS, 'rs.py')}"
+          return ("\nHOW (do not read skills, INDEX, SUMMARY or the whole REPORT; ≤10 tool calls):"
+                  f"\n1. {cmd} open {n} --thread heartbeat"
+                  "\n2. Do the item itself (WebFetch/search/fetch.py; read only what it needs)."
+                  "\n3. ONE python3 script: patch the affected REPORT.md lines below (exact replace) and append/update the evidence.jsonl record."
+                  f"\n4. {cmd} backlog {n} done {it['id']} --result \"<one line>\" --improved yes|no   (and `backlog {n} add ...` only for a real new lead)"
+                  f"\n   If the thing checked (a paper, dataset, repo) is simply not published/ready yet — not a dead end — use"
+                  f" `{cmd} backlog {n} done {it['id']} --result \"<one line>\" --requeue-days 7` instead: it stays open and this same check runs again in 7 days, automatically."
+                  f"\n5. {cmd} close {n} --thread heartbeat --bump --result \"<one line>\"   (rebuilds, checks, bumps version, updates SUMMARY; omit --bump if REPORT.md unchanged)"
+                  "\n6. Reply to the owner in 2-3 plain sentences: what was checked, what changed in the report. Do not touch triggers."
+                  "\nREPORT.md lines:\n" + ("\n".join(rep) or "  (none match; grep REPORT.md once)") +
+                  "\nevidence.jsonl lines:\n" + ("\n".join(ev) or "  (none)"))
+      def tick():
+          cfg = hb(); hs = hb_state(); today = now().date().isoformat()
+          if not cfg["enabled"]: print("NOTHING NEW (heartbeat off in research/heartbeat.md)"); return
+          runs = (hs.get("runs") or {}).get(today, 0); urgent, work = [], []
+          if cfg["problems"] and hs.get("problems_day") != today:
+              urgent.append("HEARTBEAT_FILE " + "; ".join(cfg["problems"]) + " — fix research/heartbeat.md"); hs = hb_state({"problems_day": today})
+          if (hs.get("gc_day") or "") != today: gc(quiet=True); hs = hb_state({"gc_day": today})
+          # owner's checklist
+          for it in cfg["items"]:
+              key = "item_" + it["id"]
+              if it.get("deadline"):
+                  left = (dt.date.fromisoformat(it["deadline"]) - now().date()).days
+                  if left in (14, 7, 2, 1) and hs.get(key) != today:
+                      urgent.append(f"DEADLINE {it.get('topic', '-')} {it['id']} in {left} days ({it['deadline']}): {it.get('do', '')}"); hs = hb_state({key: today})
+              elif in_window(it.get("window")) and mins_since(hs.get(key)) >= every_min(it["every"]) and not quiet(cfg):
+                  work.append(f"CHECK {it.get('topic', '-')} {it['id']} notify={it.get('notify', 'owner')}: {it.get('do', '')}"); hs = hb_state({key: iso(now())})
+          for n, d in topics():
+              st = st_of(d); wd = os.path.join(d, "work")
+              # 1. stalled run: the owner waits for a report that will never come
+              if st.get("status") in ("in_progress", "improving") and last_activity(d) > cfg["stall_minutes"] and not lock_state(d):
+                  ph = (rd(os.path.join(d, "progress.json"), {}) or {}).get("phase", "?")
+                  urgent.append(f"STALLED {n} phase={ph} thread={st.get('thread')} — resume from that phase and finish, or tell the owner why it cannot"); continue
+              if lock_state(d) or st.get("status") != "delivered" or not (st.get("watch") or {}).get("enabled", True) or quiet(cfg): continue
+              # 2. scoop: someone just did the recommended idea (paper, repo, dataset, product)
+              iq = os.path.join(wd, "idea_queries.txt")
+              if cfg["scoop"].get("enabled") and os.path.exists(iq) and due(st, "scoop_seen_at", cfg["scoop"]["every"]):
+                  new, health = search_new(d, iq, (st.get("delivered_at") or today)[:10], "scoop_seen")
+                  try: h = json.loads(health.split(" ", 1)[1]) if health else {}
+                  except Exception: h = {}
+                  if sum((h.get("errors") or {}).values()) and not sum((h.get("hits") or {}).values()) and (st.get("heartbeat") or {}).get("sources_down_day") != today:
+                      urgent.append(f"SOURCES_DOWN {n} {health}"); mark(d, "sources_down_day_at", {"sources_down_day": today})
+                  if new:
+                      wjl(os.path.join(wd, "new_items.jsonl"), new[:20]); urgent.append(f"SCOOP_CHECK {n} {len(new)} new items close to the recommended idea in work/new_items.jsonl")
+                  continue
+              # 3. audit: a freshly delivered report re-checks itself (checklist + small in-place fixes), up to 3 times a day apart
+              aud = rd(os.path.join(wd, "audit_state.json"), {}) or {}
+              if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "audit.py")) and aud.get("audits", 0) < 3 and due(st, "audit_at", "20h") and in_window("08:00-22:00"):
+                  work.append(f"AUDIT {n} — run `python3 research/scripts/audit.py {d}` (≤2 min, ≤$0.6); if it prints MATERIAL lines tell the owner those in 1–3 lines and attach the updated REPORT.html, otherwise stay silent")
+                  mark(d, "audit_at"); continue
+              # 3. improve: one best backlog item per beat, while improvements still pay off
+              imp = cfg["improve"]; it = next_item(d, imp["max_item_minutes"])
+              if imp.get("enabled") and it and in_window(imp.get("window")) and not stable(d, imp["stop_after_flat"]) and due(st, "improve_at", imp["every"]):
+                  work.append(f"IMPROVE {n} {it['id']} [{it['type']}] {it['note']} (≤{it['cost_min']} min)" + improve_brief(n, d, it)); mark(d, "improve_at"); continue
+              # 4. weekly scan for every kind of new information -> backlog items and one digest
+              qf = os.path.join(wd, "queries.txt")
+              if cfg["scan"].get("enabled") and os.path.exists(qf) and due(st, "scan_seen_at", cfg["scan"]["every"]):
+                  new, _ = search_new(d, qf, (st.get("delivered_at") or today)[:10], "scan_seen")
+                  if new:
+                      wjl(os.path.join(wd, "new_items.jsonl"), new[:40]); work.append(f"WEEKLY {n} {len(new)} new items in work/new_items.jsonl — screen, add worthwhile ones to the backlog, send one digest")
+          if urgent or work: hb_state({"last_work": iso(now())})
+          active = any(st_of(d).get("status") in ("delivered", "in_progress", "improving") and (st_of(d).get("watch") or {}).get("enabled", True) and not stable(d) for _, d in topics())
+          idle_days = mins_since(hs.get("last_work") or hs.get("since") or iso(now())) / 1440
+          if not hs.get("since"): hs = hb_state({"since": iso(now())})
+          if not urgent and not work and not hs.get("slow") and (idle_days >= cfg["idle_days_before_slow"] or not active):
+              hb_state({"slow": True}); print(f"WORK\nSLOW_DOWN nothing to do for {idle_days:.0f} days — set the research heartbeat trigger schedule to cron \"{cfg['slow_schedule']}\" and reply NOTHING NEW"); return
+          if (urgent or work) and hs.get("slow"):
+              hb_state({"slow": False}); urgent.insert(0, f"SPEED_UP work is back — set the research heartbeat trigger schedule to cron \"{cfg['schedule']}\"")
+          if urgent or (work and runs < cfg["max_model_runs_per_day"]):
+              if work: hb_state({"runs": dict(list({**(hs.get("runs") or {}), today: runs + 1}.items())[-7:])})
+              print("WORK\n" + "\n".join(urgent + work[:1])); return  # urgent first; at most one model task per beat
+          print("NOTHING NEW" + (" (daily model-run cap reached)" if work else ""))
+      # ---------- storage ----------
+      def gc(quiet=False):
+          cfg = hb()["storage"]; freed = 0
+          for n, d in topics():
+              if lock_state(d): continue
+              vroot = os.path.join(d, "versions")
+              vs = sorted((v for v in (os.listdir(vroot) if os.path.isdir(vroot) else []) if re.fullmatch(r"v\d+", v)), key=lambda v: int(v[1:]))
+              for v in vs[:-cfg["keep_full_versions"]]:  # older versions keep only what a person reads
+                  for x in os.listdir(os.path.join(vroot, v)):
+                      if x not in ("REPORT.html", "SUMMARY.md"): freed += size(os.path.join(vroot, v, x)); rm(os.path.join(vroot, v, x))
+              if st_of(d).get("status") == "delivered": freed += prune_topic(d)
+              for log in ("search_log.md",):
+                  p = os.path.join(d, "work", log)
+                  if size(p) > 200_000:
+                      t = open(p, encoding="utf-8").read(); open(p, "w", encoding="utf-8").write("…(older entries trimmed)\n" + t[-150_000:]); freed += len(t) - 150_000
+          total = size(ROOT); cap = cfg["cap_mb"] * 1_048_576
+          if total > cap:  # still over: drop the oldest versions' work folders first
+              olds = sorted((os.path.getmtime(p), p) for n, d in topics() for p in [os.path.join(d, "versions", v, "work") for v in os.listdir(os.path.join(d, "versions"))] if os.path.isdir(p))
+              for _, p in olds:
+                  if size(ROOT) <= cap: break
+                  freed += size(p); rm(p)
+          index()
+          if not quiet: print(f"GC freed={freed // 1024} KB total={size(ROOT) // 1024} KB cap={cfg['cap_mb']} MB")
+      def index():
+          rows = []
+          for n, d in topics():
+              st = st_of(d); q = st.get("quality") or {}
+              status = "running" if lock_state(d) else st.get("status", "?")
+              watch = "on" if (st.get("watch") or {}).get("enabled", st.get("status") == "delivered") else "off"
+              rows.append(f"| {n} | {status} | v{st.get('report_version', 1)}.{st.get('minor', 0)} | {q.get('score', '—')} | {q.get('backlog_open', '—')} | "
+                          f"{str(st.get('delivered_at') or st.get('started_at') or '')[:16]} | {(st.get('question') or '')[:60]} | {watch} |")
+          text = ("# research/INDEX.md\n\nRead this first, then only the topic's SUMMARY.md and state.json; grep or tail work/*.jsonl for the id you need, "
+                  "never read them whole. Written only by scripts/rs.py.\n\n| topic | status | report | quality | backlog | updated | question | heartbeat |\n"
+                  "|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n")
+          tmp = os.path.join(ROOT, "INDEX.md.tmp"); open(tmp, "w", encoding="utf-8").write(text); os.replace(tmp, os.path.join(ROOT, "INDEX.md"))
+      if __name__ == "__main__":
+          a = sys.argv[1:]; opt = lambda k: a[a.index(k) + 1] if k in a else ""
+          cmd = a[0] if a else "index"
+          if cmd == "doctor": doctor()
+          elif cmd == "find": find(" ".join(a[1:]))
+          elif cmd == "open": open_topic(a[1], opt("--thread"), opt("--question"))
+          elif cmd == "close": close(a[1], opt("--thread"), "--bump" in a, opt("--result"))
+          elif cmd == "backlog": backlog(a[1], a[2:] or ["list"], opt)
+          elif cmd == "quality": quality(a[1])
+          elif cmd == "watch":
+              d = os.path.join(ROOT, a[1]); st = st_of(d); st["watch"] = {**(st.get("watch") or {}), "enabled": a[2] == "on"}
+              wr(os.path.join(d, "state.json"), st); index(); print(f"WATCH {a[1]} {a[2]}")
+          elif cmd == "heartbeat":  # heartbeat init | show
+              p = os.path.join(ROOT, "heartbeat.md")
+              if (a[1:] or ["show"])[0] == "init" and not os.path.exists(p): open(p, "w", encoding="utf-8").write(HB_TEMPLATE); print("HEARTBEAT_FILE created")
+              c = hb(); print(json.dumps({k: v for k, v in c.items()}, ensure_ascii=False))
+          elif cmd == "tick": tick()
+          elif cmd == "gc": gc()
+          else: index(); print("INDEX OK")
+  - path: research/scripts/fast.py
+    content: |
+      # surveyor-script fast v4
+      # One-call research pipeline: plan -> parallel search (APIs + web workers) -> screen -> focused reading by parallel
+      # Haiku workers -> ideas + prior-art kill search -> one report draft -> figures, HTML, check. Target: under 5 minutes.
+      # Usage (from anywhere): python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
+      import concurrent.futures as cf, datetime, json, os, re, subprocess, sys, time
+      HERE = os.path.dirname(os.path.abspath(__file__))
+      D = os.path.abspath(sys.argv[1]); Q = sys.argv[2]
+      SINCE = sys.argv[3] if len(sys.argv) > 3 else (datetime.date.today() - datetime.timedelta(days=365)).isoformat()
+      W = os.path.join(D, "work"); os.makedirs(os.path.join(W, "fulltext"), exist_ok=True); os.makedirs(os.path.join(D, "figures"), exist_ok=True)
+      T0 = time.time(); TIMING = {}
+      FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+      def log(stage):
+          TIMING[stage] = round(time.time() - T0, 1); print(f"[{TIMING[stage]:6.1f}s] {stage}", flush=True)
+      import threading
+      COST, COST_LOCK = {}, threading.Lock()
+      def claude(prompt, model=FAST, tools=None, turns=1, timeout=240):
+          cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--max-turns", str(max(turns, 2) if tools else 1),
+                 "--strict-mcp-config", "--tools", ",".join(tools or []),
+                 "--system-prompt", "You are a precise research assistant. Use tools only if given. Output exactly the requested format, no preamble."]
+          env = dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0")
+          try:
+              r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env)
+              try: d = json.loads(r.stdout)
+              except Exception: d = {"result": r.stdout}
+              with COST_LOCK: COST[model] = COST.get(model, 0) + float(d.get("total_cost_usd") or 0)
+              out = str(d.get("result") or "").strip()
+              if r.returncode or not out:
+                  open(os.path.join(W, "worker_errors.log"), "a").write(f"--- {model} rc={r.returncode}\n{r.stdout[-300:]}\n{r.stderr[-300:]}\n")
+              return out
+          except subprocess.TimeoutExpired:
+              return ""
+      def js(text, default):
+          for pat in (r"`{3}(?:json)?\s*(\{.*?\}|\[.*?\])\s*`{3}", r"(\{.*\}|\[.*\])"):
+              m = re.search(pat, text or "", re.S)
+              if m:
+                  try: return json.loads(m.group(1))
+                  except Exception: pass
+          return default
+      def jl(path): return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip().startswith("{")] if os.path.exists(path) else []
+      def wr(name, text): open(os.path.join(W, name), "w", encoding="utf-8").write(text)
+
+      # ---------- 1. plan (one fast call); the question itself is searched in full text meanwhile ----------
+      plan = js(claude(f"""You plan a literature search. Research question (may be Vietnamese): {Q}
+      Window: papers since {SINCE}. Return ONLY JSON:
+      {{"topic_en": "...", "mode": "survey if the user asks to describe/compare/assess a field (strengths and weaknesses, state of the art, overview, how X compares to Y); proposal if they ask for gaps, new ideas or a research plan",
+       "facets": [{{"name": "short Vietnamese name of an aspect the answer must cover", "side": "strength|weakness|neutral", "query": "one full-sentence full-text search query in English"}}],
+       "angles": ["4-6 angles: task, mechanism, competing method, failure mode, adjacent field, strongest novelty counterargument"],
+       "queries": ["10 API queries, 3-6 words of field terminology each; at least 3 must use the question's own key terms literally (e.g. its mechanism words), the rest synonyms per angle"],
+       "web": ["8 web queries in different words, each ending with arXiv {datetime.date.today().year}"],
+      "nl": ["12 full-sentence descriptions of what a relevant paper would say (problem, mechanism, failure mode, benchmark, competing approach), for full-text semantic search"],
+       "key_works": ["6-10 exact titles of the most important papers INSIDE the window that directly address the question (top methods, defenses, benchmarks practitioners would expect to see)"],
+       "seeds": ["4-6 exact titles of well-known papers/benchmarks this area builds on or that first studied it"],
+       "anchors": ["3-5 foundational methods or datasets (older than the window) by name"]}}
+      facets: 6-10 items. For strengths/weaknesses or comparison questions, cover BOTH sides evenly and include the commonly cited ones of the field (e.g. for a model family: speed, quality, controllability, editing/infilling, self-correction, scaling, cost) even if you expect weak evidence."""), {})
+      if not plan.get("queries"):  # one retry with a shorter prompt
+          plan = js(claude(f'Return ONLY JSON {{"angles":[5 strings],"queries":[10 short field-term queries],"web":[8 web queries ending arXiv {datetime.date.today().year}],"seeds":[5 exact paper titles],"anchors":[4 foundational methods]}} for: {Q}'), {})
+      for k in ("queries", "web", "seeds", "anchors", "nl", "facets", "key_works"): plan.setdefault(k, [])
+      MODE = "survey" if str(plan.get("mode", "")).lower().startswith("survey") else "proposal"
+      FACETS = [f for f in plan["facets"] if isinstance(f, dict) and f.get("name")][:10]
+      wr("mode.txt", MODE); wr("key_works.txt", "\n".join(t for t in plan["key_works"] if isinstance(t, str))); wr("facets.json", json.dumps(FACETS, ensure_ascii=False))
+      if not plan["nl"]: plan["nl"] = [Q[:300]] + plan["queries"][:8]
+      if not plan["queries"]: plan["queries"] = [Q[:80]]
+      wr("queries.txt", "\n".join(plan["queries"])); wr("seeds.txt", "\n".join(plan["seeds"])); wr("anchors.txt", "\n".join(plan["anchors"]))
+      wr("brief.md", f"# Brief\n\nQuestion: {Q}\n\nWindow start: {SINCE}\n\nAngles:\n" + "\n".join("- " + a for a in plan.get("angles", [])))
+      log("plan")
+
+      # ---------- 2. search: APIs + snowball + anchors + web workers, all at once ----------
+      def api(qfile, since, out, seeds=None):
+          args = [sys.executable, os.path.join(HERE, "search.py"), os.path.join(W, qfile), since] + ([os.path.join(W, seeds)] if seeds else [])
+          r = subprocess.run(args, capture_output=True, text=True, cwd=D, timeout=200)
+          open(os.path.join(W, out), "w").write(r.stdout); return r.stderr
+      import urllib.request, threading
+      SNIPS = {}; SNIP_LOCK = threading.Lock()  # corpusId -> {"title", "year", "url", "snips": [...]}
+      def asta(tool, args):
+          body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}).encode()
+          hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
+          if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
+          url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
+          for attempt in range(2):
+              try:
+                  raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
+                  return json.loads(json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"])
+              except Exception:
+                  time.sleep(1.5)
+          return {}
+      def add_paper(pp, txt="", hit=1):
+          cid = str(pp.get("corpusId") or pp.get("paperId") or "")
+          if not cid or not pp.get("title"): return None
+          ext = pp.get("externalIds") or {}
+          url = f"https://arxiv.org/abs/{ext['ArXiv']}" if ext.get("ArXiv") else (pp.get("url") or f"https://www.semanticscholar.org/p/{cid}")
+          with SNIP_LOCK:
+              e = SNIPS.setdefault(cid, {"title": pp.get("title"), "year": str(pp.get("publicationDate") or pp.get("year") or "")[:10], "url": url, "snips": [], "hits": 0})
+              e["hits"] += hit
+              if txt and txt not in e["snips"] and len(e["snips"]) < 4: e["snips"].append(txt[:1200])
+          return cid
+      def relevance(q):
+          d = asta("search_papers_by_relevance", {"keyword": q, "limit": 30, "fields": "title,abstract,year,publicationDate,externalIds,url",
+                                                  "publication_date_range": SINCE + ":"})
+          return [add_paper(pp, " ".join(str(pp.get("abstract") or "").split())[:1000]) for pp in (d.get("data") or [])]
+      def cites(cid):
+          d = asta("get_citations", {"paper_id": f"CorpusId:{cid}", "limit": 60, "fields": "title,abstract,year,publicationDate,externalIds,url",
+                                     "publication_date_range": SINCE + ":"})
+          return [add_paper(c.get("citingPaper", c), " ".join(str(c.get("citingPaper", c).get("abstract") or "").split())[:1000], hit=2) for c in (d.get("data") or [])]
+      def snippet(q, limit=40):
+          body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                             "params": {"name": "snippet_search", "arguments": {"query": q, "limit": limit}}}).encode()
+          hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
+          if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
+          url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
+          for attempt in range(2):
+              try:
+                  raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
+                  data = json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"]
+                  out = []
+                  for d in json.loads(data).get("data", []):
+                      pp = d.get("paper", {}); cid = str(pp.get("corpusId"))
+                      txt = " ".join(str((d.get("snippet") or {}).get("text", "")).split())
+                      m = re.search(r"https?://\S+?(?=,|\s|$)", str((pp.get("openAccessInfo") or {}).get("disclaimer", "")))
+                      with SNIP_LOCK:
+                          e = SNIPS.setdefault(cid, {"title": pp.get("title"), "year": str(pp.get("year") or pp.get("publicationDate") or "")[:10],
+                                                     "url": m.group(0) if m else f"https://www.semanticscholar.org/p/{cid}", "snips": [], "hits": 0})
+                          e["hits"] += 1; e["score"] = max(e.get("score", 0), float(d.get("score") or 0))
+                          if txt and txt not in e["snips"] and len(e["snips"]) < 4: e["snips"].append(txt[:1200])
+                      out.append(cid)
+                  return out
+              except Exception:
+                  time.sleep(1.5)
+          return []
+      def web(q):
+          out = claude(f"Use WebSearch for: {q}\nReturn ONLY a JSON list (max 8) of research papers found: "
+                       '[{"title":"...","url":"...","date":"YYYY-MM or empty","snippet":"one line on what it does"}]', tools=["WebSearch"], turns=3, timeout=90)
+          return [dict(r, source="web", query=q) for r in js(out, []) if isinstance(r, dict) and r.get("title")]
+      with cf.ThreadPoolExecutor(16) as pool:
+          f_q = [pool.submit(snippet, Q[:400], 100)]
+          f_rel = [pool.submit(relevance, q) for q in plan["queries"][:8]]
+          f_api = pool.submit(api, "queries.txt", SINCE, "candidates_free.jsonl", "seeds.txt")
+          f_anc = pool.submit(api, "anchors.txt", "2010-01-01", "candidates_anchor.jsonl")
+          f_web = [pool.submit(web, q) for q in plan["web"][:8]]
+          f_key = [pool.submit(snippet, t, 8) for t in plan["key_works"][:10] if isinstance(t, str)]
+          f_snip = [pool.submit(snippet, q) for q in plan["nl"][:12]] + [pool.submit(snippet, f.get("query") or f["name"], 40) for f in FACETS]
+          [f.result() for f in f_snip + f_q + f_rel]
+          def _tok(t): return set(re.findall(r"[a-z0-9]+", (t or "").lower()))
+          for t, fk in zip([t for t in plan["key_works"][:10] if isinstance(t, str)], f_key):
+              for cid in fk.result() or []:
+                  v = SNIPS.get(cid); a, b = _tok(t), _tok(v["title"] if v else "")
+                  if v and a and len(a & b) / len(a) >= 0.7: v["key"] = True
+          web_rows = [r for f in f_web for r in f.result()]
+          health = f_api.result(); f_anc.result()
+      with open(os.path.join(W, "candidates_web.jsonl"), "w") as f:
+          for r in web_rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+      wr("search_log.md", "# Search log\n\n" + "\n".join(l for l in health.splitlines() if l.startswith(("SEARCH", "SCREEN"))) + f"\nweb rows: {len(web_rows)}\n")
+      log("search")
+
+      # ---------- 2b. second wave without an LLM: expand from the most-hit papers (citations + their own wording) ----------
+      def table(rows_tsv, web_rows):
+          return rows_tsv + "\n" + "\n".join(f"w{i}\t{r.get('date','')}\t{r['title'][:140]}\t{r.get('url','')}\t{r.get('snippet','')[:200]}" for i, r in enumerate(web_rows))
+      tsv1 = open(os.path.join(W, "screen_queries.tsv"), encoding="utf-8").read() if os.path.exists(os.path.join(W, "screen_queries.tsv")) else ""
+      def _rank0(v):
+          title = (v["title"] or "").lower(); keys = {w for w in re.findall(r"[a-z]{5,}", Q.lower())} - {"agent", "agents", "large", "language", "models"}
+          return 10 * v.get("score", 0.3) + 2.5 * sum(w in title for w in keys) + math.log1p(v["hits"])
+      import math
+      top = [cid for cid, v in sorted(SNIPS.items(), key=lambda kv: -_rank0(kv[1])) if (v["year"] or "9999") >= SINCE[:4]][:8]
+      with cf.ThreadPoolExecutor(14) as pool:
+          jobs = [pool.submit(cites, cid) for cid in top] + [pool.submit(snippet, SNIPS[cid]["title"], 30) for cid in top]
+          [j.result() for j in jobs]
+      open(os.path.join(W, "seeds2.txt"), "w").write("\n".join(SNIPS[c]["title"] for c in top))
+      json.dump(SNIPS, open(os.path.join(W, "snippets.json"), "w"), ensure_ascii=False)
+      log(f"wave2 (papers in full-text index pool: {len(SNIPS)})")
+
+      # ---------- 3. screen (one fast call over compact tables) ----------
+      screen = tsv1 + "\n" + "\n".join(("v" + l) for l in (open(os.path.join(W, "screen_queries2.tsv"), encoding="utf-8").read().splitlines()[1:] if os.path.exists(os.path.join(W, "screen_queries2.tsv")) else []))
+      webtab = "\n".join(f"w{i}\t{r.get('date','')}\t{r['title'][:140]}\t{r.get('url','')}\t{r.get('snippet','')[:200]}" for i, r in enumerate(web_rows))
+      anchor_rows = jl(os.path.join(W, "candidates_anchor.jsonl"))[:15]
+      import math
+      KEY = {w for w in re.findall(r"[a-z]{5,}", (Q + " " + " ".join(plan.get("queries", []))).lower())} - {"agent", "agents", "large", "language", "models", "model", "based"}
+      def rank(v):
+          text = ((v["title"] or "") + " " + " ".join(v["snips"][:2])).lower(); title = (v["title"] or "").lower()
+          return (8 if v.get("key") else 0) + 10 * v.get("score", 0.3) + 2.5 * sum(w in title for w in KEY) + 0.4 * sum(w in text for w in KEY) + math.log1p(v["hits"]) + (1 if (v["year"] or "0") >= SINCE[:4] else -2)
+      seen_title, snip_rank = set(), []
+      for cid, v in sorted(SNIPS.items(), key=lambda kv: -rank(kv[1])):
+          t = re.sub(r"\W", "", (v["title"] or "").lower())[:60]
+          if t and t not in seen_title: seen_title.add(t); snip_rank.append((cid, v))
+      snip_rank = snip_rank[:150]
+      sniptab = "\n".join(f"s{cid}\t{v['year'][:4]}\t{(v['title'] or '')[:120]}\t{v['snips'][0][:120] if v['snips'] else ''}" for cid, v in snip_rank)
+      anctab = "\n".join(f"a{i}\t{r.get('date','')}\t{(r.get('title') or '')[:120]}" for i, r in enumerate(anchor_rows))
+      sel = js(claude(f"""Screen candidates for this question: {Q}
+      API table (cid, score, date, type, sources, title, abstract):\n{screen}\nWeb table (wid, date, title, url, snippet):\n{webtab}\nFull-text snippet hits (sid, year, title, passage):\n{sniptab}\nFoundational anchors (aid, date, title):\n{anctab}
+      Return ONLY JSON: {{"keep": ["30-45 ids (s../c../vc../w..) of on-topic papers, best first, covering every angle; merge duplicates across tables (prefer the c id)"],
+       "read": ["the 14 ids to read: the closest prior works first, then the strongest competing methods and benchmarks; prefer arXiv papers"],
+       "closest": ["the 3 ids closest to the question"], "anchors": ["2-4 aid ids that are real foundations"],
+       "code": ["0-4 c ids of type code/model/dataset worth citing"]}}""", timeout=150), {})
+      cand = {r["cid"]: r for r in jl(os.path.join(W, "candidates_free.jsonl")) if r.get("cid")}
+      cand.update({"v" + r["cid"]: dict(r, cid="v" + r["cid"]) for r in jl(os.path.join(W, "candidates_wave2.jsonl")) if r.get("cid")})
+      cand.update({f"w{i}": dict(r, cid=f"w{i}", source_type="paper") for i, r in enumerate(web_rows)})
+      cand.update({f"a{i}": dict(r, cid=f"a{i}", in_window=False) for i, r in enumerate(anchor_rows)})
+      cand.update({f"s{cid}": {"cid": f"s{cid}", "title": v["title"], "date": v["year"], "url": v["url"], "source_type": "paper",
+                               "abstract": " … ".join(v["snips"])[:1500], "snips": v["snips"]} for cid, v in SNIPS.items()})
+      keep = [i for i in sel.get("keep", []) if i in cand] or list(cand)[:25]
+      kept_titles = {re.sub(r"\W", "", (cand[i].get("title") or "").lower())[:60] for i in keep}
+      for cid, v in [kv for kv in snip_rank if kv[1].get("key")] + sorted(snip_rank[:60], key=lambda kv: -kv[1]["hits"])[:12]:  # key works and papers hit by many queries are never dropped
+          t = re.sub(r"\W", "", (v["title"] or "").lower())[:60]
+          if t not in kept_titles and f"s{cid}" in cand and (v["hits"] >= 3 or v.get("key")): keep.append(f"s{cid}"); kept_titles.add(t)
+      read = [i for i in sel.get("read", []) if i in cand]
+      read = sorted(read, key=lambda i: 0 if re.search(r"\d{4}\.\d{4,5}", str(cand[i].get("url", "")) + str(cand[i].get("arxiv", ""))) else 1)[:14]
+      wr("shortlist.tsv", "\n".join(f"{i}\t{cand[i].get('title','')[:120]}" for i in keep))
+      log("screen")
+
+      # ---------- 4. focused reading: fetch 8 papers, 8 parallel extraction workers ----------
+      def aid(r):
+          m = re.search(r"(\d{4}\.\d{4,5})", " ".join(str(r.get(k, "")) for k in ("url", "doi", "id")))
+          return m.group(1) if m else None
+      wanted = [{"id": i, "title": cand[i].get("title"), "url": cand[i].get("url"), "oa_url": cand[i].get("oa_url")} for i in read]
+      with open(os.path.join(W, "fulltext_wanted.jsonl"), "w") as f:
+          for r in wanted: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+      focus = " ".join(plan.get("angles", []))[:300]
+      subprocess.run([sys.executable, os.path.join(HERE, "fetch.py"), os.path.join(W, "fulltext_wanted.jsonl"), os.path.join(W, "fulltext"), "6000", focus],
+                     capture_output=True, text=True, timeout=120)
+      def extract(i):
+          r = cand[i]; p = os.path.join(W, "fulltext", f"{i}.txt")
+          text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+          depth = "full" if text else "abstract"
+          if not text and r.get("snips"):  # full-text passages from the snippet index stand in for the HTML
+              text = "\n\n".join(r["snips"]); depth = "snippet"
+          if not text:  # no HTML full text: let the worker read the page itself
+              out = claude(f"Read this paper with WebFetch: {r.get('url')}\nTitle: {r.get('title')}\n" + EXTRACT, tools=["WebFetch"], turns=3, timeout=120)
+              depth = "full" if out else "abstract"
+          else:
+              out = claude(f"Paper: {r.get('title')}\nURL: {r.get('url')}\nExcerpt (abstract, key results, limitations):\n{text}\n\n" + EXTRACT, timeout=120)
+          e = js(out, {})
+          return dict(e, id=i, title=r.get("title"), url=r.get("url"), date=r.get("date"), read_depth=depth if e else "abstract", source_type="paper", in_window=True,
+                      snips=[x[:500] for x in r.get("snips", [])[:2]])
+      EXTRACT = f"""Research question: {Q}
+      Return ONLY JSON: {{"problem": "...", "method": "how it works in 2 sentences", "data_metric": "datasets/benchmarks and metrics",
+      "key_numbers": [{{"value": "...", "metric": "...", "dataset": "...", "locator": "section/table"}}], "limitations": "author-stated limits",
+      "gap_left": "what it does NOT do relative to the research question", "relation": "closest-competitor | method | benchmark | background"}}
+      Only facts present in the text; numbers verbatim."""
+      with cf.ThreadPoolExecutor(14) as pool:
+          deep = list(pool.map(extract, read))
+      ev = deep + [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="snippet" if cand[i].get("snips") else "abstract",
+                        source_type=cand[i].get("source_type", "paper"), in_window=cand[i].get("in_window", True),
+                        abstract=(cand[i].get("abstract") or cand[i].get("snippet") or "")[:400]) for i in keep if i not in read]
+      ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="abstract", in_window=False,
+                  source_type="paper", relation="foundational") for i in sel.get("anchors", []) if i in cand]
+      code_ids = [i for i in sel.get("code", []) if i in cand and cand[i].get("source_type") in ("code", "model", "dataset")] or [i for i, c in cand.items() if c.get("source_type") in ("code", "model", "dataset")][:3]
+      ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), read_depth="metadata", source_type=cand[i].get("source_type", "code"),
+                  abstract=cand[i].get("abstract")) for i in code_ids]
+      with open(os.path.join(W, "evidence.jsonl"), "w") as f:
+          for e in ev: f.write(json.dumps(e, ensure_ascii=False) + "\n")
+      log("read")
+
+      # ---------- 5. ideas + prior-art kill search ----------
+      digest = json.dumps([{k: e.get(k) for k in ("id", "title", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract", "snips")}
+                           for e in ev], ensure_ascii=False)
+      ANGLES = ["a new mechanism that fixes the closest works' stated limitation", "a benchmark/evaluation the field is missing (measurable failure)",
+                "a different setting or object the closest works leave out (scale, modality, multi-agent, continuous drift)"]
+      def ideate(k):
+          return js(claude(f"""Research question: {Q}
+      Evidence (deep = read_depth full; others abstract-level):\n{digest[:45000]}
+      Propose ONE research idea from this angle: {ANGLES[k]}. Consider 3 options and keep the strongest; be concise (each field ≤40 words).
+      Return ONLY JSON: {{"id": "I{k+1}", "title": "...", "mechanism": "...", "closest_prior_work": ["evidence ids"], "proposed_difference": "...",
+      "falsification_test": "...", "first_experiment": "...", "risks": "...", "novelty": "1-5 + reason", "feasibility": "1-5 + reason",
+      "kill_queries": ["3 web queries in different words, no paper names"], "rejected": [{{"title": "...", "reason": "≤15 words"}}]}}""", model=WRITER, timeout=150), {})
+      with cf.ThreadPoolExecutor(3) as pool:
+          got = [i for i in pool.map(ideate, range(3)) if i.get("title")] if MODE == "proposal" else []
+      ideas = {"ideas": got, "screened_out": [r for i in got for r in i.pop("rejected", [])]}
+      def kill(idea):
+          mq = js(claude(f"Mechanism: {idea.get('mechanism')}\nWrite 3 short search queries naming the core TECHNIQUE generically (e.g. 'taint tracking LLM agent', 'information flow control agents'), not the idea's name. Return ONLY a JSON list of strings.", timeout=40), [])
+          qs = (idea.get("kill_queries", [])[:2] + [q for q in mq if isinstance(q, str)][:3])
+          with cf.ThreadPoolExecutor(6) as kp:
+              hits = [r for res in kp.map(web, qs) for r in res]
+              sn = [d for res in kp.map(lambda q: snippet(q, 20) or [], [q for q in mq if isinstance(q, str)][:2]) for d in (res if isinstance(res, list) else [])]
+          words = {w for w in re.findall(r"[a-z]{5,}", (idea.get("mechanism", "") + " " + " ".join(mq if isinstance(mq, list) else [])).lower())}
+          with SNIP_LOCK: pool_vals = list(SNIPS.values())
+          pool_hits = sorted(pool_vals, key=lambda v: -sum(w in ((v["title"] or "") + " " + " ".join(v["snips"][:1])).lower() for w in words))[:15]
+          lst = "\n".join(f"- {h['title']} | {h.get('url','')} | {h.get('snippet','')}" for h in hits[:25])
+          lst += "\nFull-text matches from the paper pool:\n" + "\n".join(f"- {v['title']} | {v['url']} | {(v['snips'][0] if v['snips'] else '')[:200]}" for v in pool_hits)
+          lst += "\nAlso in our evidence pool:\n" + "\n".join(f"- {e.get('title')} | {e.get('url')} | {(e.get('method') or e.get('abstract') or '')[:160]}" for e in ev[:35])
+          v = js(claude(f"Idea: {idea.get('title')}: {idea.get('mechanism')}\nProposed difference: {idea.get('proposed_difference')}\n"
+                        f"Search hits:\n{lst}\nDid any listed paper already do this idea (same mechanism on the same object)? Be strict: verdict clear only if none shares the core mechanism. Return ONLY JSON: "
+                        '{"verdict": "clear|overlap|scooped", "closest": [{"title": "...", "url": "...", "shared": "...", "not_done": "..."}], "narrowed_difference": "..."}',
+                        timeout=90), {"verdict": "overlap", "closest": []})
+          return dict(idea, prior_art=v)
+      with cf.ThreadPoolExecutor(3) as pool:
+          ideas["ideas"] = [] if MODE == "survey" else list(pool.map(kill, ideas.get("ideas", [])[:3]))
+      with open(os.path.join(W, "ideas.jsonl"), "w") as f:
+          for i in ideas["ideas"]: f.write(json.dumps(i, ensure_ascii=False) + "\n")
+      pa = "# Prior-art kill search\n\n"
+      for i in ideas["ideas"]:
+          v = i.get("prior_art", {})
+          pa += f"## {i.get('id')} {i.get('title')}\n" + "".join(f"- [{c.get('title')}]({c.get('url')}): shares {c.get('shared')}; does not {c.get('not_done')}\n" for c in v.get("closest", [])) + f"verdict: {v.get('verdict', 'overlap')}\n\n"
+      wr("prior_art.md", pa if MODE == "proposal" else "# Prior-art kill search\n\nverdict: n/a (survey question, no new idea proposed)\n")
+      wr("decisions.md", "# Decisions\n\n" + "\n".join(f"- dropped {s.get('title')}: {s.get('reason')}" for s in ideas.get("screened_out", []))
+         + "\n" + "\n".join(f"- {i.get('id')} {i.get('prior_art', {}).get('verdict')}" + (" (scooped: dropped or narrowed)" if i.get("prior_art", {}).get("verdict") == "scooped" else "") for i in ideas["ideas"]))
+      log("ideas")
+
+      # ---------- 6. write the report in parallel sections ----------
+      RULES = 'Rules for the report (follow exactly):\n- Audience: a researcher deciding what to work on. Answer first, plain Vietnamese, English technical terms in parentheses once. ~1,900 words body.\n- Start: `# <title>`, then a 1–2 sentence lede with the answer, then exactly 3 lines `{{STAT: <value> | <label> | <short context>}}` (values from the evidence numbers or the counts given), then `> **Nên làm:** <recommendation in one sentence>`.\n- Section headings use `##` without numbers. The report is assembled from parts written separately: write only your part, do not repeat other parts, do not add a references list.\n- Mở đầu: the core question, why it matters, 3–5 key numbers with linked sources.\n- Bức tranh nghiên cứu: first a `timeline` figure (5–8 milestone works by date, last event the proposal with kind proposed); then a table `| Công trình | Năm | Cơ chế chính | Phát hiện / số liệu | Còn thiếu gì |` with 10–14 rows, every name a markdown link, closest works first; then one paragraph on foundations containing the word "nền tảng" and naming the anchors with links; then synthesis (what the strands agree/disagree on), followed by a `quadrant` figure placing 5–8 closest works on two axes that matter for the gap, with the proposal as kind proposed. If the ledger has code/model/dataset rows, add `### Ngoài paper` with a small table.\n- Các ý tưởng: table `| Ý tưởng | Cơ chế một câu | Độ mới | Khả thi | Công trình gần nhất | Kết luận kill search |`, then a `cards` figure comparing the 3 ideas (tag = verdict, 2–3 points each, chosen idea kind proposed), then one line "Đã cân nhắc nhưng loại:" with the screened-out ideas.\n- Dự án khuyến nghị: proposed paper title; problem; closest work and the precise difference (use the prior-art verdict: on overlap state only the narrowed difference); how it works (3–5 sentences); a `flow` figure of the mechanism; a `radar` figure (5–6 capability axes, 3 closest works + the proposal kind proposed, 0–5 scores justified by the evidence); a worked example; `> **Rủi ro:** ...` with mitigation.\n- Kế hoạch thực nghiệm: table `| RQ | Dữ liệu / tách tập | Baseline | Metric | Kết quả bác bỏ |` with 3 rows; baselines include a simple non-learning one; datasets must be real and named in the ledger.\n- Mức độ chắc chắn: two-column table "Đã kiểm chứng (đọc toàn văn)" vs "Giả thuyết"; then "Điều gì sẽ đổi khuyến nghị".\n- Tài liệu tham khảo: numbered list of every cited source with link, year, and "(chỉ đọc tóm tắt)" when read_depth is not full.\n- Novelty wording: never "chưa ai", "không công trình nào", "duy nhất", "đầu tiên"; write "trong N nguồn đã đọc, chưa thấy …" and name the closest work.\n- Comparisons: every comparison gives both sides with the same metric and dataset; if the compared systems differ in size, architecture or setup, say "(không cùng điều kiện)". Present strengths and weaknesses of the field in balance, not only the negative side.\n- Never invent numbers, papers or URLs; numbers only from key_numbers or abstracts in the ledger, with the link.\n- Figure variety: the report must look varied; every figure uses a DIFFERENT type. Besides the figure assigned to your part, add ONE data chart when the ledger key_numbers allow it (published numbers only, cite the source): `scatter` when 4+ systems have two comparable metrics (e.g. speed vs accuracy, cost vs ASR), `line` when a metric is reported at 3+ settings (steps, scale, time), `heatmap` when 3+ systems × 3+ benchmarks have numbers, `bars` for one metric across 4+ systems; `tree` for a taxonomy of approach families. Head part prefers scatter/bars, Bức tranh part prefers tree/heatmap, other parts line. Never draw a data chart from guessed numbers.\n- More figure types you may use when they fit: `donut` (share of kept papers per approach family: {\"type\":\"donut\",\"title\":\"...\",\"items\":[{\"label\":\"...\",\"value\":12}],\"center\":\"bài\"}), `sankey` (challenge → technique → application, 3 columns: {\"type\":\"sankey\",\"title\":\"...\",\"cols\":[\"Thách thức\",\"Kỹ thuật\",\"Ứng dụng\"],\"links\":[[\"a\",\"b\",2]]}), `roadmap` (open problems by horizon: {\"type\":\"roadmap\",\"title\":\"...\",\"horizons\":[{\"tag\":\"Ngắn hạn\",\"title\":\"...\",\"text\":\"...\"}]}). The search funnel and papers-per-year charts are added automatically: do not draw them.\n- Figures: write each as a fenced block whose info string is `fig <id>` containing JSON, placed where the figure belongs:\n  venn: {"type":"venn","title":"...","subtitle":"...","sets":[{"label":"...","sub":"2-3 paper names"}],"center":{"label":"Khoảng trống","sub":"..."},"note":"..."}\n  flow: {"type":"flow","title":"...","subtitle":"...","nodes":[{"id":"a","label":"Tên — mô tả ngắn","kind":"input|existing|proposed|data|risk"}],"edges":[["a","b","nhãn"]],"legend":{"proposed":"phần đề xuất"}} (≤8 nodes, ≤3 per row)\n  matrix: {"type":"matrix","title":"...","subtitle":"...","rows":["capability"],"cols":["Paper A","Paper B","Đề xuất"],"cells":[["✓","—","✓"]],"note":"✓ có · một phần · — không thấy trong nguồn đã đọc"}\n  timeline: {"type":"timeline","title":"...","events":[{"date":"2024-03","label":"Paper","sub":"what it added (≤5 words)","kind":"existing|proposed"}]}\n  quadrant: {"type":"quadrant","title":"...","x":{"label":"...","low":"...","high":"..."},"y":{"label":"...","low":"...","high":"..."},"quadrants":["top-left","top-right","bottom-left","bottom-right"],"points":[{"label":"Paper","x":0.3,"y":0.8}]}\n  cards: {"type":"cards","title":"...","cards":[{"title":"...","tag":"...","points":["..."],"kind":"existing|proposed"}]}\n  radar: {"type":"radar","title":"...","axes":["..."],"series":[{"label":"Paper","values":[0,5,3,2,4]}],"max":5,"note":"..."}\n  scatter: {\"type\":\"scatter\",\"title\":\"...\",\"x\":{\"label\":\"...\"},\"y\":{\"label\":\"...\"},\"frontier\":true,\"points\":[{\"label\":\"System\",\"x\":40,\"y\":78}],\"source\":\"...\"}\n  line: {\"type\":\"line\",\"title\":\"...\",\"x\":{\"label\":\"...\"},\"y\":{\"label\":\"...\"},\"series\":[{\"label\":\"...\",\"points\":[[64,40],[256,60.9]]}],\"source\":\"...\"}\n  heatmap: {\"type\":\"heatmap\",\"title\":\"...\",\"rows\":[\"system\"],\"cols\":[\"benchmark\"],\"values\":[[78,null]],\"unit\":\"%\",\"higher_better\":true,\"source\":\"...\"}\n  tree: {\"type\":\"tree\",\"title\":\"...\",\"root\":\"...\",\"children\":[{\"label\":\"family\",\"children\":[{\"label\":\"paper\"}]}]}\n  bars (published comparable numbers only): {"type":"bars","title":"...","unit":"%","items":[{"label":"...","value":75.1}],"source":"..."}\n'
+      evtab = json.dumps([{k: e.get(k) for k in ("id", "title", "url", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract", "source_type", "in_window")}
+                          for e in ev], ensure_ascii=False)
+      ideas_js = json.dumps(ideas, ensure_ascii=False)
+      lead = next((i for i in ideas["ideas"] if i.get("prior_art", {}).get("verdict") != "scooped"), (ideas["ideas"] or [{}])[0])
+      SECTIONS = [
+          ("head", "the title line `# ...`, the lede (≤45 words, one plain sentence that answers the question), the 3 STAT lines and the `> **Nên làm:**` callout (about the lead idea below), then `## Trả lời nhanh` that answers the user's EXACT question in the shape it asks (strengths/weaknesses → a two-column table; comparison → a comparison table; how/what-to-do → numbered steps; open research direction → 4–6 bullet findings), then `## Mở đầu` with 2–3 sentences of background a newcomer needs (definitions, threat model or setting) and why it matters (≤320 words total; a bars figure only if 3+ comparable published numbers exist)"),
+          ("land", "`## Bức tranh nghiên cứu` only (timeline figure, linked table of 10–14 works, foundations paragraph with \"nền tảng\", synthesis, quadrant figure, optional `### Ngoài paper`) (≤450 words)"),
+          ("ideas", "`## Các ý tưởng` (ideas table + cards figure + \"Đã cân nhắc nhưng loại:\" line) and `## Các hướng khác` (the 2 non-lead ideas, one short paragraph each) (≤300 words)"),
+          ("lead", "`## Dự án khuyến nghị: <name>` only, for the lead idea (flow figure, radar figure, worked example, `> **Rủi ro:**`) (≤450 words)"),
+          ("plan", "`## Kế hoạch thực nghiệm`, `## Mức độ chắc chắn` and `## Kết luận` (≤450 words)"),
+      ]
+      if MODE == "survey":
+          fl = "; ".join(f"{f['name']} ({f.get('side', 'neutral')})" for f in FACETS)
+          h = (len(FACETS) + 1) // 2
+          fa = "; ".join(f"{f['name']} ({f.get('side', 'neutral')})" for f in FACETS[:h]); fb = "; ".join(f"{f['name']} ({f.get('side', 'neutral')})" for f in FACETS[h:])
+          SECTIONS = [SECTIONS[0][0:1] + (SECTIONS[0][1].replace("(about the lead idea below)", "(practical advice: which approach to use when)"),), SECTIONS[1],
+              ("facets", f"`## Phân tích theo khía cạnh` heading, then one `###` per facet ONLY for these facets in this order: {fa}. Each facet: 2–4 sentences with the strongest evidence for BOTH sides and numbers with both sides of every comparison, ending with a bold verdict `**Đánh giá:** mạnh | yếu | còn tranh cãi | chưa đủ bằng chứng`. If the ledger has no evidence for a facet, say so in one sentence instead of skipping it. Then a `cards` figure (3 cards: Điểm mạnh đã kiểm chứng / Điểm yếu đã kiểm chứng / Còn tranh cãi) (≤420 words)"),
+              ("facets2", f"NO `##` heading (this continues the previous part): one `###` per facet ONLY for these facets in this order: {fb}. Each facet: 2–4 sentences with the strongest evidence for BOTH sides and numbers with both sides of every comparison, ending with a bold verdict `**Đánh giá:** mạnh | yếu | còn tranh cãi | chưa đủ bằng chứng`. If the ledger has no evidence for a facet, say so in one sentence instead of skipping it. Then a `radar` figure comparing 3–4 approach families on 5–6 facets of the whole list: {fl} (≤420 words)"),
+              ("open", "`## Câu hỏi còn mở` only: 3–5 bullets, each an open question with the papers that disagree or the missing experiment, and a `roadmap` figure grouping these open problems by horizon (≤250 words)"),
+              ("plan", "`## Mức độ chắc chắn` (two-column table) and `## Kết luận` (3–4 sentences answering the question directly) (≤300 words)")]
+      def section(sec):
+          key, what = sec
+          return key, claude(f"""You write ONE part of a Vietnamese research report answering: {Q}
+      Write exactly this part and nothing else: {what}.
+      Lead idea (the recommendation): {json.dumps(lead, ensure_ascii=False)[:4000] if MODE == "proposal" else "none: this is a survey question; answer it directly, do not propose new research ideas"}
+      Facets the report must cover: {json.dumps(FACETS, ensure_ascii=False)}
+      {RULES}
+      Evidence ledger (cite only these; every paper name is a markdown link to its url):\n{evtab[:60000]}
+      All ideas with prior-art verdicts:\n{ideas_js[:15000]}
+      Counts: {len(ev)} sources, {sum(e.get('read_depth') == 'full' for e in ev)} read in full.
+      Output ONLY the Markdown of this part.""", model=WRITER, timeout=200)
+      with cf.ThreadPoolExecutor(len(SECTIONS)) as pool:
+          parts = dict(pool.map(section, SECTIONS))
+      for k, v in parts.items(): wr(f"section_{k}.md", v)  # a weak part can be rewritten alone
+      def build_refs(body):
+          cited = [e for e in ev if e.get("url") and (e["url"] in body or (e.get("title") or "@@")[:40] in body)]
+          main = [e for e in cited if e.get("relation") != "foundational"]; base = [e for e in cited if e.get("relation") == "foundational"]
+          out = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. [{e.get('title')}]({e.get('url')}) ({str(e.get('date') or '')[:4]})" + ("" if e.get("read_depth") == "full" else " (chỉ đọc tóm tắt)") for n, e in enumerate(main, 1))
+          if base: out += "\n\n**Nền tảng (bối cảnh, không tính vào nguồn khảo sát):** " + "; ".join(f"[{e.get('title')}]({e.get('url')})" for e in base)
+          return out
+      def unwrap(t):
+          t = t.strip()
+          m = re.match(r"^`{3}(?:markdown|md)?\s*\n(.*)\n`{3}$", t, re.S)
+          return m.group(1).strip() if m else t
+      body_md = "\n\n".join(unwrap(parts.get(k, "")) for k, _ in SECTIONS)
+      md = body_md + "\n\n" + build_refs(body_md) + "\n"
+      extra = [e for e in ev if e.get("source_type", "paper") != "paper" and e.get("url")]
+      if extra and "ngoài paper" not in md.lower():
+          tab = "### Ngoài paper\n\n| Nguồn | Loại | Ghi chú |\n|---|---|---|\n" + "\n".join(
+              f"| [{(e.get('title') or '')[:70]}]({e['url']}) | {e.get('source_type')} | {str(e.get('claim') or e.get('summary') or '')[:120].replace('|', '/')} |" for e in extra[:6])
+          md = md.replace("## Các ý tưởng", tab + "\n\n## Các ý tưởng", 1) if "## Các ý tưởng" in md else md + "\n\n" + tab
+      # two figures drawn from the pipeline's own counts (no model involved): search funnel and papers per year
+      yrs = {}
+      for v in SNIPS.values():
+          y = (v.get("year") or "")[:4]
+          if y.isdigit() and int(y) >= int(SINCE[:4]) - 2: yrs[y] = yrs.get(y, 0) + 1
+      auto = {}
+      if len(yrs) >= 3:
+          ys = sorted(yrs); auto["auto_trend"] = json.dumps({"type": "trend", "title": "Số công trình liên quan theo năm", "subtitle": "đếm trong kho toàn văn mà pipeline thu được (năm hiện tại chưa trọn)", "years": ys, "counts": [yrs[y] for y in ys], "note": f"kho {len(SNIPS)} bài"}, ensure_ascii=False)
+      ncand = len(cand)
+      auto["auto_funnel"] = json.dumps({"type": "funnel", "title": "Quy trình tìm và sàng lọc", "subtitle": "số liệu thật của lần chạy này",
+          "stages": [{"label": "Kho toàn văn + API + web", "n": len(SNIPS) + len(web_rows)}, {"label": "Ứng viên sau khử trùng", "n": ncand, "note": "bỏ trùng tên / ngoài khung năm"},
+                     {"label": "Giữ lại làm nguồn", "n": len(ev), "note": "loại vì lệch câu hỏi"}, {"label": "Đọc trọng tâm (toàn văn)", "n": sum(e.get("read_depth") == "full" for e in ev)}]}, ensure_ascii=False)
+      tag = "\n\n" + "\n\n".join("`" * 3 + f"fig {k}\n{v}\n" + "`" * 3 for k, v in auto.items()) + "\n\n"
+      md = re.sub(r"(?m)^(## Bức tranh nghiên cứu[^\n]*\n)", lambda m: m.group(1) + tag, md, count=1) if "## Bức tranh nghiên cứu" in md else md
+      figs = {}
+      def figrep(m):
+          fid = re.sub(r"\W+", "_", m.group(1)); figs[fid] = m.group(2); return "{{FIGURE:" + fid + "}}"
+      md = re.sub(r"`{3}fig\s+([\w-]+)\s*\n(.*?)\n`{3}", figrep, md, flags=re.S)
+      nread = sum(e.get("read_depth") == "full" for e in ev)
+      md = re.sub(r"(?i)\b(chưa (có |thấy )?(công trình|bài|hệ thống|nghiên cứu|dòng|hướng|phương pháp|cơ chế) nào|không (có )?(công trình|bài|hệ thống|nghiên cứu|dòng|hướng|phương pháp|cơ chế) nào|chưa (có )?ai|chưa từng có ai)", f"trong {len(ev)} nguồn đã đọc, chưa thấy bài làm đúng điều này", md)
+      open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
+      log("write")
+
+      # ---------- 7. figures, HTML, check ----------
+      for fid, spec in figs.items():
+          p = os.path.join(D, "figures", fid + ".json"); open(p, "w").write(spec)
+          subprocess.run([sys.executable, os.path.join(HERE, "fig.py"), p, os.path.join(D, "figures", fid + ".svg")], capture_output=True, text=True)
+      b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+      c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
+      bad = [l.split(": ", 1)[1] for l in c.stdout.splitlines() if ("one-sided comparison" in l or "different model sizes" in l) and ": " in l][:8]
+      if bad and time.time() - T0 < 290:  # one targeted rewrite of the flagged comparison sentences, then rebuild
+          fx = js(claude("Fix these comparison sentences from a Vietnamese research report. Each must state both sides with the same metric and dataset; if the systems differ in size/architecture/setup add \"(không cùng điều kiện)\"; if the other side's number is not in the evidence, rephrase so it is not a comparison. Keep links and table pipes exactly.\n"
+                         + "\n".join(f"{k}. {b}" for k, b in enumerate(bad)) + f"\nEvidence:\n{evtab[:30000]}\nReturn ONLY JSON: [{{\"i\": 0, \"new\": \"...\"}}]", timeout=45), [])
+          md = open(os.path.join(D, "REPORT.md"), encoding="utf-8").read(); nfix = 0
+          for f in fx if isinstance(fx, list) else []:
+              try: old = bad[int(f["i"])]
+              except Exception: continue
+              if old in md and f.get("new"): md = md.replace(old, f["new"], 1); nfix += 1
+          if nfix:
+              open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
+              b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+              c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
+          log(f"compare-fix ({nfix}/{len(bad)})")
+      wr("check.txt", c.stdout)
+      log("build")
+      json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
+      print(b.stdout.strip()); print(c.stdout.strip())
+      TIMING["cost_usd"] = {k: round(v, 3) for k, v in COST.items()}; json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
+      print(f"FAST_DONE {round(time.time() - T0)}s sources={len(ev)} full={sum(e.get('read_depth') == 'full' for e in ev)} figures={len(figs)} cost=${sum(COST.values()):.2f}")
+  - path: research/scripts/audit.py
+    content: |
+      # surveyor-script audit v1
+      # Heartbeat audit of a delivered report: deterministic checks + a checklist review, then small in-place fixes.
+      # Usage: python3 research/scripts/audit.py <topic-dir>     Prints AUDIT_DONE and, for owner-relevant changes, MATERIAL lines.
+      import concurrent.futures as cf, datetime, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
+      HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(sys.argv[1]); W = os.path.join(D, "work")
+      FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+      T0 = time.time(); COST = [0.0]; MAX_USD = float(os.environ.get("AUDIT_MAX_USD", "0.6"))
+      def rd(p, default=""):
+          try: return open(p, encoding="utf-8").read()
+          except OSError: return default
+      def claude(prompt, model=FAST, tools=None, turns=1, timeout=180):
+          cmd = ["claude", "-p", "--model", model, "--output-format", "text", "--max-turns", str(max(turns, 2) if tools else 1),
+                 "--strict-mcp-config", "--tools", ",".join(tools or []),
+                 "--system-prompt", "You are a precise research report auditor. Output exactly the requested format, no preamble."]
+          env = dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0")
+          cmd[cmd.index("text")] = "json"
+          try: r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env)
+          except subprocess.TimeoutExpired: return ""
+          try: d = json.loads(r.stdout)
+          except Exception: return ""
+          COST[0] += float(d.get("total_cost_usd") or 0)
+          return str(d.get("result") or "").strip()
+      def js(text, default):
+          for pat in (r"`{3}(?:json)?\s*(\{.*?\}|\[.*?\])\s*`{3}", r"(\{.*\}|\[.*\])"):
+              m = re.search(pat, text or "", re.S)
+              if m:
+                  try: return json.loads(m.group(1))
+                  except Exception: pass
+          return default
+      def snippet(q, limit=10):
+          body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "snippet_search", "arguments": {"query": q, "limit": limit}}}).encode()
+          hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
+          if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
+          url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
+          try:
+              raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
+              data = json.loads(json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"])
+              return [{"title": d.get("paper", {}).get("title"), "year": str(d.get("paper", {}).get("year") or ""), "cid": str(d.get("paper", {}).get("corpusId")),
+                       "text": " ".join(str((d.get("snippet") or {}).get("text", "")).split())[:600]} for d in data.get("data", [])]
+          except Exception: return []
+      def link_ok(u):
+          try:
+              req = urllib.request.Request(u, method="HEAD", headers={"User-Agent": "Mozilla/5.0 (research report link check)"})
+              return urllib.request.urlopen(req, timeout=8).status < 400
+          except urllib.error.HTTPError as e: return e.code in (403, 405, 429)  # publishers often block HEAD; only 404/410-style errors count
+          except Exception: return True  # network trouble is not proof of a dead link
+      md_path = os.path.join(D, "REPORT.md"); md = rd(md_path)
+      if not md: print("AUDIT_SKIP no REPORT.md"); sys.exit(0)
+      Q = (re.search(r"(?m)^Question:\s*(.+)$", rd(os.path.join(W, "brief.md"))) or re.search(r"(?m)^# (.+)$", md)).group(1)
+      ev = [json.loads(l) for l in rd(os.path.join(W, "evidence.jsonl")).splitlines() if l.strip().startswith("{")]
+      state = js(rd(os.path.join(W, "audit_state.json")), {}) or {}
+      findings = []
+      # ---------- 1. deterministic checks ----------
+      chk = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True).stdout
+      for l in chk.splitlines():
+          if "one-sided comparison" in l: findings.append({"check": "a_two_sided", "text": l.split(": ", 1)[1]})
+          elif "different model sizes" in l: findings.append({"check": "b_unequal_conditions", "text": l.split(": ", 1)[1]})
+          elif l.startswith("- "): findings.append({"check": "report_check", "text": l[2:]})
+      links = sorted(set(re.findall(r"\]\((https?://[^)\s]+)\)", md)))
+      with cf.ThreadPoolExecutor(16) as pool: dead = [u for u, ok in zip(links, pool.map(link_ok, links)) if not ok]
+      findings += [{"check": "dead_link", "text": u} for u in dead]
+      for svg in glob.glob(os.path.join(D, "figures", "*.svg")):
+          body = rd(svg)
+          if len(body) < 600 or body.count("<text") < 4 or body.count("<rect") + body.count("<circle") + body.count("<path") < 3:
+              findings.append({"check": "broken_figure", "text": os.path.basename(svg)})
+      # ---------- 2. recall: key works and new papers not in the report ----------
+      in_report = md.lower()
+      key = [t for t in rd(os.path.join(W, "key_works.txt")).splitlines() if t.strip()][:8]
+      def tok(t): return set(re.findall(r"[a-z0-9]+", (t or "").lower()))
+      missing = []
+      with cf.ThreadPoolExecutor(10) as pool:
+          for t, hits in zip(key, pool.map(lambda t: snippet(t, 5), key)):
+              for h in hits:
+                  a, b = tok(t), tok(h["title"])
+                  if a and len(a & b) / len(a) >= 0.7 and (h["title"] or "").lower()[:40] not in in_report:
+                      missing.append(h); break
+          year = str(datetime.date.today().year)
+          qs = [q for q in rd(os.path.join(W, "queries.txt")).splitlines() if q.strip()][:4]
+          fresh = [h for res in pool.map(lambda q: snippet(q, 15), qs) for h in res if h["year"] >= year and (h["title"] or "").lower()[:40] not in in_report]
+      seen = set(); fresh = [h for h in fresh if not (h["title"] in seen or seen.add(h["title"]))][:8]
+      findings += [{"check": "missing_key_work", "text": h["title"], "evidence": h["text"]} for h in missing]
+      # ---------- 3. checklist review: small focused calls in parallel (Haiku), one Sonnet call only for novelty ----------
+      secs = re.split(r"(?m)^(?=## )", md)
+      body = "".join(x for x in secs if not x.startswith("## Tài liệu tham khảo"))
+      def ev_for(text):  # only the evidence rows this text links to keeps each call small
+          urls = set(re.findall(r"\]\((https?://[^)\s]+)\)", text))
+          return json.dumps([{k: e.get(k) for k in ("title", "url", "key_numbers", "abstract")} for e in ev if e.get("url") in urls], ensure_ascii=False)[:12000]
+      EDIT = ('Return ONLY JSON: {"status": "ok|fixed|issue", "note": "≤20 words", "edits": [{"old": "exact substring (whole sentence, table row or bullet)", '
+              '"new": "replacement, same style, links kept", "why": "≤15 words", "material": false}]}. At most 4 edits; never touch headings or fig blocks.')
+      cmp_lines = [x for x in re.split(r"(?<=[.!?])\s+|\n", body) if re.search(r"(?i)\b(so với|vs\.?|hơn|kém|nhanh gấp|cao hơn|thấp hơn|vượt|thua)\b", x) and re.search(r"\d", x)]
+      jobs = {
+       "a_two_sided": ("Check (a): every comparison must state BOTH sides with the same metric and dataset. Rewrite any comparison that gives only one side, using the other side's number from the evidence; if the evidence lacks it, rephrase so it is not a comparison.\n"
+                       + "Sentences:\n" + "\n".join(cmp_lines[:40]) + "\nEvidence:\n" + ev_for("\n".join(cmp_lines)), FAST),
+       "b_unequal_conditions": ("Check (b): a comparison between models/systems that differ in size, architecture or training setup must carry \"(không cùng điều kiện)\" and must not be used as proof that a method is better or worse. Fix the ones that are not flagged or that overclaim.\n"
+                       + "Sentences:\n" + "\n".join(cmp_lines[:40]) + "\nEvidence:\n" + ev_for("\n".join(cmp_lines)), FAST),
+       "numbers": ("Every number in this text must match the evidence; a section/table locator is allowed only when the evidence shows it. Fix wrong numbers or drop unsupported locators.\nText:\n" + body[:14000] + "\nEvidence:\n" + ev_for(body[:14000]), FAST),
+       "shape_balance": (f"Question: {Q}\nCheck: (1) the top of the report answers this exact question in the shape it asks (e.g. strengths/weaknesses table); (2) strengths and weaknesses are balanced; (3) no internal metrics, file names or pipeline jargon; (4) counts are consistent. Fix with small edits.\nReport top and headings:\n" + body[:9000] + "\nHeadings: " + " | ".join(re.findall(r"(?m)^#{2,3} .+$", body)), FAST),
+      }
+      results = {}
+      with cf.ThreadPoolExecutor(5) as pool:
+          futs = {k: pool.submit(lambda pr, m: js(claude(pr + "\n" + EDIT, model=m, timeout=120), {}), pr, m) for k, (pr, m) in jobs.items()}
+          for k, f in futs.items(): results[k] = f.result() or {}
+      # novelty: only when something new or missing could change the verdict, and only within budget
+      lead = next((x for x in secs if x.startswith("## Dự án khuyến nghị") or x.startswith("## Kết luận")), "")
+      cands = [{"title": f["text"], "evidence": f.get("evidence", "")[:400]} for f in findings if f["check"] == "missing_key_work"] + [{"title": h["title"], "evidence": h["text"][:400]} for h in fresh]
+      if cands and lead and COST[0] < MAX_USD:
+          results["novelty"] = js(claude(f"Recommended project section:\n{lead[:6000]}\nPapers not yet in the report:\n{json.dumps(cands, ensure_ascii=False)}\n"
+                                         "Does any of them already do the recommended idea (same mechanism on the same object) or change a conclusion? If yes, rewrite the closest-work / novelty sentences (material=true) and add the paper as a link. "
+                                         + EDIT, model=WRITER, timeout=150), {})
+      review = {"checklist": [{"item": k, "status": v.get("status", "issue" if not v else "ok"), "note": v.get("note", "no answer")} for k, v in results.items()],
+                "edits": [dict(e, why=f"[{k}] " + str(e.get("why", ""))) for k, v in results.items() for e in (v.get("edits") or []) if isinstance(e, dict)]}
+      # ---------- 4. apply in place (backup first), rebuild, log ----------
+      edits = [e for e in review["edits"] if e.get("old") and e.get("new") and e["old"] in md and e["old"] != e["new"]][:10]
+      material = []
+      if edits:
+          os.makedirs(os.path.join(D, "versions"), exist_ok=True)
+          stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
+          shutil.copy(md_path, os.path.join(D, "versions", f"REPORT-{stamp}.md"))
+          for e in edits:
+              md = md.replace(e["old"], e["new"], 1)
+              if e.get("material"): material.append(e.get("why", ""))
+          open(md_path, "w", encoding="utf-8").write(md)
+          subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+          chk = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True).stdout
+      for b in [{"note": f"audit {c['item']}: {c['note']}", "gain": 3} for c in review["checklist"] if c.get("status") == "issue"]:
+          if isinstance(b, dict) and b.get("note"):
+              subprocess.run([sys.executable, os.path.join(HERE, "rs.py"), "backlog", os.path.basename(D), "add", "--type", "audit", "--gain", str(b.get("gain", 3)), "--note", b["note"][:200]], capture_output=True, text=True)
+      now = datetime.datetime.now().isoformat(timespec="minutes")
+      log = f"\n## Audit {now}\n" + "".join(f"- [{c.get('status')}] {c.get('item')}: {c.get('note')}\n" for c in review.get("checklist") or []) + \
+            "".join(f"- edit: {e.get('why')}\n" for e in edits) + "".join(f"- new paper seen: {h['title']}\n" for h in fresh[:5]) + "".join(f"- dead link: {u}\n" for u in dead)
+      open(os.path.join(D, "CHANGELOG.md"), "a", encoding="utf-8").write(log)
+      state = dict(state, audits=state.get("audits", 0) + 1, last=now, last_edits=len(edits), last_cost=round(COST[0], 3))
+      open(os.path.join(W, "audit_state.json"), "w").write(json.dumps(state))
+      print(f"AUDIT_DONE {round(time.time() - T0)}s findings={len(findings)} edits={len(edits)} new_papers={len(fresh)} check={'OK' if 'REPORT_CHECK OK' in chk else 'FAIL'} cost=${COST[0]:.2f}")
+      for m in material: print("MATERIAL " + m)

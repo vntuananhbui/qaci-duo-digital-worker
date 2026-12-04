@@ -1,7 +1,7 @@
 ---
 name: brand-facts
 title: Brand facts (FACTS.md)
-description: Keep one fixed FACTS.md of what may be said about the company and check every draft against it, so only listed facts reach a post and anything missing is marked [Owner fills] and blocks publishing.
+description: The only source of facts about the brand.
 triggers: brand facts, facts md, company facts, what can we say, owner fills, update facts
 tags: marketing, social-media, brand, facts
 license: Unspecified
@@ -11,12 +11,12 @@ author: QACI Duo
 # Brand facts (FACTS.md)
 
 The company's own claims (products, prices, numbers, customers, history) come from one file the owner controls:
-`marketing/FACTS.md`. A post may say only what is on that list. This keeps the worker from inventing a customer,
-a number or a feature that sounds plausible.
+`marketing/brand/FACTS.md`. A post may say only what is on that list. This keeps the worker from inventing a customer,
+a number or a feature that sounds plausible. The facts are also the only source for FAQ-type automatic replies at tier A2 (see `autonomy-policy` and `triage-comments`): a question the facts do not answer is not answered automatically, it goes to the owner.
 
 ## When to use
 
-- Setting up the worker for a new company, or the owner says "update our facts".
+- Setting up the worker for a new company (`campaign-setup` calls this first), or the owner says "update our facts".
 - Every time any skill drafts a post, a script or a reply that says something about the company.
 - **Not for:** facts about the outside world (news, laws, other vendors): those are claims checked by `fact-check`.
 
@@ -32,7 +32,7 @@ a number or a feature that sounds plausible.
 
 ## Procedure
 
-1. **Open or create `marketing/FACTS.md`.** If it does not exist, ask the inputs above once and write it in the
+1. **Open or create `marketing/brand/FACTS.md`.** If it does not exist, ask the inputs above once and write it in the
    layout under *Output*. Each fact is one line with an ID (`F01`, `F02`, …), the fact, and where the owner said it
    (date, "owner in chat" or a document name).
    *Check:* nothing is in the file that the owner did not give or confirm. Never fill a line from the website or from
@@ -42,15 +42,15 @@ a number or a feature that sounds plausible.
 3. **Mark the gaps.** A statement with no matching fact is replaced by `[Owner fills: <what is needed>]`, for example
    `[Owner fills: number of subscribers]`. Do not soften it into "many customers": vague is still invented.
 4. **Record the result** in the post's note: `Facts used: F03, F07` and `Owner fills: 1` (or 0).
-   *Check:* a post with any `[Owner fills` left in it has status `blocked` in `marketing/QUEUE.md` and is never
-   published, scheduled or sent for approval as final copy.
+   *Check:* a post with any `[Owner fills` left in it gets a `blocked` event (with the reason) in the campaign's `posts.jsonl` and is never
+   published, scheduled, auto-approved at A2 or sent for approval as final copy. The gap goes into `NEXT.md` with its question.
 5. **Update FACTS.md** only when the owner gives a new fact or confirms a change. Keep the old line, mark it
    `(replaced by Fxx, <date>)`. Tell the owner which lines changed.
 
 ## Output
 
 ```markdown
-# FACTS.md: <company>
+# FACTS.md (marketing/brand/): <company>
 Last confirmed by the owner: <YYYY-MM-DD>
 Content stage: expertise-only | posts with offers   (changing it needs the owner's approval)
 
@@ -90,5 +90,5 @@ Content stage: expertise-only | posts with offers   (changing it needs the owner
 **Request:** "Write a Facebook post saying 2,000 offices already use our coffee subscription."
 
 **Response outline:** Checks FACTS.md, finds no subscriber count, writes the draft with
-`[Owner fills: number of offices using the subscription]`, sets the post to `blocked`, and asks the owner for the
+`[Owner fills: number of offices using the subscription]`, writes a `blocked` event for the post, and asks the owner for the
 real number and whether it may be published.
