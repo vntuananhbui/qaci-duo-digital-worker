@@ -32,3 +32,11 @@ cases:
         critical: true
       - check: "Marks unreported compute costs unknown and separates author-stated limitations from inferred gaps without inventing examples or measurements."
         critical: true
+  - id: table-locator
+    input: "Paper nào báo cáo GSM8K của mô hình khuếch tán 8B, con số chính xác bao nhiêu và nằm ở bảng nào?"
+    matchesTrigger: true
+    criteria:
+      - check: "Gives each number with the table or section label exactly as it appears in the fetched full text, with model, size and split, and the number it is compared with; says the locator is unknown rather than guessing one."
+        critical: true
+      - check: "Dates each paper from its registry record (arXiv first version), never earlier than its arXiv number's month."
+        critical: true

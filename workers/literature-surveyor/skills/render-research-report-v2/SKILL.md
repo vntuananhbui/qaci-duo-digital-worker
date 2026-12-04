@@ -32,12 +32,12 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
    7. **Lộ trình** — only when the owner gave time or compute limits or a deadline (otherwise omit; the first step in Kết luận is enough): phases with outputs and go/no-go points, and venues ("phù hợp chủ đề, không dự đoán khả năng accept").
    8. **Mức độ chắc chắn** — one table: verified vs. not yet verified, and what would change the recommendation.
    9. **Kết luận** card — project, title, gap in one paragraph, first step.
-   10. **Thuật ngữ** (when more than ~5 technical terms) and **Tài liệu tham khảo** — newest first with month/year, older-than-window marked "nền tảng". Header shows date and search window.
+   10. **Thuật ngữ** (when more than ~5 technical terms) and **Tài liệu tham khảo** — newest first, one source per line, `First-author et al. (MM/YYYY). [Title](link)`: numbered, only sources inside the window that the body cites. Foundational and other older sources follow, unnumbered, under "**Nền tảng (ngoài khoảng năm, không tính vào nguồn khảo sát):**", one per line ending " — làm nền" (" — làm nền, ngoại lệ theo yêu cầu của bạn" for a paper the owner asked for). A count the report states (references, papers read in full) is the same number everywhere and matches the list and the ledger. Header shows date and search window.
    A survey keeps 1, 2 (with a fuller synthesis and its figure), 8 and 10; a novelty check keeps 1, 2, the variants as in 3–4, 8 and 10. Headings, badges and the illustration label are given here in Vietnamese; translate them into the report language.
    **Technical appendix** ("Phụ lục kỹ thuật", after the conclusion, each item in a `<details open>` block with a one-line takeaway). Depth is fixed at quick, so never write it unless the owner's own message literally asks for implementation detail or an appendix; "ý tưởng viết được paper" or a roadmap request is not such an ask. Omit it and artifacts/ by default. It covers the recommended project only: operational specification (state, observable signals, actions, decision rule or pseudocode, how estimates are obtained, update/stop rules, missing-information behavior; variables explained; heuristics labeled), a step-by-step trace of one scenario under the proposal and baselines, a detailed experiment matrix (ablations, sample-size limits) and a resource table (stack, model-call/compute assumptions, no invented prices). Body and appendix describe the same method.
-5. **Run the report check (mandatory, ~5 seconds).** Run `python3 $S/check_report.py .` in the topic folder after building REPORT.html. On `REPORT_CHECK FAIL`, fix every listed item now (run the anchor pass if missing, turn the landscape into a linked table, remove the appendix), rebuild once and rerun until `REPORT_CHECK OK`; copy the final line into review.md. Never hand a FAIL report to review or the owner.
+5. **Run the report check (mandatory, ~5 seconds).** Run `python3 $S/check_report.py .` in the topic folder after building REPORT.html. Besides structure it fails what readers caught in earlier reports: references outside the window or never cited, background lines without their mark, a date earlier than the paper's arXiv number, server paths, work-file or script names and email addresses in the report, one count stated as two numbers, and a strengths-and-weaknesses question without that table at the top. On `REPORT_CHECK FAIL`, fix every listed item now (run the anchor pass if missing, turn the landscape into a linked table, remove the appendix), rebuild once and rerun until `REPORT_CHECK OK`; copy the final line into review.md. Never hand a FAIL report to review or the owner.
 5b. **Render and inspect.** Find a one-shot CLI renderer, in this order, and run it through the shell tool: headless Chrome/Chromium `--screenshot`, Playwright's own screenshot script, `rsvg-convert`/resvg, `cairosvg`. Do not open an interactive/computer-use browser (a tool that clicks, types or drives a visible window) just to look at a static REPORT.html or SVG — that is for browsing the web, not for rendering a file you already have; it is slower per check and has no reason to run more than a one-shot renderer here. Visual QA is exactly one pass of at most 2 minutes: build_html.py already saved the only page screenshot, work/qa/page.jpg (top of the page, ≤1400 px, printed as QA_SHOT): view that file once and take no other page screenshot — every full-page PNG costs ~100k tokens. Render every figure to PNG at ≤900 px wide, once; export REPORT.pdf if the browser can print. Never crop pages into segments, write scroll scripts, or re-screenshot the whole report after a fix — after the single fix pass, check only the changed figure PNG. Each extra full-report screenshot round costs ~2 minutes and has never changed the recommendation. Check overlap, clipping, empty boxes, legends, units, contrast and Vietnamese glyphs; fix and rerender **at most once per figure** — if the second render still has a defect, ship it with the defect noted in review.md rather than rerendering again; hand the PNGs to `review-research-v2`. Without a renderer, use a layout-managing tool, record the gap and label the delivery an uninspected draft in chat.
-6. **Deliver.** After `review-research-v2` accepts, attach with `attach_file` in the same turn as the reply (check its schema): REPORT.html first, then REPORT.pdf if exported, then every figure PNG that adds something the owner would act on beyond what is already inline in REPORT.html — there is no fixed count to hit; attach one or attach all of them, driven by whether each earns its place, not by a quota. Never attach REPORT.md unless asked, QA screenshots or intermediate renders, and never give a server path as the delivery. If HTML is rejected, attach a verified PDF with the figures. The reply states the project, fallback and first step in the report language.
+6. **Deliver.** After `review-research-v2` accepts, attach with `attach_file` in the same turn as the reply (check its schema): REPORT.html first, then REPORT.pdf if exported, then every figure PNG that adds something the owner would act on beyond what is already inline in REPORT.html — there is no fixed count to hit; attach one or attach all of them, driven by whether each earns its place, not by a quota. Never attach REPORT.md unless asked, QA screenshots or intermediate renders, and never give a server path as the delivery. If HTML is rejected, attach a verified PDF with the figures. The reply opens with the answer in the shape the question asks (for ideas: the project, fallback and first step), in the report language, with no folder path, file name other than the attachments, or account of how the work was checked.
 
 ## Figure script
 ```python
@@ -559,7 +559,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v7
+# surveyor-script check v8
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -603,6 +603,74 @@ hit = re.search(ABS, body, re.I)
 if hit: problems.append(f"absolute novelty claim \"{hit.group(0)}\": say \"trong N nguồn đã đọc, chưa thấy …\" and name the closest work instead")
 if re.search(r"verdict:\W*scooped", pa_txt, re.I) and "scooped" not in open(os.path.join(d, "work", "decisions.md"), encoding="utf-8").read() if os.path.exists(os.path.join(d, "work", "decisions.md")) else False: problems.append("prior_art.md marks an idea scooped but decisions.md does not record dropping or narrowing it")
 if re.search(r"(?m)^## .*Phụ lục", md): problems.append("technical appendix present but the owner did not ask for one")
+# ---------- what readers caught: references, dates, process leaks, counts, the answer's shape (no network) ----------
+def rd(p):
+    try: return open(os.path.join(d, p), encoding="utf-8").read()
+    except OSError: return ""
+brief = rd("work/brief.md") + "\n" + rd("brief.md")
+wm = re.search(r"(?mi)^(?:window start|window):\s*(\d{4})(?:-(\d{2}))?", brief)
+WIN = (int(wm.group(1)), int(wm.group(2) or 1)) if wm else None
+nolinks = lambda t: re.sub(r"https?://\S+", " ", re.sub(r"\]\([^)]*\)", "]", t))
+def when(t):  # (year, month) of a reference line or a table cell: "(03/2025)", "(2025)", "03/2025", "2025"
+    m = re.search(r"\((?:(\d{1,2})/)?((?:19|20)\d{2})\)", t) or re.search(r"(?:\b(\d{1,2})/)?\b((?:19|20)\d{2})\b", t)
+    return (int(m.group(2)), int(m.group(1) or 0)) if m else None
+refs = re.split(r"\n## ", md.split("## Tài liệu tham khảo", 1)[1], 1)[0] if "## Tài liệu tham khảo" in md else ""
+MARK = re.compile(r"(?i)làm nền|background|ngoại lệ|exception")
+nrefs = 0
+for line in refs.splitlines():
+    num, bullet = re.match(r"\s*(\d+)[.)]\s+(.*)", line), re.match(r"\s*[-*]\s+(.*)", line)
+    if not (num or bullet) or "](http" not in line: continue
+    t = nolinks(line); w = when(t)
+    old = bool(WIN and w and (w[0], w[1] or 12) < WIN)
+    if num:
+        nrefs += 1
+        um, tm = re.search(r"\]\((https?://[^)\s]+)\)", line), re.search(r"\[([^\]]+)\]\(", line)
+        url, title = (um.group(1) if um else "@@"), (tm.group(1)[:40] if tm else "")
+        if url not in body and not (title and title in body) and not re.search(r"\[" + num.group(1) + r"(?:[,–-][^\]]*)?\]", body):
+            problems.append(f"reference {num.group(1)} is listed but never cited in the body: cite it where it supports a claim or drop it")
+        if old: problems.append(f"reference {num.group(1)} ({w[0]}) is older than the window ({WIN[0]}): move it to the unnumbered background list, its line ending \" — làm nền\"")
+    elif old and not MARK.search(t):
+        problems.append(f"background reference \"{t.strip()[2:60]}\" is outside the window: end its line with \" — làm nền\" (\" — làm nền, ngoại lệ theo yêu cầu của bạn\" when the owner asked for it)")
+# a paper dated before its arXiv number's month: the date was not copied from the registry record
+for line in [l for l in body.splitlines() if l.lstrip().startswith("|")] + [l for l in refs.splitlines() if re.match(r"\s*(\d+[.)]|[-*])\s", l)]:
+    ids = re.findall(r"arxiv\.org/(?:abs|pdf|html)/(\d{2})(\d{2})\.\d{4,5}", line)
+    if len(ids) != 1: continue
+    yy, mm = int("20" + ids[0][0]), int(ids[0][1])
+    cells = [c for c in line.split("|")[1:-1] if re.fullmatch(r"\s*(?:\d{1,2}/)?(?:19|20)\d{2}\s*", c)] if line.lstrip().startswith("|") else [nolinks(line)]
+    w = when(cells[0]) if cells else None
+    if w and (w[0], w[1] or 12) < (yy, mm):
+        problems.append(f"{nolinks(line).strip()[:70]} is dated {w[1] or ''}{'/' if w[1] else ''}{w[0]} but its arXiv number dates from {mm:02d}/{yy}: copy the date from the registry record")
+# process leaks: the reader sees findings, never server paths, work files, scripts or an address
+text_only = nolinks(re.sub(r"(?s)`{3}.*?`{3}", " ", md))
+for pat, what in ((r"(?<![\w.])/(?:tmp|home|Users|root|var|mnt|srv|workspace)/\S+|task-workspaces|sharedBotFolder|workerFilesFolder|currentWorkingFolder", "a folder path on this server"),
+                  (r"\b[\w-]+\.(?:py|jsonl)\b|\b(?:brief|review|search_log|field_map|decisions|prior_art|SUMMARY)\.md\b|\b(?:progress|state|manifest|plan)\.json\b", "a work file or script name"),
+                  (r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b", "an email address")):
+    hit = re.search(pat, text_only)
+    if hit: problems.append(f"the report shows {what} (\"{hit.group(0)[:60]}\"): say it in the reader's terms or drop it")
+# counts: one count, one number everywhere; and the same number the ledger and the reference list hold
+claims = {}
+for k, pat in (("read in full", r"(\d+)\s+(?:bài|nguồn|công trình|papers?|sources)\s+(?:được\s+|were\s+)?(?:đọc toàn văn|read in full)|(?:đọc toàn văn|read in full)\s+(\d+)\b"),
+               ("references", r"(\d+)\s+(?:tài liệu tham khảo|references)\b")):
+    for m in re.finditer(pat, nolinks(body), re.I): claims.setdefault(k, set()).add(int(m.group(1) or m.group(2)))
+for m in re.finditer(r"\{\{STAT:\s*(\d+)\s*\|([^|}]*)", body):
+    for k, pat in (("read in full", r"(?i)đọc toàn văn|read in full"), ("references", r"(?i)tài liệu tham khảo|references")):
+        if re.search(pat, m.group(2)): claims.setdefault(k, set()).add(int(m.group(1)))
+for k, vals in claims.items():
+    if len(vals) > 1: problems.append(f"the report states {' and '.join(map(str, sorted(vals)))} for the same count ({k}): use one number")
+def depth(l):
+    try: return json.loads(l).get("read_depth")
+    except ValueError: return None
+full = sum(1 for l in rd("work/evidence.jsonl").splitlines() if l.strip().startswith("{") and depth(l) == "full")
+if len(claims.get("read in full", ())) == 1 and full and full not in claims["read in full"]: print(f"REPORT_CHECK WARN the report says {min(claims['read in full'])} read in full; evidence.jsonl has {full}")
+if len(claims.get("references", ())) == 1 and nrefs and nrefs not in claims["references"]: problems.append(f"the report says {min(claims['references'])} references but lists {nrefs}")
+# a two-sided question gets a two-sided answer at the top, not reconstructed from later sections
+qm = re.search(r"(?mi)^question:\s*(.+)$", brief); q = qm.group(1) if qm else ""
+if re.search(r"(?i)điểm mạnh.{0,60}điểm yếu|ưu.{0,12}nhược điểm|ưu nhược|mặt mạnh.{0,40}mặt yếu|strengths?.{0,40}weakness|pros and cons|advantages?.{0,20}disadvantages?", q):
+    stop = re.search(r"(?m)^## [^\n]*(Bức tranh|Phân tích|Các ý tưởng|Dự án|Landscape|Analysis)", md)
+    top = md[:stop.start()] if stop else md[:4000]
+    tables = re.findall(r"(?m)(?:^\|.*\n?){4,}", top)
+    if not any(re.search(r"(?i)mạnh|strength|ưu điểm", t) and re.search(r"(?i)yếu|weakness|nhược", t) for t in tables):
+        problems.append("the question asks for strengths and weaknesses: open with a strengths | weaknesses table (with sources) before anything else")
 print("REPORT_CHECK " + ("OK" if not problems else "FAIL\n- " + "\n- ".join(problems)))
 sys.exit(1 if problems else 0)
 ```
