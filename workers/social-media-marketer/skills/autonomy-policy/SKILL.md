@@ -61,5 +61,10 @@ Run `lint-post` (it catches leftover `[Owner fills]`, forbidden keywords, missin
 
 **Never**
 - Raise a tier because it seems fine, or because the owner has not said no.
-- Treat silence as approval at A1.
+- Treat silence as approval at A1, **except** the one named case in "Asking well": a HOT news draft
+  (`daily-news-post`) whose approval question already stated the exact `Default:` (publish this draft) and the
+  decide-by time (its `scheduled_for`). Past that time with no reply, `hot_timeout_publish`
+  (`autopilot-heartbeat`) executes the stated default and logs it `approved_by: policy:hot_timeout` — exactly §3's
+  general rule, never anything wider, and never for a post whose question did not carry a stated deadline and
+  default.
 - Ask for a password, code or token, or ask the owner to decide what a script already decided.

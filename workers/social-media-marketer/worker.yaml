@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 2.0.0
+release: 2.3.0
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
 tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
@@ -85,6 +85,8 @@ skills:
   - growth-check
   - image-card
   - social-weekly-report
+  - keyword-research
+  - write-long-form-content
   - autopilot-core
   - autopilot-guard
   - autopilot-heartbeat
@@ -120,6 +122,8 @@ agents:
       - growth-check
       - image-card
       - social-weekly-report
+      - keyword-research
+      - write-long-form-content
       - autopilot-core
       - autopilot-guard
       - autopilot-heartbeat
@@ -255,6 +259,7 @@ files:
               for (const k of ["post", "account", "event"]) if (!flags[k]) return { code: 64, out: `post cần --${k}` };
               const off = -now.getTimezoneOffset(), pad = (x) => String(Math.floor(Math.abs(x))).padStart(2, "0");
               const row = { v: 1, ts: new Date(now.getTime() + off * 60_000).toISOString().slice(0, 19) + (off >= 0 ? "+" : "-") + pad(off / 60) + ":" + pad(off % 60), post_id: flags.post, account: flags.account, event: flags.event };
+              if (flags.data) Object.assign(row, JSON.parse(flags.data));
               if (flags.event === "approved") {
                 if (!flags["approved-by"] || !flags.path) return { code: 64, out: "approved cần --approved-by và --path (file bài đã duyệt, tương đối với thư mục campaign)" };
                 const body = readFileSync(join(base, flags.path), "utf8"), parts = body.split(/^---\s*$/m), text = (parts.length >= 3 ? parts[1] : body).trim();
@@ -298,7 +303,7 @@ files:
       const ALWAYS = new Set(["login", "otp", "payment", "secret", "ad_spend"]);
       const SELF = new Set(["choose_time", "choose_hook", "reorder_posts", "choose_format_in_frame", "lower_tier"]);
       const ASK_NEW = new Set(["new_channel", "new_group_no_prompt", "edit_published_post", "forbidden_topic_adjacent", "unverified_figures", "delete_post", "delete_comment"]);
-      const BY_TIER = new Set(["publish_post", "reply_comment", "reply_simple", "comment_on_others"]);
+      const BY_TIER = new Set(["publish_post", "reply_comment", "reply_simple", "comment_on_others", "hide_spam_comment"]);
 
       /** @param {{kind:string, tier?:string, userPrompted?:boolean, namedPerson?:boolean}} a */
       export function decide({ kind, tier = "A1", userPrompted = false, namedPerson = false }) {
@@ -434,7 +439,7 @@ files:
         return { eligible, met, weeks: Number(weeks.toFixed(2)), edit_rate: rate, incidents, action: eligible ? "ask_user" : "wait", default: null, requires_explicit_user_yes: true };
       }
 
-      const TYPE_KEY = { publish_post: "publish_post", reply_comment: "reply_comment", group_post: "group_post", comment_on_post: "comment_on_others" };
+      const TYPE_KEY = { publish_post: "publish_post", reply_comment: "reply_comment", group_post: "group_post", comment_on_post: "comment_on_others", hide_spam_comment: "hide_spam_comment" };
       const TIER = { A0: 0, A1: 1, A2: 2, A3: 3 };
       /** Hạn mức và bậc cho MỘT hành động sắp làm. */
       export function canAct({ root, campaign, account, type, now: nowIn = new Date(), hasApproval = false, userPrompted = false, simple = false, format = null, groupLimitOverride = null }) {
@@ -615,7 +620,7 @@ files:
         const builtin = [];
         if (ns.enabled !== false && !hb.items.some((it) => it.id === "news-scan")) {
           if (queries.length) builtin.push({ id: "news-scan", every: ns.every, window: ns.window, notify: "silent", builtin: true,
-            do: `scan news_queries (${queries.length} phrases) with social-listening/news-hook; write ideas that pass the four tests to backlog.jsonl. HOT = on a pillar and reported by at least ${ns.hot_sources} independent sources within ${ns.hot_hours}h: draft a post now (news-hook); publish it if can-act allows auto-posting for that account, otherwise send the owner the draft once. When a hot topic is not covered by news_queries, add one phrase to campaign.yaml (decision row).` });
+            do: `scan news_queries (${queries.length} phrases) with social-listening/news-hook; write ideas that pass the four tests to backlog.jsonl. HOT = on a pillar and reported by at least ${ns.hot_sources} independent sources within ${ns.hot_hours}h: draft a post now (news-hook, with --data '{"hot":true}' on the drafted event); publish it if can-act allows auto-posting for that account; at A1 send the owner the draft once, stating its deadline (scheduled_for) and that it publishes by default at that time if there is no reply (daily-news-post step 8) — later beats surface it again as hot_timeout_publish once the deadline passes. When a hot topic is not covered by news_queries, add one phrase to campaign.yaml (decision row).` });
           else pulse.notes.push({ type: "news_queries_empty", fix: "fill campaign.yaml news_queries (4 to 8 phrases) as an assumption" });
         }
         // việc của owner trong checklist (+ việc cố định)
@@ -736,7 +741,7 @@ files:
       ${pillars.map((p) => `  - { id: ${p.id}, share: ${p.share} }`).join("\n")}
       autonomy:
         default_tier: ${tier}
-        per_action: { publish_post: ${tier}, reply_comment: ${tier}, reply_comment_simple: ${tier}, comment_on_others: A0, group_post: A1 }
+        per_action: { publish_post: ${tier}, reply_comment: ${tier}, reply_comment_simple: ${tier}, comment_on_others: A0, group_post: A1, hide_spam_comment: A1 }
         promote_when: { min_weeks_at_tier: 2, max_user_edit_rate: 0.2, incidents: 0, requires_explicit_user_yes: true }
         demote_on: [captcha, platform_warning, factcheck_fail, complaint_new, post_removed]
       cadence:
@@ -778,7 +783,27 @@ files:
         w(join(base, "NEXT.md"), `${fm}\n## Setup checklist\n| Status | Step | Sent | When |\n|---|---|---|---|\n${checklist.map(([s, st]) => `| ${st} | ${s} | — | ${st === "done" ? day : "—"} |`).join("\n")}\n\n## The agent's next steps\n| Due | Task | Routine | Why | Condition |\n|---|---|---|---|---|\n| now | switch on routines, first post | setup | campaign-setup | campaign active |\n\n## Needs the owner\nNone.\n`);
         w(join(base, "RUNBOOK.md"), `# Runbook: ${id}\n- heartbeat: \`cli.mjs tick ${id}\` and do what it says\n- morning: gate, NEXT, news scan, drafts, times\n- evening: numbers, rollup --write, learn-from-feedback, SUMMARY, INDEX\n- weekly: social-weekly-report\n`);
         const idx = join(root, "INDEX.md");
-        if (!existsSync(idx)) writeFileSync(idx, `---\nschema_version: 1\nas_of: "${at}"\nhome: true\n---\n\n# marketing/INDEX.md\n\nRead this, then the campaign's SUMMARY.md and NEXT.md. Never read a whole JSONL file: grep or tail.\n\n## Campaigns\n\n| id | status | tier | goal | main KPI | end date | next step |\n|---|---|---|---|---|---|---|\n| ${id} | ${status} | ${tier} | ${spec.goal_summary} | ${acc}_followers_net | ${end} | first post |\n\n## Accounts\n\n| id | platform | kind | status |\n|---|---|---|---|\n| ${acc} | facebook | page | ok |\n`);
+        const campaignRow = `| ${id} | ${status} | ${tier} | ${spec.goal_summary} | ${acc}_followers_net | ${end} | first post |`;
+        const accountRow = `| ${acc} | facebook | page | ok |`;
+        if (!existsSync(idx)) {
+          writeFileSync(idx, `---\nschema_version: 1\nas_of: "${at}"\nhome: true\n---\n\n# marketing/INDEX.md\n\nRead this, then the campaign's SUMMARY.md and NEXT.md. Never read a whole JSONL file: grep or tail.\n\n## Campaigns\n\n| id | status | tier | goal | main KPI | end date | next step |\n|---|---|---|---|---|---|---|\n${campaignRow}\n\n## Accounts\n\n| id | platform | kind | status |\n|---|---|---|---|\n${accountRow}\n`);
+        } else {
+          // A campaign's own setup runs once (guarded above by campaign.yaml existing), but a second page's
+          // campaign reaches this same INDEX.md: append its rows instead of leaving the file untouched, or every
+          // routine that loops "for every campaign in INDEX.md" would never see it.
+          const lines = readFileSync(idx, "utf8").split("\n");
+          const campaignsHeader = lines.findIndex((l) => l.trim() === "## Campaigns");
+          const campaignsSepIdx = lines.findIndex((l, i) => i > campaignsHeader && l.startsWith("|---"));
+          let insertAt = campaignsSepIdx + 1;
+          while (insertAt < lines.length && lines[insertAt].startsWith("|")) insertAt++;
+          if (!lines.some((l) => l.trim() === campaignRow.trim())) lines.splice(insertAt, 0, campaignRow);
+          const accountsHeader = lines.findIndex((l) => l.trim() === "## Accounts");
+          const accountsSepIdx = lines.findIndex((l, i) => i > accountsHeader && l.startsWith("|---"));
+          let accInsertAt = accountsSepIdx + 1;
+          while (accInsertAt < lines.length && lines[accInsertAt].startsWith("|")) accInsertAt++;
+          if (!lines.some((l) => l.trim() === accountRow.trim())) lines.splice(accInsertAt, 0, accountRow);
+          writeFileSync(idx, lines.join("\n"));
+        }
         return { ok: true, campaign: id, account: acc, files_dir: base, next: "log decisions (cli decision), validate, then show the owner the plan" };
       }
   - path: marketing/scripts/lib.mjs
@@ -1032,7 +1057,7 @@ files:
         const byPost = new Map();
         for (const p of [...posts].sort((a, b) => a.ts.localeCompare(b.ts))) {
           const cur = byPost.get(p.post_id) ?? { id: p.post_id, account: p.account };
-          cur.last = p.event; if (p.event === "drafted") { cur.scheduled_for = p.scheduled_for; cur.format = p.format; }
+          cur.last = p.event; if (p.event === "drafted") { cur.scheduled_for = p.scheduled_for; cur.format = p.format; cur.hot = p.hot === true; }
           if (p.event === "approved") cur.approved = true;
           if (p.event === "published") cur.published_at = p.ts;
           byPost.set(p.post_id, cur);
@@ -1046,8 +1071,16 @@ files:
           }
           if (["blocked", "skipped", "failed", "deleted"].includes(p.last)) continue;
           if (!p.scheduled_for || toDate(p.scheduled_for) > now) continue;
-          if (!p.approved && p.last !== "scheduled") { notes.push({ type: "overdue_waiting_approval", post_id: p.id }); continue; }
           const isGroup = accountKind(root, p.account) === "group";
+          if (!p.approved && p.last !== "scheduled") {
+            const tier = cfg.autonomy?.per_action?.publish_post ?? cfg.autonomy?.default_tier;
+            if (p.hot && tier === "A1" && !isGroup) {
+              work.push({ type: "hot_timeout_publish", post_id: p.id, account: p.account, model: true, tools: true,
+                do: `This HOT news draft's own deadline (its scheduled_for) has passed with no owner answer. The owner was told the exact default when asked (publish this draft at its deadline) — this is the one named case where silence executes the stated default (autonomy-policy "Asking well" + "Never: treat silence as approval at A1" exception). If not already done, freeze the exact previewed text into approved/${p.id}.md, then run: node marketing/scripts/cli.mjs post ${campaign} --post ${p.id} --account ${p.account} --event approved --approved-by policy:hot_timeout --path approved/${p.id}.md. Then can-act and idem as usual, publish with publish-social-post, and tell the owner once, plainly, that it published by default at the deadline because there was no reply.` });
+              continue;
+            }
+            notes.push({ type: "overdue_waiting_approval", post_id: p.id }); continue;
+          }
           const type = isGroup ? "group_post" : "publish_post";
           const can = canAct({ root, campaign, account: p.account, type, now, hasApproval: true, userPrompted: isGroup, format: p.format });
           if (!can.ok) { notes.push({ type: "not_allowed_now", post_id: p.id, reason: can.reason }); continue; }
@@ -1196,8 +1229,8 @@ files:
       const SOURCE = new Set(["api","browser","manual"]);
       const KIND = new Set(["assumption","choice","policy","escalation","user_instruction","campaign_modified","tier"]);
       const CLASS = new Set(["question","praise","complaint","spam","other"]);
-      const ISTATUS = new Set(["new","drafted","replied","escalated","ignored"]);
-      const OUTWARD = new Set(["publish_post","reply_comment","comment_on_post","group_post","hide_comment"]);
+      const ISTATUS = new Set(["new","drafted","replied","escalated","ignored","hidden"]);
+      const OUTWARD = new Set(["publish_post","reply_comment","comment_on_post","group_post","hide_spam_comment"]);
 
       function need(obj, keys, where) { for (const k of keys) if (!(k in obj)) err(`${where}: thiếu trường "${k}"`); }
       function when(v, where, field = "ts") { if (typeof v !== "string" || !ISO.test(v)) err(`${where}: ${field} không phải ISO 8601 có offset (${v})`); }
@@ -1415,7 +1448,7 @@ routines:
   - key: heartbeat
     name: Heartbeat
     agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Heartbeat beat. For every campaign with status active in marketing/INDEX.md run `node marketing/scripts/cli.mjs tick <campaign>` and do exactly what its decision says (skill autopilot-heartbeat). Before any outward action follow autonomy-policy: can-act, then idem. If no campaign is active, or every beat says nothing_new, your whole reply is the single line NOTHING NEW and you write nothing."
+    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Heartbeat beat. For every campaign with status active in marketing/INDEX.md run `node marketing/scripts/cli.mjs tick <campaign>` and do exactly what its decision says (skill autopilot-heartbeat). Before any outward action follow autonomy-policy: can-act, then idem. If no campaign is active, or every beat says nothing_new, your whole reply is the single line NOTHING NEW and you write nothing. More than one campaign had something to report in this same beat: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any that said nothing_new, end with one line like '2/3 campaigns had updates'."
     runOn: duo
     durationMinutes: 15
     enabledAfterInstall: true
@@ -1423,7 +1456,7 @@ routines:
   - key: morning-run
     name: Morning run
     agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Morning run. For every campaign with status active in marketing/INDEX.md: run `node marketing/scripts/cli.mjs gate <campaign>` and obey it; read NEXT.md; look for ideas (social-listening, news-hook); draft the next slots (plan-content-calendar, daily-news-post) at the times posting-times gives; hand videos to the video-maker (video-handoff) when the campaign uses video; update NEXT.md. Follow autonomy-policy for what you may do alone. Nothing to do: reply with the single line NOTHING NEW."
+    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Morning run. For every campaign with status active in marketing/INDEX.md: run `node marketing/scripts/cli.mjs gate <campaign>` and obey it; read NEXT.md; look for ideas (social-listening, news-hook); draft the next slots (plan-content-calendar, daily-news-post) at the times posting-times gives; hand videos to the video-maker (video-handoff) when the campaign uses video; update NEXT.md. Follow autonomy-policy for what you may do alone. Nothing to do: reply with the single line NOTHING NEW. More than one campaign had something to report: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any with nothing to report, end with one line like '2/3 campaigns had updates'."
     runOn: duo
     durationMinutes: 45
     enabledAfterInstall: true
@@ -1431,7 +1464,7 @@ routines:
   - key: evening-run
     name: Evening run
     agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Evening run. For every campaign with status active in marketing/INDEX.md: gate; take the missing numbers into metrics.jsonl; write kpi_daily.jsonl for each account; run `node marketing/scripts/cli.mjs rollup campaigns/<campaign> --write`; update the lessons (learn-from-feedback); run the growth check (growth-check) and put tomorrow's lever into NEXT.md; rewrite SUMMARY.md and the campaign's row in INDEX.md; run validate. Nothing changed: reply with the single line NOTHING NEW."
+    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Evening run. For every campaign with status active in marketing/INDEX.md: gate; take the missing numbers into metrics.jsonl; write kpi_daily.jsonl for each account; run `node marketing/scripts/cli.mjs rollup campaigns/<campaign> --write`; update the lessons (learn-from-feedback); run the growth check (growth-check) and put tomorrow's lever into NEXT.md; rewrite SUMMARY.md and the campaign's row in INDEX.md; run validate. Nothing changed: reply with the single line NOTHING NEW. More than one campaign changed: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any with nothing changed, end with one line like '2/3 campaigns changed'."
     runOn: duo
     durationMinutes: 45
     enabledAfterInstall: true

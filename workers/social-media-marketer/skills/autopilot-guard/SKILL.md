@@ -28,7 +28,7 @@ These skills must be installed first: `autopilot-core`. `node marketing/scripts/
 3. Run the check again. It must print `ĐẠT`. A file that still fails was copied wrongly: save it again. Never run a file that fails the check and never edit one by hand.
 
 ```bash
-node -e "const c=require('crypto'),f=require('fs');const w={'validate.mjs':'480a9d4bf731fbf882eea54ffc80597648c5662a949ba3879d98c005ce75d5dd','lint.mjs':'036c70537b33abbe74df7c0ccb225f225be23fded75d789874efb1ef7edb9d6c','gate.mjs':'4b5a963c8de7a5d3c9c647f9088be777a0a46ba305e9c767345372b658f3487d','init.mjs':'6563df4ca7167c268d6d0b4a99da0e2682357cf49da5ac5c2c7962848ef1b736'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
+node -e "const c=require('crypto'),f=require('fs');const w={'validate.mjs':'f2ff8d09ea4007640a1596b8b4527f86e9cb767b603ab8180a63f543b3199569','lint.mjs':'036c70537b33abbe74df7c0ccb225f225be23fded75d789874efb1ef7edb9d6c','gate.mjs':'644615f9bfb42c1cee5c0e5b76909b554413a18d8576c6b12cf507ef4780d842','init.mjs':'68f05e0317435e6c1d8604d4f2a7b10ed4976b789e5fc08cd68247b41d785f34'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
 ```
 
 ## Commands
@@ -38,7 +38,7 @@ Run from your `workerFilesFolder` (cd into it first): `node marketing/scripts/cl
 | Command | Use | Exit codes |
 |---|---|---|
 | `gate <campaign>` | First step of every non-heartbeat run: may it go on, or must the campaign stop? Also lists usable accounts and whether you may ask to raise the tier | 0 go on, 2 skip / stop / halt (read `decision`) |
-| `can-act <campaign> --account A --type T` | Before any outward action. Types: `publish_post`, `reply_comment`, `group_post`, `comment_on_post`. Flags: `--approved` (the owner approved this exact text), `--prompted` (the owner told you to post it in the group; for a group post it counts as the approval), `--simple` (a plain thank-you or FAQ reply: uses `autonomy.per_action.reply_comment_simple`), `--format video`, `--group-limit N` (a cap the owner gave; without it `limits.group_posts_per_group_per_week` applies, default 1). Reply limits are `limits.replies_per_day` per account or `default`. Checks the tier, the posts per day and week, the gap between posts, reply limits and locks | 0 allowed, 3 not allowed (read `reason`, `wait_minutes`) |
+| `can-act <campaign> --account A --type T` | Before any outward action. Types: `publish_post`, `reply_comment`, `group_post`, `comment_on_post`, `hide_spam_comment`. Flags: `--approved` (the owner approved this exact text), `--prompted` (the owner told you to post it in the group; for a group post it counts as the approval), `--simple` (a plain thank-you or FAQ reply: uses `autonomy.per_action.reply_comment_simple`), `--format video`, `--group-limit N` (a cap the owner gave; without it `limits.group_posts_per_group_per_week` applies, default 1). Reply limits are `limits.replies_per_day` per account or `default`. Checks the tier, the posts per day and week, the gap between posts, reply limits and locks | 0 allowed, 3 not allowed (read `reason`, `wait_minutes`) |
 | `lint-post <campaign> --post P` | Before publishing: checks the draft or approved text for leftover `[Owner fills]`, forbidden keywords (`forbidden_keywords` in campaign.yaml), news or paper posts without sources, claims without a url and a verbatim quote, and secrets. Does not replace fact-check | 0 clean, 3 problems (read `problems`) |
 | `validate [root]` | Check the files; text output. Errors halt the gate; warnings (unknown event kinds, a missing optional field, a stale SUMMARY) do not | 0 ok, 1 errors |
 
@@ -78,8 +78,8 @@ const WINDOW = new Set(["2h","24h","72h","7d"]);
 const SOURCE = new Set(["api","browser","manual"]);
 const KIND = new Set(["assumption","choice","policy","escalation","user_instruction","campaign_modified","tier"]);
 const CLASS = new Set(["question","praise","complaint","spam","other"]);
-const ISTATUS = new Set(["new","drafted","replied","escalated","ignored"]);
-const OUTWARD = new Set(["publish_post","reply_comment","comment_on_post","group_post","hide_comment"]);
+const ISTATUS = new Set(["new","drafted","replied","escalated","ignored","hidden"]);
+const OUTWARD = new Set(["publish_post","reply_comment","comment_on_post","group_post","hide_spam_comment"]);
 
 function need(obj, keys, where) { for (const k of keys) if (!(k in obj)) err(`${where}: thiếu trường "${k}"`); }
 function when(v, where, field = "ts") { if (typeof v !== "string" || !ISO.test(v)) err(`${where}: ${field} không phải ISO 8601 có offset (${v})`); }
@@ -386,7 +386,7 @@ export function promotionStatus({ root, campaign, now: nowIn = new Date() }) {
   return { eligible, met, weeks: Number(weeks.toFixed(2)), edit_rate: rate, incidents, action: eligible ? "ask_user" : "wait", default: null, requires_explicit_user_yes: true };
 }
 
-const TYPE_KEY = { publish_post: "publish_post", reply_comment: "reply_comment", group_post: "group_post", comment_on_post: "comment_on_others" };
+const TYPE_KEY = { publish_post: "publish_post", reply_comment: "reply_comment", group_post: "group_post", comment_on_post: "comment_on_others", hide_spam_comment: "hide_spam_comment" };
 const TIER = { A0: 0, A1: 1, A2: 2, A3: 3 };
 /** Hạn mức và bậc cho MỘT hành động sắp làm. */
 export function canAct({ root, campaign, account, type, now: nowIn = new Date(), hasApproval = false, userPrompted = false, simple = false, format = null, groupLimitOverride = null }) {
@@ -461,7 +461,7 @@ export function initCampaign({ root, spec, now = new Date() }) {
   const at = isoTz(now, tz), day = at.slice(0, 10), days = spec.days ?? 14;
   const tier = ["A1", "A2"].includes(spec.tier) ? spec.tier : "A1", status = spec.start ? "active" : "draft";
   const end = isoTz(new Date(now.getTime() + days * 86_400_000), tz).slice(0, 10);
-  const ppd = spec.posts_per_day ?? 1, gap = spec.min_gap_minutes ?? 180, fNow = spec.followers_now ?? null;
+  const ppd = spec.posts_per_day ?? 3, gap = spec.min_gap_minutes ?? 180, fNow = spec.followers_now ?? null;
   const target = spec.target_followers_gain != null && fNow != null ? fNow + spec.target_followers_gain : null;
   const pillars = spec.pillars?.length ? spec.pillars : [{ id: "news", share: 0.4 }, { id: "explained", share: 0.3 }, { id: "community", share: 0.3 }];
   const w = (p, text) => { mkdirSync(join(p, ".."), { recursive: true }); if (!existsSync(p)) writeFileSync(p, text); };
@@ -490,7 +490,7 @@ pillars:
 ${pillars.map((p) => `  - { id: ${p.id}, share: ${p.share} }`).join("\n")}
 autonomy:
   default_tier: ${tier}
-  per_action: { publish_post: ${tier}, reply_comment: ${tier}, reply_comment_simple: ${tier}, comment_on_others: A0, group_post: A1 }
+  per_action: { publish_post: ${tier}, reply_comment: ${tier}, reply_comment_simple: ${tier}, comment_on_others: A0, group_post: A1, hide_spam_comment: A1 }
   promote_when: { min_weeks_at_tier: 2, max_user_edit_rate: 0.2, incidents: 0, requires_explicit_user_yes: true }
   demote_on: [captcha, platform_warning, factcheck_fail, complaint_new, post_removed]
 cadence:
@@ -532,7 +532,27 @@ routines: {}
   w(join(base, "NEXT.md"), `${fm}\n## Setup checklist\n| Status | Step | Sent | When |\n|---|---|---|---|\n${checklist.map(([s, st]) => `| ${st} | ${s} | — | ${st === "done" ? day : "—"} |`).join("\n")}\n\n## The agent's next steps\n| Due | Task | Routine | Why | Condition |\n|---|---|---|---|---|\n| now | switch on routines, first post | setup | campaign-setup | campaign active |\n\n## Needs the owner\nNone.\n`);
   w(join(base, "RUNBOOK.md"), `# Runbook: ${id}\n- heartbeat: \`cli.mjs tick ${id}\` and do what it says\n- morning: gate, NEXT, news scan, drafts, times\n- evening: numbers, rollup --write, learn-from-feedback, SUMMARY, INDEX\n- weekly: social-weekly-report\n`);
   const idx = join(root, "INDEX.md");
-  if (!existsSync(idx)) writeFileSync(idx, `---\nschema_version: 1\nas_of: "${at}"\nhome: true\n---\n\n# marketing/INDEX.md\n\nRead this, then the campaign's SUMMARY.md and NEXT.md. Never read a whole JSONL file: grep or tail.\n\n## Campaigns\n\n| id | status | tier | goal | main KPI | end date | next step |\n|---|---|---|---|---|---|---|\n| ${id} | ${status} | ${tier} | ${spec.goal_summary} | ${acc}_followers_net | ${end} | first post |\n\n## Accounts\n\n| id | platform | kind | status |\n|---|---|---|---|\n| ${acc} | facebook | page | ok |\n`);
+  const campaignRow = `| ${id} | ${status} | ${tier} | ${spec.goal_summary} | ${acc}_followers_net | ${end} | first post |`;
+  const accountRow = `| ${acc} | facebook | page | ok |`;
+  if (!existsSync(idx)) {
+    writeFileSync(idx, `---\nschema_version: 1\nas_of: "${at}"\nhome: true\n---\n\n# marketing/INDEX.md\n\nRead this, then the campaign's SUMMARY.md and NEXT.md. Never read a whole JSONL file: grep or tail.\n\n## Campaigns\n\n| id | status | tier | goal | main KPI | end date | next step |\n|---|---|---|---|---|---|---|\n${campaignRow}\n\n## Accounts\n\n| id | platform | kind | status |\n|---|---|---|---|\n${accountRow}\n`);
+  } else {
+    // A campaign's own setup runs once (guarded above by campaign.yaml existing), but a second page's
+    // campaign reaches this same INDEX.md: append its rows instead of leaving the file untouched, or every
+    // routine that loops "for every campaign in INDEX.md" would never see it.
+    const lines = readFileSync(idx, "utf8").split("\n");
+    const campaignsHeader = lines.findIndex((l) => l.trim() === "## Campaigns");
+    const campaignsSepIdx = lines.findIndex((l, i) => i > campaignsHeader && l.startsWith("|---"));
+    let insertAt = campaignsSepIdx + 1;
+    while (insertAt < lines.length && lines[insertAt].startsWith("|")) insertAt++;
+    if (!lines.some((l) => l.trim() === campaignRow.trim())) lines.splice(insertAt, 0, campaignRow);
+    const accountsHeader = lines.findIndex((l) => l.trim() === "## Accounts");
+    const accountsSepIdx = lines.findIndex((l, i) => i > accountsHeader && l.startsWith("|---"));
+    let accInsertAt = accountsSepIdx + 1;
+    while (accInsertAt < lines.length && lines[accInsertAt].startsWith("|")) accInsertAt++;
+    if (!lines.some((l) => l.trim() === accountRow.trim())) lines.splice(accInsertAt, 0, accountRow);
+    writeFileSync(idx, lines.join("\n"));
+  }
   return { ok: true, campaign: id, account: acc, files_dir: base, next: "log decisions (cli decision), validate, then show the owner the plan" };
 }
 ```

@@ -36,6 +36,7 @@ one sentence and work from pasted comments and browser accounts.
 |---|---|
 | Facebook comments | `FACEBOOK_GET_PAGE_POSTS`, then `FACEBOOK_GET_COMMENTS` per post |
 | Facebook reply | `FACEBOOK_CREATE_COMMENT` on the comment's id |
+| Facebook hide comment | tool search `COMPOSIO_SEARCH_TOOLS` for a hide- or delete-comment tool on `facebook` (query "hide comment" / "delete comment"); use the exact name and parameters it returns, never a guessed one |
 | Instagram comments | `INSTAGRAM_GET_IG_USER_MEDIA` (`ig_user_id: "me"`), then `INSTAGRAM_GET_IG_MEDIA_COMMENTS` (`ig_media_id`) per post |
 | Instagram reply | `INSTAGRAM_POST_IG_COMMENT_REPLIES` (`ig_comment_id`, `message`: at most 300 characters, 4 hashtags, 1 link) |
 | Threads replies (optional) | `THREADS_LIST_POST_REPLIES`; reply with `THREADS_CREATE_REPLY` |
@@ -59,7 +60,10 @@ one sentence and work from pasted comments and browser accounts.
    - **Never auto-answered, escalate in `NEXT.md` with a suggested next step:** complaints, legal, medical or
      political questions, anything about the accuracy of a published post (also tell the owner, and lower the tier if
      it holds up), price or delivery not in FACTS.md.
-   - **Spam, ads, abuse:** no reply; list them. Do not hide, delete or report without the owner's word.
+   - **Spam, ads, abuse:** no reply, ever. Whether you may hide it follows `autonomy.per_action.hide_spam_comment`
+     (`decide --kind hide_spam_comment`): A0 only list it; A1 list it and ask the owner once per batch ("Hide these N
+     spam comments?"), hide only the ones they say yes to; A2+ hide it yourself and report the count afterwards.
+     Never delete or report a comment, or act on anything but spam this way, without the owner's word.
 6. **Draft** (1-3 sentences, the commenter's language, the owner's voice via `plain-writing`): thank the person for what
    they actually said; expert questions answered briefly from one `expert-knowledge` topic, any number sourced or left
    out; company questions only from FACTS.md, else say the team will follow up and flag it.
@@ -72,8 +76,12 @@ one sentence and work from pasted comments and browser accounts.
    10 per day. Over the limit: wait for the next run. On a warning, stop the account and follow
    `browser-posting` step 8.
    Facebook through Composio (`FACEBOOK_CREATE_COMMENT`): to reply under a comment, `object_id` must be the full Page-scoped id `<pageId>_<postId>_<commentId>`; the short `<postId>_<commentId>` makes Composio read the post id as a Page id and fail with "Page … not found in your managed pages". That error is an id format problem, not a missing permission: fix the id, do not switch to the browser. Use the `reply_object_id` the tick gives for each new comment (it already has the Page prefix); for an older inbox item, build it as `<page_id from accounts/<account>/account.yaml>_<src_id>` when src_id does not start with the page id. If a reply fails for any reason (including "fetch failed"), check this id first before retrying.
-9. **Record.** Log each reply with `cli.mjs log <campaign> --type reply_comment --target <comment src_id> --tier <tier> --method <method> --result ok` (never write `actions.jsonl` by hand); it prints the row, so put its `action_id` in the inbox row as `replied_by`. Inbox `status` is one of `new`, `drafted` (draft waiting for the owner), `replied`, `escalated`, `ignored`; nothing else and update the item's
-   `status` with a new `inbox.jsonl` row (replied, waiting, skipped, escalated, ignored).
+9. **Record.** Log each reply with `cli.mjs log <campaign> --type reply_comment --target <comment src_id> --tier <tier> --method <method> --result ok` (never write `actions.jsonl` by hand); it prints the row, so put its `action_id` in the inbox row as `replied_by`. Inbox `status` is one of `new`, `drafted` (draft waiting for the owner), `replied`, `escalated`, `ignored`, `hidden`; nothing else and update the item's
+   `status` with a new `inbox.jsonl` row (replied, waiting, skipped, escalated, ignored, hidden).
+10. **Hide spam (only when the tier in step 5 allows it).** Before each hide: `can-act --type hide_spam_comment` then
+    `idem --target <item_id>`; do it only if both allow it. Hide with the tool found in "Before you start", then
+    `cli.mjs log <campaign> --type hide_spam_comment --target <item_id> --result ok` and a new `inbox.jsonl` row
+    (`status: hidden`). A failed hide: log `--result failed`, leave the comment and tell the owner once if it keeps failing.
 
 ## Output
 
