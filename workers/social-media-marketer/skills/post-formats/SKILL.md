@@ -48,7 +48,12 @@ weekly report can say which format works on which account.
    Company facts come from `brand-facts`, claims are checked with `fact-check`, and wording with `plain-writing`.
    For quantum and AI topics, say in the text whether a statement is theory, a lab demonstration or a product, and
    give a performance claim only with its problem, its conditions and a source.
-3. **Tag the post.** First lines of `drafts/<post-id>.md`: `format: <format>`, `topic: <topic-slug>`,
+   Write each required part as its own short paragraph (1 to 3 sentences), a blank line between paragraphs: a
+   reader scanning on a phone should see the shape of the post, never one dense block of text.
+3. **Make the image**, for `explainer`, `hands-on`, `landscape` and `practitioner` (not `news`, `video` or
+   `deep-dive`): run `image-card`, unless the owner turned cards off (`campaign.yaml` `image_cards: false`). No
+   Chrome on the machine: `image-card` itself falls back to text-only and records it; keep going either way.
+4. **Tag the post.** First lines of `drafts/<post-id>.md`: `format: <format>`, `topic: <topic-slug>`,
    `pillar: <pillar>`, `channel: <channel>`. The same `format`, `topic` and `pillar` go in the `drafted` event in
    `posts.jsonl`, with `applied_learnings` if any (listing is by `plan-content-calendar` or `daily-news-post`).
    *Check:* the tags match one of the format names above exactly.
@@ -69,8 +74,9 @@ Note: <format-rotation reason with numbers> | Facts used: … | Claims: claims/<
 ## Quality checklist
 
 - [ ] The format is one of the four and allowed on the channel.
-- [ ] Every required part of the format is present.
+- [ ] Every required part of the format is present, each its own short paragraph.
 - [ ] `landscape` has one sourced claim per named player; `practitioner` numbers come from `brand/FACTS.md` or the owner.
+- [ ] `explainer`, `hands-on`, `landscape`, `practitioner`: an image card made, or `image_cards: false`, or a noted fallback.
 - [ ] The draft file tags and the `drafted` event agree.
 
 ## Guardrails
