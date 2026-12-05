@@ -28,7 +28,7 @@ These skills must be installed first: `autopilot-core`. `node marketing/scripts/
 3. Run the check again. It must print `ĐẠT`. A file that still fails was copied wrongly: save it again. Never run a file that fails the check and never edit one by hand.
 
 ```bash
-node -e "const c=require('crypto'),f=require('fs');const w={'validate.mjs':'f2ff8d09ea4007640a1596b8b4527f86e9cb767b603ab8180a63f543b3199569','lint.mjs':'036c70537b33abbe74df7c0ccb225f225be23fded75d789874efb1ef7edb9d6c','gate.mjs':'644615f9bfb42c1cee5c0e5b76909b554413a18d8576c6b12cf507ef4780d842','init.mjs':'fd6b5b85470c936fee2d70a9f0e6cff6bf17a4addf65c1342422b888c7505627'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
+node -e "const c=require('crypto'),f=require('fs');const w={'validate.mjs':'1f1421dde101df675a4c7a8bdd8e9836e16c74488502f61f8106d4b7e2d1e6ad','lint.mjs':'036c70537b33abbe74df7c0ccb225f225be23fded75d789874efb1ef7edb9d6c','gate.mjs':'644615f9bfb42c1cee5c0e5b76909b554413a18d8576c6b12cf507ef4780d842','init.mjs':'fd6b5b85470c936fee2d70a9f0e6cff6bf17a4addf65c1342422b888c7505627'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
 ```
 
 ## Commands
@@ -80,6 +80,9 @@ const KIND = new Set(["assumption","choice","policy","escalation","user_instruct
 const CLASS = new Set(["question","praise","complaint","spam","other"]);
 const ISTATUS = new Set(["new","drafted","replied","escalated","ignored","hidden"]);
 const OUTWARD = new Set(["publish_post","reply_comment","comment_on_post","group_post","hide_spam_comment"]);
+// Các loại NÀY được phép lặp lại với cùng target theo đúng thiết kế (checklist/news-scan/explore lặp theo chu kỳ
+// "every" của chúng, nhắc owner theo cooldown riêng) — không phải idem.mjs/can-act gác, nên không tính là "làm đôi".
+const RECURRING = new Set(["heartbeat_item","nudge_owner"]);
 
 function need(obj, keys, where) { for (const k of keys) if (!(k in obj)) err(`${where}: thiếu trường "${k}"`); }
 function when(v, where, field = "ts") { if (typeof v !== "string" || !ISO.test(v)) err(`${where}: ${field} không phải ISO 8601 có offset (${v})`); }
@@ -207,8 +210,8 @@ export function validateRoot(rootArg) {
       if (aid.has(a.action_id)) err(`${w}: action_id trùng ${a.action_id}`); aid.add(a.action_id);
       if (!RESULT.has(a.result)) err(`${w}: result lạ "${a.result}"`);
       if (!accounts.has(a.account)) err(`${w}: account "${a.account}" không có`);
-      if (a.result === "ok") { if (okIdem.has(a.idem)) err(`${w}: idem trùng với ${okIdem.get(a.idem)}: nguy cơ làm đôi`); okIdem.set(a.idem, a.action_id); }
-      if (a.result === "skipped_duplicate" && !okIdem.has(a.idem)) err(`${w}: skipped_duplicate nhưng chưa có hành động ok cùng idem`);
+      if (a.result === "ok" && !RECURRING.has(a.type)) { if (okIdem.has(a.idem)) err(`${w}: idem trùng với ${okIdem.get(a.idem)}: nguy cơ làm đôi`); okIdem.set(a.idem, a.action_id); }
+      if (a.result === "skipped_duplicate" && !RECURRING.has(a.type) && !okIdem.has(a.idem)) err(`${w}: skipped_duplicate nhưng chưa có hành động ok cùng idem`);
       if (a.type === "group_post" && !a.instructed_by) err(`${w}: group_post phải có instructed_by (theo prompt của user)`);
       if (a.method === "browser" && a.fallback_from && !a.fallback_reason) err(`${w}: fallback thiếu fallback_reason`);
       if (a.type === "publish_post" && a.result === "ok" && !published.has(a.target)) err(`${w}: ok nhưng posts.jsonl không có published cho ${a.target}`);

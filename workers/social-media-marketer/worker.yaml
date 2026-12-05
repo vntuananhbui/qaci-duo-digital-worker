@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 2.4.1
+release: 2.4.2
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
 tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
@@ -1233,6 +1233,9 @@ files:
       const CLASS = new Set(["question","praise","complaint","spam","other"]);
       const ISTATUS = new Set(["new","drafted","replied","escalated","ignored","hidden"]);
       const OUTWARD = new Set(["publish_post","reply_comment","comment_on_post","group_post","hide_spam_comment"]);
+      // Các loại NÀY được phép lặp lại với cùng target theo đúng thiết kế (checklist/news-scan/explore lặp theo chu kỳ
+      // "every" của chúng, nhắc owner theo cooldown riêng) — không phải idem.mjs/can-act gác, nên không tính là "làm đôi".
+      const RECURRING = new Set(["heartbeat_item","nudge_owner"]);
 
       function need(obj, keys, where) { for (const k of keys) if (!(k in obj)) err(`${where}: thiếu trường "${k}"`); }
       function when(v, where, field = "ts") { if (typeof v !== "string" || !ISO.test(v)) err(`${where}: ${field} không phải ISO 8601 có offset (${v})`); }
@@ -1360,8 +1363,8 @@ files:
             if (aid.has(a.action_id)) err(`${w}: action_id trùng ${a.action_id}`); aid.add(a.action_id);
             if (!RESULT.has(a.result)) err(`${w}: result lạ "${a.result}"`);
             if (!accounts.has(a.account)) err(`${w}: account "${a.account}" không có`);
-            if (a.result === "ok") { if (okIdem.has(a.idem)) err(`${w}: idem trùng với ${okIdem.get(a.idem)}: nguy cơ làm đôi`); okIdem.set(a.idem, a.action_id); }
-            if (a.result === "skipped_duplicate" && !okIdem.has(a.idem)) err(`${w}: skipped_duplicate nhưng chưa có hành động ok cùng idem`);
+            if (a.result === "ok" && !RECURRING.has(a.type)) { if (okIdem.has(a.idem)) err(`${w}: idem trùng với ${okIdem.get(a.idem)}: nguy cơ làm đôi`); okIdem.set(a.idem, a.action_id); }
+            if (a.result === "skipped_duplicate" && !RECURRING.has(a.type) && !okIdem.has(a.idem)) err(`${w}: skipped_duplicate nhưng chưa có hành động ok cùng idem`);
             if (a.type === "group_post" && !a.instructed_by) err(`${w}: group_post phải có instructed_by (theo prompt của user)`);
             if (a.method === "browser" && a.fallback_from && !a.fallback_reason) err(`${w}: fallback thiếu fallback_reason`);
             if (a.type === "publish_post" && a.result === "ok" && !published.has(a.target)) err(`${w}: ok nhưng posts.jsonl không có published cho ${a.target}`);
