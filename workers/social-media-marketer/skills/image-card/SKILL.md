@@ -13,8 +13,9 @@ author: QACI Duo
 Posts with an image usually reach more people than plain text. This skill turns a post's key message into a square card and publishes the post with it.
 
 ## When to use
-- Every explainer, myth-vs-fact, how-to or numbers post, unless the owner turned cards off (`campaign.yaml` `image_cards: false`).
-- `growth-check` picked the image lever.
+- Every `explainer`, `hands-on`, `landscape` or `practitioner` post: `post-formats` calls this skill by default for
+  these formats, unless the owner turned cards off (`campaign.yaml` `image_cards: false`).
+- `growth-check` picked the image lever for a format not in that default list.
 - **Not for** news photos or real people: never draw a real person, a company logo you do not own, or a fake screenshot.
 
 ## Make the card
