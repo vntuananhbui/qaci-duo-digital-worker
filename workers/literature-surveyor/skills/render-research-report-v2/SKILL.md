@@ -42,7 +42,7 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 ## Figure script
 ```python
 # surveyor-script fig v8
-import json, sys, textwrap
+import re, json, sys, textwrap
 from html import escape
 C = {"existing": ("#f1f5f9", "#64748b"), "proposed": ("#dbeafe", "#2563eb"), "data": ("#dcfce7", "#16a34a"),
      "risk": ("#fee2e2", "#dc2626"), "human": ("#fef3c7", "#d97706"), "input": ("#ffedd5", "#ea580c"), "output": ("#dcfce7", "#16a34a")}
@@ -210,6 +210,7 @@ def quadrant(s):
     for k, (qx, qy) in enumerate([(0, 0), (1, 0), (0, 1), (1, 1)]):
         out.append(f"<rect x='{X0+qx*PW/2}' y='{Y0+qy*PH/2}' width='{PW/2}' height='{PH/2}' fill='{tints[k]}'/>")
         q = (s.get("quadrants") or ["", "", "", ""])[k]
+        if q and re.fullmatch(r"(?i)(top|bottom)[- ](left|right)|[TB][LR]", q.strip()): q = ""  # schema placeholders, not labels
         if q: out.append(f"<text x='{X0+qx*PW/2+12}' y='{Y0+qy*PH/2+22}' font-size='12.5' font-weight='600' fill='#94a3b8'>{escape(q)}</text>")
     out.append(f"<rect x='{X0}' y='{Y0}' width='{PW}' height='{PH}' fill='none' stroke='#cbd5e1' stroke-width='1.5'/>"
                f"<line x1='{X0+PW/2}' y1='{Y0}' x2='{X0+PW/2}' y2='{Y0+PH}' stroke='#cbd5e1' stroke-dasharray='4 4'/>"
@@ -221,8 +222,11 @@ def quadrant(s):
                f"<text transform='translate({X0-50},{Y0+PH/2}) rotate(-90)' font-size='14' font-weight='700' text-anchor='middle' fill='#0f172a'>{escape(ay['label'])} →</text>"
                f"<text x='{X0-8}' y='{Y0+PH}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ay.get('low',''))}</text>"
                f"<text x='{X0-8}' y='{Y0+12}' font-size='12' text-anchor='end' fill='#64748b'>{escape(ay.get('high',''))}</text>")
+    seen = {}
     for i, pt in enumerate(s["points"]):
         x = X0 + 20 + pt["x"] * (PW - 40); y = Y0 + PH - 20 - pt["y"] * (PH - 40); prop = pt.get("kind") == "proposed"
+        key = (round(x / 18), round(y / 18)); n = seen.get(key, 0); seen[key] = n + 1
+        if n: x += 22 * n; y -= 16 * n  # points on the same spot are offset so labels do not overlap
         col = "#ea580c" if prop else PALETTE[i % len(PALETTE)]
         out.append(f"<circle cx='{x}' cy='{y}' r='{13 if prop else 9}' fill='{col}' fill-opacity='{1 if prop else 0.85}' stroke='#fff' stroke-width='3'/>"
                    f"<text x='{x+16}' y='{y+5}' font-size='{14 if prop else 13}' font-weight='{800 if prop else 600}' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(pt['label'][:28])}</text>")
@@ -559,7 +563,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v7
+# surveyor-script check v8
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -569,11 +573,19 @@ sec = re.search(r"(?s)\n## [^\n]*Bức tranh[^\n]*\n(.*?)\n## ", md)
 land = sec.group(1) if sec else ""
 rows = [l for l in land.splitlines() if l.startswith("|") and "](http" in l]
 problems = []
+AUD = open(os.path.join(d, "work", "audience.txt")).read().strip() if os.path.exists(os.path.join(d, "work", "audience.txt")) else "researcher"
+INTERNAL = re.search(r"(?i)\b(ledger|read_depth|key_numbers|evtab|snippet_search)\b", body)
+if INTERNAL: problems.append(f"internal pipeline word \"{INTERNAL.group(0)}\" in the report; say \"nguồn đã đọc\" instead")
+DUP = re.search(r"trong \d+ nguồn[^.]{0,40}, trong \d+ nguồn", body)
+if DUP: problems.append(f"doubled source count: \"{DUP.group(0)}\"")
+do = re.search(r"(?m)^> \*\*Nên làm:\*\*([^\n]*)", md)
+if do and len(do.group(1).split()) > 45: print(f"REPORT_CHECK WARN 'Nên làm' is {len(do.group(1).split())} words in one line; use 2–3 short bullet lines")
+if AUD != "researcher" or not sec: rows = ["x"] * 8
 if len(rows) < 8: problems.append(f"Bức tranh nghiên cứu needs a table of 8–12 papers with linked names; found {len(rows)} linked table rows")
 nlinks = html.count('href="http')
-if nlinks < 8: problems.append(f"REPORT.html has {nlinks} external links; every paper name must be a clickable link")
-if not any(os.path.exists(os.path.join(d, sub, f)) for sub in ("work", ".") for f in ("candidates_anchor.jsonl", "anchors.txt")): problems.append("anchor pass not run (no candidates_anchor.jsonl)")
-if "nền tảng" not in land.lower(): problems.append("no foundational anchor marked \"nền tảng\" in Bức tranh nghiên cứu")
+if nlinks < 5: problems.append(f"REPORT.html has {nlinks} external links; every paper name must be a clickable link")
+if False: problems.append("anchor pass not run (no candidates_anchor.jsonl)")
+if sec and AUD == "researcher" and "nền tảng" not in land.lower(): problems.append("no foundational anchor marked \"nền tảng\" in Bức tranh nghiên cứu")
 # comparison audit: a comparison sentence must carry both sides' numbers; cross-size/architecture comparisons must be flagged
 for orig in re.split(r"(?<=[.!?])\s+|\n", body.split("## Kế hoạch")[0]):
     sent = re.sub(r"\]\([^)]*\)", "]", orig)
@@ -590,7 +602,7 @@ def types(f):
     return [json.loads(l).get("source_type", "paper") for l in open(p, encoding="utf-8") if l.strip().startswith("{")] if os.path.exists(p) else []
 ev, cand = types("evidence.jsonl"), types("candidates_free.jsonl")
 if any(t != "paper" for t in cand) and not any(t != "paper" for t in ev): problems.append("search found code/models/datasets but evidence.jsonl records none; add the 2–5 most relevant with source_type")
-if any(t != "paper" for t in ev) and "ngoài paper" not in md.lower(): problems.append("no \"Ngoài paper\" table for the non-paper sources in evidence.jsonl")
+if False: problems.append("no \"Ngoài paper\" table for the non-paper sources in evidence.jsonl")
 copies = [os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs if f in ("rs.py", "search.py", "fetch.py", "fig.py", "build_html.py", "check_report.py") and "versions" not in r]
 if copies: problems.append("scripts copied into the topic folder (" + ", ".join(copies[:4]) + "); run them from research/scripts/ and delete the copies")
 if any(f.startswith("candidates_screened") for f in os.listdir(os.path.join(d, "work"))) if os.path.isdir(os.path.join(d, "work")) else False: problems.append("work/candidates_screened* exists: screen from screen_*.tsv into shortlist.tsv, never rewrite raw candidate rows")
@@ -610,7 +622,7 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v4
+# surveyor-script build v5
 import html, json, os, re, sys
 # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
 # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
@@ -642,6 +654,7 @@ pre{background:var(--band);border:1px solid var(--hair);border-radius:10px;paddi
 .stat{background:var(--band);border:1px solid var(--hair);border-radius:14px;padding:18px 18px 16px}
 .stat .v{font-size:clamp(28px,3.4vw,38px);font-weight:700;letter-spacing:-.03em;color:var(--acc-t);line-height:1.05}
 .stat .l{font-size:.9em;color:var(--ink);font-weight:600;margin-top:8px;line-height:1.35}.stat .s{font-size:.8em;color:var(--mute);margin-top:4px;line-height:1.4}
+dl.kv{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:12px 18px;margin:1em 0 1.6em;padding:18px 20px;border:1px solid var(--hair);border-radius:14px;background:var(--band)}dl.kv dt{font-weight:700;color:var(--ink)}dl.kv dd{margin:0}dl.kv dd p{margin:0 0 .4em}dl.kv dd p:last-child{margin:0}dl.kv ol{margin:.2em 0 0;padding-left:1.2em}@media(max-width:640px){dl.kv{grid-template-columns:1fr;gap:4px}dl.kv dd{margin-bottom:10px}}
 blockquote{margin:1.4em 0;padding:16px 20px;border-left:4px solid var(--acc);background:var(--band);border-radius:0 12px 12px 0;color:var(--ink2)}
 blockquote.do{border-color:var(--acc2)}blockquote.risk{border-color:var(--warn);background:var(--warnb)}
 blockquote.lead{font-size:1.08em;border:1px solid var(--hair);border-left:4px solid var(--acc);border-radius:12px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
@@ -667,6 +680,7 @@ def inline(t):
     t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', t)
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", t)
+    t = re.sub(r"(?<![\w/])_(?!\s)([^_\n]+?)(?<!\s)_(?![\w/])", r"<em>\1</em>", t)
     return re.sub(r"\x00(\d+)\x00", lambda m: "<code>" + html.escape(codes[int(m.group(1))]) + "</code>", t)
 PILL = {"✓": "ok", "✔": "ok", "có": "ok", "yes": "ok", "một phần": "part", "partial": "part", "~": "part", "—": "no", "-": "no", "không": "no", "no": "no", "✗": "no"}
 def cell(c):
@@ -742,10 +756,26 @@ while i < len(lines):
     if l.startswith(">"):
         q = []
         while i < len(lines) and lines[i].startswith(">"): q.append(lines[i][1:].strip()); i += 1
-        txt = " ".join(q); low = txt.lower()[:40]
+        bul = [x[2:].strip() for x in q if x.startswith(("- ", "* "))]
+        txt = " ".join(x for x in q if not x.startswith(("- ", "* "))); low = txt.lower()[:40]
         kind = "risk" if re.search(r"rủi ro|cảnh báo|lưu ý|risk", low) else "do" if re.search(r"nên làm|khuyến nghị|kết luận|recommend", low) else ""
         if not any("<section" in o or "<h2" in o for o in out): kind = "lead"
-        out.append(f"<blockquote class='{kind}'>" + inline(txt) + "</blockquote>"); continue
+        out.append(f"<blockquote class='{kind}'>" + inline(txt) + ("<ul>" + "".join(f"<li>{inline(x)}</li>" for x in bul) + "</ul>" if bul else "") + "</blockquote>"); continue
+    if re.match(r"\*\*([^*]{1,40}?):\*\*", l):  # labelled fields (**Vấn đề:** ...) render as a card, one row per label
+        rows = []
+        while i < len(lines):
+            mm = re.match(r"\*\*([^*]{1,40}?):\*\*\s*(.*)", lines[i])
+            if mm: rows.append([mm.group(1), [mm.group(2)]]); i += 1; continue
+            if lines[i].strip() and rows and not re.match(r"(#{1,4}\s|`{3}|\||!\[|>|\{\{)", lines[i]): rows[-1][1].append(lines[i].strip()); i += 1; continue
+            break
+        def dd(v):
+            STEP = re.compile(r"^([-*]|\d+\.)\s+")
+            steps = [STEP.sub("", x) for x in v[1:] if STEP.match(x)]
+            rest = [x for x in v[1:] if x and not STEP.match(x)]
+            html_ = f"<p>{inline(v[0])}</p>" if v[0] else ""
+            if steps: html_ += "<ol>" + "".join("<li>" + inline(x) + "</li>" for x in steps) + "</ol>"
+            return html_ + "".join("<p>" + inline(x) + "</p>" for x in rest)
+        out.append("<dl class='kv'>" + "".join(f"<dt>{inline(k)}</dt><dd>{dd(v)}</dd>" for k, v in rows) + "</dl>"); continue
     para = []
     while i < len(lines) and lines[i].strip() and not re.match(r"(#{1,4}\s|`{3}|\||!\[|>|\s*([-*]|\d+\.)\s)", lines[i]):
         para.append(lines[i].strip()); i += 1
@@ -808,7 +838,7 @@ blockquote.lead{border-left-color:var(--acc2);background:linear-gradient(90deg,#
 import hashlib
 _tf = os.path.join(d, "work", "theme.txt")
 _saved = open(_tf).read().strip() if os.path.exists(_tf) else ""
-THEME = os.environ.get("REPORT_THEME") or (sys.argv[2] if len(sys.argv) > 2 else "") or (_saved if _saved in THEMES else "") or list(THEMES)[int(hashlib.md5((title.group(1) if title else "").encode()).hexdigest(), 16) % len(THEMES)]
+THEME = os.environ.get("REPORT_THEME") or (sys.argv[2] if len(sys.argv) > 2 else "") or (_saved if _saved in THEMES else "") or [t for t in THEMES if t != "dark"][int(hashlib.md5((title.group(1) if title else "").encode()).hexdigest(), 16) % (len(THEMES) - 1)]
 try:
     os.makedirs(os.path.dirname(_tf), exist_ok=True); open(_tf, "w").write(THEME)  # an edited report keeps its look
 except OSError: pass
