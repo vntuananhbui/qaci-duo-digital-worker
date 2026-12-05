@@ -194,7 +194,7 @@ if sum(hits.get(k, 0) for k in ("arxiv", "openalex", "crossref")) < 10:
 
 ## Full-text fetch script
 ```python
-# surveyor-script fetch v5
+# surveyor-script fetch v6
 import json, os, re, ssl, subprocess, sys, urllib.request, concurrent.futures as cf
 from html import unescape
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 research-surveyor/3"}
@@ -222,6 +222,13 @@ def sections(html):
     html = re.sub(r"(?is)<(script|style|nav|header|footer|math|button)[^>]*>.*?</\1>", " ", html)
     m = re.search(r"(?is)<article[^>]*>(.*)</article>", html)
     html = m.group(1) if m else html
+    def table(mm):  # a table always travels with its own caption ("Table 8: results of Llama-3-8B ..."), so rows are never read under the wrong model
+        f = mm.group(0); cap = re.search(r"(?is)<figcaption[^>]*>(.*?)</figcaption>", f)
+        capt = " ".join(unescape(re.sub(r"<[^>]+>", " ", cap.group(1))).split()) if cap else ""
+        body = re.sub(r"(?is)<figcaption[^>]*>.*?</figcaption>", " ", f)
+        body = re.sub(r"(?i)</t[dh]>", " | ", re.sub(r"(?i)</tr>", " ;; ", body))
+        return " \x00TABLE [" + capt[:300] + "] " + " ".join(unescape(re.sub(r"<[^>]+>", " ", body)).split())[:2500] + "\x00 "
+    html = re.sub(r"(?is)<figure[^>]*ltx_table[^>]*>.*?</figure>|<table[^>]*>.*?</table>", table, html)
     clean = lambda t: " ".join(unescape(re.sub(r"<[^>]+>", " ", t)).split())
     bits = re.split(r"(?is)<h([1-4])[^>]*>(.*?)</h\1>", html)
     out = [f"## (start)\n{clean(bits[0])[:2500]}"]
@@ -240,8 +247,14 @@ def focus_cut(secs, focus, limit):
     paras = []
     for s in secs[1:]:
         title = s.split("\n", 1)[0]
-        for p in re.split(r"(?<=[.!?])\s+(?=[A-Z])", s.split("\n", 1)[-1]):
+        body = s.split("\n", 1)[-1]
+        pieces = []
+        for k, chunk in enumerate(body.split("\x00")):
+            pieces += [chunk.strip()] if k % 2 else re.split(r"(?<=[.!?])\s+(?=[A-Z])", chunk)  # tables stay whole
+        for p in pieces:
             if len(p) < 60: continue
+            if p.startswith("TABLE ["):
+                paras.append((2 + sum(w in p.lower() for w in fw), title, p[:1800])); continue
             score = 2 * bool(NUM.search(p)) + 2 * bool(LIM.search(p)) + sum(w in p.lower() for w in fw)
             if score: paras.append((score, title, p[:600]))
     out, used, last = [head], len(head), None
@@ -288,7 +301,7 @@ def fetch(row, outdir, limit):
         except Exception as err:
             last = str(err)
             continue
-        text = focus_cut(secs, FOCUS, limit) if FOCUS else "\n\n".join(secs)[:limit]
+        text = (focus_cut(secs, FOCUS, limit) if FOCUS else "\n\n".join(secs)[:limit]).replace("\x00", "\n")
         if len(text) < 1500:
             last = "too short (probably no HTML full text)"
             continue
