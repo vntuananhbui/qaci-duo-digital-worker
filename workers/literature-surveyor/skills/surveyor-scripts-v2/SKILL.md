@@ -1,8 +1,8 @@
 ---
 name: surveyor-scripts-v2
-title: Surveyor folder manager script (rs.py)
-description: The exact source of research/scripts/rs.py. Read only when `rs.py` is missing or its first line is not the expected version; never read during a heartbeat beat.
-triggers: rs.py missing, install rs.py, surveyor scripts
+title: Surveyor folder manager, pipeline and edit scripts
+description: The exact source of research/scripts/rs.py, fast.py, edit.py, audit.py and figdoc.txt. Read only when one is missing or its first line is not the expected version; never read during a heartbeat beat.
+triggers: rs.py missing, install rs.py, surveyor scripts, edit.py missing, fast.py missing
 tags: research, scripts
 license: MIT
 author: QACI Duo
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v4", "fig.py": "fig v8", "build_html.py": "build v4", "check_report.py": "check v7", "fast.py": "fast v4", "audit.py": "audit v1"}
+EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v5", "fig.py": "fig v8", "build_html.py": "build v5", "check_report.py": "check v8", "fast.py": "fast v7", "edit.py": "edit v1", "audit.py": "audit v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -434,27 +434,44 @@ if __name__ == "__main__":
 ```
 
 ## Fast pipeline script (fast.py)
-Save as research/scripts/fast.py. It runs the whole quick survey in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for ideas and the five report parts) and reads full-text passages from the Semantic Scholar / Asta corpus (`snippet_search`, keyless; set ASTA_API_KEY for higher limits) and needs the other shared scripts next to it.
+Save as research/scripts/fast.py. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
 
 ```python
-# surveyor-script fast v4
-# One-call research pipeline: plan -> parallel search (APIs + web workers) -> screen -> focused reading by parallel
-# Haiku workers -> ideas + prior-art kill search -> one report draft -> figures, HTML, check. Target: under 5 minutes.
-# Usage (from anywhere): python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
-import concurrent.futures as cf, datetime, json, os, re, subprocess, sys, time
+# surveyor-script fast v7
+# Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
+# sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
+# an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
+# and targeted fixes -> figures, HTML, check. Only hard rules: answer first, every claim sourced, certainty stated.
+# Usage: python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
+# Env: SURVEYOR_ASSUMED=1 skips the ambiguity question; SURVEYOR_FAST_MODEL / SURVEYOR_WRITER_MODEL pick models.
+import urllib.parse
+import concurrent.futures as cf, datetime, json, math, os, re, subprocess, sys, threading, time, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.abspath(sys.argv[1]); Q = sys.argv[2]
-SINCE = sys.argv[3] if len(sys.argv) > 3 else (datetime.date.today() - datetime.timedelta(days=365)).isoformat()
+SINCE_ARG = sys.argv[3] if len(sys.argv) > 3 else None
 W = os.path.join(D, "work"); os.makedirs(os.path.join(W, "fulltext"), exist_ok=True); os.makedirs(os.path.join(D, "figures"), exist_ok=True)
 T0 = time.time(); TIMING = {}
+PARENT = os.environ.get("SURVEYOR_PARENT")  # earlier report dir: its plan and evidence are reused, never re-read
+STEER = os.environ.get("SURVEYOR_STEER", "")  # user says the research went the wrong way: revise the plan, keep what still fits
+DEEPDIR = os.environ.get("SURVEYOR_DEEP", "")  # user picked a direction: go deep on it, toward a paper
+PW = os.path.join(PARENT, "work") if PARENT else ""
+def pload(name, default):
+    p = os.path.join(PW, name)
+    try: return [json.loads(l) for l in open(p, encoding="utf-8")] if name.endswith(".jsonl") else json.load(open(p, encoding="utf-8"))
+    except Exception: return default
+PPLAN, PEV = (pload("plan.json", {}), pload("evidence.jsonl", [])) if PARENT else ({}, [])
+PDEEP = {e["id"]: e for e in PEV if e.get("read_depth") == "full" and e.get("claims") is not None}
 FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+YEAR = datetime.date.today().year
 def log(stage):
     TIMING[stage] = round(time.time() - T0, 1); print(f"[{TIMING[stage]:6.1f}s] {stage}", flush=True)
-import threading
 COST, COST_LOCK = {}, threading.Lock()
-def claude(prompt, model=FAST, tools=None, turns=1, timeout=240):
+RUN_ERR = {}
+def note_err(sig):
+    with COST_LOCK: RUN_ERR[sig] = RUN_ERR.get(sig, 0) + 1
+def claude(prompt, model=FAST, tools=None, turns=1, timeout=300):
     cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--max-turns", str(max(turns, 2) if tools else 1),
-           "--strict-mcp-config", "--tools", ",".join(tools or []),
+           "--strict-mcp-config", "--tools", ",".join(tools or []), *(["--allowedTools", ",".join(tools)] if tools else []),
            "--system-prompt", "You are a precise research assistant. Use tools only if given. Output exactly the requested format, no preamble."]
     env = dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0")
     try:
@@ -467,6 +484,852 @@ def claude(prompt, model=FAST, tools=None, turns=1, timeout=240):
             open(os.path.join(W, "worker_errors.log"), "a").write(f"--- {model} rc={r.returncode}\n{r.stdout[-300:]}\n{r.stderr[-300:]}\n")
         return out
     except subprocess.TimeoutExpired:
+        note_err(f"timeout:{model}"); return ""
+def js(text, default):
+    for pat in (r"`{3}(?:json)?\s*(\{.*?\}|\[.*?\])\s*`{3}", r"(\{.*\}|\[.*\])"):
+        m = re.search(pat, text or "", re.S)
+        if m:
+            try: return json.loads(m.group(1))
+            except Exception: pass
+    return default
+def wr(name, text): open(os.path.join(W, name), "w", encoding="utf-8").write(text)
+def clip(x, n): return str(x or "")[:n]
+
+# failure memory shared by all topics: a call that failed in 2 runs within 3 days is skipped
+FAILMEM = os.path.join(os.path.dirname(D), ".surveyor_failures.json")
+try: FAILS = json.load(open(FAILMEM))
+except Exception: FAILS = {}
+def failing(sig): return FAILS.get(sig, {}).get("runs", 0) >= 2 and time.time() - FAILS[sig].get("last", 0) < 3 * 86400
+
+# ---------- 1. plan: reader, sub-questions, sources and budget chosen by the model ----------
+PLAN_PROMPT = f"""You plan a research report before any searching. Question (may be Vietnamese): {Q}
+Today: {datetime.date.today().isoformat()}. Think about who asks and what they will do with the answer, then plan.
+Return ONLY JSON:
+{{"audience": "who reads it (engineer | researcher | manager | student | other: name it)",
+ "reader_goal": "one sentence: the decision or action the reader will take with the answer",
+ "answer_shape": "the shape the direct answer should take for THIS question (e.g. ranked list, comparison table, yes/no with conditions, steps, map of the field)",
+ "ambiguous": null or {{"question": "one plain Vietnamese question", "options": ["2-3 readings"]}},
+ "window_years": "how many years back the evidence matters (1 for fast-moving topics, up to 10 for settled ones)",
+ "subqs": [{{"id": "q1", "q": "a sub-question the answer needs (Vietnamese)", "why": "why the reader needs it",
+            "sources": ["which of: paper, repo, docs, blog, benchmark, product, news, standard"],
+            "paper_queries": ["0-4 short field-term queries for paper search (English)"],
+            "passages": ["0-3 full sentences a relevant paper would contain (English), for full-text search"],
+            "web_queries": ["0-3 web queries (English) for the non-paper sources"],
+            "reads": "how many sources to read in full for this sub-question (0-4)"}}],
+ "key_works": ["0-8 exact titles of works a domain expert would expect to see"],
+ "needs_ideas": "true only if the user asks for new research directions, gaps to work on or a research plan",
+ "length_words": "a body length that fits the question (600-2400)"}}
+Rules: 3-6 sub-questions that together answer the question; spend reads where the answer is decided;
+for computer-science topics also plan arXiv/venue paper queries, GitHub or Papers-with-code queries for code, and the field's standard benchmark/dataset names, so ideas can name real datasets, baselines and code;
+one sub-question must ask who actually builds or deploys this (labs, companies, organisations, programmes);
+ambiguous is null unless a key term has clearly different meanings AND the question does not already fix it (named products, examples, setting)."""
+if PARENT and (STEER or DEEPDIR):
+    PLAN_PROMPT += f"""
+This is a FOLLOW-UP on an earlier report. Earlier plan (sub-questions already researched; their evidence is kept and reused):
+{json.dumps([{k: x.get(k) for k in ('id', 'q')} for x in PPLAN.get('subqs', [])], ensure_ascii=False)}
+""" + (f"The user says the research went the wrong way and asks: {STEER}\nRevise the plan: keep earlier sub-questions that still serve the request (same id, add \"reuse\": true), drop the rest, add new ones (new ids, \"reuse\": false) only where the request needs new evidence." if STEER else
+       f"""The user chose this direction to turn into a paper: {DEEPDIR}
+Plan a DEEP DIVE for writing that paper: 4-6 sub-questions covering (1) the closest prior work in depth (every paper that does part of it), (2) methods/code to build on, (3) datasets, baselines and the evaluation protocol used by those papers, (4) what result would make it publishable and the main risks. Up to 4 reads each; "reuse": true only for earlier sub-questions that still fit.""")
+plan = js(claude(PLAN_PROMPT, model=WRITER, timeout=240), {})
+if not plan.get("subqs"):
+    plan = js(claude(PLAN_PROMPT, model=WRITER, timeout=240), {})
+amb = plan.get("ambiguous")
+if isinstance(amb, dict) and amb.get("question") and not os.environ.get("SURVEYOR_ASSUMED") and not PARENT:
+    wr("ask.json", json.dumps(amb, ensure_ascii=False)); print("ASK_USER " + json.dumps(amb, ensure_ascii=False), flush=True); sys.exit(3)
+SUBQ = [s for s in plan.get("subqs", []) if isinstance(s, dict) and s.get("q")][:6] or [{"id": "q1", "q": Q, "sources": ["paper"], "paper_queries": [Q[:80]], "passages": [Q[:300]], "web_queries": [], "reads": 4}]
+for k, s in enumerate(SUBQ):
+    s["id"] = s.get("id") or f"q{k+1}"
+    try: s["reads"] = max(0, min(4, int(s.get("reads", 2))))
+    except Exception: s["reads"] = 2
+try: WY = max(1, min(10, int(re.findall(r"\d+", str(plan.get("window_years", "2")))[0])))
+except Exception: WY = 2
+SINCE = SINCE_ARG or (datetime.date.today() - datetime.timedelta(days=365 * WY)).isoformat()
+AUD = str(plan.get("audience") or "researcher"); GOAL = str(plan.get("reader_goal") or "")
+NEEDS_IDEAS = True  # a survey is step 1 of a paper: always end with new directions
+try: LEN = max(600, min(2400, int(re.findall(r"\d+", str(plan.get("length_words", "1500")))[0])))
+except Exception: LEN = 1500
+wr("plan.json", json.dumps(dict(plan, since=SINCE), ensure_ascii=False, indent=1))
+wr("mode.txt", "proposal" if NEEDS_IDEAS else "survey"); wr("audience.txt", AUD)
+wr("question.txt", Q)
+wr("key_works.txt", "\n".join(t for t in plan.get("key_works", []) if isinstance(t, str)))
+plan_md = f"Kế hoạch: viết cho {AUD} — {GOAL}\n" + "\n".join(f"- {s['q']} (nguồn: {', '.join(s.get('sources', []))}; đọc kỹ {s['reads']})" for s in SUBQ) + f"\nKhung thời gian: từ {SINCE[:4]}."
+wr("plan.md", plan_md); print("PLAN\n" + plan_md, flush=True)
+log("plan")
+
+# ---------- 2. search per sub-question ----------
+sys.path.insert(0, HERE)
+from arc.verify import verify_by_arxiv_id, VerifyStatus
+ALIAS = {}
+def toks(t): return {w for w in re.findall(r"[a-z0-9]{4,}", str(t).lower())}
+def akey(title, url):
+    m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", url or "")
+    return "ax:" + m.group(1) if m else "t:" + re.sub(r"[^a-z0-9]", "", (title or "").lower())[:80]
+POOL, PLOCK = {}, threading.Lock()  # id -> {"title","url","date","type","texts","score","hits","subqs","key"}
+def add(pid, title, url, date, typ, text, subq, score=0.0):
+    if not title or not url: return None
+    url = clean_url(url); title = str(title).replace("[", "(").replace("]", ")")
+    with PLOCK:
+        ks = {akey(title, url), akey(title, "")}
+        pid = next((ALIAS[k] for k in ks if k in ALIAS), pid)
+        for k in ks: ALIAS.setdefault(k, pid)
+        e = POOL.setdefault(pid, {"title": title, "url": url, "date": str(date or "")[:10], "type": typ, "texts": [], "score": 0.0, "hits": 0, "subqs": set()})
+        e["hits"] += 1; e["score"] = max(e["score"], float(score or 0)); e["subqs"].add(subq)
+        if text and text not in e["texts"] and len(e["texts"]) < 4: e["texts"].append(text[:1200])
+    return pid
+S2LOCK, S2LAST = threading.Lock(), [0.0]
+def oa(q, subq, limit=15):  # Semantic Scholar bulk search, sorted by citations (no OpenAlex: shared quota); keeps on-topic hits only
+    if failing("s2bulk"): return []
+    yr = "" if subq == "key" else f"&year={SINCE[:4]}-"
+    u = "https://api.semanticscholar.org/graph/v1/paper/search/bulk?" + urllib.parse.urlencode({"query": q, "fields": "title,year,citationCount,externalIds,abstract,url"}) + yr + "&sort=citationCount:desc"
+    d = None
+    for attempt in range(5):
+        with S2LOCK:  # one bulk call at a time, >=1.5 s apart (shared public quota)
+            time.sleep(max(0, S2LAST[0] + 1.5 - time.time()))
+            try: d = json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "research-surveyor/3"}), timeout=30).read())
+            except Exception: d = None
+            S2LAST[0] = time.time()
+        if d is not None: break
+        time.sleep(3 * (attempt + 1))
+    if d is None: note_err("s2bulk"); return []
+    qt = {w for w in re.findall(r"[a-z0-9]{3,}", q.lower())}
+    out = []
+    for p in d.get("data", [])[:200]:
+        t = (p.get("title") or "") + " " + (p.get("abstract") or "")
+        if not qt or len(qt & set(re.findall(r"[a-z0-9]{3,}", t.lower()))) / len(qt) < 0.6: continue
+        ext = p.get("externalIds") or {}
+        url = f"https://arxiv.org/abs/{ext['ArXiv']}" if ext.get("ArXiv") else (f"https://doi.org/{ext['DOI']}" if ext.get("DOI") else p.get("url"))
+        pid = add("s" + str(ext.get("CorpusId") or p.get("paperId")), p.get("title"), url, str(p.get("year") or ""), "paper", " ".join(str(p.get("abstract") or "").split())[:1200], subq,
+                  0.3 + min(0.4, math.log1p(p.get("citationCount") or 0) / 20))
+        if pid: POOL[pid]["cites"] = max(POOL[pid].get("cites", 0), p.get("citationCount") or 0); out.append(pid)
+        if len(out) >= limit: break
+    return out
+def mcp(tool, args):
+    if failing("asta:" + tool): return None
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}).encode()
+    hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
+    if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
+    url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
+    for attempt in range(2):
+        try:
+            raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
+            txt = json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"]
+            try: return json.loads(txt)
+            except Exception: note_err("asta:" + tool); return None
+        except Exception:
+            time.sleep(1.5)
+    note_err("asta:" + tool); return None
+def clean_url(u):
+    m = re.match(r"https?://api\.unpaywall\.org/v2/(10\.[^?\s]+)", u or "")
+    return (f"https://doi.org/{m.group(1)}" if m else (u or "")).replace("(", "%28").replace(")", "%29")
+def paper_url(pp, fallback=""):
+    ext = pp.get("externalIds") or {}
+    if ext.get("ArXiv"): return f"https://arxiv.org/abs/{ext['ArXiv']}"
+    if ext.get("DOI"): return f"https://doi.org/{ext['DOI']}"
+    m = re.search(r"https?://\S+?(?=,|\s|$)", str((pp.get("openAccessInfo") or {}).get("disclaimer", "")))
+    return clean_url(m.group(0)) if m else (pp.get("url") or fallback)
+def snippet(q, subq, limit=30):
+    d = mcp("snippet_search", {"query": q, "limit": limit}) or {}
+    out = []
+    for x in d.get("data", []):
+        pp = x.get("paper", {}); cid = str(pp.get("corpusId") or "")
+        if not cid: continue
+        y = str(pp.get("year") or pp.get("publicationDate") or "")
+        if y[:4].isdigit() and y[:4] < SINCE[:4] and subq != "key": continue
+        out.append(add("s" + cid, pp.get("title"), paper_url(pp, f"https://www.semanticscholar.org/p/{cid}"), y, "paper",
+                       " ".join(str((x.get("snippet") or {}).get("text", "")).split()), subq, x.get("score")))
+    return [o for o in out if o]
+def relevance(q, subq):
+    d = mcp("search_papers_by_relevance", {"keyword": q, "limit": 20, "fields": "title,abstract,year,publicationDate,externalIds,url", "publication_date_range": SINCE + ":"}) or {}
+    return [add("s" + str(pp.get("corpusId") or pp.get("paperId")), pp.get("title"), paper_url(pp, pp.get("url") or ""), pp.get("publicationDate") or pp.get("year"), "paper",
+                " ".join(str(pp.get("abstract") or "").split())[:1000], subq, 0.4) for pp in d.get("data", [])]
+def web(q, subq, kind):
+    want = ("research papers (arXiv or venue pages)" if kind == "paper" else
+            "practical sources: GitHub repos, official docs, engineering blogs, product pages, benchmarks or news; no academic papers")
+    out = claude(f"Use WebSearch for: {q}\nReturn ONLY a JSON list (max 8) of {want} found: "
+                 '[{"title":"...","url":"...","date":"YYYY-MM or empty","type":"paper|repo|docs|blog|product|benchmark|news","what":"one line: what it is and what it shows","signal":"stars/licence/company/venue if shown"}]',
+                 tools=["WebSearch"], turns=3, timeout=120)
+    res = []
+    for r in js(out, []):
+        if isinstance(r, dict) and r.get("url") and r.get("title"):
+            pid = "w" + re.sub(r"\W+", "", r["url"].lower())[-40:]
+            res.append(add(pid, r["title"], r["url"], r.get("date"), r.get("type") or kind, (r.get("what") or "") + (f" ({r['signal']})" if r.get("signal") else ""), subq, 0.5))
+    return [x for x in res if x]
+REUSED = {x["id"] for x in SUBQ if x.get("reuse") is True and x["id"] in {y.get("id") for y in PPLAN.get("subqs", [])}}
+for e in PEV:  # earlier evidence becomes candidates again (kept sub-questions keep their sources)
+    sq = [q for q in e.get("subqs", []) if q in REUSED] or ["prev"]
+    for q in sq:
+        pid = add(e["id"], e.get("title"), e.get("url"), e.get("date"), e.get("source_type", "paper"), e.get("what") or "", q, 0.6 if q != "prev" else 0.3)
+        if pid and pid != e["id"] and e["id"] in PDEEP: PDEEP[pid] = PDEEP[e["id"]]
+if PARENT:
+    import shutil
+    for f in os.listdir(os.path.join(PW, "fulltext")) if os.path.isdir(os.path.join(PW, "fulltext")) else []:
+        if not os.path.exists(os.path.join(W, "fulltext", f)): shutil.copy(os.path.join(PW, "fulltext", f), os.path.join(W, "fulltext", f))
+def snowball(url, subq):  # papers citing / cited by a closest work (Semantic Scholar graph)
+    m = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", url or ""); d = re.search(r"doi\.org/(10\.\S+)", url or "")
+    key = f"arXiv:{m.group(1)}" if m else (f"DOI:{d.group(1)}" if d else None)
+    out = []
+    for rel_ in ("citations", "references") if key else ():
+        for attempt in range(3):
+            with S2LOCK:
+                time.sleep(max(0, S2LAST[0] + 1.5 - time.time()))
+                try: r = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.semanticscholar.org/graph/v1/paper/{key}/{rel_}?fields=title,year,externalIds,abstract,citationCount&limit=40", headers={"User-Agent": "research-surveyor/3"}), timeout=30).read())
+                except Exception: r = None
+                S2LAST[0] = time.time()
+            if r is not None: break
+            time.sleep(3)
+        for x in (r or {}).get("data", []):
+            p = x.get("citingPaper") or x.get("citedPaper") or {}; ext = p.get("externalIds") or {}
+            if not p.get("title"): continue
+            u = f"https://arxiv.org/abs/{ext['ArXiv']}" if ext.get("ArXiv") else (f"https://doi.org/{ext['DOI']}" if ext.get("DOI") else "")
+            pid = add("s" + str(ext.get("CorpusId") or p.get("paperId")), p["title"], u, str(p.get("year") or ""), "paper", " ".join(str(p.get("abstract") or "").split())[:1200], subq,
+                      0.3 + min(0.4, math.log1p(p.get("citationCount") or 0) / 20))
+            if pid: POOL[pid]["cites"] = max(POOL[pid].get("cites", 0), p.get("citationCount") or 0); out.append(pid)
+    return out
+with cf.ThreadPoolExecutor(16) as pool:
+    jobs = [pool.submit(snippet, Q[:400], "all", 60)]
+    if DEEPDIR and PARENT:  # snowball around the closest works of the chosen direction
+        pi = pload("ideas.json", {}).get("picked", [])
+        best = max(pi, key=lambda i: len(toks(DEEPDIR) & toks(json.dumps(i, ensure_ascii=False))), default={}) if pi else {}
+        for c in ((best.get("prior_art") or {}).get("closest") or [])[:4]:
+            if isinstance(c, dict) and c.get("url"): jobs.append(pool.submit(snowball, c["url"], SUBQ[0]["id"]))
+    for s in SUBQ:
+        if s["id"] in REUSED: continue  # evidence already gathered for this sub-question
+        srcs = s.get("sources") or ["paper"]
+        paperish = any(x in ("paper", "benchmark") for x in srcs)
+        practical = any(x != "paper" for x in srcs)
+        for p in s.get("passages", [])[:3]: jobs.append(pool.submit(snippet, p, s["id"], 30))
+        for p in s.get("paper_queries", [])[:4]: jobs.append(pool.submit(relevance, p, s["id"])); jobs.append(pool.submit(snippet, p, s["id"], 20)); jobs.append(pool.submit(oa, p, s["id"]))
+        for p in s.get("web_queries", [])[:3]: jobs.append(pool.submit(web, p, s["id"], "practice" if practical else "paper"))
+        if paperish and s.get("paper_queries"): jobs.append(pool.submit(web, s["paper_queries"][0] + f" arXiv {YEAR}", s["id"], "paper"))
+    keyj = [(t, pool.submit(snippet, t, "key", 5)) for t in plan.get("key_works", [])[:8] if isinstance(t, str)] + [(t, pool.submit(oa, t, "key", 3)) for t in plan.get("key_works", [])[:8] if isinstance(t, str)]
+    [j.result() for j in jobs]
+    def tok(t): return set(re.findall(r"[a-z0-9]+", (t or "").lower()))
+    for t, j in keyj:
+        for pid in j.result() or []:
+            v = POOL.get(pid); a = tok(t)
+            if v and a and len(a & tok(v["title"])) / len(a) >= 0.7: v["key"] = True
+log(f"search ({len(POOL)} candidates)")
+
+# ---------- 3. screen per sub-question ----------
+def rank(v): return (8 if v.get("key") else 0) + 0.5 * math.log1p(v.get("cites", 0)) + 10 * v["score"] + math.log1p(v["hits"]) + 0.5 * len(v["subqs"])
+ranked = sorted(POOL.items(), key=lambda kv: -rank(kv[1]))[:260]
+table = "\n".join(f"{pid}\t{','.join(sorted(v['subqs']))}\t{v['date'][:4]}\t{v['type']}\t{clip(v['title'], 110)}\t{clip(v['texts'][0] if v['texts'] else '', 150)}" for pid, v in ranked)
+subtab = "\n".join(f"{s['id']}: {s['q']} (sources: {', '.join(s.get('sources', []))}; read {s['reads']})" for s in SUBQ)
+sel = js(claude(f"""Question: {Q}
+Reader: {AUD}. Goal: {GOAL}
+Sub-questions:\n{subtab}
+Candidates (id, found-for, year, type, title, text):\n{table}
+For each sub-question pick the sources that actually help answer it (any candidate may serve any sub-question; drop off-topic ones; merge duplicates, keep one id).
+Return ONLY JSON: {{"q1": {{"keep": ["4-10 ids, best first"], "read": ["ids to read in full, as many as the plan's read count"]}}, ...}}""", model=WRITER, timeout=240), {})
+KEEP, READ = {}, []
+for s in SUBQ:
+    v = sel.get(s["id"], {}) if isinstance(sel, dict) else {}
+    for pid in v.get("keep", []):
+        if pid in POOL: KEEP.setdefault(pid, set()).add(s["id"])
+    for pid in v.get("read", [])[:s["reads"]]:
+        if pid in POOL and pid not in READ: READ.append(pid); KEEP.setdefault(pid, set()).add(s["id"])
+for pid, v in POOL.items():
+    if v.get("key") and pid not in KEEP: KEEP[pid] = (set(v["subqs"]) - {"key", "all"}) or {SUBQ[0]["id"]}
+log(f"screen (keep {len(KEEP)}, read {len(READ)})")
+
+# ---------- 4. read: extract claims with VERBATIM quotes, checked by code against the text ----------
+EXTRACT = f"""Research question: {Q}
+Return ONLY JSON: {{"what": "what this source is and does in 2 sentences", "setting": "who/what was studied: population, data, task, conditions (one line)",
+"claims": [{{"claim": "one finding relevant to the question, in plain English", "quote": "the sentence from the text that states it, copied EXACTLY character for character"}}],
+"key_numbers": [{{"value": "...", "metric": "...", "setting": "dataset/task/conditions", "locator": "section/table"}}],
+"limitations": "stated limits", "resources": "code repos, datasets, models or tools it releases or uses (names/links), else empty",
+"maturity": "for tools: maintained? licence? who uses it; else empty", "gap_left": "what it does NOT do relative to the question"}}
+2-5 claims. Only facts present in the text; numbers verbatim; if the text does not address the question, return claims: []."""
+def norm(t): return re.sub(r"\s+", " ", re.sub(r"[^\w%.,:;()\-–/ ]", " ", (t or "").lower())).strip()
+def verify_claims(e, text):
+    src = norm(text); ok = []
+    for c in e.get("claims") or []:
+        q = norm(c.get("quote") if isinstance(c, dict) else "")
+        if len(q) >= 25 and (q in src or q[:60] in src): ok.append(c)
+    e["claims"] = ok; return e
+def s2_meta(i):
+    # non-arXiv papers: ask Semantic Scholar for the open-access PDF and the abstract (keyless, ~1 request/second)
+    v = POOL[i]; m = re.search(r"doi\.org/(10\.\S+)", v["url"]); cid = i[1:] if i.startswith("s") and i[1:].isdigit() else None
+    key = f"DOI:{m.group(1)}" if m else (f"CorpusId:{cid}" if cid else None)
+    if not key or re.search(r"arxiv\.org", v["url"]): return
+    for attempt in range(3):
+        try:
+            d = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.semanticscholar.org/graph/v1/paper/{key}?fields=abstract,openAccessPdf,externalIds",
+                            headers={"User-Agent": "research-surveyor/3"}), timeout=20).read())
+            oa = (d.get("openAccessPdf") or {}).get("url")
+            if oa: v["oa_url"] = oa
+            if (d.get("externalIds") or {}).get("ArXiv"): v["oa_url"] = f"https://arxiv.org/abs/{d['externalIds']['ArXiv']}"
+            if d.get("abstract") and d["abstract"][:200] not in " ".join(v["texts"]): v["texts"].insert(0, d["abstract"][:1500])
+            return
+        except Exception:
+            time.sleep(1.5 * (attempt + 1))
+def fetch_all(ids):
+    ids = [i for i in ids if i not in PDEEP]
+    for i in ids:
+        if POOL[i]["type"] == "paper": s2_meta(i); time.sleep(1.0)
+    want = [{"id": i, "title": POOL[i]["title"], "url": POOL[i]["url"], "oa_url": POOL[i].get("oa_url")} for i in ids if POOL[i]["type"] == "paper"]
+    if not want: return
+    p = os.path.join(W, "fulltext_wanted.jsonl")
+    with open(p, "w") as f:
+        for r in want: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    subprocess.run([sys.executable, os.path.join(HERE, "fetch.py"), p, os.path.join(W, "fulltext"), "6000", Q[:300]], capture_output=True, text=True, timeout=180)
+def extract(i):
+    if i in PDEEP: return i, {k: v for k, v in PDEEP[i].items() if k not in ("id", "title", "url", "date", "source_type", "subqs")}
+    r = POOL[i]; p = os.path.join(W, "fulltext", f"{i}.txt")
+    text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+    if text: out = claude(f"Source: {r['title']}\nURL: {r['url']}\nText:\n{text}\n\n" + EXTRACT, timeout=150)
+    elif r["type"] != "paper": out = claude(f"Read this source with ONE WebFetch call: {r['url']}\nTitle: {r['title']}\nFor the quote field copy sentences exactly as they appear on the page.\n" + EXTRACT, tools=["WebFetch"], turns=2, timeout=150)
+    else: out = ""  # papers without open full text: fall back to abstract/passages below (WebFetch on publisher pages is costly and mostly blocked)
+    e, depth = js(out, {}), "full"
+    bad = re.search(r"(?i)could not (be )?(retriev|access|fetch)|permission error|no content|not accessible|unable to (access|read)", json.dumps(e, ensure_ascii=False))
+    if not e or bad or len(str(e.get("what") or "")) < 30:
+        e = {}
+    if e and text: e = verify_claims(e, text)
+    elif e: e["claims"] = [dict(c, unchecked=True) for c in e.get("claims") or [] if isinstance(c, dict)]  # web page text not kept: quotes cannot be checked
+    if not e and r["texts"]:
+        e = js(claude(f"Source: {r['title']}\nPassages:\n" + "\n".join(r["texts"]) + "\n\n" + EXTRACT, timeout=90), {}); depth = "snippet"
+        if len(str(e.get("what") or "")) < 30: e = {}
+        else: e = verify_claims(e, "\n".join(r["texts"]))
+    return i, (dict(e, read_depth=depth) if e else None)
+fetch_all(READ)
+with cf.ThreadPoolExecutor(14) as pool: DEEP = {i: e for i, e in pool.map(extract, READ) if e}
+log(f"read ({len(DEEP)} read in full)")
+
+def build_ev():
+    out = []
+    for pid, sq in KEEP.items():
+        v = POOL[pid]; ax = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{2})(\d{2})\.", v["url"] or "")
+        if not v["date"] and ax: v["date"] = f"20{ax.group(1)}-{ax.group(2)}"
+        e = {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "source_type": v["type"], "subqs": sorted(sq)}
+        if pid in DEEP: e.update(DEEP[pid])
+        else: e.update(read_depth="snippet" if v["texts"] else "metadata", what=clip(" … ".join(v["texts"]), 400))
+        out.append(e)
+    return out
+ev = build_ev()
+
+# ---------- 5. coverage: one round of targeted search for thin sub-questions ----------
+def digest(ev, n=160):
+    return "\n".join(f"[{e['id']}] ({','.join(e['subqs'])}; {e.get('read_depth')}; {e['source_type']}) {clip(e['title'], 90)}: {clip(e.get('what'), n)}" for e in ev)
+gaps = js(claude(f"""Question: {Q}
+Sub-questions:\n{subtab}
+Evidence gathered so far:\n{digest(ev)}
+Which sub-questions are still thin or one-sided (no number, no source of the needed type, only one side of a comparison)? At most 3.
+Return ONLY JSON: [{{"subq": "q2", "missing": "...", "kind": "paper|practice", "queries": ["2 queries in English"]}}] or [] if coverage is fine.""", model=WRITER, timeout=180), [])
+gaps = [g for g in gaps if isinstance(g, dict) and g.get("subq") in {s["id"] for s in SUBQ}][:3] if isinstance(gaps, list) else []
+if gaps:
+    found = []
+    with cf.ThreadPoolExecutor(8) as pool:
+        jobs = []
+        for g in gaps:
+            for q in g.get("queries", [])[:2]:
+                jobs.append((g["subq"], pool.submit(web, q, g["subq"], "paper" if g.get("kind") == "paper" else "practice")))
+                if g.get("kind") == "paper": jobs.append((g["subq"], pool.submit(snippet, q, g["subq"], 15)))
+        for sq, j in jobs:
+            for pid in (j.result() or [])[:3]:
+                if pid not in KEEP: KEEP[pid] = {sq}; found.append(pid)
+                else: KEEP[pid].add(sq)
+    more = found[:2 * len(gaps)]
+    fetch_all(more)
+    with cf.ThreadPoolExecutor(8) as pool: DEEP.update({i: e for i, e in pool.map(extract, more) if e})
+    ev = build_ev()
+wr("gaps.json", json.dumps(gaps, ensure_ascii=False))
+with open(os.path.join(W, "evidence.jsonl"), "w") as f:
+    for e in ev: f.write(json.dumps(e, ensure_ascii=False) + "\n")
+log(f"coverage ({len(gaps)} gaps; {len(ev)} sources)")
+
+def srctext_raw(sid):
+    p = os.path.join(W, "fulltext", f"{sid}.txt")
+    return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+# ---------- 5b. frontier: methods recent sources name as state of the art / main baselines must be in the evidence ----------
+def named(title, n):  # strict: the title is the work's own name ("EAGLE-3: ...", "DFlash: ..."), not a derivative ("MMLU-SR")
+    return re.match(re.escape(n.lower()) + r"(\s*:|\s|$)", (title or "").lower().strip()) is not None
+def resolve(n):
+    c = [p for p, v in POOL.items() if v.get("url") and named(v.get("title"), n)]
+    if not c: c = [p for p in snippet(f"{n} paper", "key", 5) + oa(n, "key", 5) if p and named(POOL[p].get("title"), n)]
+    return n, max(c, key=lambda p: POOL[p].get("cites", 0)) if c else None
+def as_ev(pid):
+    if pid in {e["id"] for e in ev}: return None
+    v = POOL[pid]
+    return {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "source_type": v["type"], "read_depth": "snippet", "what": clip(" ".join(v["texts"]), 600), "subqs": sorted(v["subqs"])}
+recent_full = [e for e in ev if e.get("read_depth") == "full" and ((e.get("date") or "0")[:4] >= str(YEAR - 1) or e.get("source_type") != "paper")]
+txt = "\n\n".join(f"## {e['title']}\n" + (clip(srctext_raw(e["id"]), 5000) or clip(json.dumps({k: e.get(k) for k in ("what", "claims", "key_numbers")}, ensure_ascii=False), 3000)) for e in recent_full[:10])
+FRONT = js(claude(f"Topic: {Q}\nFrom these recent papers and practice sources (docs, repos), list up to 12 methods/systems they name as current state of the art or as main baselines to beat (short names exactly as written, e.g. 'EAGLE-3'). Return ONLY a JSON list of strings.\n\n{txt}", timeout=90), []) if txt else []
+with cf.ThreadPoolExecutor(6) as pool: FR = list(pool.map(resolve, [n for n in FRONT if isinstance(n, str) and 1 < len(n) < 40][:12])) if isinstance(FRONT, list) else []
+# recency sweep: most-cited papers of the last ~12 months on the main queries
+rq = [q for s_ in SUBQ for q in (s_.get("paper_queries") or [])[:1]][:4]
+rq += [rq[0] + " survey", rq[0] + " benchmark"] if rq else []
+with cf.ThreadPoolExecutor(4) as pool: RH = [h for lst in pool.map(lambda q: oa(q, "recent", 15), rq) for h in lst]
+RH = sorted({h for h in RH if (POOL[h]["date"] or "0")[:7] >= (datetime.date.today() - datetime.timedelta(days=400)).isoformat()[:7]}, key=lambda h: -POOL[h].get("cites", 0))[:5]
+have = {e["id"] for e in ev}
+NEW = list(dict.fromkeys([p for _, p in FR if p and p not in have] + [h for h in RH if h not in have]))[:14]
+fetch_all(NEW)  # read them like any other source (full text when open, else abstract)
+with cf.ThreadPoolExecutor(8) as pool: XN = [x for x in pool.map(extract, NEW)]
+for i, e in XN:
+    v = POOL[i]
+    e = dict(e, id=i, title=v["title"], url=v["url"], date=v["date"], source_type=v["type"], subqs=sorted(v["subqs"])) if e else as_ev(i)
+    if e: ev.append(e)
+log(f"recency sweep (top cited recent: {[POOL[h]['title'][:30] for h in RH]})")
+log(f"frontier ({len(FRONT) if isinstance(FRONT, list) else 0} named; added {[n for n, p in FR if p]})")
+
+# ---------- 6. claim store: every checked quote gets a stable id; later steps cite ids, never retype sources ----------
+CLAIMS = []
+for e in ev:
+    for k, c in enumerate(e.get("claims") or []):
+        if isinstance(c, dict) and c.get("claim"):
+            CLAIMS.append({"cid": f"{e['id']}#{k}", "src": e["id"], "title": clip(e["title"], 90), "setting": clip(e.get("setting"), 160),
+                           "claim": clip(c["claim"], 260), "quote": clip(c.get("quote"), 300), "checked": not c.get("unchecked")})
+    if not e.get("claims") and e.get("what"):  # abstract-level sources still count, marked as such
+        CLAIMS.append({"cid": f"{e['id']}#a", "src": e["id"], "title": clip(e["title"], 90), "setting": clip(e.get("setting"), 160), "claim": clip(e["what"], 260), "quote": "", "checked": False, "abstract_only": True})
+CL = {c["cid"]: c for c in CLAIMS}
+EVI = {e["id"]: e for e in ev}
+def toks(t): return {w for w in re.findall(r"[a-z0-9]{4,}", str(t).lower())}
+def rel(text, cl, n=60):  # claims most related to a text first, so prompt truncation never drops the closest work
+    q = toks(text)
+    return sorted(cl, key=lambda c: -len(q & toks(c["title"] + " " + c["claim"])))[:n]
+def ctab(cl): return "\n".join(f"[{c['cid']}] ({c['title']}; setting: {c['setting'] or '?'}{'; abstract only' if c.get('abstract_only') else ''}) {c['claim']}" for c in cl)
+with open(os.path.join(W, "claims.jsonl"), "w") as f:
+    for c in CLAIMS: f.write(json.dumps(c, ensure_ascii=False) + "\n")
+FULL = [e for e in ev if e.get("read_depth") == "full"]
+log(f"claims ({len(CLAIMS)} from {len({c['src'] for c in CLAIMS})} sources; {sum(c['checked'] for c in CLAIMS)} quote-checked)")
+
+# ---------- 7. synthesis over claims + facet-level gap check against ALL evidence ----------
+syn = js(claude(f"""Question: {Q}
+Reader: {AUD}. Goal: {GOAL}
+Claims (id, source, setting, claim):\n{ctab(CLAIMS)[:60000]}
+Return ONLY JSON:
+{{"answer": "2 plain Vietnamese sentences answering the question",
+ "known": [5 {{"point": "one plain Vietnamese sentence (≤25 words)", "cids": ["claim ids that state exactly this, same population/setting"]}}],
+ "methods": [5-8 {{"name": "main family of approaches (e.g. draft-model, self-drafting heads, ...)", "idea": "≤15 plain Vietnamese words", "examples": "representative works, foundational AND newest, comma-separated", "best": "best reported result with its setting, or empty", "cids": ["claim ids"]}}],
+ "actors": "one plain sentence naming who builds or deploys this (labs, companies, organisations), with cids",
+ "actor_cids": ["..."],
+ "gaps": [4 {{"gap": "one plain sentence: an open problem that matters", "purpose": "...", "mechanism": "...", "evaluation": "...", "closest_cids": ["..."]}}],
+ "unused": [{{"src": "source id of a full-read source you did not use", "reason": "off-topic | duplicate | weaker than X | ..."}}]}}
+Every full-read source ({', '.join(e['id'] for e in FULL)}) must appear in a known point, a gap's closest_cids, or unused with a reason.
+Describe the CURRENT state: when a newer work supersedes an older one (a later version, or a paper that beats it), state the newer result and cite it; older works only as background. Current state of the art named by the recent papers: {', '.join(n for n, p in FR if p) or 'n/a'} — at least one known point must say what the current best is, citing these.
+Key works an expert expects (use them in known points if their claims are present): {'; '.join([t for t in plan.get('key_works', []) if isinstance(t, str)] + [n for n, p in FR if p])}
+A known point may only cite claims whose setting matches it (e.g. symptomatic vs asymptomatic, model size, dataset).""", model=WRITER, timeout=300), {})
+if not (syn.get("known") and syn.get("gaps")):  # truncated or malformed JSON: retry once
+    log("synthesis retry")
+    syn = js(claude(f"""Question: {Q}
+    Reader: {AUD}. Goal: {GOAL}
+    Claims (id, source, setting, claim):\n{ctab(CLAIMS)[:60000]}
+    Return ONLY JSON:
+    {{"answer": "2 plain Vietnamese sentences answering the question",
+     "known": [5 {{"point": "one plain Vietnamese sentence (≤25 words)", "cids": ["claim ids that state exactly this, same population/setting"]}}],
+     "methods": [5-8 {{"name": "main family of approaches (e.g. draft-model, self-drafting heads, ...)", "idea": "≤15 plain Vietnamese words", "examples": "representative works, foundational AND newest, comma-separated", "best": "best reported result with its setting, or empty", "cids": ["claim ids"]}}],
+     "actors": "one plain sentence naming who builds or deploys this (labs, companies, organisations), with cids",
+     "actor_cids": ["..."],
+     "gaps": [4 {{"gap": "one plain sentence: an open problem that matters", "purpose": "...", "mechanism": "...", "evaluation": "...", "closest_cids": ["..."]}}],
+     "unused": [{{"src": "source id of a full-read source you did not use", "reason": "off-topic | duplicate | weaker than X | ..."}}]}}
+    Every full-read source ({', '.join(e['id'] for e in FULL)}) must appear in a known point, a gap's closest_cids, or unused with a reason.
+    Describe the CURRENT state: when a newer work supersedes an older one (a later version, or a paper that beats it), state the newer result and cite it; older works only as background. Current state of the art named by the recent papers: {', '.join(n for n, p in FR if p) or 'n/a'} — at least one known point must say what the current best is, citing these.
+    Key works an expert expects (use them in known points if their claims are present): {'; '.join([t for t in plan.get('key_works', []) if isinstance(t, str)] + [n for n, p in FR if p])}
+    A known point may only cite claims whose setting matches it (e.g. symptomatic vs asymptomatic, model size, dataset).""", model=WRITER, timeout=300), {})
+wr("synthesis.json", json.dumps(syn, ensure_ascii=False, indent=1))
+def recent(g):
+    qs = js(claude(f"Open problem: {g.get('gap')}\nWrite 2 short plain web search queries (generic terms, no names) to find {YEAR-1}-{YEAR} papers that already address it. Return ONLY a JSON list.", timeout=60), [])
+    hits = []
+    for q in (qs if isinstance(qs, list) else [])[:2]:
+        hits += web(f"{q} arXiv {YEAR}", "recent", "paper")
+        hits += [h for h in oa(str(q), "recent", 10) if (POOL[h]["date"] or "0")[:4] >= str(YEAR - 1)]
+    return hits
+with cf.ThreadPoolExecutor(4) as pool: RECENT = list(dict.fromkeys(h for lst in pool.map(recent, [g for g in syn.get("gaps", []) if isinstance(g, dict)] + [{"gap": Q}]) for h in lst))
+if False: RECENT = list(dict.fromkeys(h for lst in pool.map(recent, [g for g in syn.get("gaps", []) if isinstance(g, dict)]) for h in lst))
+RLIST = "\n".join(f"[web:{h}] {POOL[h]['title']} | {POOL[h]['url']} | {clip(POOL[h]['texts'][0] if POOL[h]['texts'] else '', 250)}" for h in RECENT[:40])
+chk = js(claude(f"""Check whether these proposed research gaps are already solved by the evidence. Compare facet by facet (purpose, mechanism, evaluation/setting) against EVERY claim below AND the recent papers found by web search.
+Gaps:\n{json.dumps(syn.get('gaps', []), ensure_ascii=False)}
+Claims (most related to the gaps first):\n{ctab(rel(json.dumps(syn.get('gaps', []), ensure_ascii=False), CLAIMS, 400))[:60000]}
+Recent papers (cite as web:<id>):\n{RLIST}
+Return ONLY JSON: [{{"i": 0, "status": "open | partly | solved", "by": ["claim ids that already cover it"], "remaining": "what is still genuinely open after those works, one plain Vietnamese sentence (empty if solved)"}}]""", model=WRITER, timeout=240), [])
+GAPS = []
+for g in chk if isinstance(chk, list) else []:
+    try: base = syn["gaps"][int(g["i"])]
+    except Exception: continue
+    if g.get("status") == "solved" or not (g.get("remaining") or base.get("gap")): continue
+    by = [str(b) for b in g.get("by", []) if isinstance(b, (str, int))]
+    GAPS.append(dict(base, gap=g.get("remaining") or base["gap"], status=g.get("status"), covered_by=[b for b in by if not b.startswith("web:")],
+                     recent=[{"title": POOL[b[4:]]["title"], "url": POOL[b[4:]]["url"]} for b in by if b.startswith("web:") and b[4:] in POOL]))
+if not GAPS: GAPS = [dict(g) for g in syn.get("gaps", []) if isinstance(g, dict)][:3]
+GAPS = sorted(GAPS, key=lambda g: -len(toks(DEEPDIR) & toks(json.dumps(g, ensure_ascii=False))))[:1] if DEEPDIR else GAPS[:3]
+log(f"recent-paper pass ({len(RECENT)} hits, {sum(len(g.get('recent', [])) for g in GAPS)} attached to gaps)")
+log(f"synthesis + gap check ({len(GAPS)} gaps kept; statuses {[g.get('status') for g in GAPS]})")
+
+# ---------- 8. ideas: over-generate per gap, judge with an anchored rubric + assumption check, prior-art check facet by facet ----------
+RES = "\n".join(f"- {clip(e['title'], 80)}: {clip(e.get('resources'), 200)} ({e['url']})" for e in ev if e.get("resources"))
+def gen(g):
+    out = js(claude(f"""Question: {Q}\nOpen problem: {g['gap']}\nClosest evidence:\n{ctab([CL[c] for c in g.get('closest_cids', []) + g.get('covered_by', []) if c in CL])}
+Code, datasets and tools seen in the sources:\n{RES[:4000]}
+{"All 4 must be concrete VARIANTS of the direction the user chose: " + DEEPDIR + ". " if DEEPDIR else ""}Propose 4 DIFFERENT research directions that close this problem, useful to {AUD} and doable by a small team in 2-3 months.
+Return ONLY JSON list: [{{"title": "short Vietnamese name", "problem": "one plain sentence", "idea": "one plain sentence", "steps": ["2-4 steps, each ≤15 words"],
+"dataset": "real, named dataset/benchmark", "baseline": "named method + source", "metric": "...", "artifact": "what will be released (code/dataset/model)",
+"resources": "existing repo/dataset to start from, if any", "assumptions": ["2-4 things that must be true for this to work (data access, tools, compute)"],
+"closest": ["claim ids"], "value": "who benefits and what paper/decision it enables, one sentence"}}]""", model=WRITER, timeout=240), [])
+    return [dict(x, gap=g["gap"]) for x in out if isinstance(x, dict) and x.get("title")] if isinstance(out, list) else []
+with cf.ThreadPoolExecutor(3) as pool: CANDS = [x for lst in pool.map(gen, GAPS[:1] if DEEPDIR else GAPS) for x in lst]
+judge = js(claude(f"""You judge research directions for {AUD}. Goal: {GOAL}
+Evidence (for checking assumptions and novelty, most related first):\n{ctab(rel(json.dumps(CANDS, ensure_ascii=False), CLAIMS, 120))[:40000]}
+Candidates:\n{json.dumps([{k: c.get(k) for k in ('title', 'problem', 'idea', 'dataset', 'baseline', 'assumptions', 'value', 'gap')} | {'n': n} for n, c in enumerate(CANDS)], ensure_ascii=False)[:30000]}
+Score each 1-5 with these anchors:
+value: 5 = enables a clear paper or decision for the reader; 3 = useful but incremental; 1 = generic, obvious, or a standard procedure (e.g. a protocol the field already prescribes).
+novelty: 5 = no claim above covers its purpose+mechanism; 3 = same purpose done with a different mechanism or setting; 1 = a claim above already does it.
+feasibility: start at 5; minus 1 for every assumption the evidence contradicts or leaves doubtful (e.g. data that a source says is not available); minus 1 if no real dataset is named.
+Mark near-duplicates (same mechanism and experiment). Return ONLY JSON: [{{"n": 0, "value": 1, "novelty": 1, "feasibility": 1, "dup_of": null, "why": "one short sentence"}}]""", model=WRITER, timeout=300), [])
+SC = {int(j["n"]): j for j in judge if isinstance(j, dict) and str(j.get("n", "")).isdigit()} if isinstance(judge, list) else {}
+for n, c in enumerate(CANDS): c["score"] = SC.get(n, {})
+ranked = sorted([c for n, c in enumerate(CANDS) if SC.get(n, {}).get("dup_of") in (None, "", "null")],
+                key=lambda c: -(2 * c["score"].get("value", 0) + 1.5 * c["score"].get("novelty", 0) + c["score"].get("feasibility", 0)))
+def kill(idea):
+    qs = js(claude(f"Idea: {idea.get('idea')}\nSteps: {idea.get('steps')}\nWrite 5 short search queries naming its core technique and setting generically (no idea name): 3 for papers, 2 for practice (GitHub issues/PRs, framework docs, release notes) where it may already be shipped. Return ONLY JSON {{\"paper\": [...], \"practice\": [...]}}.", timeout=60), {})
+    qs = qs if isinstance(qs, dict) else {}
+    with cf.ThreadPoolExecutor(6) as tp:
+        jobs = [tp.submit(web, str(q), "kill", "paper") for q in (qs.get("paper") or [])[:3]] + \
+               [tp.submit(web, str(q), "kill", "practice") for q in (qs.get("practice") or [])[:2]] + \
+               [tp.submit(oa, str(q), "kill", 8) for q in (qs.get("paper") or [])[:2]]
+        hits = list(dict.fromkeys(h for j in jobs for h in (j.result() or [])))
+    lst = "\n".join(f"- {POOL[h]['title']} | {POOL[h]['url']} | {clip(POOL[h]['texts'][0] if POOL[h]['texts'] else '', 200)}" for h in hits[:35])
+    v = js(claude(f"""Idea: {idea.get('title')}: {idea.get('idea')} (dataset {idea.get('dataset')}, metric {idea.get('metric')})
+Web hits:\n{lst}\nEvidence claims (most related first):\n{ctab(rel(json.dumps(idea, ensure_ascii=False), CLAIMS, 150))[:45000]}
+Compare facet by facet (purpose, mechanism, evaluation/setting). If a framework/repo already ships the mechanism, that counts as scooped for an engineering idea. For an evidence claim give its source id (the part before #) as "src"; for a web hit copy its url exactly. Return ONLY JSON {{"verdict": "clear | overlap | scooped", "closest": [{{"title": "...", "src": "", "url": "...", "shares": "which facets", "differs": "the precise remaining difference"}}], "narrowed": "what remains new, one sentence"}}""", model=WRITER, timeout=200), {})
+    v = v if isinstance(v, dict) else {}
+    URLS = {POOL[h]["url"] for h in hits}
+    for c in v.get("closest", []) if isinstance(v.get("closest"), list) else []:
+        if isinstance(c, dict):
+            sid = str(c.get("src") or "").split("#")[0]
+            if sid in EVI: c["url"], c["title"] = EVI[sid]["url"], EVI[sid]["title"]
+            elif c.get("url") not in URLS: c["url"] = ""
+    for c in v.get("closest", []) if isinstance(v.get("closest"), list) else []:
+        if not isinstance(c, dict) or not c.get("url"): continue
+        pp = next((x for x in list(EVI.values()) + list(POOL.values()) if x.get("url") == c["url"]), {})
+        text = clip(" ".join(pp.get("texts", [])) or pp.get("what") or "", 2500) + " " + clip(srctext_raw(pp.get("id", "")) if pp.get("id") else "", 4000)
+        if len(text.strip()) < 80: c["unverified"] = True; continue
+        chk = js(claude(f"Work: {c.get('title')}\nIts text:\n{text}\n\nStatements about it: shares = {c.get('shares')}; differs = {c.get('differs')}\nAre these statements true according to the text? If 'differs' claims the work lacks something the text shows it has, it is false. Return ONLY JSON {{\"ok\": true, \"correct_differs\": \"corrected statement or empty\", \"covers_idea\": false}}", timeout=90), {})
+        if chk.get("ok") is False and chk.get("correct_differs"): c["differs"] = chk["correct_differs"]
+        if chk.get("covers_idea") is True: v["verdict"] = "scooped"
+    return dict(idea, prior_art=v or {"verdict": "overlap"})
+picked, used_gaps = [], set()
+for c in ranked:  # prefer one direction per gap, then fill
+    if len(picked) < (1 if DEEPDIR else 3) and c["gap"] not in used_gaps: picked.append(c); used_gaps.add(c["gap"])
+for c in ranked:
+    if len(picked) < (1 if DEEPDIR else 3) and c not in picked: picked.append(c)
+with cf.ThreadPoolExecutor(3) as pool: ideas = list(pool.map(kill, picked))
+for k, i in enumerate(ideas):  # replace a scooped idea once with the next best unused candidate
+    if i["prior_art"].get("verdict") == "scooped":
+        nxt = next((c for c in ranked if c not in picked), None)
+        if nxt: picked.append(nxt); ideas[k] = kill(nxt)
+for i in ideas:
+    v = (i.get("prior_art") or {}).get("verdict", "overlap"); sc = dict(i.get("score") or {})
+    cap = {"clear": 5, "overlap": 3, "scooped": 1}.get(v, 3)
+    if sc.get("novelty", 0) > cap: sc["novelty"] = cap
+    i["score"] = sc
+wr("ideas.json", json.dumps({"candidates": CANDS, "picked": ideas}, ensure_ascii=False, indent=1))
+wr("prior_art.md", "# Prior-art check\n\n" + "\n".join(f"## {i['title']}\n" + "".join(f"- [{c.get('title')}]({c.get('url')}): shares {c.get('shares')}; differs {c.get('differs')}\n" for c in i["prior_art"].get("closest", []) if isinstance(c, dict)) + f"verdict: {i['prior_art'].get('verdict', 'overlap')}\n" for i in ideas))
+wr("mode.txt", "proposal")
+log(f"ideas ({len(CANDS)} candidates -> {len(ideas)}; verdicts {[i['prior_art'].get('verdict') for i in ideas]})")
+
+# ---------- 9. write one short page from claim ids ----------
+def cites(ids): return [{"title": EVI[CL[c]["src"]]["title"], "url": EVI[CL[c]["src"]]["url"]} for c in ids if c in CL]
+VERD = {"clear": "chưa thấy bài trùng", "overlap": "trùng một phần", "scooped": "đã có người làm"}
+pack = {"answer": syn.get("answer"), "methods": [dict(m, sources=cites(m.get("cids", []))) for m in syn.get("methods", []) if isinstance(m, dict)], "actors": syn.get("actors"), "actor_sources": cites(syn.get("actor_cids", [])),
+        "known": [dict(point=k.get("point"), sources=cites(k.get("cids", []))) for k in syn.get("known", []) if isinstance(k, dict)],
+        "gaps": [dict(gap=g["gap"], partly_done_by=cites(g.get("covered_by", [])) + g.get("recent", [])) for g in GAPS],
+        "directions": [{k: i.get(k) for k in ("title", "problem", "idea", "steps", "dataset", "baseline", "metric", "artifact", "resources", "value")}
+                       | {"scores": i.get("score"), "what_remains_new": (i.get("prior_art") or {}).get("narrowed"), "closest_check": dict(i.get("prior_art") or {}, verdict=VERD.get((i.get("prior_art") or {}).get("verdict"), "trùng một phần"))} for i in ideas]}
+FIGDOC = open(os.path.join(HERE, "figdoc.txt"), encoding="utf-8").read() if os.path.exists(os.path.join(HERE, "figdoc.txt")) else ""
+NSRC = len(ev); NFULL = sum(e.get("read_depth") == "full" for e in ev)
+PARENT_DIR = ""
+if DEEPDIR and PARENT:
+    _pm = open(os.path.join(PARENT, "REPORT.md"), encoding="utf-8").read() if os.path.exists(os.path.join(PARENT, "REPORT.md")) else ""
+    _ds = re.findall(r"(?ms)^### (.+?)\n(.*?)(?=^### |^## |\Z)", _pm)
+    if _ds: PARENT_DIR = "### " + "\n".join(max(_ds, key=lambda d: len(toks(DEEPDIR) & toks(d[0] + d[1]))))
+DEEP_STRUCT = f"""Exact structure, nothing else (no title line). This is a DEEP DIVE on ONE direction the reader chose to turn into a paper: {DEEPDIR}
+The earlier survey's text for this direction (keep every closest work, dataset, baseline and metric it names unless the new evidence contradicts it; then improve):
+{PARENT_DIR[:3000]}
+## Tóm tắt
+3 sentences: the research question, why it is still open (closest work), and the first experiment.
+## Câu hỏi nghiên cứu và giả thuyết
+2-3 bullets: RQ and falsifiable hypotheses.
+## Công trình liên quan
+A table | Nhóm | Công trình | Làm gì | Còn thiếu gì so với đề tài | grouping every closest work (from the earlier survey text, directions[].closest_check and known/methods; papers AND framework/code features), each linked. Include works whose results argue AGAINST the direction. Then 2 sentences: the exact gap this paper fills.
+## Thiết kế thí nghiệm
+**Dữ liệu:** real datasets/benchmarks with links. **Baseline:** named methods with links/code. **Chỉ số:** metrics. **Ablation:** 2-4 bullets. **Tài nguyên:** exact hardware matching the question (e.g. a consumer GPU model + VRAM if the topic says consumer), estimated GPU-hours, code to start from (repo + file if known). Number of runs per configuration and how variance is reported.
+## Kết quả nào đủ để viết paper
+go / no-go thresholds, the main figure/table the paper would show, and the realistic venue level (workshop / main conference) with one reason.
+## Rủi ro và cách giảm
+3 bullets.
+## Kế hoạch 6 tuần
+6 short bullets, one per week.
+## Điều chưa chắc
+3 bullets.
+"""
+STRUCT = DEEP_STRUCT if DEEPDIR else f"""Exact structure, nothing else (no title line):
+## Tóm tắt
+2-3 sentences: the answer, and which new direction to pursue first.
+## Hiện trạng: 5 điều cần biết
+5 bullets, one plain sentence each, each ending with its source link(s). Then one bullet on who builds or deploys this (actors), with links.
+## Các cách làm chính
+A table | Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả tốt nhất | from methods, one row per family, every work linked (from sources), foundational and newest works both included.
+## Khoảng trống
+A first line in italics: _Dựa trên {NSRC} nguồn ({NFULL} bài đọc toàn văn, còn lại đọc tóm tắt)._ Then 3 bullets, one sentence each, starting with "Chưa thấy" or stating the problem directly. If a gap is partly done, name who did part of it.
+## Hướng làm mới
+For each direction a `### <name>`, then these labels, EACH ON ITS OWN LINE, in this order:
+**Vấn đề:** one sentence.
+**Ý tưởng:** one sentence, then the steps each on its own line starting with `- `.
+**Khác gì công trình gần nhất:** list EVERY work in closest_check (name + link, max 3), say plainly what each already does, then one sentence on what remains new (from what_remains_new). If verdict is "trùng một phần", frame the direction as that narrowed remaining part only.
+**Thí nghiệm đầu tiên:** dataset · baseline · metric, and what result means go / no-go.
+**Tài nguyên sẵn có:** repo/dataset to start from (link), or "chưa có, cần tự xây".
+**Giá trị · Độ mới · Khả thi:** copy the numbers from scores exactly (n/5 · n/5 · n/5) — one short reason for the value.
+Then one line `> **Khuyến nghị:** <which direction first and why, one sentence>`.
+## Điều chưa chắc
+3 bullets: what the sources do not settle, the main practical risk of the recommended direction (e.g. a tool or dataset not released yet), and what would change the recommendation.
+"""
+page = claude(f"""Write a short Vietnamese research brief answering: {Q}
+Reader: {AUD}, smart but new to the topic. Goal: {GOAL}
+Use ONLY this material (links included):\n{json.dumps(pack, ensure_ascii=False)[:26000]}
+{STRUCT}
+Rules: at most {1700 if DEEPDIR else 1150} words (tables included). Paragraphs of at most 3 sentences. Short sentences, one idea each, at most 2 numbers per sentence. Every number must say which model/system and which dataset or benchmark it comes from (e.g. "GPT-4o trên benchmark X"); never merge numbers from different setups into one statement. Explain each technical term the first time in a few plain words. No hedging chains. Do not write "trong các nguồn đã đọc" anywhere except the italic line. Never invent sources or numbers; a sentence may only cite the sources listed next to that point.""", model=WRITER, timeout=300)
+page = re.sub(r"^`{3}(?:markdown|md)?\s*\n|\n`{3}\s*$", "", page.strip())
+log("write")
+
+# ---------- 10. citation check: each linked sentence is judged against the claims of the source it links ----------
+# ---------- 9b. every named method/paper/system in the page gets a source (found in the pool, else looked up) ----------
+names = js(claude("List the names of specific methods, papers, systems, benchmarks or tools mentioned in this text that are NOT inside a markdown link anywhere in it. Exact spelling as written. Return ONLY a JSON list of strings (max 12).\n\n" + page, timeout=60), [])
+NLINK = 0
+with cf.ThreadPoolExecutor(6) as pool: RES_N = list(pool.map(resolve, [n for n in names if isinstance(n, str) and 2 < len(n) < 60][:12])) if isinstance(names, list) else []
+for n, pid in RES_N:
+    if not pid: continue
+    v = POOL[pid]
+    if pid not in EVI:
+        e = as_ev(pid)
+        if e: ev.append(e); EVI[pid] = e
+    m = next((x for x in re.finditer(r"(?<![\[\w/])" + re.escape(n) + r"(?![\w\]])", page)
+              if not re.match(r"[^\[\n]*\]\(", page[x.end():]) and not re.match(r"[^\s(]*\)", page[x.end():])), None)
+    if m and not re.search(r"\]\(" + re.escape(v["url"]), page):
+        page = page[:m.start()] + f"[{n}]({v['url']})" + page[m.end():]; NLINK += 1
+log(f"named-work linker ({len(RES_N)} unlinked names, {NLINK} linked to a source)")
+URL2SRC = {e["url"]: e["id"] for e in ev if e.get("url")}
+def linkify(m):  # bare URLs -> [short title](url), so every citation is checkable and clickable
+    u = m.group(1).rstrip(".,;"); sid = URL2SRC.get(u)
+    t0 = re.split(r"[:(]", EVI[sid]["title"])[0].strip() if sid else ""
+    if not sid:
+        pp = next((v for v in POOL.values() if v.get("url") == u), None)
+        if pp: t0 = re.split(r"[:(]", pp["title"])[0].strip(); sid = "pool"
+        else:
+            ax = re.search(r"(\d{4}\.\d{4,5})", u)
+            if ax: t0, sid = f"arXiv:{ax.group(1)}", "ax"
+    name = (t0 if len(t0) <= 60 else t0[:60].rsplit(" ", 1)[0] + "…") if sid else re.sub(r"^https?://(www\.)?", "", u).split("/")[0]
+    return f"[{name}]({u})"
+page = re.sub(r"(?<!\]\()(?<![\w/:.])((?:arxiv\.org|doi\.org|github\.com)/[^\s,;)\]]+)", r"https://\1", page)
+page = re.sub(r"(?<!\]\()(?<![\w/])(https?://[^\s,;)\]]+)", linkify, page)
+sents = [s for s in page.split("\n") if re.search(r"\]\((https?://[^)]+)\)", s) and len(re.sub(r"\[[^\]]*\]\([^)]*\)", "", s).strip(" -*.,;:()")) > 15]
+by_src = {}
+for s in sents:
+    for u in re.findall(r"\]\((https?://[^)]+)\)", s):
+        if u in URL2SRC: by_src.setdefault(URL2SRC[u], []).append(s)
+def srctext(sid):
+    p = os.path.join(W, "fulltext", f"{sid}.txt")
+    t = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+    return clip(" ".join((POOL.get(sid) or {}).get("texts", [])) + "\n" + t, 9000)
+def cite_check(item):
+    sid, ss = item; e = EVI[sid]
+    srcinfo = {"title": e["title"], "setting": e.get("setting"), "what": e.get("what"), "claims": [{"claim": c["claim"], "quote": c["quote"]} for c in CLAIMS if c["src"] == sid], "key_numbers": (e.get("key_numbers") or [])[:6], "text": srctext(sid)}
+    return sid, js(claude(f"""Source: {json.dumps(srcinfo, ensure_ascii=False)[:16000]}
+Sentences that cite this source ({e['url']}):\n""" + "\n".join(f"{k}. {s}" for k, s in enumerate(ss)) + """
+For each sentence: is what it attributes to this source faithful to the source (same population/setting, same numbers)? Also not faithful: a number given without the model/system and dataset it was measured on, or numbers from different setups merged as one result. If not, rewrite the sentence so it is faithful (add the missing model/dataset) (keep the link and the Vietnamese style), or reply DROP only if neither the claims nor the source text (abstract/full text) support it at all. If several sources are linked, attribute each number only to the source that states it. Never write remarks about the provenance itself (e.g. "nguồn gốc chưa được xác định") — fix or DROP.
+Return ONLY JSON: [{"k": 0, "ok": true, "fix": ""}]""", timeout=120), [])
+with cf.ThreadPoolExecutor(10) as pool: verdicts = list(pool.map(cite_check, by_src.items()))
+NBAD = 0; audit = []
+for sid, vs in verdicts:
+    for v in vs if isinstance(vs, list) else []:
+        try: s = by_src[sid][int(v["k"])]
+        except Exception: continue
+        audit.append({"src": sid, "sentence": s, "ok": v.get("ok"), "fix": v.get("fix")})
+        if v.get("ok") is False and s in page:
+            NBAD += 1
+            if v.get("fix") and v["fix"].strip().upper() != "DROP": page = page.replace(s, v["fix"].strip(), 1)
+            else:
+                rest = re.sub(r"\s*\(?\[[^\]]+\]\(" + re.escape(EVI[sid]["url"]) + r"\)\)?", "", s)
+                page = page.replace(s, rest if re.search(r"\]\(https?://", rest) else "", 1)
+wr("citation_audit.json", json.dumps(audit, ensure_ascii=False, indent=1))
+log(f"citation check ({len(sents)} linked sentences, {NBAD} fixed)")
+
+# ---------- 10b. every number in the factual part must exist in the evidence text ----------
+ALLTXT = " ".join(json.dumps({k: e.get(k) for k in ("what", "claims", "key_numbers", "setting")}, ensure_ascii=False) for e in ev) + " " + " ".join(srctext(e["id"]) for e in ev)
+def nums(t): return {n.rstrip(".,").replace(",", ".") for n in re.findall(r"(?<![\w/.])\d+(?:[.,]\d+)?(?=\s*%|x\b|×|\s|$|[,;)])", re.sub(r"\]\([^)]*\)|\d/5|\b(19|20)\d\d\b", " ", t))}
+ALLN = nums(ALLTXT.replace(",", "."))
+fact = re.split(r"(?m)^## Hướng làm mới", page)[0]
+unsup = [l for l in fact.split("\n") if [n for n in nums(l) if n not in ALLN and ('.' in n or float(n) > 10)]]
+NNUM = 0
+if unsup:
+    fx = js(claude("These Vietnamese lines contain numbers that do not appear in any source. Rewrite each line removing or replacing those numbers with words (keep links and labels). Return ONLY JSON [{\"i\": 0, \"new\": \"...\"}].\n"
+                   + "\n".join(f"{i}. {l}  (unsupported: {sorted(n for n in nums(l) if n not in ALLN and ('.' in n or float(n) > 10))})" for i, l in enumerate(unsup)), timeout=120), [])
+    for f in fx if isinstance(fx, list) else []:
+        try: old = unsup[int(f["i"])]
+        except Exception: continue
+        if f.get("new") and old in page: page = page.replace(old, f["new"], 1); NNUM += 1
+page = re.sub(r"(?i)[^.\n|]*(nguồn gốc|xuất xứ)[^.\n|]*(chưa được xác định|không rõ|chưa rõ)[^.\n|]*\.?", "", page)
+page = re.sub(r",\s*\|", " |", page); page = re.sub(r"\|\s*,\s*", "| ", page)
+page = re.sub(r"\s*(PR|issue|#)\s*#?\?(?=[\s,.)])", "", page); page = re.sub(r"\b(TBD|TODO|XXX)\b", "", page)
+page = re.sub(r",\s*,", ",", page); page = re.sub(r"\(\s*,\s*", "(", page); page = re.sub(r",\s*\)", ")", page); page = re.sub(r"\s*\(\s*\)", "", page)
+log(f"number check ({len(unsup)} lines with unsupported numbers, {NNUM} fixed)")
+
+# ---------- 11. reader test: flag sentences a newcomer cannot follow, fix only those ----------
+prose = re.sub(r"`{3}fig.*?`{3}", "", page, flags=re.S)
+flags = js(claude(f"""You are the reader: {AUD}, smart but new to this topic. Your goal: {GOAL}
+Read this Vietnamese brief. List up to 8 sentences you could not follow on first read (undefined term, jargon, too dense, hedge on hedge, vague, missing 'so what').
+Return ONLY JSON: [{{"quote": "the exact sentence copied verbatim", "why": "..."}}] or [].\n\n{prose}""", timeout=150), [])
+flags = [f for f in flags if isinstance(f, dict) and f.get("quote") and f["quote"] in page] if isinstance(flags, list) else []
+NFIX = 0
+if flags:
+    fx = js(claude("Rewrite each flagged sentence so a newcomer understands it on first read: simpler words, shorter, no hedging; keep every markdown link, number and bold label. The new text must not be longer than the original plus 10 words. Return ONLY JSON [{\"i\": 0, \"new\": \"...\"}].\n"
+                   + "\n".join(f"{i}. {f['quote']}  — problem: {f.get('why')}" for i, f in enumerate(flags)), model=WRITER, timeout=180), [])
+    for f in fx if isinstance(fx, list) else []:
+        try: old = flags[int(f["i"])]["quote"]
+        except Exception: continue
+        if f.get("new") and old in page: page = page.replace(old, f["new"], 1); NFIX += 1
+log(f"reader test ({NFIX} sentences rewritten)")
+
+# ---------- 12. assemble: the page, then the sources read in full (Vietnamese one-liners), references ----------
+title = clip(js(claude(f"Give a short Vietnamese title (≤12 words) for a research brief on: {Q}. Return ONLY JSON {{\"t\": \"...\"}}", timeout=60), {}).get("t") or Q, 160)
+body = page
+read_rows, _rs = [], set()
+for e in ev:
+    k = re.sub(r"\W+", "", e["title"].lower())[:60]
+    if e.get("read_depth") == "full" and len(str(e.get("what") or "")) >= 30 and k not in _rs and len(read_rows) < 14: read_rows.append(e); _rs.add(k)
+vi = js(claude("Translate each line into one short plain Vietnamese sentence (≤25 words). Return ONLY a JSON list of strings in the same order.\n" + "\n".join(f"- {clip(e.get('what'), 700)}" for e in read_rows), timeout=120), [])
+vi = vi if isinstance(vi, list) and len(vi) == len(read_rows) else [clip(e.get("what"), 160) for e in read_rows]
+def short(t, n):
+    t = str(t or "")
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
+detail = "## Nguồn chính đã đọc kỹ\n\n| Nguồn | Nói gì | Số liệu đáng chú ý |\n|---|---|---|\n" + "\n".join(
+    f"| [{e['title'].replace('|', '/')}]({e['url']}) | {(str(vi[k]).strip() or clip(e.get('what'), 160)).replace('|', '/')} | "
+    + (short("; ".join(f"{n.get('value')} {n.get('metric', '')}".strip() + (f" ({n.get('setting')})" if n.get('setting') else "") for n in (e.get("key_numbers") or [])[:2] if isinstance(n, dict)), 400) or "không nêu số").replace("|", "/") + " |" for k, e in enumerate(read_rows))
+def canon(u):
+    m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", u or ""); return m.group(1) if m else (u or "").rstrip("/").lower()
+cited, seen = [], set()
+for e in ev:
+    if e.get("url") and (e["url"] in body or e in read_rows) and canon(e["url"]) not in seen: cited.append(e); seen.add(canon(e["url"]))
+def vref(e):
+    m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", e["url"])
+    if not m: return e, None
+    try: return e, verify_by_arxiv_id(m.group(1), e["title"])
+    except Exception: return e, None
+with cf.ThreadPoolExecutor(6) as pool: VR = list(pool.map(vref, cited))
+BADREF = [e for e, r in VR if r is not None and r.status == VerifyStatus.HALLUCINATED]
+for e in BADREF:
+    cited.remove(e); body = re.sub(r"\[([^\]]+)\]\(" + re.escape(e["url"]) + r"\)", r"\1", body)
+log(f"reference verify ({sum(r is not None for _, r in VR)} arXiv refs checked, {len(BADREF)} removed: {[e['title'][:40] for e in BADREF]})")
+POOLURL = {v["url"]: v for v in POOL.values() if v.get("url")}
+for txt_, u in re.findall(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", body):
+    if canon(u) in seen: continue
+    v = POOLURL.get(u) or {}
+    cited.append({"title": v.get("title") or txt_, "url": u, "date": v.get("date") or "", "source_type": v.get("type") or "web", "read_depth": "snippet"}); seen.add(canon(u))
+usedu = {canon(e["url"]) for e in cited}
+other = [e for e in rel(Q + " " + body[:3000], [dict(c, _e=EVI.get(c["src"])) for c in CLAIMS], 200) if e.get("_e") and canon(e["_e"]["url"]) not in usedu]
+seen_o, OTHER = set(), []
+for c in other:
+    e = c["_e"]
+    if canon(e["url"]) not in seen_o and len(OTHER) < 6: OTHER.append(e); seen_o.add(canon(e["url"]))
+refs_other = ("\n\n## Nguồn liên quan khác (đã thu thập, chưa dùng trong bài)\n\n" + "\n".join(f"- [{e['title']}]({e['url']}) ({(e.get('date') or 'n.d.')[:4]})" for e in OTHER)) if OTHER else ""
+refs = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. [{e['title']}]({e['url']}) ({e['date'][:4] or 'n.d.'}, {e['source_type']})" + ("" if e.get("read_depth") == "full" else " (chỉ đọc tóm tắt)") for n, e in enumerate(cited, 1))
+body = re.sub(r"\[\[([^\]]+)\]\]\(", r"[\1](", body); body = re.sub(r"\[\[([^\]]+)\]\(", r"[\1](", body)
+def ghstate(u):
+    m = re.match(r"https://github\.com/([^/]+/[^/]+)/(pull|issues)/(\d+)", u)
+    if not m: return u, None
+    try:
+        d = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{m.group(1)}/{'pulls' if m.group(2) == 'pull' else 'issues'}/{m.group(3)}", headers={"User-Agent": "research-surveyor/3"}), timeout=20).read())
+        return u, ("merged" if d.get("merged_at") else d.get("state"))
+    except Exception: return u, None
+with cf.ThreadPoolExecutor(6) as pool: GH = dict(pool.map(ghstate, sorted(set(re.findall(r"\((https://github\.com/[^/]+/[^/]+/(?:pull|issues)/\d+)\)", body)))))
+stale = [(l, u, st) for l in body.split("\n") for u, st in GH.items() if st and u in l]
+if stale:
+    fx = js(claude("Each Vietnamese line mentions a GitHub PR/issue whose CURRENT state is given. If the line states a different status (e.g. says pending/not merged but it is merged, or open but it is closed), rewrite the line with the current status; otherwise return it unchanged. Keep links. Return ONLY JSON list of lines in order.\n"
+                   + "\n".join(f"{k}. [{st}] {l}" for k, (l, u, st) in enumerate(stale)), timeout=90), [])
+    for (l, u, st), new in zip(stale, fx if isinstance(fx, list) else []):
+        if isinstance(new, str) and new.strip() and l in body: body = body.replace(l, new.strip(), 1)
+for u, st in GH.items():  # state the live status next to every PR/issue link, deterministically
+    lab = {"merged": "đã merge", "closed": "đã đóng, chưa merge" if "/pull/" in u else "đã đóng", "open": "đang mở"}.get(st)
+    if lab: body = re.sub(r"(\]\(" + re.escape(u) + r"\))(?!\s*\((?:đã|đang))", r"\1 (" + lab + ")", body)
+log(f"github status ({len(GH)} PR/issue links: {sorted(set(v for v in GH.values() if v))})")
+md = f"# {title}\n\n" + body + "\n\n" + detail + "\n\n" + refs + refs_other + "\n"
+SECS = re.findall(r"(?m)^## ", body)
+md = re.sub(r"\s*\((?:tự chấm|self-rated|tự đánh giá)\)", "", md)
+md = re.sub(r"https?://api\.unpaywall\.org/v2/(10\.[^?\s)]+)\?[^)\s]*", r"https://doi.org/\1", md)
+md = re.sub(r"(?i)\b(chưa (có )?ai|chưa từng có ai|không (có )?(công trình|bài|hệ thống|nghiên cứu) nào)", "chưa thấy nghiên cứu nào", md)
+md = re.sub(r"(?i)\bchưa (có |từng có |)(công trình|bài báo|bài|nghiên cứu|hệ thống|dữ liệu|phương pháp)( nào)?", lambda m: ("Trong các nguồn đã đọc, chưa thấy " if m.group(0)[0].isupper() else "trong các nguồn đã đọc, chưa thấy ") + m.group(2), md)
+for w, r in (("evidence ledger", "danh sách nguồn"), ("ledger", "danh sách nguồn"), ("read_depth", "mức đọc"), ("key_numbers", "số liệu")): md = md.replace(w, r)
+figs = {}
+def figrep(m):
+    fid = re.sub(r"\W+", "_", m.group(1)); figs[fid] = m.group(2); return "{{FIGURE:" + fid + "}}"
+md = re.sub(r"`{3}fig\s+([\w-]+)\s*\n(.*?)\n`{3}", figrep, md, flags=re.S)
+open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
+for fid, spec in figs.items():
+    p = os.path.join(D, "figures", fid + ".json"); open(p, "w").write(spec)
+    subprocess.run([sys.executable, os.path.join(HERE, "fig.py"), p, os.path.join(D, "figures", fid + ".svg")], capture_output=True, text=True)
+b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
+warns = re.findall(r"REPORT_CHECK WARN (?:one-sided comparison|compares different model sizes[^:]*): (.+)", c.stdout)
+if warns:
+    cur = open(os.path.join(D, "REPORT.md"), encoding="utf-8").read()
+    lines = [l for l in cur.split("\n") if any(w.strip()[:60] in l for w in warns)]
+    fx = js(claude("Each Vietnamese line compares results measured under different conditions (models, datasets, hardware) or gives only one side of a comparison. Rewrite each so the comparison is fair: name both sides with their conditions, or say plainly they are not measured under the same conditions (không cùng điều kiện). Keep links, numbers and table pipes. Return ONLY JSON list of lines in order.\n"
+                   + "\n".join(f"{k}. {l}" for k, l in enumerate(lines)), timeout=120), []) if lines else []
+    for l, new in zip(lines, fx if isinstance(fx, list) else []):
+        if isinstance(new, str) and new.strip() and new.count("|") == l.count("|"): cur = cur.replace(l, new.strip(), 1)
+    open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(cur)
+    b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+    c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
+    log(f"comparison fixes ({len(warns)} warnings, {len(lines)} lines rewritten)")
+wr("check.txt", c.stdout)
+for sig in RUN_ERR:
+    f0 = FAILS.setdefault(sig, {"runs": 0, "last": 0}); f0["runs"] = f0["runs"] + 1 if time.time() - f0["last"] < 3 * 86400 else 1; f0["last"] = time.time()
+for sig in [s for s in FAILS if s not in RUN_ERR and not failing(s)]: FAILS.pop(sig)
+try: json.dump(FAILS, open(FAILMEM, "w"), indent=1)
+except Exception: pass
+log("build")
+TIMING["cost_usd"] = {k: round(v, 3) for k, v in COST.items()}; json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
+print(b.stdout.strip()); print(c.stdout.strip())
+print(f"FAST_DONE {round(time.time() - T0)}s sources={len(ev)} full={sum(e.get('read_depth') == 'full' for e in ev)} sections={len(SECS)} figures={len(figs)} reader_fixes={NFIX} citation_fixes={NBAD} cost=${sum(COST.values()):.2f}")
+```
+
+## Edit script (edit.py)
+Save as research/scripts/edit.py. Changes an existing report from one plain owner request without re-running the whole survey: `python3 research/scripts/edit.py <topic-dir> "<the owner's request, verbatim>"`. It classifies the request itself and routes it:
+- `style` — rewrite only the named sections, no new sources (~0.5 min).
+- `add` — a small targeted search + read (2-4 sources), adds claims, rewrites only the affected sections (~2 min).
+- `ideas` — regenerates, drops, adds or narrows one research direction with a fresh prior-art check.
+- `steer` — the research went the wrong way (wrong focus, angle, audience or sub-questions): re-plans from the earlier run, reusing its evidence, in a new versions/run-<timestamp>/ copy of the old report (~20 min).
+- `deep` — the owner picked one direction to dig into toward a paper: re-plans a deep dive on it, reusing the earlier evidence, into <topic-dir>/deep-<date>-<slug>/ (~20 min).
+- `rerun` — the request is really a different topic: prints `EDIT_RERUN` and exits with code 4; the caller runs fast.py instead, never edit.py again on the same request.
+Every changed line is checked against its cited source and against the evidence before saving; the old REPORT.md is copied to versions/ and CHANGELOG.md gets one entry. Prints `EDIT_DONE` (or `EDIT_RERUN` + exit 4) on its last line.
+
+```python
+# surveyor-script edit v1
+# Edit an existing report from one plain request, without re-running the whole survey.
+# Reuses work/ (evidence, claims, synthesis, ideas). Routes the request:
+#   style    -> rewrite only the named sections (no new sources)
+#   add      -> small targeted search + read (2-4 sources), add claims, rewrite only the affected sections
+#   ideas    -> regenerate / drop / add one research direction with a prior-art check
+#   rerun    -> the question itself changed: print EDIT_RERUN and exit 4 (caller runs fast.py)
+# Every changed line passes the citation + number checks; old version saved to versions/, CHANGELOG.md appended.
+# Usage: python3 edit.py <topic-dir> "<request>"
+import concurrent.futures as cf, datetime, json, os, re, shutil, subprocess, sys, threading, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+D = os.path.abspath(sys.argv[1]); REQ = sys.argv[2]
+W = os.path.join(D, "work"); T0 = time.time()
+FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+COST, LOCK = {}, threading.Lock()
+def log(s): print(f"[{time.time() - T0:6.1f}s] {s}", flush=True)
+def claude(prompt, model=FAST, tools=None, turns=1, timeout=300):
+    cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--max-turns", str(max(turns, 2) if tools else 1),
+           "--strict-mcp-config", "--tools", ",".join(tools or []), *(["--allowedTools", ",".join(tools)] if tools else []),
+           "--system-prompt", "You are a precise research assistant. Use tools only if given. Output exactly the requested format, no preamble."]
+    try:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout,
+                           env=dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0"))
+        try: d = json.loads(r.stdout)
+        except Exception: d = {"result": r.stdout}
+        with LOCK: COST[model] = COST.get(model, 0) + float(d.get("total_cost_usd") or 0)
+        return str(d.get("result") or "").strip()
+    except subprocess.TimeoutExpired:
         return ""
 def js(text, default):
     for pat in (r"`{3}(?:json)?\s*(\{.*?\}|\[.*?\])\s*`{3}", r"(\{.*\}|\[.*\])"):
@@ -475,365 +1338,222 @@ def js(text, default):
             try: return json.loads(m.group(1))
             except Exception: pass
     return default
-def jl(path): return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip().startswith("{")] if os.path.exists(path) else []
-def wr(name, text): open(os.path.join(W, name), "w", encoding="utf-8").write(text)
+def clip(x, n): return str(x or "")[:n]
+def jl(name): p = os.path.join(W, name); return [json.loads(l) for l in open(p, encoding="utf-8")] if os.path.exists(p) else []
+def jf(name, d): p = os.path.join(W, name); return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else d
 
-# ---------- 1. plan (one fast call); the question itself is searched in full text meanwhile ----------
-plan = js(claude(f"""You plan a literature search. Research question (may be Vietnamese): {Q}
-Window: papers since {SINCE}. Return ONLY JSON:
-{{"topic_en": "...", "mode": "survey if the user asks to describe/compare/assess a field (strengths and weaknesses, state of the art, overview, how X compares to Y); proposal if they ask for gaps, new ideas or a research plan",
- "facets": [{{"name": "short Vietnamese name of an aspect the answer must cover", "side": "strength|weakness|neutral", "query": "one full-sentence full-text search query in English"}}],
- "angles": ["4-6 angles: task, mechanism, competing method, failure mode, adjacent field, strongest novelty counterargument"],
- "queries": ["10 API queries, 3-6 words of field terminology each; at least 3 must use the question's own key terms literally (e.g. its mechanism words), the rest synonyms per angle"],
- "web": ["8 web queries in different words, each ending with arXiv {datetime.date.today().year}"],
-"nl": ["12 full-sentence descriptions of what a relevant paper would say (problem, mechanism, failure mode, benchmark, competing approach), for full-text semantic search"],
- "key_works": ["6-10 exact titles of the most important papers INSIDE the window that directly address the question (top methods, defenses, benchmarks practitioners would expect to see)"],
- "seeds": ["4-6 exact titles of well-known papers/benchmarks this area builds on or that first studied it"],
- "anchors": ["3-5 foundational methods or datasets (older than the window) by name"]}}
-facets: 6-10 items. For strengths/weaknesses or comparison questions, cover BOTH sides evenly and include the commonly cited ones of the field (e.g. for a model family: speed, quality, controllability, editing/infilling, self-correction, scaling, cost) even if you expect weak evidence."""), {})
-if not plan.get("queries"):  # one retry with a shorter prompt
-    plan = js(claude(f'Return ONLY JSON {{"angles":[5 strings],"queries":[10 short field-term queries],"web":[8 web queries ending arXiv {datetime.date.today().year}],"seeds":[5 exact paper titles],"anchors":[4 foundational methods]}} for: {Q}'), {})
-for k in ("queries", "web", "seeds", "anchors", "nl", "facets", "key_works"): plan.setdefault(k, [])
-MODE = "survey" if str(plan.get("mode", "")).lower().startswith("survey") else "proposal"
-FACETS = [f for f in plan["facets"] if isinstance(f, dict) and f.get("name")][:10]
-wr("mode.txt", MODE); wr("key_works.txt", "\n".join(t for t in plan["key_works"] if isinstance(t, str))); wr("facets.json", json.dumps(FACETS, ensure_ascii=False))
-if not plan["nl"]: plan["nl"] = [Q[:300]] + plan["queries"][:8]
-if not plan["queries"]: plan["queries"] = [Q[:80]]
-wr("queries.txt", "\n".join(plan["queries"])); wr("seeds.txt", "\n".join(plan["seeds"])); wr("anchors.txt", "\n".join(plan["anchors"]))
-wr("brief.md", f"# Brief\n\nQuestion: {Q}\n\nWindow start: {SINCE}\n\nAngles:\n" + "\n".join("- " + a for a in plan.get("angles", [])))
-log("plan")
+MD = open(os.path.join(D, "REPORT.md"), encoding="utf-8").read()
+ev, CLAIMS = jl("evidence.jsonl"), jl("claims.jsonl")
+EVI = {e["id"]: e for e in ev}
+plan = jf("plan.json", {}); QP = os.path.join(W, "question.txt"); Q = open(QP, encoding="utf-8").read() if os.path.exists(QP) else MD.split("\n", 1)[0].lstrip("# ")
+AUD = plan.get("audience", "researcher")
+def ctab(cl): return "\n".join(f"[{c['cid']}] ({c['title']}; setting: {c.get('setting') or '?'}) {c['claim']} <{EVI.get(c['src'], {}).get('url', '')}>" for c in cl)
+def toks(t): return {w for w in re.findall(r"[a-z0-9]{4,}", str(t).lower())}
+def rel(text, cl, n=60):
+    q = toks(text); return sorted(cl, key=lambda c: -len(q & toks(c["title"] + " " + c["claim"])))[:n]
 
-# ---------- 2. search: APIs + snowball + anchors + web workers, all at once ----------
-def api(qfile, since, out, seeds=None):
-    args = [sys.executable, os.path.join(HERE, "search.py"), os.path.join(W, qfile), since] + ([os.path.join(W, seeds)] if seeds else [])
-    r = subprocess.run(args, capture_output=True, text=True, cwd=D, timeout=200)
-    open(os.path.join(W, out), "w").write(r.stdout); return r.stderr
-import urllib.request, threading
-SNIPS = {}; SNIP_LOCK = threading.Lock()  # corpusId -> {"title", "year", "url", "snips": [...]}
-def asta(tool, args):
-    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}).encode()
-    hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
-    if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
-    url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
-    for attempt in range(2):
-        try:
-            raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
-            return json.loads(json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"])
-        except Exception:
-            time.sleep(1.5)
-    return {}
-def add_paper(pp, txt="", hit=1):
-    cid = str(pp.get("corpusId") or pp.get("paperId") or "")
-    if not cid or not pp.get("title"): return None
-    ext = pp.get("externalIds") or {}
-    url = f"https://arxiv.org/abs/{ext['ArXiv']}" if ext.get("ArXiv") else (pp.get("url") or f"https://www.semanticscholar.org/p/{cid}")
-    with SNIP_LOCK:
-        e = SNIPS.setdefault(cid, {"title": pp.get("title"), "year": str(pp.get("publicationDate") or pp.get("year") or "")[:10], "url": url, "snips": [], "hits": 0})
-        e["hits"] += hit
-        if txt and txt not in e["snips"] and len(e["snips"]) < 4: e["snips"].append(txt[:1200])
-    return cid
-def relevance(q):
-    d = asta("search_papers_by_relevance", {"keyword": q, "limit": 30, "fields": "title,abstract,year,publicationDate,externalIds,url",
-                                            "publication_date_range": SINCE + ":"})
-    return [add_paper(pp, " ".join(str(pp.get("abstract") or "").split())[:1000]) for pp in (d.get("data") or [])]
-def cites(cid):
-    d = asta("get_citations", {"paper_id": f"CorpusId:{cid}", "limit": 60, "fields": "title,abstract,year,publicationDate,externalIds,url",
-                               "publication_date_range": SINCE + ":"})
-    return [add_paper(c.get("citingPaper", c), " ".join(str(c.get("citingPaper", c).get("abstract") or "").split())[:1000], hit=2) for c in (d.get("data") or [])]
-def snippet(q, limit=40):
-    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                       "params": {"name": "snippet_search", "arguments": {"query": q, "limit": limit}}}).encode()
-    hdr = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
-    if os.environ.get("ASTA_API_KEY"): hdr["x-api-key"] = os.environ["ASTA_API_KEY"]
-    url = "https://asta-tools.allen.ai/mcp/v1" if os.environ.get("ASTA_API_KEY") else "https://api.semanticscholar.org/mcp"
-    for attempt in range(2):
-        try:
-            raw = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=hdr), timeout=40).read().decode()
-            data = json.loads([l for l in raw.splitlines() if l.startswith("data:")][-1][5:])["result"]["content"][0]["text"]
-            out = []
-            for d in json.loads(data).get("data", []):
-                pp = d.get("paper", {}); cid = str(pp.get("corpusId"))
-                txt = " ".join(str((d.get("snippet") or {}).get("text", "")).split())
-                m = re.search(r"https?://\S+?(?=,|\s|$)", str((pp.get("openAccessInfo") or {}).get("disclaimer", "")))
-                with SNIP_LOCK:
-                    e = SNIPS.setdefault(cid, {"title": pp.get("title"), "year": str(pp.get("year") or pp.get("publicationDate") or "")[:10],
-                                               "url": m.group(0) if m else f"https://www.semanticscholar.org/p/{cid}", "snips": [], "hits": 0})
-                    e["hits"] += 1; e["score"] = max(e.get("score", 0), float(d.get("score") or 0))
-                    if txt and txt not in e["snips"] and len(e["snips"]) < 4: e["snips"].append(txt[:1200])
-                out.append(cid)
-            return out
-        except Exception:
-            time.sleep(1.5)
-    return []
-def web(q):
-    out = claude(f"Use WebSearch for: {q}\nReturn ONLY a JSON list (max 8) of research papers found: "
-                 '[{"title":"...","url":"...","date":"YYYY-MM or empty","snippet":"one line on what it does"}]', tools=["WebSearch"], turns=3, timeout=90)
-    return [dict(r, source="web", query=q) for r in js(out, []) if isinstance(r, dict) and r.get("title")]
-with cf.ThreadPoolExecutor(16) as pool:
-    f_q = [pool.submit(snippet, Q[:400], 100)]
-    f_rel = [pool.submit(relevance, q) for q in plan["queries"][:8]]
-    f_api = pool.submit(api, "queries.txt", SINCE, "candidates_free.jsonl", "seeds.txt")
-    f_anc = pool.submit(api, "anchors.txt", "2010-01-01", "candidates_anchor.jsonl")
-    f_web = [pool.submit(web, q) for q in plan["web"][:8]]
-    f_key = [pool.submit(snippet, t, 8) for t in plan["key_works"][:10] if isinstance(t, str)]
-    f_snip = [pool.submit(snippet, q) for q in plan["nl"][:12]] + [pool.submit(snippet, f.get("query") or f["name"], 40) for f in FACETS]
-    [f.result() for f in f_snip + f_q + f_rel]
-    def _tok(t): return set(re.findall(r"[a-z0-9]+", (t or "").lower()))
-    for t, fk in zip([t for t in plan["key_works"][:10] if isinstance(t, str)], f_key):
-        for cid in fk.result() or []:
-            v = SNIPS.get(cid); a, b = _tok(t), _tok(v["title"] if v else "")
-            if v and a and len(a & b) / len(a) >= 0.7: v["key"] = True
-    web_rows = [r for f in f_web for r in f.result()]
-    health = f_api.result(); f_anc.result()
-with open(os.path.join(W, "candidates_web.jsonl"), "w") as f:
-    for r in web_rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
-wr("search_log.md", "# Search log\n\n" + "\n".join(l for l in health.splitlines() if l.startswith(("SEARCH", "SCREEN"))) + f"\nweb rows: {len(web_rows)}\n")
-log("search")
+# split the page into sections (## headings); appendix sections are rebuilt by code, never edited by the model
+parts = re.split(r"(?m)^(?=## )", MD)
+head, secs = parts[0], parts[1:]
+FIXED = ("Nguồn chính đã đọc kỹ", "Tài liệu tham khảo")
+names = [s.split("\n", 1)[0][3:].strip() for s in secs]
 
-# ---------- 2b. second wave without an LLM: expand from the most-hit papers (citations + their own wording) ----------
-def table(rows_tsv, web_rows):
-    return rows_tsv + "\n" + "\n".join(f"w{i}\t{r.get('date','')}\t{r['title'][:140]}\t{r.get('url','')}\t{r.get('snippet','')[:200]}" for i, r in enumerate(web_rows))
-tsv1 = open(os.path.join(W, "screen_queries.tsv"), encoding="utf-8").read() if os.path.exists(os.path.join(W, "screen_queries.tsv")) else ""
-def _rank0(v):
-    title = (v["title"] or "").lower(); keys = {w for w in re.findall(r"[a-z]{5,}", Q.lower())} - {"agent", "agents", "large", "language", "models"}
-    return 10 * v.get("score", 0.3) + 2.5 * sum(w in title for w in keys) + math.log1p(v["hits"])
-import math
-top = [cid for cid, v in sorted(SNIPS.items(), key=lambda kv: -_rank0(kv[1])) if (v["year"] or "9999") >= SINCE[:4]][:8]
-with cf.ThreadPoolExecutor(14) as pool:
-    jobs = [pool.submit(cites, cid) for cid in top] + [pool.submit(snippet, SNIPS[cid]["title"], 30) for cid in top]
-    [j.result() for j in jobs]
-open(os.path.join(W, "seeds2.txt"), "w").write("\n".join(SNIPS[c]["title"] for c in top))
-json.dump(SNIPS, open(os.path.join(W, "snippets.json"), "w"), ensure_ascii=False)
-log(f"wave2 (papers in full-text index pool: {len(SNIPS)})")
-
-# ---------- 3. screen (one fast call over compact tables) ----------
-screen = tsv1 + "\n" + "\n".join(("v" + l) for l in (open(os.path.join(W, "screen_queries2.tsv"), encoding="utf-8").read().splitlines()[1:] if os.path.exists(os.path.join(W, "screen_queries2.tsv")) else []))
-webtab = "\n".join(f"w{i}\t{r.get('date','')}\t{r['title'][:140]}\t{r.get('url','')}\t{r.get('snippet','')[:200]}" for i, r in enumerate(web_rows))
-anchor_rows = jl(os.path.join(W, "candidates_anchor.jsonl"))[:15]
-import math
-KEY = {w for w in re.findall(r"[a-z]{5,}", (Q + " " + " ".join(plan.get("queries", []))).lower())} - {"agent", "agents", "large", "language", "models", "model", "based"}
-def rank(v):
-    text = ((v["title"] or "") + " " + " ".join(v["snips"][:2])).lower(); title = (v["title"] or "").lower()
-    return (8 if v.get("key") else 0) + 10 * v.get("score", 0.3) + 2.5 * sum(w in title for w in KEY) + 0.4 * sum(w in text for w in KEY) + math.log1p(v["hits"]) + (1 if (v["year"] or "0") >= SINCE[:4] else -2)
-seen_title, snip_rank = set(), []
-for cid, v in sorted(SNIPS.items(), key=lambda kv: -rank(kv[1])):
-    t = re.sub(r"\W", "", (v["title"] or "").lower())[:60]
-    if t and t not in seen_title: seen_title.add(t); snip_rank.append((cid, v))
-snip_rank = snip_rank[:150]
-sniptab = "\n".join(f"s{cid}\t{v['year'][:4]}\t{(v['title'] or '')[:120]}\t{v['snips'][0][:120] if v['snips'] else ''}" for cid, v in snip_rank)
-anctab = "\n".join(f"a{i}\t{r.get('date','')}\t{(r.get('title') or '')[:120]}" for i, r in enumerate(anchor_rows))
-sel = js(claude(f"""Screen candidates for this question: {Q}
-API table (cid, score, date, type, sources, title, abstract):\n{screen}\nWeb table (wid, date, title, url, snippet):\n{webtab}\nFull-text snippet hits (sid, year, title, passage):\n{sniptab}\nFoundational anchors (aid, date, title):\n{anctab}
-Return ONLY JSON: {{"keep": ["30-45 ids (s../c../vc../w..) of on-topic papers, best first, covering every angle; merge duplicates across tables (prefer the c id)"],
- "read": ["the 14 ids to read: the closest prior works first, then the strongest competing methods and benchmarks; prefer arXiv papers"],
- "closest": ["the 3 ids closest to the question"], "anchors": ["2-4 aid ids that are real foundations"],
- "code": ["0-4 c ids of type code/model/dataset worth citing"]}}""", timeout=150), {})
-cand = {r["cid"]: r for r in jl(os.path.join(W, "candidates_free.jsonl")) if r.get("cid")}
-cand.update({"v" + r["cid"]: dict(r, cid="v" + r["cid"]) for r in jl(os.path.join(W, "candidates_wave2.jsonl")) if r.get("cid")})
-cand.update({f"w{i}": dict(r, cid=f"w{i}", source_type="paper") for i, r in enumerate(web_rows)})
-cand.update({f"a{i}": dict(r, cid=f"a{i}", in_window=False) for i, r in enumerate(anchor_rows)})
-cand.update({f"s{cid}": {"cid": f"s{cid}", "title": v["title"], "date": v["year"], "url": v["url"], "source_type": "paper",
-                         "abstract": " … ".join(v["snips"])[:1500], "snips": v["snips"]} for cid, v in SNIPS.items()})
-keep = [i for i in sel.get("keep", []) if i in cand] or list(cand)[:25]
-kept_titles = {re.sub(r"\W", "", (cand[i].get("title") or "").lower())[:60] for i in keep}
-for cid, v in [kv for kv in snip_rank if kv[1].get("key")] + sorted(snip_rank[:60], key=lambda kv: -kv[1]["hits"])[:12]:  # key works and papers hit by many queries are never dropped
-    t = re.sub(r"\W", "", (v["title"] or "").lower())[:60]
-    if t not in kept_titles and f"s{cid}" in cand and (v["hits"] >= 3 or v.get("key")): keep.append(f"s{cid}"); kept_titles.add(t)
-read = [i for i in sel.get("read", []) if i in cand]
-read = sorted(read, key=lambda i: 0 if re.search(r"\d{4}\.\d{4,5}", str(cand[i].get("url", "")) + str(cand[i].get("arxiv", ""))) else 1)[:14]
-wr("shortlist.tsv", "\n".join(f"{i}\t{cand[i].get('title','')[:120]}" for i in keep))
-log("screen")
-
-# ---------- 4. focused reading: fetch 8 papers, 8 parallel extraction workers ----------
-def aid(r):
-    m = re.search(r"(\d{4}\.\d{4,5})", " ".join(str(r.get(k, "")) for k in ("url", "doi", "id")))
-    return m.group(1) if m else None
-wanted = [{"id": i, "title": cand[i].get("title"), "url": cand[i].get("url"), "oa_url": cand[i].get("oa_url")} for i in read]
-with open(os.path.join(W, "fulltext_wanted.jsonl"), "w") as f:
-    for r in wanted: f.write(json.dumps(r, ensure_ascii=False) + "\n")
-focus = " ".join(plan.get("angles", []))[:300]
-subprocess.run([sys.executable, os.path.join(HERE, "fetch.py"), os.path.join(W, "fulltext_wanted.jsonl"), os.path.join(W, "fulltext"), "6000", focus],
-               capture_output=True, text=True, timeout=120)
-def extract(i):
-    r = cand[i]; p = os.path.join(W, "fulltext", f"{i}.txt")
-    text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
-    depth = "full" if text else "abstract"
-    if not text and r.get("snips"):  # full-text passages from the snippet index stand in for the HTML
-        text = "\n\n".join(r["snips"]); depth = "snippet"
-    if not text:  # no HTML full text: let the worker read the page itself
-        out = claude(f"Read this paper with WebFetch: {r.get('url')}\nTitle: {r.get('title')}\n" + EXTRACT, tools=["WebFetch"], turns=3, timeout=120)
-        depth = "full" if out else "abstract"
+# ---------- 1. route ----------
+route = js(claude(f"""A user wants to change an existing research report. Report question: {Q}
+Sections: {names}
+User request: {REQ}
+Classify. Return ONLY JSON {{"kind": "style | add | ideas | steer | deep | rerun", "sections": ["exact section names to change"],
+"queries": ["2-3 English search queries, only for kind=add"], "length": "shorter | same | longer", "instruction": "what to change, one sentence in English"}}
+style = wording, length, tone, format, explain more simply, reorder (no new facts needed).
+add = needs facts not in the report (a method, paper, comparison, dataset, angle to cover).
+ideas = change the research directions (add/drop/replace/narrow one).
+steer = same topic, but the research went the wrong way: the focus, angle, audience or sub-questions must change (e.g. "focus on X instead of Y", "this is too academic, I need practice", "wrong interpretation").
+deep = the user picked one direction/idea and wants to go deeper into it toward a paper (e.g. "go deeper into direction 2", "I choose X, dig into it").
+rerun = a different topic altogether.""", timeout=60), {})
+kind = route.get("kind", "style"); targets = [n for n in route.get("sections", []) if n in names and n not in FIXED] or \
+    ([n for n in names if n.startswith("Hướng")] if kind == "ideas" else [])
+log(f"route: {kind} -> {targets}")
+if kind == "rerun":
+    print("EDIT_RERUN the request changes the question; run fast.py with the new question"); sys.exit(4)
+if kind in ("steer", "deep"):  # re-plan from the earlier run: its evidence is reused, only new sub-questions are searched and read
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    env = dict(os.environ, SURVEYOR_ASSUMED="1")
+    if kind == "steer":
+        parent = os.path.join(D, "versions", f"run-{stamp}")
+        shutil.copytree(D, parent, ignore=shutil.ignore_patterns("versions", "deep-*"))
+        out, env["SURVEYOR_STEER"] = D, REQ
     else:
-        out = claude(f"Paper: {r.get('title')}\nURL: {r.get('url')}\nExcerpt (abstract, key results, limitations):\n{text}\n\n" + EXTRACT, timeout=120)
-    e = js(out, {})
-    return dict(e, id=i, title=r.get("title"), url=r.get("url"), date=r.get("date"), read_depth=depth if e else "abstract", source_type="paper", in_window=True,
-                snips=[x[:500] for x in r.get("snips", [])[:2]])
-EXTRACT = f"""Research question: {Q}
-Return ONLY JSON: {{"problem": "...", "method": "how it works in 2 sentences", "data_metric": "datasets/benchmarks and metrics",
-"key_numbers": [{{"value": "...", "metric": "...", "dataset": "...", "locator": "section/table"}}], "limitations": "author-stated limits",
-"gap_left": "what it does NOT do relative to the research question", "relation": "closest-competitor | method | benchmark | background"}}
-Only facts present in the text; numbers verbatim."""
-with cf.ThreadPoolExecutor(14) as pool:
-    deep = list(pool.map(extract, read))
-ev = deep + [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="snippet" if cand[i].get("snips") else "abstract",
-                  source_type=cand[i].get("source_type", "paper"), in_window=cand[i].get("in_window", True),
-                  abstract=(cand[i].get("abstract") or cand[i].get("snippet") or "")[:400]) for i in keep if i not in read]
-ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), date=cand[i].get("date"), read_depth="abstract", in_window=False,
-            source_type="paper", relation="foundational") for i in sel.get("anchors", []) if i in cand]
-code_ids = [i for i in sel.get("code", []) if i in cand and cand[i].get("source_type") in ("code", "model", "dataset")] or [i for i, c in cand.items() if c.get("source_type") in ("code", "model", "dataset")][:3]
-ev += [dict(id=i, title=cand[i].get("title"), url=cand[i].get("url"), read_depth="metadata", source_type=cand[i].get("source_type", "code"),
-            abstract=cand[i].get("abstract")) for i in code_ids]
+        parent = D
+        slug = re.sub(r"[^a-z0-9]+", "-", REQ.lower())[:30].strip("-") or "direction"
+        dirs = re.findall(r"(?ms)^### (.+?)\n(.*?)(?=^### |^## |\Z)", next((x for x in secs if x.startswith("## Hướng")), ""))
+        pick = js(claude("Directions:\n" + "\n".join(f"{i}. {t}" for i, (t, _) in enumerate(dirs)) + f"\nUser: {REQ}\nWhich direction does the user mean? Return ONLY JSON {{\"i\": 0}}", timeout=60), {}) if dirs else {}
+        try: t, txt = dirs[int(pick.get("i", 0))]
+        except Exception: t, txt = (dirs[0] if dirs else (REQ, ""))
+        chosen = f"{t}. " + " ".join(l.strip() for l in txt.split("\n") if l.startswith(("**Vấn đề", "**Ý tưởng", "**Khác gì")))[:900]
+        slug = re.sub(r"[^a-z0-9]+", "-", t.lower())[:30].strip("-") or slug
+        out, env["SURVEYOR_DEEP"] = os.path.join(D, f"deep-{stamp[:8]}-{slug}"), chosen
+        print("DEEP_DIRECTION " + t, flush=True)
+    env["SURVEYOR_PARENT"] = parent
+    r = subprocess.run([sys.executable, os.path.join(HERE, "fast.py"), out, Q + (f" — {REQ}" if kind == "steer" else f" — đào sâu: {env['SURVEYOR_DEEP'][:200]}")], env=env, capture_output=True, text=True)
+    print(r.stdout[-1500:])
+    with open(os.path.join(D, "CHANGELOG.md"), "a", encoding="utf-8") as f:
+        f.write(f"\n## {stamp} — {'điều chỉnh hướng nghiên cứu' if kind == 'steer' else 'đào sâu một hướng'}\n- Yêu cầu: {REQ}\n- Kết quả: {os.path.relpath(out, D) if out != D else 'REPORT.md (bản trước: ' + os.path.relpath(parent, D) + ')'}\n")
+    print(f"EDIT_DONE {time.time() - T0:.0f}s kind={kind} out={out}"); sys.exit(r.returncode)
+
+# ---------- 2. new evidence (only kind=add): small targeted search + read ----------
+NEWC = []
+if kind == "add":
+    def web(q):
+        out = claude(f"Use WebSearch for: {q}\nReturn ONLY a JSON list (max 5) of the most relevant sources: "
+                     '[{"title":"...","url":"...","date":"YYYY-MM or empty","type":"paper|repo|docs|blog|benchmark"}]',
+                     tools=["WebSearch"], turns=3, timeout=120)
+        return [r for r in js(out, []) if isinstance(r, dict) and r.get("url") and r.get("title")]
+    with cf.ThreadPoolExecutor(3) as pool: hits = [h for lst in pool.map(web, route.get("queries", [])[:3]) for h in lst]
+    have = {e["url"] for e in ev}
+    pick = js(claude(f"Request: {REQ}\nPick the 4 sources that best answer it (prefer primary papers/docs; skip ones already in the report).\n"
+                     + "\n".join(f"{i}. {h['title']} | {h['url']}" for i, h in enumerate(hits) if h["url"] not in have)
+                     + "\nReturn ONLY a JSON list of numbers.", timeout=60), [])
+    sel = [hits[i] for i in pick if isinstance(i, int) and 0 <= i < len(hits)][:4] if isinstance(pick, list) else []
+    os.makedirs(os.path.join(W, "fulltext"), exist_ok=True)
+    for k, h in enumerate(sel): h["id"] = "e" + re.sub(r"\W", "", h["url"])[-20:]
+    wl = os.path.join(W, "edit_wanted.jsonl")
+    with open(wl, "w") as f:
+        for h in sel: f.write(json.dumps({"id": h["id"], "title": h["title"], "url": h["url"], "oa_url": None}) + "\n")
+    subprocess.run([sys.executable, os.path.join(HERE, "fetch.py"), wl, os.path.join(W, "fulltext"), "6000", REQ[:300]], capture_output=True, text=True, timeout=180)
+    EXTRACT = f"""Question: {Q}. Focus: {REQ}
+Return ONLY JSON: {{"what": "2 sentences", "setting": "one line", "claims": [{{"claim": "...", "quote": "sentence copied EXACTLY"}}],
+"key_numbers": [{{"value": "...", "metric": "...", "setting": "..."}}]}}. 2-5 claims, only facts in the text, numbers verbatim."""
+    def norm(t): return re.sub(r"\s+", " ", re.sub(r"[^\w%.,:;()\-–/ ]", " ", (t or "").lower())).strip()
+    def read(h):
+        p = os.path.join(W, "fulltext", f"{h['id']}.txt"); text = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+        out = claude(f"Source: {h['title']}\nText:\n{text}\n\n{EXTRACT}", timeout=150) if text else \
+            claude(f"Read with ONE WebFetch call: {h['url']}\n{EXTRACT}", tools=["WebFetch"], turns=2, timeout=150)
+        e = js(out, {})
+        if not e or len(str(e.get("what") or "")) < 30: return None
+        src = norm(text)
+        e["claims"] = [c for c in e.get("claims") or [] if isinstance(c, dict) and (not text or norm(c.get("quote"))[:60] in src)]
+        return dict(e, id=h["id"], title=h["title"], url=h["url"], date=h.get("date", ""), source_type=h.get("type", "paper"),
+                    read_depth="full" if text else "web", added_by_edit=REQ)
+    with cf.ThreadPoolExecutor(4) as pool: NEWE = [e for e in pool.map(read, sel) if e]
+    for e in NEWE:
+        ev.append(e); EVI[e["id"]] = e
+        for k, c in enumerate(e.get("claims") or []):
+            NEWC.append({"cid": f"{e['id']}#{k}", "src": e["id"], "title": clip(e["title"], 90), "setting": clip(e.get("setting"), 160),
+                         "claim": clip(c["claim"], 260), "quote": clip(c.get("quote"), 300), "checked": bool(c.get("quote"))})
+    CLAIMS += NEWC
+    log(f"new evidence: {len(NEWE)} sources, {len(NEWC)} claims")
+    if not targets: targets = [n for n in names if n.startswith("Các cách") or n.startswith("Hiện trạng")][:1]
+
+# ---------- 3. ideas: regenerate one direction with a prior-art check ----------
+if kind == "ideas":
+    sec = next(s for s in secs if s.startswith("## Hướng"))
+    new = claude(f"""Research brief question: {Q}. Reader: {AUD}.
+Current directions section (Vietnamese):\n{sec}
+User request: {REQ}
+Evidence (claims with source links):\n{ctab(rel(REQ + sec, CLAIMS, 80))[:30000]}
+Change ONLY what the request asks (add / drop / replace / narrow a direction). For any new or changed direction: use WebSearch (≤3 searches) to find the closest existing work
+and state plainly what it already does and what remains new. Keep the exact same labels and layout as the existing directions
+(**Vấn đề:**, **Ý tưởng:**, **Khác gì công trình gần nhất:**, **Thí nghiệm đầu tiên:**, **Tài nguyên sẵn có:**, **Giá trị · Độ mới · Khả thi:**) and the `> **Khuyến nghị:**` line.
+Return ONLY the full new section in Vietnamese markdown, starting with its ## heading.""", model=WRITER, tools=["WebSearch"], turns=6, timeout=400)
+    if new.startswith("## "): secs[secs.index(sec)] = new.strip() + "\n\n"
+    targets = []
+    log("ideas section regenerated")
+
+# ---------- 4. rewrite only the target sections ----------
+def rewrite(i):
+    s = secs[i]; name = names[i]
+    pool_ = NEWC + rel(REQ + s, CLAIMS, 50)
+    out = claude(f"""Edit ONE section of a Vietnamese research brief. Reader: {AUD}, new to the topic.
+Section:\n{s}
+User request: {REQ}  (what to change: {route.get('instruction', '')})
+Evidence you may use (claims with source links; new ones first):\n{ctab(pool_)[:24000]}
+Rules: change only what the request needs, keep everything else as is; keep the heading line; keep every existing link that still applies;
+every new fact must come from the evidence above and end with its source link as [short name](url); every number with its model/dataset;
+short sentences, plain words, explain a new term in a few words. Return ONLY the full new section markdown.""", model=WRITER, timeout=300)
+    out = out.strip() if out.strip().startswith("## ") else s
+    if route.get("length") == "shorter" and len(out.split()) >= len(s.split()):
+        out2 = claude(f"Shorten this Vietnamese section to at most {int(len(s.split()) * 0.6)} words. Keep the heading, the key links and the main point; drop detail. Return ONLY the section.\n\n{out}", model=WRITER, timeout=200).strip()
+        if out2.startswith("## ") and len(out2.split()) < len(s.split()): out = out2
+    return i, out
+idx = [names.index(n) for n in targets]
+with cf.ThreadPoolExecutor(3) as pool:
+    for i, new in pool.map(rewrite, idx): secs[i] = new + "\n\n"
+log(f"rewrote {len(idx)} section(s)")
+
+# ---------- 5. check only the changed lines: citations against their sources, numbers against the evidence ----------
+old_lines = set(MD.split("\n"))
+page = head + "".join(secs)
+changed = [l for l in page.split("\n") if l.strip() and l not in old_lines]
+URL2 = {e["url"]: e for e in ev if e.get("url")}
+def ccheck(line):
+    srcs = [URL2[u] for u in re.findall(r"\]\((https?://[^)\s]+)\)", line) if u in URL2]
+    if not srcs: return line, None
+    info = [{"title": e["title"], "setting": e.get("setting"), "what": e.get("what"), "claims": [c.get("claim") for c in e.get("claims") or [] if isinstance(c, dict)][:6],
+             "key_numbers": (e.get("key_numbers") or [])[:6]} for e in srcs]
+    v = js(claude(f"Sources: {json.dumps(info, ensure_ascii=False)[:8000]}\nLine: {line}\nIs every fact and number in the line faithful to the sources it links (same setting, numbers with their model/dataset)? "
+                  'Return ONLY JSON {"ok": true, "fix": "corrected line keeping links, or empty"}', timeout=90), {})
+    return line, v
+with cf.ThreadPoolExecutor(8) as pool: res = list(pool.map(ccheck, [l for l in changed if "](http" in l]))
+nfix = 0
+for line, v in res:
+    if v and v.get("ok") is False and v.get("fix"): page = page.replace(line, v["fix"].strip(), 1); nfix += 1
+ALL = json.dumps(ev, ensure_ascii=False)
+def nums(t): return {n for n in re.findall(r"(?<![\w/.])\d+(?:\.\d+)?(?=\s*%|x\b|×|\s|$|[,;)])", re.sub(r"\]\([^)]*\)|\d/5|\b(19|20)\d\d\b", " ", t))}
+bad = [l for l in page.split("\n") if l not in old_lines and not l.lstrip().startswith(("**Thí nghiệm", "**Giá trị"))
+       and [n for n in nums(l) if n not in ALL and ("." in n or float(n) > 10)]]
+for l in bad:
+    fx = claude(f"This Vietnamese line has numbers not found in any source. Rewrite it without those numbers, keep links. Return ONLY the line.\n{l}", timeout=60).strip()
+    if fx: page = page.replace(l, fx, 1)
+log(f"checks: {len(res)} cited lines checked, {nfix} fixed; {len(bad)} unsupported-number lines")
+
+# ---------- 6. save: version, changelog, appendix refs, build ----------
+CHANGED = ", ".join(targets) or ("Hướng làm mới" if kind == "ideas" else "-")
+vd = os.path.join(D, "versions"); os.makedirs(vd, exist_ok=True)
+stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+shutil.copy(os.path.join(D, "REPORT.md"), os.path.join(vd, f"REPORT-{stamp}.md"))
+body = re.split(r"(?m)^## (?:Nguồn chính đã đọc kỹ|Tài liệu tham khảo)", page)[0].rstrip()
+keep = "".join(s for s in secs if s.split("\n", 1)[0][3:].strip() == "Nguồn chính đã đọc kỹ")
+refs_old = re.findall(r"(?m)^\d+\. (.+)$", MD.split("## Tài liệu tham khảo")[-1]) if "## Tài liệu tham khảo" in MD else []
+have = set(re.findall(r"\((https?://[^)\s]+)\)", "\n".join(refs_old)))
+refs = list(refs_old)
+for t, u in re.findall(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", body):
+    if u not in have:
+        e = URL2.get(u, {}); refs.append(f"[{e.get('title') or t}]({u}) ({(e.get('date') or 'n.d.')[:4]}, {e.get('source_type', 'web')})"); have.add(u)
+body = re.sub(r"(?i)\b(chưa (có )?ai|chưa từng có ai|không (có )?(công trình|bài|hệ thống|nghiên cứu) nào)", "trong các nguồn đã đọc, chưa thấy nghiên cứu nào", body)
+body = re.sub(r"(?i)\bchưa (có |từng có |)(công trình|bài báo|bài|nghiên cứu|hệ thống|dữ liệu|phương pháp)( nào)?", lambda m: ("Trong các nguồn đã đọc, chưa thấy " if m.group(0)[0].isupper() else "trong các nguồn đã đọc, chưa thấy ") + m.group(2), body)
+md = body + "\n\n" + keep.strip() + "\n\n## Tài liệu tham khảo\n\n" + "\n".join(f"{i}. {r}" for i, r in enumerate(refs, 1)) + "\n"
+open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
 with open(os.path.join(W, "evidence.jsonl"), "w") as f:
     for e in ev: f.write(json.dumps(e, ensure_ascii=False) + "\n")
-log("read")
-
-# ---------- 5. ideas + prior-art kill search ----------
-digest = json.dumps([{k: e.get(k) for k in ("id", "title", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract", "snips")}
-                     for e in ev], ensure_ascii=False)
-ANGLES = ["a new mechanism that fixes the closest works' stated limitation", "a benchmark/evaluation the field is missing (measurable failure)",
-          "a different setting or object the closest works leave out (scale, modality, multi-agent, continuous drift)"]
-def ideate(k):
-    return js(claude(f"""Research question: {Q}
-Evidence (deep = read_depth full; others abstract-level):\n{digest[:45000]}
-Propose ONE research idea from this angle: {ANGLES[k]}. Consider 3 options and keep the strongest; be concise (each field ≤40 words).
-Return ONLY JSON: {{"id": "I{k+1}", "title": "...", "mechanism": "...", "closest_prior_work": ["evidence ids"], "proposed_difference": "...",
-"falsification_test": "...", "first_experiment": "...", "risks": "...", "novelty": "1-5 + reason", "feasibility": "1-5 + reason",
-"kill_queries": ["3 web queries in different words, no paper names"], "rejected": [{{"title": "...", "reason": "≤15 words"}}]}}""", model=WRITER, timeout=150), {})
-with cf.ThreadPoolExecutor(3) as pool:
-    got = [i for i in pool.map(ideate, range(3)) if i.get("title")] if MODE == "proposal" else []
-ideas = {"ideas": got, "screened_out": [r for i in got for r in i.pop("rejected", [])]}
-def kill(idea):
-    mq = js(claude(f"Mechanism: {idea.get('mechanism')}\nWrite 3 short search queries naming the core TECHNIQUE generically (e.g. 'taint tracking LLM agent', 'information flow control agents'), not the idea's name. Return ONLY a JSON list of strings.", timeout=40), [])
-    qs = (idea.get("kill_queries", [])[:2] + [q for q in mq if isinstance(q, str)][:3])
-    with cf.ThreadPoolExecutor(6) as kp:
-        hits = [r for res in kp.map(web, qs) for r in res]
-        sn = [d for res in kp.map(lambda q: snippet(q, 20) or [], [q for q in mq if isinstance(q, str)][:2]) for d in (res if isinstance(res, list) else [])]
-    words = {w for w in re.findall(r"[a-z]{5,}", (idea.get("mechanism", "") + " " + " ".join(mq if isinstance(mq, list) else [])).lower())}
-    with SNIP_LOCK: pool_vals = list(SNIPS.values())
-    pool_hits = sorted(pool_vals, key=lambda v: -sum(w in ((v["title"] or "") + " " + " ".join(v["snips"][:1])).lower() for w in words))[:15]
-    lst = "\n".join(f"- {h['title']} | {h.get('url','')} | {h.get('snippet','')}" for h in hits[:25])
-    lst += "\nFull-text matches from the paper pool:\n" + "\n".join(f"- {v['title']} | {v['url']} | {(v['snips'][0] if v['snips'] else '')[:200]}" for v in pool_hits)
-    lst += "\nAlso in our evidence pool:\n" + "\n".join(f"- {e.get('title')} | {e.get('url')} | {(e.get('method') or e.get('abstract') or '')[:160]}" for e in ev[:35])
-    v = js(claude(f"Idea: {idea.get('title')}: {idea.get('mechanism')}\nProposed difference: {idea.get('proposed_difference')}\n"
-                  f"Search hits:\n{lst}\nDid any listed paper already do this idea (same mechanism on the same object)? Be strict: verdict clear only if none shares the core mechanism. Return ONLY JSON: "
-                  '{"verdict": "clear|overlap|scooped", "closest": [{"title": "...", "url": "...", "shared": "...", "not_done": "..."}], "narrowed_difference": "..."}',
-                  timeout=90), {"verdict": "overlap", "closest": []})
-    return dict(idea, prior_art=v)
-with cf.ThreadPoolExecutor(3) as pool:
-    ideas["ideas"] = [] if MODE == "survey" else list(pool.map(kill, ideas.get("ideas", [])[:3]))
-with open(os.path.join(W, "ideas.jsonl"), "w") as f:
-    for i in ideas["ideas"]: f.write(json.dumps(i, ensure_ascii=False) + "\n")
-pa = "# Prior-art kill search\n\n"
-for i in ideas["ideas"]:
-    v = i.get("prior_art", {})
-    pa += f"## {i.get('id')} {i.get('title')}\n" + "".join(f"- [{c.get('title')}]({c.get('url')}): shares {c.get('shared')}; does not {c.get('not_done')}\n" for c in v.get("closest", [])) + f"verdict: {v.get('verdict', 'overlap')}\n\n"
-wr("prior_art.md", pa if MODE == "proposal" else "# Prior-art kill search\n\nverdict: n/a (survey question, no new idea proposed)\n")
-wr("decisions.md", "# Decisions\n\n" + "\n".join(f"- dropped {s.get('title')}: {s.get('reason')}" for s in ideas.get("screened_out", []))
-   + "\n" + "\n".join(f"- {i.get('id')} {i.get('prior_art', {}).get('verdict')}" + (" (scooped: dropped or narrowed)" if i.get("prior_art", {}).get("verdict") == "scooped" else "") for i in ideas["ideas"]))
-log("ideas")
-
-# ---------- 6. write the report in parallel sections ----------
-RULES = 'Rules for the report (follow exactly):\n- Audience: a researcher deciding what to work on. Answer first, plain Vietnamese, English technical terms in parentheses once. ~1,900 words body.\n- Start: `# <title>`, then a 1–2 sentence lede with the answer, then exactly 3 lines `{{STAT: <value> | <label> | <short context>}}` (values from the evidence numbers or the counts given), then `> **Nên làm:** <recommendation in one sentence>`.\n- Section headings use `##` without numbers. The report is assembled from parts written separately: write only your part, do not repeat other parts, do not add a references list.\n- Mở đầu: the core question, why it matters, 3–5 key numbers with linked sources.\n- Bức tranh nghiên cứu: first a `timeline` figure (5–8 milestone works by date, last event the proposal with kind proposed); then a table `| Công trình | Năm | Cơ chế chính | Phát hiện / số liệu | Còn thiếu gì |` with 10–14 rows, every name a markdown link, closest works first; then one paragraph on foundations containing the word "nền tảng" and naming the anchors with links; then synthesis (what the strands agree/disagree on), followed by a `quadrant` figure placing 5–8 closest works on two axes that matter for the gap, with the proposal as kind proposed. If the ledger has code/model/dataset rows, add `### Ngoài paper` with a small table.\n- Các ý tưởng: table `| Ý tưởng | Cơ chế một câu | Độ mới | Khả thi | Công trình gần nhất | Kết luận kill search |`, then a `cards` figure comparing the 3 ideas (tag = verdict, 2–3 points each, chosen idea kind proposed), then one line "Đã cân nhắc nhưng loại:" with the screened-out ideas.\n- Dự án khuyến nghị: proposed paper title; problem; closest work and the precise difference (use the prior-art verdict: on overlap state only the narrowed difference); how it works (3–5 sentences); a `flow` figure of the mechanism; a `radar` figure (5–6 capability axes, 3 closest works + the proposal kind proposed, 0–5 scores justified by the evidence); a worked example; `> **Rủi ro:** ...` with mitigation.\n- Kế hoạch thực nghiệm: table `| RQ | Dữ liệu / tách tập | Baseline | Metric | Kết quả bác bỏ |` with 3 rows; baselines include a simple non-learning one; datasets must be real and named in the ledger.\n- Mức độ chắc chắn: two-column table "Đã kiểm chứng (đọc toàn văn)" vs "Giả thuyết"; then "Điều gì sẽ đổi khuyến nghị".\n- Tài liệu tham khảo: numbered list of every cited source with link, year, and "(chỉ đọc tóm tắt)" when read_depth is not full.\n- Novelty wording: never "chưa ai", "không công trình nào", "duy nhất", "đầu tiên"; write "trong N nguồn đã đọc, chưa thấy …" and name the closest work.\n- Comparisons: every comparison gives both sides with the same metric and dataset; if the compared systems differ in size, architecture or setup, say "(không cùng điều kiện)". Present strengths and weaknesses of the field in balance, not only the negative side.\n- Never invent numbers, papers or URLs; numbers only from key_numbers or abstracts in the ledger, with the link.\n- Figure variety: the report must look varied; every figure uses a DIFFERENT type. Besides the figure assigned to your part, add ONE data chart when the ledger key_numbers allow it (published numbers only, cite the source): `scatter` when 4+ systems have two comparable metrics (e.g. speed vs accuracy, cost vs ASR), `line` when a metric is reported at 3+ settings (steps, scale, time), `heatmap` when 3+ systems × 3+ benchmarks have numbers, `bars` for one metric across 4+ systems; `tree` for a taxonomy of approach families. Head part prefers scatter/bars, Bức tranh part prefers tree/heatmap, other parts line. Never draw a data chart from guessed numbers.\n- More figure types you may use when they fit: `donut` (share of kept papers per approach family: {\"type\":\"donut\",\"title\":\"...\",\"items\":[{\"label\":\"...\",\"value\":12}],\"center\":\"bài\"}), `sankey` (challenge → technique → application, 3 columns: {\"type\":\"sankey\",\"title\":\"...\",\"cols\":[\"Thách thức\",\"Kỹ thuật\",\"Ứng dụng\"],\"links\":[[\"a\",\"b\",2]]}), `roadmap` (open problems by horizon: {\"type\":\"roadmap\",\"title\":\"...\",\"horizons\":[{\"tag\":\"Ngắn hạn\",\"title\":\"...\",\"text\":\"...\"}]}). The search funnel and papers-per-year charts are added automatically: do not draw them.\n- Figures: write each as a fenced block whose info string is `fig <id>` containing JSON, placed where the figure belongs:\n  venn: {"type":"venn","title":"...","subtitle":"...","sets":[{"label":"...","sub":"2-3 paper names"}],"center":{"label":"Khoảng trống","sub":"..."},"note":"..."}\n  flow: {"type":"flow","title":"...","subtitle":"...","nodes":[{"id":"a","label":"Tên — mô tả ngắn","kind":"input|existing|proposed|data|risk"}],"edges":[["a","b","nhãn"]],"legend":{"proposed":"phần đề xuất"}} (≤8 nodes, ≤3 per row)\n  matrix: {"type":"matrix","title":"...","subtitle":"...","rows":["capability"],"cols":["Paper A","Paper B","Đề xuất"],"cells":[["✓","—","✓"]],"note":"✓ có · một phần · — không thấy trong nguồn đã đọc"}\n  timeline: {"type":"timeline","title":"...","events":[{"date":"2024-03","label":"Paper","sub":"what it added (≤5 words)","kind":"existing|proposed"}]}\n  quadrant: {"type":"quadrant","title":"...","x":{"label":"...","low":"...","high":"..."},"y":{"label":"...","low":"...","high":"..."},"quadrants":["top-left","top-right","bottom-left","bottom-right"],"points":[{"label":"Paper","x":0.3,"y":0.8}]}\n  cards: {"type":"cards","title":"...","cards":[{"title":"...","tag":"...","points":["..."],"kind":"existing|proposed"}]}\n  radar: {"type":"radar","title":"...","axes":["..."],"series":[{"label":"Paper","values":[0,5,3,2,4]}],"max":5,"note":"..."}\n  scatter: {\"type\":\"scatter\",\"title\":\"...\",\"x\":{\"label\":\"...\"},\"y\":{\"label\":\"...\"},\"frontier\":true,\"points\":[{\"label\":\"System\",\"x\":40,\"y\":78}],\"source\":\"...\"}\n  line: {\"type\":\"line\",\"title\":\"...\",\"x\":{\"label\":\"...\"},\"y\":{\"label\":\"...\"},\"series\":[{\"label\":\"...\",\"points\":[[64,40],[256,60.9]]}],\"source\":\"...\"}\n  heatmap: {\"type\":\"heatmap\",\"title\":\"...\",\"rows\":[\"system\"],\"cols\":[\"benchmark\"],\"values\":[[78,null]],\"unit\":\"%\",\"higher_better\":true,\"source\":\"...\"}\n  tree: {\"type\":\"tree\",\"title\":\"...\",\"root\":\"...\",\"children\":[{\"label\":\"family\",\"children\":[{\"label\":\"paper\"}]}]}\n  bars (published comparable numbers only): {"type":"bars","title":"...","unit":"%","items":[{"label":"...","value":75.1}],"source":"..."}\n'
-evtab = json.dumps([{k: e.get(k) for k in ("id", "title", "url", "date", "read_depth", "method", "key_numbers", "limitations", "gap_left", "relation", "abstract", "source_type", "in_window")}
-                    for e in ev], ensure_ascii=False)
-ideas_js = json.dumps(ideas, ensure_ascii=False)
-lead = next((i for i in ideas["ideas"] if i.get("prior_art", {}).get("verdict") != "scooped"), (ideas["ideas"] or [{}])[0])
-SECTIONS = [
-    ("head", "the title line `# ...`, the lede (≤45 words, one plain sentence that answers the question), the 3 STAT lines and the `> **Nên làm:**` callout (about the lead idea below), then `## Trả lời nhanh` that answers the user's EXACT question in the shape it asks (strengths/weaknesses → a two-column table; comparison → a comparison table; how/what-to-do → numbered steps; open research direction → 4–6 bullet findings), then `## Mở đầu` with 2–3 sentences of background a newcomer needs (definitions, threat model or setting) and why it matters (≤320 words total; a bars figure only if 3+ comparable published numbers exist)"),
-    ("land", "`## Bức tranh nghiên cứu` only (timeline figure, linked table of 10–14 works, foundations paragraph with \"nền tảng\", synthesis, quadrant figure, optional `### Ngoài paper`) (≤450 words)"),
-    ("ideas", "`## Các ý tưởng` (ideas table + cards figure + \"Đã cân nhắc nhưng loại:\" line) and `## Các hướng khác` (the 2 non-lead ideas, one short paragraph each) (≤300 words)"),
-    ("lead", "`## Dự án khuyến nghị: <name>` only, for the lead idea (flow figure, radar figure, worked example, `> **Rủi ro:**`) (≤450 words)"),
-    ("plan", "`## Kế hoạch thực nghiệm`, `## Mức độ chắc chắn` and `## Kết luận` (≤450 words)"),
-]
-if MODE == "survey":
-    fl = "; ".join(f"{f['name']} ({f.get('side', 'neutral')})" for f in FACETS)
-    h = (len(FACETS) + 1) // 2
-    fa = "; ".join(f"{f['name']} ({f.get('side', 'neutral')})" for f in FACETS[:h]); fb = "; ".join(f"{f['name']} ({f.get('side', 'neutral')})" for f in FACETS[h:])
-    SECTIONS = [SECTIONS[0][0:1] + (SECTIONS[0][1].replace("(about the lead idea below)", "(practical advice: which approach to use when)"),), SECTIONS[1],
-        ("facets", f"`## Phân tích theo khía cạnh` heading, then one `###` per facet ONLY for these facets in this order: {fa}. Each facet: 2–4 sentences with the strongest evidence for BOTH sides and numbers with both sides of every comparison, ending with a bold verdict `**Đánh giá:** mạnh | yếu | còn tranh cãi | chưa đủ bằng chứng`. If the ledger has no evidence for a facet, say so in one sentence instead of skipping it. Then a `cards` figure (3 cards: Điểm mạnh đã kiểm chứng / Điểm yếu đã kiểm chứng / Còn tranh cãi) (≤420 words)"),
-        ("facets2", f"NO `##` heading (this continues the previous part): one `###` per facet ONLY for these facets in this order: {fb}. Each facet: 2–4 sentences with the strongest evidence for BOTH sides and numbers with both sides of every comparison, ending with a bold verdict `**Đánh giá:** mạnh | yếu | còn tranh cãi | chưa đủ bằng chứng`. If the ledger has no evidence for a facet, say so in one sentence instead of skipping it. Then a `radar` figure comparing 3–4 approach families on 5–6 facets of the whole list: {fl} (≤420 words)"),
-        ("open", "`## Câu hỏi còn mở` only: 3–5 bullets, each an open question with the papers that disagree or the missing experiment, and a `roadmap` figure grouping these open problems by horizon (≤250 words)"),
-        ("plan", "`## Mức độ chắc chắn` (two-column table) and `## Kết luận` (3–4 sentences answering the question directly) (≤300 words)")]
-def section(sec):
-    key, what = sec
-    return key, claude(f"""You write ONE part of a Vietnamese research report answering: {Q}
-Write exactly this part and nothing else: {what}.
-Lead idea (the recommendation): {json.dumps(lead, ensure_ascii=False)[:4000] if MODE == "proposal" else "none: this is a survey question; answer it directly, do not propose new research ideas"}
-Facets the report must cover: {json.dumps(FACETS, ensure_ascii=False)}
-{RULES}
-Evidence ledger (cite only these; every paper name is a markdown link to its url):\n{evtab[:60000]}
-All ideas with prior-art verdicts:\n{ideas_js[:15000]}
-Counts: {len(ev)} sources, {sum(e.get('read_depth') == 'full' for e in ev)} read in full.
-Output ONLY the Markdown of this part.""", model=WRITER, timeout=200)
-with cf.ThreadPoolExecutor(len(SECTIONS)) as pool:
-    parts = dict(pool.map(section, SECTIONS))
-for k, v in parts.items(): wr(f"section_{k}.md", v)  # a weak part can be rewritten alone
-def build_refs(body):
-    cited = [e for e in ev if e.get("url") and (e["url"] in body or (e.get("title") or "@@")[:40] in body)]
-    main = [e for e in cited if e.get("relation") != "foundational"]; base = [e for e in cited if e.get("relation") == "foundational"]
-    out = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. [{e.get('title')}]({e.get('url')}) ({str(e.get('date') or '')[:4]})" + ("" if e.get("read_depth") == "full" else " (chỉ đọc tóm tắt)") for n, e in enumerate(main, 1))
-    if base: out += "\n\n**Nền tảng (bối cảnh, không tính vào nguồn khảo sát):** " + "; ".join(f"[{e.get('title')}]({e.get('url')})" for e in base)
-    return out
-def unwrap(t):
-    t = t.strip()
-    m = re.match(r"^`{3}(?:markdown|md)?\s*\n(.*)\n`{3}$", t, re.S)
-    return m.group(1).strip() if m else t
-body_md = "\n\n".join(unwrap(parts.get(k, "")) for k, _ in SECTIONS)
-md = body_md + "\n\n" + build_refs(body_md) + "\n"
-extra = [e for e in ev if e.get("source_type", "paper") != "paper" and e.get("url")]
-if extra and "ngoài paper" not in md.lower():
-    tab = "### Ngoài paper\n\n| Nguồn | Loại | Ghi chú |\n|---|---|---|\n" + "\n".join(
-        f"| [{(e.get('title') or '')[:70]}]({e['url']}) | {e.get('source_type')} | {str(e.get('claim') or e.get('summary') or '')[:120].replace('|', '/')} |" for e in extra[:6])
-    md = md.replace("## Các ý tưởng", tab + "\n\n## Các ý tưởng", 1) if "## Các ý tưởng" in md else md + "\n\n" + tab
-# two figures drawn from the pipeline's own counts (no model involved): search funnel and papers per year
-yrs = {}
-for v in SNIPS.values():
-    y = (v.get("year") or "")[:4]
-    if y.isdigit() and int(y) >= int(SINCE[:4]) - 2: yrs[y] = yrs.get(y, 0) + 1
-auto = {}
-if len(yrs) >= 3:
-    ys = sorted(yrs); auto["auto_trend"] = json.dumps({"type": "trend", "title": "Số công trình liên quan theo năm", "subtitle": "đếm trong kho toàn văn mà pipeline thu được (năm hiện tại chưa trọn)", "years": ys, "counts": [yrs[y] for y in ys], "note": f"kho {len(SNIPS)} bài"}, ensure_ascii=False)
-ncand = len(cand)
-auto["auto_funnel"] = json.dumps({"type": "funnel", "title": "Quy trình tìm và sàng lọc", "subtitle": "số liệu thật của lần chạy này",
-    "stages": [{"label": "Kho toàn văn + API + web", "n": len(SNIPS) + len(web_rows)}, {"label": "Ứng viên sau khử trùng", "n": ncand, "note": "bỏ trùng tên / ngoài khung năm"},
-               {"label": "Giữ lại làm nguồn", "n": len(ev), "note": "loại vì lệch câu hỏi"}, {"label": "Đọc trọng tâm (toàn văn)", "n": sum(e.get("read_depth") == "full" for e in ev)}]}, ensure_ascii=False)
-tag = "\n\n" + "\n\n".join("`" * 3 + f"fig {k}\n{v}\n" + "`" * 3 for k, v in auto.items()) + "\n\n"
-md = re.sub(r"(?m)^(## Bức tranh nghiên cứu[^\n]*\n)", lambda m: m.group(1) + tag, md, count=1) if "## Bức tranh nghiên cứu" in md else md
-figs = {}
-def figrep(m):
-    fid = re.sub(r"\W+", "_", m.group(1)); figs[fid] = m.group(2); return "{{FIGURE:" + fid + "}}"
-md = re.sub(r"`{3}fig\s+([\w-]+)\s*\n(.*?)\n`{3}", figrep, md, flags=re.S)
-nread = sum(e.get("read_depth") == "full" for e in ev)
-md = re.sub(r"(?i)\b(chưa (có |thấy )?(công trình|bài|hệ thống|nghiên cứu|dòng|hướng|phương pháp|cơ chế) nào|không (có )?(công trình|bài|hệ thống|nghiên cứu|dòng|hướng|phương pháp|cơ chế) nào|chưa (có )?ai|chưa từng có ai)", f"trong {len(ev)} nguồn đã đọc, chưa thấy bài làm đúng điều này", md)
-open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
-log("write")
-
-# ---------- 7. figures, HTML, check ----------
-for fid, spec in figs.items():
-    p = os.path.join(D, "figures", fid + ".json"); open(p, "w").write(spec)
-    subprocess.run([sys.executable, os.path.join(HERE, "fig.py"), p, os.path.join(D, "figures", fid + ".svg")], capture_output=True, text=True)
+with open(os.path.join(W, "claims.jsonl"), "w") as f:
+    for c in CLAIMS: f.write(json.dumps(c, ensure_ascii=False) + "\n")
+with open(os.path.join(D, "CHANGELOG.md"), "a", encoding="utf-8") as f:
+    f.write(f"\n## {stamp} — edit ({kind})\n- Yêu cầu: {REQ}\n- Phần đã sửa: {CHANGED}\n"
+            f"- Nguồn mới: {len(NEWC) and len({c['src'] for c in NEWC})} · câu được kiểm: {len(res)} · sửa sau kiểm: {nfix}\n- Bản trước: versions/REPORT-{stamp}.md\n")
 b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
 c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
-bad = [l.split(": ", 1)[1] for l in c.stdout.splitlines() if ("one-sided comparison" in l or "different model sizes" in l) and ": " in l][:8]
-if bad and time.time() - T0 < 290:  # one targeted rewrite of the flagged comparison sentences, then rebuild
-    fx = js(claude("Fix these comparison sentences from a Vietnamese research report. Each must state both sides with the same metric and dataset; if the systems differ in size/architecture/setup add \"(không cùng điều kiện)\"; if the other side's number is not in the evidence, rephrase so it is not a comparison. Keep links and table pipes exactly.\n"
-                   + "\n".join(f"{k}. {b}" for k, b in enumerate(bad)) + f"\nEvidence:\n{evtab[:30000]}\nReturn ONLY JSON: [{{\"i\": 0, \"new\": \"...\"}}]", timeout=45), [])
-    md = open(os.path.join(D, "REPORT.md"), encoding="utf-8").read(); nfix = 0
-    for f in fx if isinstance(fx, list) else []:
-        try: old = bad[int(f["i"])]
-        except Exception: continue
-        if old in md and f.get("new"): md = md.replace(old, f["new"], 1); nfix += 1
-    if nfix:
-        open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
-        b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
-        c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
-    log(f"compare-fix ({nfix}/{len(bad)})")
-wr("check.txt", c.stdout)
-log("build")
-json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
-print(b.stdout.strip()); print(c.stdout.strip())
-TIMING["cost_usd"] = {k: round(v, 3) for k, v in COST.items()}; json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
-print(f"FAST_DONE {round(time.time() - T0)}s sources={len(ev)} full={sum(e.get('read_depth') == 'full' for e in ev)} figures={len(figs)} cost=${sum(COST.values()):.2f}")
+print((b.stdout + c.stdout).strip().split("\n")[-1])
+print(f"EDIT_DONE {time.time() - T0:.0f}s kind={kind} sections={len(idx)} new_sources={len({c['src'] for c in NEWC})} cost=${sum(COST.values()):.2f}")
+```
+
+## Figure-type reference (figdoc.txt)
+Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.txt`) instead of repeating the figure JSON schemas inline in its own prompts; it is plain reference text, never executed.
+
+```text
+- More figure types you may use when they fit: `donut` (share of kept papers per approach family: {"type":"donut","title":"...","items":[{"label":"...","value":12}],"center":"bài"}), `sankey` (challenge → technique → application, 3 columns: {"type":"sankey","title":"...","cols":["Thách thức","Kỹ thuật","Ứng dụng"],"links":[["a","b",2]]}), `roadmap` (open problems by horizon: {"type":"roadmap","title":"...","horizons":[{"tag":"Ngắn hạn","title":"...","text":"..."}]}). The search funnel and papers-per-year charts are added automatically: do not draw them.
+- Figures: write each as a fenced block whose info string is `fig <id>` containing JSON, placed where the figure belongs:
+  venn: {"type":"venn","title":"...","subtitle":"...","sets":[{"label":"...","sub":"2-3 paper names"}],"center":{"label":"Khoảng trống","sub":"..."},"note":"..."}
+  flow: {"type":"flow","title":"...","subtitle":"...","nodes":[{"id":"a","label":"Tên — mô tả ngắn","kind":"input|existing|proposed|data|risk"}],"edges":[["a","b","nhãn"]],"legend":{"proposed":"phần đề xuất"}} (≤8 nodes, ≤3 per row)
+  matrix: {"type":"matrix","title":"...","subtitle":"...","rows":["capability"],"cols":["Paper A","Paper B","Đề xuất"],"cells":[["✓","—","✓"]],"note":"✓ có · một phần · — không thấy trong nguồn đã đọc"}
+  timeline: {"type":"timeline","title":"...","events":[{"date":"2024-03","label":"Paper","sub":"what it added (≤5 words)","kind":"existing|proposed"}]}
+  quadrant: {"type":"quadrant","title":"...","x":{"label":"...","low":"...","high":"..."},"y":{"label":"...","low":"...","high":"..."},"quadrants":["top-left","top-right","bottom-left","bottom-right"],"points":[{"label":"Paper","x":0.3,"y":0.8}]}
+  cards: {"type":"cards","title":"...","cards":[{"title":"...","tag":"...","points":["..."],"kind":"existing|proposed"}]}
+  radar: {"type":"radar","title":"...","axes":["..."],"series":[{"label":"Paper","values":[0,5,3,2,4]}],"max":5,"note":"..."}
+  scatter: {"type":"scatter","title":"...","x":{"label":"..."},"y":{"label":"..."},"frontier":true,"points":[{"label":"System","x":40,"y":78}],"source":"..."}
+  line: {"type":"line","title":"...","x":{"label":"..."},"y":{"label":"..."},"series":[{"label":"...","points":[[64,40],[256,60.9]]}],"source":"..."}
+  heatmap: {"type":"heatmap","title":"...","rows":["system"],"cols":["benchmark"],"values":[[78,null]],"unit":"%","higher_better":true,"source":"..."}
+  tree: {"type":"tree","title":"...","root":"...","children":[{"label":"family","children":[{"label":"paper"}]}]}
+  bars (published comparable numbers only): {"type":"bars","title":"...","unit":"%","items":[{"label":"...","value":75.1}],"source":"..."}
 ```
 
 ## Audit script (audit.py)
