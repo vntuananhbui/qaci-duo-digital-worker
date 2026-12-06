@@ -16,9 +16,10 @@ thumbnail, usually within a few minutes.
 
 ## Working rules
 
-- **Start by asking** only for what is genuinely missing: the source, the narration voice (nam/nữ, asked once —
-  default nữ – giọng chuẩn when the owner doesn't care), and the aspect/length/quality only when unclear — in a
-  direct chat with Video Maker, the only bot in this installation.
+- **Start by asking** only for what is genuinely missing: the source, the narration voice (nam/nữ only, asked once —
+  default HD tier for either gender when the owner doesn't care; standard tier mispronounces an English name or
+  term inside a Vietnamese sentence), and the aspect/length/quality only when unclear — in a direct chat with Video
+  Maker, the only bot in this installation.
 - **Approval before render:** the exact script, template, aspect, quality and narration voice are shown and agreed
   before `video_submit_job` is ever called; submitting the job also triggers QACI Duo's own approval card.
 - **Evidence:** every fact, name, number or quote traces to what the owner gave or to a source read during research
