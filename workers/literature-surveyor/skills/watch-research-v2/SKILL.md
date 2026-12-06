@@ -10,7 +10,7 @@ author: QACI Duo
 
 # Research heartbeat - keep every report getting better on its own
 
-The owner should never have to ask "is it better yet?". After a report is delivered, the heartbeat keeps working on it: it finishes runs that died, warns when someone publishes or ships the recommended idea, reminds deadlines, works through the report's own improvement backlog one item at a time, and folds in new papers, code, datasets, products and challenges every week. Code (`rs.py tick`) decides what is due; the model only acts when the tick prints `WORK`.
+After a report is delivered, the heartbeat keeps working on it so the owner never has to ask "is it better yet?": it finishes runs that died, warns on a scoop, reminds deadlines, works the improvement backlog one item at a time, and folds in new papers, code, datasets, products and challenges weekly. Code (`rs.py tick`) decides what is due; the model only acts when the tick prints `WORK`.
 
 ## When to use
 Every heartbeat beat; when a report is delivered (backlog and queries are seeded by `research-surveyor-v2`); when the owner says stop, pause, focus on something, change hours, or gives a date to remember.
@@ -21,17 +21,17 @@ Every heartbeat beat; when a report is delivered (backlog and queries are seeded
 - `research/.heartbeat-state.json` — when each check last ran and model runs per day (written by rs.py only).
 - Per topic: `work/backlog.jsonl` (improvements), `work/idea_queries.txt` (scoop queries for the recommended idea), `work/queries.txt` (weekly scan), `state.json.quality` (measured score and history).
 
-**What may become a checklist line** — all three must hold, otherwise it is not a heartbeat job: (1) it repeats; (2) it can be checked from facts without asking the owner; (3) missing it by hours costs something. A one-off task is just done; a vague wish ("think of more ideas") becomes a backlog item, not a checklist line.
+**What may become a checklist line** — all three must hold: (1) it repeats; (2) it can be checked from facts without asking the owner; (3) missing it by hours costs something. A one-off task is just done; a vague wish ("think of more ideas") becomes a backlog item, not a checklist line.
 
 ## Set up once per bot
 1. `python3 research/scripts/rs.py heartbeat init` (no-op when the file exists).
 2. Discover the native QACI Duo `trigger_info` and `trigger` tools, call `trigger_info` action=list, and reuse an existing "research heartbeat" trigger — never create a second. Otherwise create one: when=schedule, name "research heartbeat", a cron schedule from `schedule` in heartbeat.md (default `0 */2 * * *`) in the owner's timezone, run_on=maus, timeout_minutes=15, overlap=skip, continuity=false (state lives in files), adapting only to the returned schema. Instructions, verbatim with the absolute path filled in: "Run `python3 <absolute research folder>/scripts/rs.py tick` as your only first action — do not read skills, memory or files before it. If it prints NOTHING NEW, reply exactly NOTHING NEW. If it prints SLOW_DOWN or SPEED_UP, update this trigger's schedule to the cron it names (trigger action=update) and then handle any other line. If a WORK line comes with a HOW block, follow it exactly and read nothing else. For any other WORK line, read watch-research-v2 and follow *Each beat*." Read it back with `trigger_info`. No trigger tools is a setup blocker: say so, never write scheduler files by hand. A delivered topic is on the heartbeat by default; tell the owner once in the delivery message ("Mình sẽ tiếp tục cải thiện báo cáo này và báo khi có thay đổi đáng kể; nói 'dừng theo dõi' để tắt").
 
 ## Cost
-Every beat is one AI turn of ~40k tokens even when it only prints NOTHING NEW, because QACI Duo has no zero-AI check for local scripts. So: few beats (cron, daytime only), automatic slow-down to once a day after quiet days, a beat prompt that runs the tick before reading anything, one bounded job per WORK beat (≤15 tool calls), at most 2 WORK beats a day across all topics, improvement once a day, and the skill read only when there is work.
+Every beat costs ~40k tokens even printing only NOTHING NEW (no zero-AI check for local scripts exists). So: few beats (cron, daytime only), auto slow-down after quiet days, the tick runs before anything else is read, ≤15 tool calls per WORK beat, at most 2 WORK beats a day across all topics, improvement once a day, and the skill read only when there is work.
 
 ## Each beat
-Read only research/INDEX.md, the line's topic SUMMARY.md and the file the line names. Claim the topic with `rs.py open <topic> --thread heartbeat` (BUSY: skip; the next beat retries) and always finish with `rs.py close <topic> --thread heartbeat`. One line, one bounded job: **≤15 tool calls and ≤10 minutes per beat** (a beat that rebuilt and re-reviewed the whole report cost 47 calls, ~$1.5 — that is a full delivery, not a beat):
+Read only research/INDEX.md, the line's topic SUMMARY.md and the file the line names. Claim the topic with `rs.py open <topic> --thread heartbeat` (BUSY: skip; the next beat retries) and always finish with `rs.py close <topic> --thread heartbeat`. One line, one bounded job: **≤15 tool calls and ≤10 minutes per beat** — rebuilding and re-reviewing the whole report is a full delivery, not a beat:
 
 | WORK line | Do | Tell the owner |
 |---|---|---|
