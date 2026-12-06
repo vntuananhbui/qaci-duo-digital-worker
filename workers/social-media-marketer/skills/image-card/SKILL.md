@@ -13,16 +13,18 @@ author: QACI Duo
 Posts with an image usually reach more people than plain text. This skill turns a post's key message into a square card and publishes the post with it.
 
 ## When to use
-- Every `explainer`, `hands-on`, `landscape` or `practitioner` post: `post-formats` calls this skill by default for
-  these formats, unless the owner turned cards off (`campaign.yaml` `image_cards: false`).
-- `growth-check` picked the image lever for a format not in that default list.
+- Every post format except `video` (which gets a real clip through `video-handoff` instead): `post-formats` calls
+  this skill by default, unless the owner turned cards off (`campaign.yaml` `image_cards: false`).
 - **Not for** news photos or real people: never draw a real person, a company logo you do not own, or a fake screenshot.
 
 ## Make the card
 1. Write `drafts/<post id>.card.html` (1080×1080): the page name, a short title (at most 8 words), 2 to 4 key points (at most 12 words each), the source in small type. Colors and font from `brand/BRIEF.md` (`colors`, `font`); none there: dark navy background `#0b1d3a`, white text, one accent `#38bdf8`, system sans-serif. Large type (title 72px, points 40px), wide margins, no clutter. Vietnamese text as UTF-8 with `<meta charset="utf-8">`.
-2. Render to PNG with a headless Chrome, first one that exists: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`, `chromium`, `chromium-browser`, `google-chrome`:
+2. Render to PNG with a headless Chrome, first one that exists: the `$AGENT_BROWSER_EXECUTABLE_PATH` environment
+   variable (the Chrome this worker's own host already has for its browsing tools, when running on one), then
+   `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`, `chromium`, `chromium-browser`, `google-chrome`:
    `"<chrome>" --headless=new --disable-gpu --hide-scrollbars --window-size=1080,1080 --screenshot="$PWD/drafts/<post id>.png" "file://$PWD/drafts/<post id>.card.html"`
-   No Chrome on the machine: post text only, write a `decisions.jsonl` row `image_card_unavailable` once, and tell the owner once.
+   No Chrome found by any of these: post text only, write a `decisions.jsonl` row `image_card_unavailable` once, and
+   tell the owner once.
 3. Look at the PNG yourself (read the image): text cut off, overflow or wrong characters means fix the HTML and render again (at most 2 tries).
 
 ## Publish with the card
