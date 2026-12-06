@@ -13,7 +13,7 @@ import { parse } from "yaml";
 //                                                                 from elsewhere, such as figdoc.txt or arc/*);
 //                                                                 <relpath> is its path under research/scripts/.
 const dir = "workers/literature-surveyor";
-const NAMES = { rs: "rs.py", search: "search.py", fetch: "fetch.py", fig: "fig.py", build: "build_html.py", check: "check_report.py", fast: "fast.py", audit: "audit.py", edit: "edit.py" };
+const NAMES = { rs: "rs.py", search: "search.py", fetch: "fetch.py", fig: "fig.py", build: "build_html.py", check: "check_report.py", fast: "fast.py", audit: "audit.py", edit: "edit.py", svlib: "svlib.py", quick: "quick.py" };
 
 test("Surveyor starter scripts match the script blocks in its skills", () => {
   const fromSkills = {};
