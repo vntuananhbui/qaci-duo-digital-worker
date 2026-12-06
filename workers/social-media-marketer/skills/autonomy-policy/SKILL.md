@@ -53,6 +53,23 @@ A kind the table does not know returns `ask`: ask, do not guess, and tell the de
 - **Lower, on your own and at once:** a CAPTCHA or platform warning, a lock, a failed fact-check, a removed post, a new complaint about accuracy. A failed fact-check lowers `publish_post` to A1 for that account; the others lower the account's actions to A1. Write the `tier` row, tell the owner once, and wait for their yes to go back up.
 - An account that is a group or a personal profile needs the owner's `owner_ack` before A2.
 
+## Explicit "post now" override
+
+`posts_per_day`, `min_gap_minutes`, `posts_per_week`, `videos_per_week_max`, `replies_per_day`, `reply_gap_seconds`
+and `budget_day` pace the worker's **own** initiative — they are not there to second-guess a direct order from the
+person who owns the account. A genuinely explicit, unambiguous instruction naming the exact action — "đăng ngay đi,
+biết là chưa đủ 3 tiếng cũng được", "post this now, I know it's early" — overrides every one of them, plus
+`tier_A0`/`needs_approval` for that one action: run `can-act --urgent` instead of `--approved`/`--prompted`. A vague
+"sớm nhé" or "nhanh lên" is **not** explicit enough; keep asking/waiting as usual for anything short of a direct,
+specific instruction.
+
+`account_locked` is never overridden by `--urgent` — that is the platform's own state (a real lock, CAPTCHA, lost
+sign-in), not a policy choice bypassing it would not even work.
+
+Every use is logged at once, same rigor as a tier change: `cli.mjs decision --kind override --summary "<what was
+bypassed, e.g. min_gap>" --quote "<owner's exact words>"`. One override is good for the one action it was given for
+— it never carries over to the next post, and never widens to a standing policy change in `campaign.yaml`.
+
 ## Content check before any post
 
 Run `lint-post` (it catches leftover `[Owner fills]`, forbidden keywords, missing sources). Then check by judgment: no forbidden topic, no claim without a source, the right voice. `can-act` checks the kind of action and the limits, never the words, so the words are on you.
