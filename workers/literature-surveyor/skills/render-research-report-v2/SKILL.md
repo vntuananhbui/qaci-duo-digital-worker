@@ -563,7 +563,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v8
+# surveyor-script check v9
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -610,7 +610,7 @@ pa = os.path.join(d, "work", "prior_art.md")
 pa_txt = open(pa, encoding="utf-8").read() if os.path.exists(pa) else ""
 SURVEY = os.path.exists(os.path.join(d, "work", "mode.txt")) and open(os.path.join(d, "work", "mode.txt")).read().strip() == "survey"
 if not SURVEY and not re.search(r"verdict:\W*(clear|overlap|scooped)", pa_txt, re.I): problems.append("no work/prior_art.md with a verdict line: run the prior-art kill search (research-surveyor-v2 step 5) before claiming novelty")
-ABS = r"(không|chưa) (có )?(ai|dòng|bài|công trình|nghiên cứu|hệ thống|paper) nào|chưa (ai|từng có ai)|(là )?(phương án|cách|hướng|công trình) duy nhất|đầu tiên (đề xuất|làm|giải quyết)|no (prior )?work has|first to"
+ABS = r"(không|chưa) (có )?(ai|dòng|bài|công trình|nghiên cứu|hệ thống|paper) nào|chưa (ai|từng có ai)|(là )?(phương án|cách|hướng|công trình) duy nhất|đầu tiên (đề xuất|làm|giải quyết)|no (prior )?work has|\bfirst to\b(?!ken)"
 hit = re.search(ABS, body, re.I)
 if hit: problems.append(f"absolute novelty claim \"{hit.group(0)}\": say \"trong N nguồn đã đọc, chưa thấy …\" and name the closest work instead")
 if re.search(r"verdict:\W*scooped", pa_txt, re.I) and "scooped" not in open(os.path.join(d, "work", "decisions.md"), encoding="utf-8").read() if os.path.exists(os.path.join(d, "work", "decisions.md")) else False: problems.append("prior_art.md marks an idea scooped but decisions.md does not record dropping or narrowing it")

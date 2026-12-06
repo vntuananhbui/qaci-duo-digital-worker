@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v17 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v18 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v5", "check_report.py": "check v8", "fast.py": "fast v10", "edit.py": "edit v2", "audit.py": "audit v1", "svlib.py": "svlib v1", "quick.py": "quick v1"}
+EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v5", "check_report.py": "check v9", "fast.py": "fast v11", "edit.py": "edit v2", "audit.py": "audit v1", "svlib.py": "svlib v2", "quick.py": "quick v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -437,7 +437,7 @@ if __name__ == "__main__":
 Save as research/scripts/fast.py. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
 
 ```python
-# surveyor-script fast v10
+# surveyor-script fast v11
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -701,7 +701,33 @@ log(f"search ({len(POOL)} candidates)")
 # ---------- 3. screen per sub-question ----------
 def rank(v): return (8 if v.get("key") else 0) + 0.5 * math.log1p(v.get("cites", 0)) + 10 * v["score"] + math.log1p(v["hits"]) + 0.5 * len(v["subqs"])
 ranked = sorted(POOL.items(), key=lambda kv: -rank(kv[1]))[:260]
-table = "\n".join(f"{pid}\t{','.join(sorted(v['subqs']))}\t{v['date'][:4]}\t{v['type']}\t{clip(v['title'], 110)}\t{clip(v['texts'][0] if v['texts'] else '', 150)}" for pid, v in ranked)
+def s2key(pid, v):
+    m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", v.get("url") or ""); d = re.search(r"doi\.org/(10\.\S+)", v.get("url") or "")
+    return f"ARXIV:{m.group(1)}" if m else (f"CorpusId:{pid[1:]}" if pid.startswith("s") and pid[1:].isdigit() else (f"DOI:{d.group(1)}" if d else None))
+def tldr_batch(items):  # Semantic Scholar's one-sentence TLDRs for all paper candidates in ONE call: the screener sees what each paper found, not a random snippet
+    keys = [(pid, s2key(pid, v)) for pid, v in items if v.get("type") == "paper"]; keys = [(p_, k) for p_, k in keys if k]
+    if not keys or failing("s2bulk"): return 0
+    d = []
+    for attempt in range(4):  # shared public quota: back off on 429
+        with S2LOCK:
+            time.sleep(max(0, S2LAST[0] + 1.5 - time.time()))
+            try:
+                req = urllib.request.Request("https://api.semanticscholar.org/graph/v1/paper/batch?fields=tldr,citationCount", data=json.dumps({"ids": [k for _, k in keys][:500]}).encode(),
+                                             headers={"User-Agent": "research-surveyor/3", "Content-Type": "application/json"})
+                d = json.loads(urllib.request.urlopen(req, timeout=40).read())
+            except Exception: d = None
+            S2LAST[0] = time.time()
+        if d is not None: break
+        time.sleep(4 * (attempt + 1))
+    d = d or []
+    n = 0
+    for (pid, _), r in zip(keys, d if isinstance(d, list) else []):
+        t = ((r or {}).get("tldr") or {}).get("text")
+        if t: POOL[pid]["tldr"] = t; n += 1
+        if r and r.get("citationCount") is not None: POOL[pid]["cites"] = max(POOL[pid].get("cites", 0), r["citationCount"])
+    return n
+NTLDR = tldr_batch(ranked)
+table = "\n".join(f"{pid}\t{','.join(sorted(v['subqs']))}\t{v['date'][:4]}\t{v['type']}\t{clip(v['title'], 110)}\t{('TLDR: ' + clip(v['tldr'], 200)) if v.get('tldr') else clip(v['texts'][0] if v['texts'] else '', 150)}" for pid, v in ranked)
 subtab = "\n".join(f"{s['id']}: {s['q']} (sources: {', '.join(s.get('sources', []))}; read {s['reads']})" for s in SUBQ)
 sel = js(claude(f"""Question: {Q}
 Reader: {AUD}. Goal: {GOAL}
@@ -718,7 +744,7 @@ for s in SUBQ:
         if pid in POOL and pid not in READ: READ.append(pid); KEEP.setdefault(pid, set()).add(s["id"])
 for pid, v in POOL.items():
     if v.get("key") and pid not in KEEP: KEEP[pid] = (set(v["subqs"]) - {"key", "all"}) or {SUBQ[0]["id"]}
-log(f"screen (keep {len(KEEP)}, read {len(READ)})")
+log(f"screen (keep {len(KEEP)}, read {len(READ)}; {NTLDR} TLDRs)")
 
 # ---------- 4. read: extract claims with VERBATIM quotes, checked by code against the text ----------
 EXTRACT = f"""Research question: {Q}
@@ -943,6 +969,39 @@ if not GAPS: GAPS = [dict(g) for g in syn.get("gaps", []) if isinstance(g, dict)
 GAPS = sorted(GAPS, key=lambda g: -len(toks(DEEPDIR) & toks(json.dumps(g, ensure_ascii=False))))[:1] if DEEPDIR else GAPS[:max(NPICK, 2)]
 log(f"synthesis + gap check ({len(GAPS)} gaps kept; statuses {[g.get('status') for g in GAPS]})")
 
+def srctext(sid):
+    p = os.path.join(W, "fulltext", f"{sid}.txt")
+    t = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+    return clip(" ".join((POOL.get(sid) or {}).get("texts", [])) + "\n" + t, 9000)
+def cite_check(item):
+    sid, ss = item; e = EVI[sid]
+    srcinfo = {"title": e["title"], "setting": e.get("setting"), "what": e.get("what"), "claims": [{"claim": c["claim"], "quote": c["quote"]} for c in CLAIMS if c["src"] == sid], "key_numbers": (e.get("key_numbers") or [])[:6], "text": srctext(sid)}
+    return sid, js(claude(f"""Source: {json.dumps(srcinfo, ensure_ascii=False)[:16000]}
+Sentences that cite this source ({e['url']}):\n""" + "\n".join(f"{k}. {s}" for k, s in enumerate(ss)) + """
+For each sentence: is what it attributes to this source faithful to the source (same population/setting, same numbers)? Also not faithful: a number given without the model/system and dataset it was measured on, or numbers from different setups merged as one result. If not, rewrite the sentence so it is faithful (add the missing model/dataset) (keep the link and the Vietnamese style), or reply DROP only if neither the claims nor the source text (abstract/full text) support it at all. If several sources are linked, attribute each number only to the source that states it. Never write remarks about the provenance itself (e.g. "nguồn gốc chưa được xác định") — fix or DROP.
+Return ONLY JSON: [{"k": 0, "ok": true, "fix": ""}]""", timeout=120), [])
+CHECKED = set()  # sentences already judged against their sources (the field part is checked while ideas run)
+def precheck(text):
+    u2s = {e["url"]: e["id"] for e in ev if e.get("url")}
+    ss = [x for x in text.split("\n") if re.search(r"\]\((https?://[^)]+)\)", x) and len(re.sub(r"\[[^\]]*\]\([^)]*\)", "", x).strip(" -*.,;:()")) > 15]
+    bs = {}
+    for x in ss:
+        for u in re.findall(r"\]\((https?://[^)]+)\)", x):
+            if u in u2s: bs.setdefault(u2s[u], []).append(x)
+    with cf.ThreadPoolExecutor(10) as pool_: vs_ = list(pool_.map(cite_check, bs.items()))
+    bad = {}
+    for sid, vs in vs_:
+        for v in vs if isinstance(vs, list) else []:
+            try: x = bs[sid][int(v["k"])]
+            except Exception: continue
+            if v.get("ok") is False: bad[x] = (v.get("fix") or "").strip()
+    for x in ss:
+        if x in bad:
+            new = bad[x] if bad[x] and bad[x].upper() != "DROP" else ""
+            text = text.replace(x, new, 1)
+            if new: CHECKED.add(new)
+        else: CHECKED.add(x)
+    return text
 # ---------- 7b. the field part of the page (state, methods, gaps) is written while ideas are generated ----------
 WRULES = f"""Reader: {AUD}, smart but new to the topic. Goal: {GOAL}
 Rules: Paragraphs of at most 3 sentences. Short sentences, one idea each, at most 2 numbers per sentence. Every number must say which model/system and which dataset or benchmark it comes from (e.g. "GPT-4o trên benchmark X"); never merge numbers from different setups into one statement. Explain each technical term the first time in a few plain words. No hedging chains. Do not write "trong các nguồn đã đọc" anywhere except the italic line. Never invent sources or numbers; a sentence may only cite the sources listed next to that point."""
@@ -963,7 +1022,7 @@ A table | Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả t�
 A first line in italics: _Dựa trên {nsrc} nguồn ({nfull} bài đọc toàn văn, còn lại đọc tóm tắt)._ Then 3 bullets, one sentence each, starting with "Chưa thấy" or stating the problem directly. If a gap is partly done, name who did part of it.
 At most 650 words (tables included).
 {WRULES}""", model=WRITER, timeout=300)
-FIELD = None if DEEPDIR else cf.ThreadPoolExecutor(1).submit(write_field)
+FIELD = None if DEEPDIR else cf.ThreadPoolExecutor(1).submit(lambda: precheck(re.sub(r"^`{3}(?:markdown|md)?\s*\n|\n`{3}\s*$", "", (write_field() or "").strip())))
 
 # ---------- 8. ideas: over-generate per gap, judge with an anchored rubric + assumption check, prior-art check facet by facet ----------
 RES = "\n".join(f"- {clip(e['title'], 80)}: {clip(e.get('resources'), 200)} ({e['url']})" for e in ev if e.get("resources"))
@@ -1212,21 +1271,11 @@ READER = BG.submit(claude, f"""You are the reader: {AUD}, smart but new to this 
 Read this Vietnamese brief. List up to 8 sentences you could not follow on first read (undefined term, jargon, too dense, hedge on hedge, vague, missing 'so what').
 Return ONLY JSON: [{{"quote": "the exact sentence copied verbatim", "why": "..."}}] or [].\n\n{_prose}""", FAST, None, 1, 150)
 sents = [s for s in page.split("\n") if re.search(r"\]\((https?://[^)]+)\)", s) and len(re.sub(r"\[[^\]]*\]\([^)]*\)", "", s).strip(" -*.,;:()")) > 15]
+NPRE = sum(1 for x in sents if x in CHECKED); sents = [x for x in sents if x not in CHECKED]
 by_src = {}
 for s in sents:
     for u in re.findall(r"\]\((https?://[^)]+)\)", s):
         if u in URL2SRC: by_src.setdefault(URL2SRC[u], []).append(s)
-def srctext(sid):
-    p = os.path.join(W, "fulltext", f"{sid}.txt")
-    t = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
-    return clip(" ".join((POOL.get(sid) or {}).get("texts", [])) + "\n" + t, 9000)
-def cite_check(item):
-    sid, ss = item; e = EVI[sid]
-    srcinfo = {"title": e["title"], "setting": e.get("setting"), "what": e.get("what"), "claims": [{"claim": c["claim"], "quote": c["quote"]} for c in CLAIMS if c["src"] == sid], "key_numbers": (e.get("key_numbers") or [])[:6], "text": srctext(sid)}
-    return sid, js(claude(f"""Source: {json.dumps(srcinfo, ensure_ascii=False)[:16000]}
-Sentences that cite this source ({e['url']}):\n""" + "\n".join(f"{k}. {s}" for k, s in enumerate(ss)) + """
-For each sentence: is what it attributes to this source faithful to the source (same population/setting, same numbers)? Also not faithful: a number given without the model/system and dataset it was measured on, or numbers from different setups merged as one result. If not, rewrite the sentence so it is faithful (add the missing model/dataset) (keep the link and the Vietnamese style), or reply DROP only if neither the claims nor the source text (abstract/full text) support it at all. If several sources are linked, attribute each number only to the source that states it. Never write remarks about the provenance itself (e.g. "nguồn gốc chưa được xác định") — fix or DROP.
-Return ONLY JSON: [{"k": 0, "ok": true, "fix": ""}]""", timeout=120), [])
 with cf.ThreadPoolExecutor(10) as pool: verdicts = list(pool.map(cite_check, by_src.items()))
 NBAD = 0; audit = []
 for sid, vs in verdicts:
@@ -1241,7 +1290,7 @@ for sid, vs in verdicts:
                 rest = re.sub(r"\s*\(?\[[^\]]+\]\(" + re.escape(EVI[sid]["url"]) + r"\)\)?", "", s)
                 page = page.replace(s, rest if re.search(r"\]\(https?://", rest) else "", 1)
 wr("citation_audit.json", json.dumps(audit, ensure_ascii=False, indent=1))
-log(f"citation check ({len(sents)} linked sentences, {NBAD} fixed)")
+log(f"citation check ({len(sents)} linked sentences, {NBAD} fixed; {NPRE} already checked during ideas)")
 
 # ---------- 10b. every number in the factual part must exist in the evidence text ----------
 ALLTXT = " ".join(json.dumps({k: e.get(k) for k in ("what", "claims", "key_numbers", "setting")}, ensure_ascii=False) for e in ev) + " " + " ".join(srctext(e["id"]) for e in ev)
@@ -1331,6 +1380,7 @@ for e in ev:
 def vref(e):
     m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", e["url"])
     if not m: return e, None
+    if e.get("read_depth") == "full" or str(e.get("id", "")).startswith("s"): return e, None  # its full text was fetched, or it came from Semantic Scholar: it exists
     try: return e, verify_by_arxiv_id(m.group(1), e["title"])
     except Exception: return e, None
 with cf.ThreadPoolExecutor(6) as pool: VR = list(pool.map(vref, cited))
@@ -1675,7 +1725,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v1 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v2 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR = {}, threading.Lock(), {}
@@ -1744,6 +1794,8 @@ def tidy(md):
                 lambda m: ("Trong các nguồn đã đọc, chưa thấy " if m.group(0)[0].isupper() else "trong các nguồn đã đọc, chưa thấy ") + m.group(2), md)
     md = re.sub(r"(?i)\bchưa (có )?(paper|bài báo|công trình|nghiên cứu|ai) nào( khác)?", "trong các nguồn đã đọc, chưa thấy \\2 nào", md)
     md = re.sub(r"(?i)\b(là (?:hướng|cách|phương pháp|công trình|bài|hệ thống) )duy nhất\b", r"\1hiếm hoi (trong các nguồn đã đọc)", md)
+    md = re.sub(r"(?i)\b(?:the )?first (?:to|work to|paper to|method to)\b", "among the first (in the sources read) to", md)
+    md = re.sub(r"(?i)\b(đầu tiên|lần đầu tiên) (làm|đề xuất|chứng minh|kết hợp)", r"\1 (trong các nguồn đã đọc) \2", md)
     md = md.replace("trong các nguồn đã đọc, trong các nguồn đã đọc, ", "trong các nguồn đã đọc, ")
     md = re.sub(r"\s*(PR|issue|#)\s*#?\?(?=[\s,.)])", "", md); md = re.sub(r"\b(TBD|TODO|XXX)\b", "", md)
     md = re.sub(r"\[\[([^\]]+)\]\]\(", r"[\1](", md); md = re.sub(r"\[\[([^\]]+)\]\(", r"[\1](", md)
