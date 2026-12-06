@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 2.4.5
+release: 2.4.6
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
 tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
@@ -155,7 +155,8 @@ files:
       //   tick <campaign> [--now ISO] [--comments f]    NHỊP HEARTBEAT: gate + heartbeat.md + pulse trong một lệnh. decision: nothing_new | fetch_then_tick | work | stop | halt
       //   heartbeat                                       cấu hình heartbeat đang áp dụng
       //   pulse <campaign> [--now ISO] [--comments f]    f = JSON {account:[{src_id,post_id,text}]} do bot lấy bằng công cụ
-      //   can-act <campaign> --account A --type T [--approved] [--prompted] [--simple] [--format F] [--group-limit N]   0 = được, 3 = không
+      //   can-act <campaign> --account A --type T [--approved] [--prompted] [--simple] [--format F] [--group-limit N] [--urgent]   0 = được, 3 = không
+      //     --urgent: lệnh trực tiếp, tường minh của owner ("đăng ngay dù chưa đủ giờ") bỏ qua nhịp độ/duyệt (KHÔNG account_locked); luôn ghi lại bằng `decision --kind override --quote "<nguyên văn owner>"`
       //   decide --kind K [--tier A1] [--prompted] [--named]
       //   idem <campaign> --account A --type T --target X [--now ISO]    0 = làm tiếp, 4 = đã làm rồi
       //   log <campaign> --account A --type T --target X --result ok|failed [--post-id P] [--url U] [--method M] [--tier T] [--note N]   ghi một dòng actions.jsonl đúng chuẩn
@@ -226,7 +227,7 @@ files:
               const bag = flags.comments ? JSON.parse(readFileSync(resolve(cwd, flags.comments), "utf8")) : {};
               return json(await pulseCheck({ root, campaign: pos[1], now, fetchComments: async (a) => bag[a] ?? [] }));
             }
-            case "can-act": { const { canAct } = await need("gate.mjs"); const r = canAct({ root, campaign: pos[1], account: flags.account, type: flags.type, now, hasApproval: Boolean(flags.approved), userPrompted: Boolean(flags.prompted), simple: Boolean(flags.simple), format: flags.format ?? null, groupLimitOverride: flags["group-limit"] ? Number(flags["group-limit"]) : null }); return json(r, r.ok ? 0 : 3); }
+            case "can-act": { const { canAct } = await need("gate.mjs"); const r = canAct({ root, campaign: pos[1], account: flags.account, type: flags.type, now, hasApproval: Boolean(flags.approved), userPrompted: Boolean(flags.prompted), simple: Boolean(flags.simple), format: flags.format ?? null, groupLimitOverride: flags["group-limit"] ? Number(flags["group-limit"]) : null, urgent: Boolean(flags.urgent) }); return json(r, r.ok ? 0 : 3); }
             case "decide": return json(decide({ kind: flags.kind, tier: flags.tier ?? "A1", userPrompted: Boolean(flags.prompted), namedPerson: Boolean(flags.named) }));
             case "idem": {
               const actions = jsonl(join(root, "campaigns", pos[1], "actions.jsonl")).rows;
@@ -441,21 +442,27 @@ files:
 
       const TYPE_KEY = { publish_post: "publish_post", reply_comment: "reply_comment", group_post: "group_post", comment_on_post: "comment_on_others", hide_spam_comment: "hide_spam_comment" };
       const TIER = { A0: 0, A1: 1, A2: 2, A3: 3 };
-      /** Hạn mức và bậc cho MỘT hành động sắp làm. */
-      export function canAct({ root, campaign, account, type, now: nowIn = new Date(), hasApproval = false, userPrompted = false, simple = false, format = null, groupLimitOverride = null }) {
+      /** Hạn mức và bậc cho MỘT hành động sắp làm. `urgent`: lệnh trực tiếp, tường minh của owner ("đăng ngay dù chưa đủ
+       * 3 tiếng") bỏ qua mọi giới hạn nhịp độ/duyệt bên dưới (tier_A0, needs_approval, posts_per_day, min_gap,
+       * posts_per_week, group_posts_per_week, videos_per_week, replies_per_day, reply_gap, budget_day) — những giới hạn
+       * này chỉ để tự điều tiết khi agent tự hành động, không phải để cãi lại lệnh trực tiếp của chính chủ account.
+       * `account_locked` KHÔNG BAO GIỜ bị bỏ qua: đó là trạng thái thật của nền tảng, không phải lựa chọn chính sách. */
+      export function canAct({ root, campaign, account, type, now: nowIn = new Date(), hasApproval = false, userPrompted = false, simple = false, format = null, groupLimitOverride = null, urgent = false }) {
         const now = toDate(nowIn), { base, cfg, st } = load(root, campaign), tz = cfg.timezone, lim = cfg.limits ?? {};
         if (!accountUsable(st, account, now)) return { ok: false, reason: "account_locked" };
         const key = type === "reply_comment" && simple ? "reply_comment_simple" : TYPE_KEY[type];
         const tier = cfg.autonomy?.per_action?.[key] ?? cfg.autonomy?.default_tier ?? "A1";
-        if (TIER[tier] === 0) return { ok: false, reason: "tier_A0", tier };
-        // Với group, chính prompt của owner là sự đồng ý (xem decide.mjs): không đòi thêm một lần duyệt
-        const approved = hasApproval || (type === "group_post" && userPrompted);
-        if (TIER[tier] === 1 && !approved) return { ok: false, reason: "needs_approval", tier };
+        if (!urgent) {
+          if (TIER[tier] === 0) return { ok: false, reason: "tier_A0", tier };
+          // Với group, chính prompt của owner là sự đồng ý (xem decide.mjs): không đòi thêm một lần duyệt
+          const approved = hasApproval || (type === "group_post" && userPrompted);
+          if (TIER[tier] === 1 && !approved) return { ok: false, reason: "needs_approval", tier };
+        }
         const posts = jsonl(join(base, "posts.jsonl")).rows, actions = jsonl(join(base, "actions.jsonl")).rows;
         const day = dayKey(now, tz), week = weekKey(now, tz);
         const pubs = posts.filter((p) => p.event === "published" && p.account === account);
         const fmtOf = (id) => posts.find((p) => p.post_id === id && p.event === "drafted")?.format;
-        if (type === "publish_post" || type === "group_post") {
+        if (!urgent && (type === "publish_post" || type === "group_post")) {
           const perDay = typeof lim.posts_per_day === "object" ? lim.posts_per_day?.[account] ?? lim.posts_per_day?.default : lim.posts_per_day;
           const dayCap = perDay ?? lim.posts_per_day_max;                        // posts_per_day_max: cách cũ, một số cho mọi account
           if (type === "publish_post" && dayCap != null && pubs.filter((p) => dayKey(p.ts, tz) === day).length >= dayCap) return { ok: false, reason: "posts_per_day", tier };
@@ -465,7 +472,7 @@ files:
           if (cap != null && pubs.filter((p) => weekKey(p.ts, tz) === week).length >= cap) return { ok: false, reason: type === "group_post" ? "group_posts_per_week" : "posts_per_week", tier };
           if (format === "video" && lim.videos_per_week_max != null && posts.filter((p) => p.event === "published" && fmtOf(p.post_id) === "video" && weekKey(p.ts, tz) === week).length >= lim.videos_per_week_max) return { ok: false, reason: "videos_per_week", tier };
         }
-        if (type === "reply_comment") {
+        if (!urgent && type === "reply_comment") {
           const replies = actions.filter((a) => a.type === "reply_comment" && a.result === "ok" && a.account === account);
           const cap = lim.replies_per_day?.[account] ?? lim.replies_per_day?.default;
           if (cap != null && replies.filter((a) => dayKey(a.ts, tz) === day).length >= cap) return { ok: false, reason: "replies_per_day", tier };
@@ -473,8 +480,8 @@ files:
           const gap = lim.reply_gap_seconds?.[0] ?? 0;
           if (last && (now.getTime() - last) / 1000 < gap) return { ok: false, reason: "reply_gap", wait_seconds: Math.ceil(gap - (now.getTime() - last) / 1000), tier };
         }
-        if (cfg.budget?.max_actions_out_per_day != null && st.counters?.day === day && st.counters.actions_out_today >= cfg.budget.max_actions_out_per_day) return { ok: false, reason: "budget_day", tier };
-        return { ok: true, tier };
+        if (!urgent && cfg.budget?.max_actions_out_per_day != null && st.counters?.day === day && st.counters.actions_out_today >= cfg.budget.max_actions_out_per_day) return { ok: false, reason: "budget_day", tier };
+        return { ok: true, tier, ...(urgent ? { override: true } : {}) };
       }
 
       if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -1229,7 +1236,7 @@ files:
       const RESULT = new Set(["ok","failed","skipped_duplicate","blocked_by_policy"]);
       const WINDOW = new Set(["2h","24h","72h","7d"]);
       const SOURCE = new Set(["api","browser","manual"]);
-      const KIND = new Set(["assumption","choice","policy","escalation","user_instruction","campaign_modified","tier"]);
+      const KIND = new Set(["assumption","choice","policy","escalation","user_instruction","campaign_modified","tier","override"]);
       const CLASS = new Set(["question","praise","complaint","spam","other"]);
       const ISTATUS = new Set(["new","drafted","replied","escalated","ignored","hidden"]);
       const OUTWARD = new Set(["publish_post","reply_comment","comment_on_post","group_post","hide_spam_comment"]);
@@ -1399,7 +1406,7 @@ files:
           const dseen = new Set();
           decs.forEach((d, i) => { const w = `${W}/decisions.jsonl:${i + 1}`; need(d, ["ts","decision_id","kind","summary"], w); for (const k of ["reason","reversible"]) if (!(k in d)) warn(`${w}: thiếu trường "${k}" (nên ghi bằng cli.mjs decision)`); when(d.ts, w);
             if (!KIND.has(d.kind)) warn(`${w}: kind lạ "${d.kind}"`); if (dseen.has(d.decision_id)) err(`${w}: decision_id trùng`); dseen.add(d.decision_id);
-            if (d.kind === "user_instruction" && !d.user_quote) err(`${w}: user_instruction phải có user_quote`); });
+            if ((d.kind === "user_instruction" || d.kind === "override") && !d.user_quote) err(`${w}: ${d.kind} phải có user_quote`); });
           usage.forEach((u, i) => { const w = `${W}/usage.jsonl:${i + 1}`; need(u, ["ts","campaign","source"], w); if (!["estimate","ledger"].includes(u.source)) warn(`${w}: source lạ "${u.source}"`); });
 
           // mọi hành động ra ngoài đều phải có chỗ đứng trong các file khác; secret không được nằm trong bất kỳ file nào

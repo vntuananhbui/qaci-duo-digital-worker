@@ -82,10 +82,13 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
 4. **Gate every outward action.** Run `node marketing/scripts/cli.mjs can-act <campaign> --account A --type publish_post`
    (add `--approved` when the owner approved this exact text, `--prompted` for a group post the owner ordered,
    `--format video` for video), then `idem <campaign> --account A --type T --target <post-id>`. Do the action only if
-   both allow it. Exit 3 (`can-act`) is a refusal: read `reason`, report it, never override it. Exit 4 (`idem`) means
-   already done: append a `skipped_duplicate` action and stop. Limits come from `campaign.yaml` through
-   `can-act` (defaults: 1 a day until the owner confirms the rhythm, then 2-3 a day per main account, 180 minutes
-   apart). Post inside `posting-times` slots; a slot with no sourced idea stays empty.
+   both allow it. Exit 3 (`can-act`) is a refusal: read `reason`, report it, never override it — **except** the one
+   case `autonomy-policy` names: the owner gave a direct, explicit instruction to post this exact text right now.
+   Then re-run with `--urgent` instead, and log it at once (`decision --kind override --quote "<owner's exact
+   words>"`) before publishing. Exit 4 (`idem`) means already done: append a `skipped_duplicate` action and stop.
+   Limits come from `campaign.yaml` through `can-act` (defaults: 1 a day until the owner confirms the rhythm, then
+   2-3 a day per main account, 180 minutes apart). Post inside `posting-times` slots; a slot with no sourced idea
+   stays empty.
 5. **Video posts.** Publish only after a `video_ready` event for the post. Instagram Reel through the API; Facebook
    video through the browser (`browser-posting`).
 6. **Publish** with the channel's tool, text read from the frozen file. Approved after its time: publish at once if
@@ -112,7 +115,7 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
 ## Quality checklist
 
 - [ ] The tier's approval was in place; the text posted equals `approved/<post-id>.md`.
-- [ ] `can-act` and `idem` ran before the action; a refusal was not overridden.
+- [ ] `can-act` and `idem` ran before the action; a refusal was not overridden except a logged, explicit `--urgent`.
 - [ ] Rows written to `actions.jsonl` and `posts.jsonl`; a warning stopped the account (`account.yaml`).
 
 ## Guardrails
@@ -120,7 +123,8 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
 **Never**
 - Write `actions.jsonl` by hand or invent an `idem`: `cli.mjs log` writes the row, with the post id as `--target`.
 - Publish at A1 without the owner's approval of the exact text, or any post with `[Owner fills` or unsourced claims.
-- Override an exit 3 or 4, or edit an approved text before or after publishing.
+- Override an exit 3 or 4 without a direct, explicit owner instruction logged as `override` (`autonomy-policy`), or
+  edit an approved text before or after publishing.
 - Delete or boost a post, spend ad money, or type a password or code (use request_sign_in).
 - Post in a group without the owner's prompt, or beyond its cap.
 
