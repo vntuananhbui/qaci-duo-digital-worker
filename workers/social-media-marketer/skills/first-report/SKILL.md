@@ -16,7 +16,7 @@ Read `TASKS.md`, `pages/<trang>/golden.md` and `dashboard/<trang>/data.json` fir
 
 1. **Phát hiện quan trọng nhất**: one sentence with the number and its comparison ("Video có 82% lượt xem của trang, trung bình 330 lượt mỗi video so với 16 lượt mỗi bài chữ").
 2. **Hai điểm cần chú ý**: one line each, with a number or a quote from the page. Include anything that could cost trust.
-3. **Báo cáo**: say where it is, `dashboard/<trang>/index.html`. Attach `dashboard/<trang>/index.html` with `attach_file` (html is accepted; it is previewed without scripts and can be downloaded).
+3. **Báo cáo**: say where it is, `dashboard/<trang>/dashboard_<yyyymmdd>.html`. Attach `dashboard/<trang>/dashboard_<yyyymmdd>.html` with `attach_file` (html is accepted; it is previewed without scripts and can be downloaded).
 4. **Hỏi bạn muốn làm gì tiếp**, with 2 to 3 concrete options, for example "lên kế hoạch tăng follower 90 ngày", "tập trung làm video", "viết bài đều mỗi ngày". Then wait.
 
 No plan and no drafts in this message.
