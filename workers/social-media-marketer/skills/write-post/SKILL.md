@@ -23,7 +23,7 @@ A quick one-caption request in chat needs only the owner's words and `mission.md
 
 ## Output
 
-Show the exact text of each draft, its proposed time and source. Say "chưa đăng gì". Publishing is `publish-post` and needs the owner's yes.
+Show the exact text of each draft, its proposed time and source. Publishing is `publish-post` and needs the owner's yes.
 
 ## Never
 
