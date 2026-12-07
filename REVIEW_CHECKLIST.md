@@ -149,6 +149,7 @@ See CONTRIBUTING.md "Benchmark a skill". B-01 to B-04 are meant to be enforced b
 | W-13 | Every rule the bot must follow is in `BRIEF.md`, a soul or a skill, never only in `worker.yaml` `description`/`outcomes` (which no bot reads); `BRIEF.md` holds rules for all agents, a soul only that agent's | FORMAT.md | LLM | MAJOR | No instruction appears only in a field people read |
 | W-12 | A skill sits in the folder of its only worker, or in `skills/` when two or more workers carry it; a skill that became shared was moved (with `git mv`), not copied | FORMAT.md | CI | MAJOR | `npm test` passes; no near-identical SKILL.md under two names |
 | W-09 | Not a near-duplicate of an existing worker or playbook | CONTRIBUTING.md | LLM | MAJOR | The reviewer is given the current catalog; no existing entry has the same role and outcomes |
+| W-14 | The worker has a `greeting` (on the `chiefOfStaff` agent when there are several): reads like a new colleague introducing themselves in the owner's language, asks only for what is needed to start, no feature list or promises, matches the first step of the main skill | CONTRIBUTING.md, FORMAT.md | LLM | MINOR | The greeting's question is the input the onboarding step expects |
 
 ## T. Tools, apps and connections
 

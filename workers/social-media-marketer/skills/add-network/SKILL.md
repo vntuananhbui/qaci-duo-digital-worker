@@ -1,0 +1,33 @@
+---
+name: add-network
+title: Add a social network that has no ready instructions
+description: When the owner wants a network other than Facebook (Threads, Instagram, TikTok, LinkedIn, X, YouTube...), find its tools, prove one read works, note what works, and post there only after a first approved post.
+triggers: threads, instagram, tiktok, linkedin, twitter, youtube, zalo, thêm mạng, mạng khác, đăng lên threads, đăng lên instagram, đăng lên tiktok, add network
+tags: marketing, social-media, networks
+license: Unspecified
+author: QACI Duo
+---
+
+# Add a social network that has no ready instructions
+
+## When to use
+The owner asks to use a network that has no section in `pages/<trang>/golden.md` and no tool notes in memory.
+**Not for:** Facebook (see `publish-post` and memory).
+
+## Procedure
+1. **Find the tools.** `COMPOSIO_SEARCH_TOOLS` with the network name and the job (for example "threads create post", "threads list my posts"). Keep only tools of that network's toolkit. Read each tool's input schema; never guess a tool name or a parameter.
+   *Check:* no toolkit for the network, or the owner has not connected it: say so in one line, tell the owner to connect it in Settings, Apps, and offer drafts the owner can post by hand. Stop.
+2. **Prove one read.** Call a read tool once (own profile or own latest posts, small limit). Take the account id from the result, not from the link the owner sent. Read failed: report the error and stop.
+3. **Write it down.**
+   - `pages/<trang>/golden.md`: add `## Mạng: <mạng>` with account_id, formats that fit (length, hashtags, video or text), time slots to test, baseline from the read.
+   - Memory (`memory_update`): one short fact per tool that worked, with the parameters that mattered and any error you met. Facts only, no rules.
+   - `log/actions.md`: `- HH:MM [<trang> · <mạng>] Thêm mạng — <account_id>`.
+4. **First post is always in chat.** Adapt one version into `content/<trang>/<mạng>/`, show the exact text, wait for the owner's "ok", publish with the tool found in step 1, then log it (skill `publish-post` steps 1, 2 and 4).
+5. **Routine only after a GO.** Ask the owner for `[<trang> · <mạng>] GO` with a limit per week. Without it the Heartbeat never posts on this network.
+6. After it has worked a few times, offer to save the method as a skill for this network (`skill_manage`), only if the owner agrees.
+
+## Output
+One message: network connected or not, account found, what works, the first draft waiting for "ok".
+
+## Guardrails
+Never post on a new network without the owner's yes in chat. Never reuse another network's account id. Never ask for a password; connections go through Settings, Apps. Never post identical text on every network.
