@@ -26,7 +26,7 @@ Needs the baseline in `pages/<trang>/golden.md` (run `page-audit` first if it is
 Short, in chat, no per-post drafts:
 1. Goal (one number with a date) and rhythm (posts a week per format, time slots).
 2. **The four content pillars**, one line each: topic, why the readers want it, an example angle.
-3. **Cần bạn chốt**: two or three decisions the plan depends on, each with your proposed choice so the owner can just say ok. Pick them from what you saw on the page, for example who writes the posts now (an owner, another tool) and whether you take over; the posting authority with limits (how many posts a day or week per format, what you never do alone); anything that needs the owner (photos, video, budget).
+3. **Cần bạn chốt**: two or three decisions the plan depends on, each with your proposed choice so the owner can just say ok. Pick them from the page, e.g. who posts now and whether you take over; posting authority with limits per format; what needs the owner (photos, video, budget).
 
 When the owner agrees (even a short "ok"): write the goal, rhythm and pillars in golden.md `## Quyết định` with the date, mark plan.md `đã chốt <date>`, write the authority as `[<trang> · <mạng>] GO: ... limits` in `owner_rulings.md`, then follow skill `posting-routine`. Do not write a batch of drafts for approval. Plans are proposals until then: nothing is posted, and nothing is allowed without the GO.
 

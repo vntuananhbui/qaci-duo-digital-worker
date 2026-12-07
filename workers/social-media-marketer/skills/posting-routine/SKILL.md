@@ -1,7 +1,7 @@
 ---
 name: posting-routine
 title: Create the posting routine after the owner says go
-description: After the owner agrees the plan and gives a GO, create one recurring routine per page and network that writes and publishes posts on the plan's rhythm, instead of asking the owner to approve a batch of drafts.
+description: After the owner agrees the plan and gives a GO, queue the first post and create one recurring routine per page and network that publishes on the plan's rhythm, instead of asking the owner to approve a batch of drafts.
 triggers: go, đồng ý kế hoạch, chốt kế hoạch, bắt đầu đăng, tự đăng, posting routine, lịch đăng, routine đăng bài
 tags: marketing, social-media, routine, publishing
 license: Unspecified
@@ -10,22 +10,24 @@ author: QACI Duo
 
 # Create the posting routine after "go"
 
-Needs: the agreed plan in `content/<trang>/plan.md` (`đã chốt`), the GO line in `owner_rulings.md` (`[<trang> · <mạng>] GO: ... limits`), and the page id in golden.md.
+Needs: plan.md `đã chốt`, `[<trang> · <mạng>] GO: ... limits` in `owner_rulings.md`, the page id in golden.md.
+
+**Why publish first:** 'Luôn cho phép' still asks when the same run read something before the send (any Composio read, Exa, the page's posts), when the post has a link to a site the owner did not list, or copies outside text. So a run publishes a post prepared earlier BEFORE any Composio call, puts no link in the post, and researches the next post only after.
 
 ## Steps
+1. Queue the first post: research and write it now (`research-topic`, `write-post`) into `content/<trang>/<mạng>/queue/<yyyymmdd>-<slug>.md`, `Trạng thái: sẵn sàng`. Text in your own words; the post ends `Nguồn: <name>, <date>` without URL; the URL stays in the file.
+2. `trigger_info`: a routine `Đăng bài <trang> · <mạng>` exists: create nothing. Else:
+   `trigger({action:"create", when:"schedule", name:"Đăng bài <trang> · <mạng>", schedule:{type:"cron", expression:"<slots from plan.md, e.g. 0 20 * * *>", timeZone:"<owner's, default Asia/Ho_Chi_Minh>"}, instructions:"<below>"})`
+3. Log it, TASKS.md row `Đăng bài theo lịch` Doing, AGENT_STATE `đang chạy`.
+4. Tell the owner two lines: the rhythm, and "Lần đầu thẻ duyệt sẽ hiện trong chat, bạn bấm 'Luôn cho phép' là các lần sau mình tự đăng."
 
-1. **First post in chat.** Write the first post of the plan (skills `research-topic`, `write-post`), show its full text, and publish it here with `publish-post`: the approval card appears while the owner is watching. Tell them once: "Bạn bấm 'Luôn cho phép' thì các bài sau mình tự đăng theo lịch, không hỏi lại. Muốn dừng thì nói mình hoặc tắt routine."
-2. **Check.** Call `trigger_info`. A routine named `Đăng bài <trang> · <mạng>` already exists in any state: change nothing, tell the owner it is already there.
-3. **Create one routine per page and network** with a GO:
-   `trigger({action:"create", when:"schedule", name:"Đăng bài <trang> · <mạng>", schedule:{type:"cron", expression:"<minute hour list from plan.md slots, e.g. 0 8,20 * * *>", timeZone:"<owner's, default Asia/Ho_Chi_Minh>"}, instructions:"<below>"})`
-4. Log it in `log/actions.md`, add a TASKS.md row (`Đăng bài theo lịch`, Doing), set `AGENT_STATE.md` giai đoạn `đang chạy`.
-5. Tell the owner in two lines: the rhythm (e.g. "1 bài chữ mỗi ngày lúc 20:00, 3 Reels mỗi tuần") and that each post's link comes to the chat after it is published.
-
-## Instructions for the routine (the run cannot see the chat)
-
+## Routine instructions (the run cannot see the chat)
 "Đăng bài theo lịch cho trang <name> trên <mạng>.
-Work in workerFilesFolder. Page <name>, page_id <id>, folder pages/<trang>. Read owner_rulings.md: no `[<trang> · <mạng>] GO` line, or today's count in log/actions.md already at its limit: publish nothing, reply one plain line why. Otherwise read pages/<trang>/golden.md and content/<trang>/plan.md, pick the pillar and format due at this time, find one fresh sourced item (skill research-topic; a source is a link that opens), write the post (skill write-post) and publish it (skill publish-post), checking the page id against golden.md and log/actions.md for duplicates. Log at once '- HH:MM [<trang> · <mạng>] đăng bài — <post id>'. Tools: slugs in MEMORY.md directly, sync_response_to_workbench false, never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE. Publish blocked waiting for approval: do not retry; reply that the owner should press 'Luôn cho phép'. Reply in short plain Vietnamese: what was posted, the link, one line on the pillar. Never DONE or an error code."
+Work in workerFilesFolder; page_id <id>, folder pages/<trang>. Order matters:
+1. Read only files: owner_rulings.md (no `[<trang> · <mạng>] GO`, or today's count in log/actions.md at its limit: publish nothing, reply one line why), golden.md, the oldest file in content/<trang>/<mạng>/queue/ with Trạng thái sẵn sàng (none: skip to 3). Duplicate check from log/actions.md only.
+2. Publish it unchanged as your FIRST Composio call (skill publish-post, slug from MEMORY.md, sync_response_to_workbench false). Log at once '- HH:MM [<trang> · <mạng>] Đăng <tên> — <post id>', set the file đã đăng. Held for approval: do not retry.
+3. Then prepare the next post for the next slot (skills research-topic, write-post) into queue/, same rules: own words, no URL in the post text.
+Never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH, COMPOSIO_PROXY_EXECUTE. Reply in short plain Vietnamese: what was posted with its link and source link, or why not (held: ask the owner to press 'Luôn cho phép'), and the next post's topic. Never DONE."
 
 ## Never
-
-Create a routine without a GO for that page and network; create a second one for the same page and network; post more than the GO limits.
+A routine without a GO for that page and network; two for the same one; more posts than the GO allows.

@@ -21,7 +21,7 @@ Create `TASKS.md` on the first reply if missing (templates: `shift-handover`):
 | T3 | - | Số liệu trang: báo cáo có số (không kế hoạch, không bài nháp) | | Todo | |
 ```
 
-Status: Todo, Doing, Chờ chủ trang, Done. To mark Done change only that row: status and one Kết quả line (date, where the result is). Later jobs: rows T4, T5 with page, Hạn, status.
+Status: Todo, Doing, Chờ chủ trang, Done. Done: change only that row's status and Kết quả (date, where). Later jobs: T4, T5...
 
 ## Steps
 
