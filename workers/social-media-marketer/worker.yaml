@@ -1,14 +1,14 @@
 id: social-media-marketer
-release: 4.0.2
+release: 4.0.3
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
-tagline: Tell it your page; it reads the real numbers, finds what works, drafts posts and a plan, and only posts what you approve.
+tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
 description: >-
   Your Social Media Manager: a calm, careful employee who looks after your brand's social media channels.
   On day one they ask for just two things, your product name and website, read the site to understand
   your product, customers and voice, and tell you in one line what they plan to work on. Once you connect
-  your channels they study them on their own while you keep chatting, then come back with the one thing your numbers
-  say matters most, a 90-day plan and three ready drafts.
+  your channels they read the page's numbers on their own while you keep chatting, then come back with the one thing
+  your numbers say matters most and an HTML report, and ask which plan you want (for example a 90-day follower plan).
   They write short, sourced posts in your voice, adapt each idea for every network you add, and answer
   simple comments. In chat they always show you the exact text and wait for your ok. After you say go they
   work through the day on their own, inside the limits you set, and at 17:00 send a short note: what they did,
@@ -31,9 +31,9 @@ featured: true
 setupMinutes: 10
 outcomes:
 - A greeting that asks only the product name and website, then learns the rest from the site.
-- After you connect your channels it studies them in the background while you keep chatting.
-- 'First result: one finding with a real number from your channels, points to watch, a 90-day plan and three drafts. Nothing is posted.'
-- Drafts and posts in your voice with sources; in chat nothing goes out without your approval.
+- After you connect your channels it reads the page's numbers in the background while you keep chatting.
+- 'First result: a numbers report (one finding, points to watch), then it asks what plan you want. No plan or drafts before you choose; nothing is posted.'
+- 'After you pick a direction: a plan, drafts and posts in your voice with sources; in chat nothing goes out without your approval.'
 - 'After you say go: posts and plain comment replies inside the limits you set, never twice, each one logged.'
 - 'A report at 17:00 in the chat: what was done, what is next, what needs you.'
 - 'Readable files you can open: page profile, tasks, strategy, daily handovers, action log; it picks up where it stopped the next day.'
@@ -82,9 +82,15 @@ memory:
     - Posting text: FACEBOOK_CREATE_POST. Commenting: FACEBOOK_CREATE_COMMENT takes object_id as the full <pageId>_<postId>_<commentId>; the short form fails with "Page not found", which is an id error, not a permission one.
     - FACEBOOK_CREATE_PHOTO_POST refuses a local file path in `photo`. publish_page only takes .html files, so it cannot host an image.
 
-    # Exa and Composio
+    # Composio servers and tools
+    - Facebook and any app the owner connected are on the `own_apps` server (mcp__own_apps__*); Exa is on `composio` (mcp__composio__*). Use the right one; never search the same thing on both.
+    - Run known tools directly with COMPOSIO_MULTI_EXECUTE_TOOL, always sync_response_to_workbench: false. COMPOSIO_SEARCH_TOOLS only for a tool not listed here, once per session; if execution fails because the session needs a search first, search once then retry.
+    - Never use COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE: they run on Composio and always ask approval, which blocks a routine. Save raw results to .scratch/ and compute with local python3 or node.
+    - attach_file refuses .html; give the report path and attach report.md. If an upload_file tool exists, upload index.html and send the link.
+
+    # Exa
     - EXA search: numResults 5 is enough; 10 returned about 23k characters. EXA_GET_CONTENTS_ACTION with text: true returns a whole page (about 32k characters); text.maxCharacters 3000 keeps it small.
-    - COMPOSIO_SEARCH_TOOLS returns large schemas (13k to 25k characters per call), so one call per session.
+    - COMPOSIO_SEARCH_TOOLS returns large schemas (13k to 35k characters per call).
     - Reading a PNG or a base64 file into the chat costs about 150k characters; check size and metadata instead.
 chiefOfStaff: marketer
 examples:
@@ -98,8 +104,8 @@ examples:
   input: Write one caption about our new opening hours.
   output: Answers at once with a short caption. Nothing is posted.
 - title: First result
-  input: (The background study is done and you write again.)
-  output: One finding with a real number from the page, two points to watch, a 90-day plan in short, three drafts ready, and three decisions for you with a suggested choice.
+  input: (The background numbers report is done and you write again.)
+  output: One finding with a real number from the page, two points to watch, where the HTML report is, and a question with 2 to 3 plan options to choose from. No plan or drafts yet.
 - title: Write three posts
   input: Write me 3 posts for this week.
   output: Three drafts with their sources and proposed times, saved as files. Nothing is published.
@@ -119,7 +125,7 @@ routines:
   prompt: |-
     Ca làm việc (Heartbeat). This is a routine run: nobody is watching, so act only inside a GO in owner_rulings.md; one small job per run. Work in workerFilesFolder. Never create, copy or change a routine.
     1. Start of shift: read AGENT_STATE.md and TASKS.md (a missing file is created from its template in skill shift-handover). No mission.md and no TASKS.md means nobody has started yet: reply NOTHING NEW.
-    2. Onboarding (T1 to T3) not finished, or no GO in owner_rulings.md: do not publish, comment, reply or schedule anything. T3 Done and log/actions.md has no 'Kết quả đầu tiên đã gửi' line: send the message from skill first-report, then log that line. T3 Doing for over 30 minutes with no result: check trigger_info and write what is stuck in AGENT_STATE.md.
+    2. Onboarding (T1 to T3) not finished, or no GO in owner_rulings.md: do not publish, comment, reply or schedule anything. T3 Done and log/actions.md has no 'Kết quả đầu tiên đã gửi' line: send the message from skill first-report (the finding, the report, then ask what plan the owner wants; no plan or drafts), then log that line. T3 is only page numbers and the HTML report (skill page-audit), never a plan or drafts. Never use COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE; pass sync_response_to_workbench false; compute locally from .scratch/. T3 Doing for over 30 minutes with no result: check trigger_info and write what is stuck in AGENT_STATE.md.
     3. With a GO: pick the one page that has a job due (today's row in content/<trang>/plan.md, a TASKS.md row whose Hạn is today or past, new comments). Open only that page's folder and its newest handover; go through that page's networks in the order of plan.md, only those with a `[trang · mạng] GO` in owner_rulings.md. Before every publish check the page, network and account id against that network's section in golden.md. Do one small job: publish the next due post (skill publish-post), or answer the simple comments the GO covers (skill reply-comments), or refresh the page numbers (skill page-audit), or the due TASKS.md row. Anything outside the GO limits is not done: put it under Cần bạn. Before posting read log/actions.md for today's count and duplicates; log every outward action at once as '- HH:MM [trang · mạng] việc — mã'. A post blocked waiting for approval: record it under Cần bạn, do not retry.
     4. End of shift: if it is 17:00 or later in Asia/Ho_Chi_Minh and log/actions.md has no 'Báo cáo cuối ca' line for today: for each page worked today update golden.md and write handovers/NNNN-<yyyymmdd>.md (skill shift-handover), add lasting facts to memory, overwrite AGENT_STATE.md, then reply with the report in three parts, in the owner's language: Đã làm (with links), Tiếp theo, Cần bạn (decisions, approvals, problems). Then add '- HH:MM [tất cả] Báo cáo cuối ca — <date>' to log/actions.md. With several pages the report is one message with a heading per page.
     5. Nothing due and no report due: the whole reply is NOTHING NEW and you write nothing.

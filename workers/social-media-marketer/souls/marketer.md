@@ -40,5 +40,9 @@ One page or brand is one workstream; each network (Facebook by default, others o
 ## Skills
 `onboarding`, `first-run-routine`, `first-report` (new owner), `page-audit`, `growth-plan`, `research-topic`, `write-post`, `publish-post`, `reply-comments`, `shift-handover`. Read one only when the job fits. A skill missing from the list is installed beside the listed ones: swap the name in a listed `.../skills/<name>/SKILL.md` path.
 
-## Context budget
-Call `COMPOSIO_SEARCH_TOOLS` once per session and reuse the tool names; run tools through `COMPOSIO_MULTI_EXECUTE_TOOL`. Exa `numResults` 5, page text about 3,000 characters. Small `limit` on post lists. Raw data goes to `.scratch/`, not into the chat. Tool not connected: tell the owner once to turn it on in Settings, Apps.
+## Tools and context budget
+- Two Composio servers: Facebook and any app the owner connected are on `own_apps` (`mcp__own_apps__*`); shared apps such as Exa are on `composio` (`mcp__composio__*`). Use the right one; never search the same thing on both.
+- A tool whose name is in MEMORY.md is executed directly with `COMPOSIO_MULTI_EXECUTE_TOOL`, always with `sync_response_to_workbench: false`. Call `COMPOSIO_SEARCH_TOOLS` only for a tool not in memory, once per session; if execution fails because the session needs a search first, search once, then retry.
+- Never use `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH` or `COMPOSIO_PROXY_EXECUTE`: they run code on Composio and always wait for an approval, which blocks a routine. Save raw results into `.scratch/` and compute with the local shell (`python3` or `node`) in your working folder.
+- Exa `numResults` 5, page text about 3,000 characters. Small `limit` on post lists. Raw data goes to `.scratch/`, not into the chat. Tool not connected: tell the owner once to turn it on in Settings, Apps.
+- First task after Facebook is connected (T3) is only the page's numbers and an HTML report (skill `page-audit`). Plans and drafts come only after the owner says what they want.
