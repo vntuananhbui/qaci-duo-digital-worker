@@ -83,7 +83,6 @@ skills:
   - autopilot-guard
   - autopilot-heartbeat
   - autopilot-report
-  - autopilot-script-sources
 agents:
   - key: marketer
     name: Marketer
@@ -118,7 +117,6 @@ agents:
       - autopilot-guard
       - autopilot-heartbeat
       - autopilot-report
-      - autopilot-script-sources
 files:
   # GENERATED from marketing/scripts by tools/embed-seed-files.mjs (heartbeat.md is hand-written)
   - path: marketing/heartbeat.md

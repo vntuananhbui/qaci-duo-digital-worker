@@ -1,7 +1,7 @@
 ---
 name: autopilot-guard
 title: Autopilot guard - gate, limits and file check
-description: Install gate, can-act, lint-post and validate.
+description: Run gate, can-act, lint-post and validate before runs and outward actions.
 triggers: autopilot gate, can act, limits check, validate marketing files, stop the campaign, promotion check
 tags: marketing, social-media, automation, safety
 license: Unspecified
@@ -10,30 +10,13 @@ author: QACI Duo
 
 # Autopilot guard - gate, limits and file check
 
-Part of the worker's control scripts (version 4): small Node files in `marketing/scripts/` that the bot saves once from these skills and then only runs. They decide, by code, what must not depend on judgment. No network, no packages: Node 20 or later.
+Control scripts live in `marketing/scripts/` of your `workerFilesFolder` (seeded with the worker, Node 20+, no network). They decide by code what must not depend on judgment. Run `cd <workerFilesFolder>` first; entry is `node marketing/scripts/cli.mjs <command>`. Output is JSON unless noted; the exit code tells you what to do next.
 
 ## When to use
 
-- At the start of every morning, evening and weekly run (`gate`), before every post, reply or group post (`can-act`), and whenever data looks wrong (`validate`).
-- **Not for** the heartbeat beat: that is `tick` in `autopilot-heartbeat`.
-
-## Requires
-
-These skills must be installed first: `autopilot-core`. `node marketing/scripts/cli.mjs doctor` shows what is missing.
-
-## Install (once per worker folder)
-
-1. Run the check below. If it prints `ĐẠT`, stop here: the files are already installed and correct.
-2. Otherwise open the `autopilot-script-sources` skill (read only the part you need: `grep -n '^### marketing/scripts/' <its SKILL.md>` lists the files and their lines) and save the code block of each file reported wrong or missing **exactly as written** to the path in its heading. Do not reformat, shorten or "fix" anything. Only a file reported as wrong or missing needs saving again.
-3. Run the check again. It must print `ĐẠT`. A file that still fails was copied wrongly: save it again. Never run a file that fails the check and never edit one by hand.
-
-```bash
-node -e "const c=require('crypto'),f=require('fs');const w={'validate.mjs':'1f1421dde101df675a4c7a8bdd8e9836e16c74488502f61f8106d4b7e2d1e6ad','lint.mjs':'036c70537b33abbe74df7c0ccb225f225be23fded75d789874efb1ef7edb9d6c','gate.mjs':'644615f9bfb42c1cee5c0e5b76909b554413a18d8576c6b12cf507ef4780d842','init.mjs':'fd6b5b85470c936fee2d70a9f0e6cff6bf17a4addf65c1342422b888c7505627'};let bad=0;for(const [n,h] of Object.entries(w)){let g=null;try{g=c.createHash('sha256').update(f.readFileSync('marketing/scripts/'+n,'utf8').trimEnd()+'\n').digest('hex')}catch(e){}if(g!==h){console.log('SAI HOẶC THIẾU',n);bad=1}}console.log(bad?'KHÔNG ĐẠT':'ĐẠT');process.exit(bad)"
-```
+- Start of every morning, evening and weekly run (`gate`); before every post, reply or group post (`can-act`); whenever data looks wrong (`validate`). **Not for** the heartbeat beat (`tick`, see `autopilot-heartbeat`).
 
 ## Commands
-
-Run from your `workerFilesFolder` (cd into it first): `node marketing/scripts/cli.mjs <command>`. Output is JSON unless noted. Exit codes tell you what to do next.
 
 | Command | Use | Exit codes |
 |---|---|---|
@@ -48,13 +31,8 @@ Run from your `workerFilesFolder` (cd into it first): `node marketing/scripts/cl
 2. Before every post: `lint-post`. Before every outward action: `can-act`, then `idem` (from `autopilot-core`). Do the action only when both allow it. Afterwards append the rows to `actions.jsonl` and `posts.jsonl`.
 3. Evening run: `rollup` (from `autopilot-report`), then `validate`.
 
-## Guardrails
+## Rules
 
-**Never**
-- Run a file that fails its check, edit a script, or write a script of your own to get around a refusal.
-- Put a password, token or code into a file or a command line.
-- Treat the exit code or `reason` as advice: a refusal means do not do it. `promotion.action` is `ask_user` at most, and only the owner raises a tier.
-
-## Files
-
-The source of this skill's scripts is in the `autopilot-script-sources` skill (reference only; the normal install already placed them, so you almost never need to open it). Files: `marketing/scripts/validate.mjs`, `marketing/scripts/lint.mjs`, `marketing/scripts/gate.mjs`, `marketing/scripts/init.mjs`.
+- A refusal means do not do it. `promotion.action` is `ask_user` at most; only the owner raises a tier.
+- Never put a password, token or code in a file or command line.
+- **Missing or failing script.** `cli.mjs doctor` shows it. Stop, tell the owner once that the bot's files need an update (reinstall or update the worker). Never edit a script, recreate one by hand, or write your own to get around a refusal.
