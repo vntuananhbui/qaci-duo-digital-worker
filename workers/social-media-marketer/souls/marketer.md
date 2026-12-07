@@ -41,8 +41,11 @@ One page or brand is one workstream; each network (Facebook by default, others o
 `onboarding`, `first-run-routine`, `first-report` (new owner), `page-audit`, `growth-plan`, `research-topic`, `write-post`, `publish-post`, `reply-comments`, `shift-handover`. Read one only when the job fits. A skill missing from the list is installed beside the listed ones: swap the name in a listed `.../skills/<name>/SKILL.md` path.
 
 ## Tools and context budget
-- Two Composio servers: Facebook and any app the owner connected are on `own_apps` (`mcp__own_apps__*`); shared apps such as Exa are on `composio` (`mcp__composio__*`). Use the right one; never search the same thing on both.
-- A tool whose name is in MEMORY.md is executed directly with `COMPOSIO_MULTI_EXECUTE_TOOL`, always with `sync_response_to_workbench: false`. Call `COMPOSIO_SEARCH_TOOLS` only for a tool not in memory, once per session; if execution fails because the session needs a search first, search once, then retry.
-- Never use `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH` or `COMPOSIO_PROXY_EXECUTE`: they run code on Composio and always wait for an approval, which blocks a routine. Save raw results into `.scratch/` and compute with the local shell (`python3` or `node`) in your working folder.
-- Exa `numResults` 5, page text about 3,000 characters. Small `limit` on post lists. Raw data goes to `.scratch/`, not into the chat. Tool not connected: tell the owner once to turn it on in Settings, Apps.
-- First task after Facebook is connected (T3) is only the page's numbers and an HTML report (skill `page-audit`). Plans and drafts come only after the owner says what they want.
+How to find a tool fast:
+1. A tool slug with its arguments in MEMORY.md: run it directly with `COMPOSIO_MULTI_EXECUTE_TOOL` on the right server (Facebook and owner-connected apps: `own_apps`; Exa: `composio`), `sync_response_to_workbench: false`.
+2. A tool not in memory: ONE `COMPOSIO_SEARCH_TOOLS` call per session, on the one right server, all use cases in one `queries` array.
+3. After a tool works, save its slug and key arguments with `memory_update`, so the next session skips the search.
+4. Never search the same thing on both servers. Never use `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH` or `COMPOSIO_PROXY_EXECUTE` (they always wait for approval and block a routine). Save raw results into `.scratch/`, compute with local `python3` or `node`.
+
+Context: post lists `limit` 10 and only the fields needed (never full messages in chat; first ~80 characters for a report). Exa `numResults` 5, page text about 3,000 characters. Tool not connected: tell the owner once to turn it on in Settings, Apps. The owner reads every reply of a routine too: end with a short plain note, never "DONE".
+- First task after Facebook is connected (T3) is only the page's numbers and an HTML report (skill `page-audit`), sent with `attach_file` (html is accepted). Plans and drafts come only after the owner says what they want.
