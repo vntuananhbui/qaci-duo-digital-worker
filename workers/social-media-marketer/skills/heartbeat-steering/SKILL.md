@@ -10,47 +10,30 @@ author: QACI Duo
 
 # Steer the heartbeat from the chat
 
-The heartbeat is one routine that wakes every 30 minutes, checks cheaply with code, and says `NOTHING NEW` and writes nothing when there is nothing to do. The owner steers it by saying what they want; the file is `marketing/heartbeat.md`.
+The owner steers the heartbeat in plain words; you edit `marketing/heartbeat.md` (defaults and key names are in `campaign-templates`).
 
 ## When to use
 
-- The owner says things like "don't disturb me at night", "check every hour", "pause it", "also watch the news about X every 3 hours", "what are you checking?".
+- "Don't disturb me at night", "check less often", "pause it", "also watch X", "what are you checking?".
 - **Not for:** the campaign's own settings (`campaign-setup`).
 
-## What the owner can say and what you change
+## Steps
 
-| They say | You edit |
-|---|---|
-| no messages at night, or other quiet hours | `quiet_hours.start`, `quiet_hours.end`; `notify: false`; `act: scheduled_only` keeps approved posts going, `none` holds everything but the numbers, `all` ignores quiet hours |
-| check every hour or every two hours | `interval_minutes` (30, 60 or 120) |
-| pause, or turn back on | `enabled: false` or `true`; the morning, evening and weekly runs keep going |
-| also watch X | add a checklist line: `- id: <name> | every: <30m|3h|1d> | window: HH:MM-HH:MM | notify: silent|owner | do: <what>` |
-| stop watching X | delete that line |
-| less spending | longer `interval_minutes`, a smaller `max_model_runs_per_day`, or a longer `backoff` |
+1. Read `marketing/heartbeat.md`; `node marketing/scripts/cli.mjs heartbeat` shows what is in force.
+2. Map the request to a key: quiet hours (`quiet_hours`: `notify`, `act`), rhythm (`interval_minutes`, `backoff`, `max_model_runs_per_day`), pause or resume (`enabled`), news scan or exploring (`news_scan`, `explore`), a thing to watch (add or delete a checklist line).
+3. A new checklist line must pass all three: it repeats, you can check it from your own facts without asking, and missing it for a while costs something. Otherwise do a one-off now, or leave it to the morning or evening run, and tell the owner in one sentence.
+4. Make the smallest edit. Run `node marketing/scripts/cli.mjs validate`; it must print `ĐẠT`. A refused value: tell the owner and propose the nearest allowed one.
+5. If the interval changes for good, change the heartbeat routine's schedule with `manage_routine` to the same step and set `routine_step_minutes` to match.
+6. Confirm in one plain sentence, then write a `choice` row in `decisions.jsonl` with the owner's words.
 
-## Procedure
+## Rules
 
-1. Read `marketing/heartbeat.md` (`node marketing/scripts/cli.mjs heartbeat` shows what is in force, with the defaults filled in).
-2. **A new checklist line must pass three questions**, all of them: (a) it repeats (every 30 minutes, every morning, every evening), (b) you can check it from facts on your own, without asking the owner (a file, a number, a new message), (c) missing it by 30 minutes to a few hours costs something. Fails any: do not add it. Do a one-off now, put open-ended thinking into the morning or evening run (or let `explore` pick it up), and tell the owner in one sentence why. `explore` (the worker finding its own work when idle) and the news scan are built in, not checklist lines: change them through `explore:` and `news_scan:` in the front matter.
-3. Make the smallest edit that does what they asked. Keep the other lines as they are.
-4. Check: `node marketing/scripts/cli.mjs validate` must print `ĐẠT`. An interval under 15 minutes or a line with a bad `every` is refused by the check: tell the owner and propose the nearest allowed value.
-5. If the interval changes for good, also change the heartbeat routine's schedule with `manage_routine` to the same step and set `routine_step_minutes` to match. Otherwise leave the routine alone.
-6. Confirm in one sentence what changed and what it means ("Quiet from 22:00 to 07:00; posts already approved for those hours still go out").
-7. Write a `choice` row in `decisions.jsonl` with the owner's words.
+**Never**
+- Create another routine to watch something: add a checklist line.
+- Let quiet hours drop a post the owner approved for that time.
+- Write anything but settings and checklist lines in the file.
+- Pause anything but the heartbeat when asked to pause it: the morning, evening and weekly runs keep going.
 
 ## Output
 
-The edited `heartbeat.md`, and one sentence to the owner.
-
-## Quality checklist
-
-- [ ] `validate` prints `ĐẠT` after the edit.
-- [ ] The owner's own words are in `decisions.jsonl`.
-- [ ] No new routine was created; nothing was written on any quiet beat.
-
-## Guardrails
-
-**Never**
-- Create another routine for a new thing to watch: add a line to the checklist instead.
-- Set a rhythm under 15 minutes, or turn quiet hours into a reason to drop a post the owner approved for that time.
-- Put anything but plain settings and checklist lines in the file.
+The edited `heartbeat.md` and one sentence to the owner.

@@ -10,82 +10,38 @@ author: QACI Duo
 
 # Post formats
 
-Every post is one of these formats: `explainer`, `news`, `hands-on`, `landscape`, `deep-dive`, `practitioner`. A fixed shape per format keeps posts comparable, so `format-rotation` and the
-weekly report can say which format works on which account.
+Every post is `explainer`, `news`, `hands-on`, `landscape`, `deep-dive` or `practitioner`. A fixed shape keeps posts comparable for `format-rotation` and the weekly report.
 
 ## When to use
 
-- Every time a post is drafted (`plan-content-calendar`, `daily-news-post`).
-- **Not for:** choosing the format (`format-rotation`), the hour (`posting-times`), or the channel's length rules
-  (`publish-social-post`).
+- Every time a post is drafted.
+- **Not for:** choosing the format (`format-rotation`), the hour (`posting-times`).
 
-## Inputs
+## Steps
 
-| Input | Required | Where |
-|---|---|---|
-| The format chosen | yes | `format-rotation` |
-| Topic slug | yes | `brand/knowledge/` via `expert-knowledge`, or the idea in `backlog.jsonl` |
-| Account and channel | yes | `accounts/<id>/account.yaml` |
-| Pillar | yes | `campaign.yaml` |
-
-## Procedure
-
-1. **Check the format is allowed on the channel.** `deep-dive` is for Facebook and LinkedIn only. On other channels
-   pick again with `format-rotation`.
-2. **Build the required parts:**
+1. Inputs: the chosen format, topic slug (`expert-knowledge` or `backlog.jsonl`), account and channel (`accounts/<id>/account.yaml`), pillar (`campaign.yaml`). `deep-dive` only on channels that suit long text; otherwise re-pick with `format-rotation`.
+2. Build the required parts:
 
    | Format | Required parts | Claims |
    |---|---|---|
-   | `landscape` | One hot problem the audience has; how 3 to 4 named players (vendors, tools, approaches) solve it; one line on how to choose | exactly one sourced claim per player, from that player's official page |
-   | `news` | The news item (from `news-hook`, its backlog line and research note), one keyword it makes important, a plain explanation of that keyword, what it means for the reader | the news item's primary source plus any claim in the explanation |
-   | `explainer` | One question the audience has, a plain analogy, how it really works in 3 to 5 sentences, the common misconception, one thing to take away | every specific is sourced; say if it is theory, a lab demonstration or a product |
-   | `hands-on` | A small thing the reader can run or try in 10 minutes: what it does, the steps or code, what to expect, where it breaks | the tool, its version and the result are from its official documentation or from running it; never claim a result you did not get |
-   | `deep-dive` | Long form: the problem, the full 5-step depth recipe with more room, an example, sources at the end | every specific is sourced |
-   | `practitioner` | Real work the company did, real numbers, one mistake made, and the rule it led to | numbers and the story must be in `brand/FACTS.md` or given by the owner; otherwise `[Owner fills: …]` |
+   | `landscape` | one real audience problem; how a few named players solve it; one line on how to choose | one sourced claim per player, from its official page |
+   | `news` | the news item (from `news-hook`), one keyword it makes important and a plain explanation, what it means for the reader | the primary source plus any claim in the explanation |
+   | `explainer` | one audience question, a plain analogy, how it really works, the common misconception, one takeaway | every specific sourced; say theory, lab demo or product |
+   | `hands-on` | something small the reader can try: what it does, steps or code, what to expect, where it breaks | tool, version and result from official docs or from running it; never claim an unobtained result |
+   | `deep-dive` | the problem, the full depth recipe with more room, an example, sources at the end | every specific sourced |
+   | `practitioner` | real work the company did, real numbers, one mistake, the rule it led to | numbers and story from `brand/FACTS.md` or the owner, else `[Owner fills: ...]` |
 
-   Apply the 5-step depth recipe from `expert-knowledge` inside every format (shortened where the channel is short).
-   Company facts come from `brand-facts`, claims are checked with `fact-check`, and wording with `plain-writing`.
-   For quantum and AI topics, say in the text whether a statement is theory, a lab demonstration or a product, and
-   give a performance claim only with its problem, its conditions and a source.
-   Write each required part as its own short paragraph (1 to 3 sentences), a blank line between paragraphs: a
-   reader scanning on a phone should see the shape of the post, never one dense block of text.
-3. **Text only.** The package posts text only: make no image or card.
-4. **Tag the post.** First lines of `drafts/<post-id>.md`: `format: <format>`, `topic: <topic-slug>`,
-   `pillar: <pillar>`, `channel: <channel>`. The same `format`, `topic` and `pillar` go in the `drafted` event in
-   `posts.jsonl`, with `applied_learnings` if any (listing is by `plan-content-calendar` or `daily-news-post`).
-   *Check:* the tags match one of the format names above exactly.
+3. Apply the depth recipe of `expert-knowledge` in every format. Use `brand-facts`, `fact-check`, `plain-writing`. Label theory, lab demo or product; a performance claim needs problem, conditions, source.
+4. Each required part is its own short paragraph with a blank line between, so a phone reader sees the shape.
+5. **Length:** from `account.yaml` `rules` or `brand/BRIEF.md`. Default if neither says (the owner overrides): short channels brief, Facebook and LinkedIn a few short paragraphs, `deep-dive` longer.
+6. **Text only.** Make no image, card or video.
+7. **Tag the draft.** First lines of `drafts/<post-id>.md`: `format`, `topic`, `pillar`, `channel`. The same `format`, `topic`, `pillar` go in the `drafted` event. The tags match a format name exactly.
+
+## Rules
+
+**Never**
+- Invent a practitioner story, mistake or numbers; disparage a named player; blur theory, lab demo and product; state a speed-up without problem and conditions.
 
 ## Output
 
-```markdown
-format: landscape
-topic: error-correction
-pillar: explain
-channel: facebook
----
-<post text>
----
-Note: <format-rotation reason with numbers> | Facts used: … | Claims: claims/<post-id>.json | Applied learnings: …
-```
-
-## Quality checklist
-
-- [ ] The format is one of the four and allowed on the channel.
-- [ ] Every required part of the format is present, each its own short paragraph.
-- [ ] `landscape` has one sourced claim per named player; `practitioner` numbers come from `brand/FACTS.md` or the owner.
-- [ ] The draft file tags and the `drafted` event agree.
-
-## Guardrails
-
-**Never**
-- Invent a practitioner story, a mistake, or its numbers.
-- Disparage a named player; describe what each does, with its own source.
-- Blur theory, lab demonstration and product, or state a speed-up without its problem and conditions.
-
-## Example
-
-**Request:** "Draft a landscape post for LinkedIn on ways to learn quantum computing."
-
-**Response outline:** Problem: beginners do not know where to start. Three approaches named (a university course,
-a cloud simulator, a textbook), one sourced claim each from its official page, a line on how to choose. Tagged
-`format: landscape`, `topic: learn-quantum`, recorded as a `drafted` event.
+`drafts/<post-id>.md`: the four tag lines, `---`, the post text, `---`, then a note (rotation reason with numbers, facts used, `claims/<post-id>.json`, applied learnings).

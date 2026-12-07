@@ -10,44 +10,30 @@ author: QACI Duo
 
 # Choose posting times from data
 
-Slots are a hypothesis until the account's own numbers say otherwise. This skill sets them, tests them one variable at a time, and writes what it learns.
+Slots are a hypothesis until the account's own numbers say otherwise. Test one variable at a time and write what you learn. This skill holds the shared experiment defaults.
 
 ## When to use
 
-- Planning or drafting posts (`plan-content-calendar`, `daily-news-post`) and when a time experiment closes.
-- **Not for:** how many posts a day (that is the owner-confirmed cadence in `campaign.yaml`) or which format (`format-rotation`).
+- Planning or drafting posts, and when a time experiment closes.
+- **Not for:** how many posts a day (`campaign.yaml` `cadence`, `limits`) or which format (`format-rotation`).
 
-## Inputs
+## Steps
 
-| Input | Source |
-|---|---|
-| Posts per day and the minimum gap | `campaign.yaml` `limits.posts_per_day`, `limits.min_gap_minutes` (default 180) |
-| The account's time zone and audience | `campaign.yaml` `timezone`, `brand/BRIEF.md` |
-| Results | `metrics.jsonl` (24h engagement rate and reach by hour), `accounts/<id>/kpi_daily.jsonl` |
-| Running experiments | `experiments.jsonl` |
+1. Read `campaign.yaml` (`limits.posts_per_day`, `limits.min_gap_minutes`, `timezone`, `experiments`), `brand/BRIEF.md` for the audience, `metrics.jsonl`, `accounts/<id>/kpi_daily.jsonl`, `experiments.jsonl`.
+2. First candidate slots come from public benchmarks or the cadence set at setup. Write "prior, not tested".
+3. Fill the day within the limits and the audience's `timezone`. Fewer ideas than slots: leave slots empty. Never move a post later than its approved time without recording why.
+4. One experiment at a time on the hour: two candidate slots, with format, pillar and hook held constant. Append to `experiments.jsonl` (id, opened, account, variable `post_time`, arms, metric `engagement_rate`, minimum posts per arm, status `running`); put `experiment_id` and `arm` on each draft.
+5. Close only with enough data: the minimum posts per arm, median 24h engagement rate, the window dates and nameable confounders (topic, weekday). Not enough: keep `running`, say "hint only". A result gets `confidence` and an expiry.
+6. Record a `choice` row in `decisions.jsonl` and the slots in force with evidence (n, median, confidence) in `accounts/<id>/SUMMARY.md`. Lessons go to `learnings.md` only through `learn-from-feedback`.
+7. Posting density is its own experiment; never run it together with a time experiment on one account.
 
-## Procedure
+**Experiment defaults** (the owner overrides in `experiments`; other skills point here): at least 5 measured posts per arm; a result expires after 90 days.
 
-1. **Start from a prior, say it is a prior.** Public benchmarks disagree: one large study puts the best Facebook window at Tuesday and Wednesday around midday to evening, another at weekday mornings. Use them only to pick the first candidate slots (for example 08:00-09:00, 12:00-13:00, 19:00-21:00 local time) and write "prior, not tested" in the note.
-2. **Fill the day.** Place as many posts as the cadence allows, in candidate slots at least the minimum gap apart, inside the time zone of the audience. Fewer ideas than slots: leave the slots empty. Never move a post later than its approved time without recording why.
-3. **Run one experiment at a time.** Variable: the hour. Arms: two candidate slots. Hold the format, the pillar and the hook style constant (compare only like with like). Write `experiments.jsonl`: `{id, opened, account, variable: "post_time", arms, metric: "engagement_rate", min_n_per_arm: 5, holds, status: "running"}` and put `experiment_id` and `arm` on each draft.
-4. **Close it only with enough data.** At least 5 measured posts per arm, medians of the 24h engagement rate, the dates of the window, and the confounders you can name (topic, day of the week). Fewer: keep it `running` and say "hint only". A result gets a `confidence` and an expiry (default 90 days).
-5. **Record the choice** as a `choice` row in `decisions.jsonl`, and write the slots that are in force with their evidence in `accounts/<id>/SUMMARY.md` ("Posting times": slot, n, median engagement rate, confidence). Add a lesson to `accounts/<id>/learnings.md` only through `learn-from-feedback`.
-6. **Posting more often is its own experiment** (for example 1 versus 3 a day): never run it together with a time experiment on the same account.
+## Rules
+
+**Never**
+- Post to hit a number; schedule inside `limits.min_gap_minutes`; treat one loud or quiet hour as a rule; change a slot the owner asked for.
 
 ## Output
 
-A list of `scheduled_for` times for the drafts, the current slots with their evidence, and any experiment row written.
-
-## Quality checklist
-
-- [ ] Every slot is at least `min_gap_minutes` after the previous post of the account, and the day does not exceed `posts_per_day`.
-- [ ] Priors are labelled as priors; no result is called a finding with fewer than 5 posts per arm.
-- [ ] One variable changed at a time; the rest held constant.
-
-## Guardrails
-
-**Never**
-- Post to hit a number, or schedule a second post inside the gap.
-- Treat a quiet or loud hour of one week as a rule.
-- Change a slot an owner asked for explicitly.
+`scheduled_for` times for the drafts, the slots in force with evidence, and any experiment row written.
