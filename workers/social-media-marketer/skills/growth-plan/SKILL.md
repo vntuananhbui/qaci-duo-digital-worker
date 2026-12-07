@@ -19,7 +19,7 @@ Needs the baseline in `pages/<trang>/golden.md` (run `page-audit` first if it is
 3. **Pillars:** up to four topics the readers care about, each in one line, with the gap it fills (see `mission.md` competitors).
 4. **Weeks 1 and 2:** five to eight concrete jobs (profile fixes, first posts, which topics, who does what).
 5. **Cost and effort:** say if a format needs more effort, credit or the owner's own input (video, photos, group shares).
-6. Save to `content/<trang>/plan.md` with sections `## Mục tiêu 90 ngày`, `## Trụ cột`, `## Nhịp đăng`, `## Tuần 1-2`, `## Kho ý tưởng`, and put a three-line summary in golden.md `## Chiến lược`.
+6. Save to `content/<trang>/plan.md` with sections `## Mục tiêu 90 ngày`, `## Trụ cột`, `## Nhịp đăng` (table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`, one row per post per network), `## Tuần 1-2`, `## Kho ý tưởng`; a three-line summary goes in golden.md `## Chiến lược`, time slots and formats in each network's section. Default network is Facebook; plan another only when the owner asks and has connected it.
 
 ## Output
 
