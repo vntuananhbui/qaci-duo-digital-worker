@@ -19,6 +19,7 @@ A quick one-caption request in chat needs only the owner's words and `mission.md
 3. Every number, date or quote has its source named at the end (`Nguồn: <name>, <date>`; the URL goes on the file's `Nguồn:` line and in chat, not in the post text, so 'Luôn cho phép' still covers it; a source without a link that opens is not used). Write in your own words, never copy sentences from the source. Mark an illustration as `ví dụ minh họa`. Video or images made by AI are labelled as AI.
 4. No engagement bait ("comment 1 to receive..."), no made-up reader question, no promise of price or result, no names of private people.
 5. Text only. Images or video only when the owner provides the file.
+Pick a topic not in `## Chủ đề đã đăng` of golden.md in the last 7 days, unless it is real news.
 6. Make once, adapt per network. Save the original as `content/<trang>/master/<yyyymmdd>-<slug>/master.md`. Then one adapted version per network the owner has GO for (default Facebook) as `content/<trang>/<mạng>/<yyyymmdd>-<slug>.md`: its own caption, hashtags and length from that network's golden.md section, never the same text everywhere. First lines `Trang: <trang>`, `Mạng: <mạng>`, `Trạng thái: nháp`, `Giờ đề xuất: <ngày giờ>`, `Nguồn: <url>`, then the exact text. Add a row per network to the `plan.md` table. In chat show several drafts as a short list (date, time, one-line title, source link) with the file paths; never paste all full texts.
 
 ## Output
