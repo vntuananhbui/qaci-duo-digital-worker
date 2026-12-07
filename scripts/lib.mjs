@@ -626,6 +626,7 @@ export function validateWorker(markdown, slug, playbookNames) {
         fail(`${at}.connections must name a key declared in this worker's own connections`);
       }
       if (agent?.greeting !== undefined && !text(agent.greeting, 2000)) fail(`${at}.greeting must be text of at most 2,000 characters`);
+      if (agent?.model !== undefined && (!text(agent.model, 200) || !/^[A-Za-z0-9][A-Za-z0-9._:\/-]*$/.test(agent.model))) fail(`${at}.model must be a model id of at most 200 characters, e.g. claude-sonnet-5-5`);
     }
   }
   if (worker.chiefOfStaff !== undefined && !agentKeys.has(worker.chiefOfStaff)) fail(`chiefOfStaff "${worker.chiefOfStaff}" is not an agent key`);
@@ -716,6 +717,7 @@ function packageFields(worker, playbooksByName) {
     ...(extra?.soul ? { soul: extra.soul } : {}),
     ...(connectionKeys?.length ? { connections: connectionKeys } : {}),
     ...(extra?.greeting ? { greeting: extra.greeting } : {}),
+    ...(extra?.model ? { model: extra.model } : {}),
   });
   // A worker whose own top-level fields are not the team's lead — it names a real teammate as chiefOfStaff
   // instead — doesn't need a bot of its own: id/name/title/description/color stay package metadata only (the

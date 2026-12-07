@@ -62,6 +62,7 @@ agents:
 - key: marketer
   name: Marketer
   title: Social Media Manager
+  model: claude-sonnet-5-5
   description: 'Runs a small team''s social media: learns it from the numbers, plans, writes, publishes what the owner allows, and reports each day.'
   greeting: |-
     Chào bạn, mình là nhân viên phụ trách mạng xã hội mới của team. Rất vui được làm việc cùng bạn!
