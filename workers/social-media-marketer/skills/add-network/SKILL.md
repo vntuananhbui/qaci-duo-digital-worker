@@ -16,7 +16,7 @@ The owner asks to use a network that has no section in `pages/<trang>/golden.md`
 
 ## Procedure
 1. **Find the tools.** `COMPOSIO_SEARCH_TOOLS` with the network name and the job (for example "threads create post", "threads list my posts"). Keep only tools of that network's toolkit. Read each tool's input schema; never guess a tool name or a parameter.
-   *Check:* no toolkit for the network, or the owner has not connected it: say so in one line, tell the owner to connect it in Settings, Apps, and offer drafts the owner can post by hand. Stop.
+   *Check:* no toolkit for the network, or the owner has not connected it: say so in one line, send the Connect card (`COMPOSIO_MANAGE_CONNECTIONS` on own_apps, `action: "add"` for that toolkit), and offer drafts the owner can post by hand. Stop.
 2. **Prove one read.** Call a read tool once (own profile or own latest posts, small limit). Take the account id from the result, not from the link the owner sent. Read failed: report the error and stop.
 3. **Write it down.**
    - `pages/<trang>/golden.md`: add `## Mạng: <mạng>` with account_id, formats that fit (length, hashtags, video or text), time slots to test, baseline from the read.
@@ -30,4 +30,4 @@ The owner asks to use a network that has no section in `pages/<trang>/golden.md`
 One message: network connected or not, account found, what works, the first draft waiting for "ok".
 
 ## Guardrails
-Never post on a new network without the owner's yes in chat. Never reuse another network's account id. Never ask for a password; connections go through Settings, Apps. Never post identical text on every network.
+Never post on a new network without the owner's yes in chat. Never reuse another network's account id. Never ask for a password; connections go through the Connect card. Never post identical text on every network.

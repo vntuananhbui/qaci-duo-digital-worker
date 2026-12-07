@@ -497,6 +497,19 @@ test("a greeting longer than 2,000 characters is refused, at worker and agent le
   has(validateWorker(agentLong, "sample-worker", names), "agents[0].greeting must be text of at most 2,000 characters");
 });
 
+test("an agent's model round-trips into the generated package, and a bad model id is refused", () => {
+  const withModel = worker.replace(
+    "setupMinutes: 3\n",
+    `setupMinutes: 3\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Has a model.\n    color: cyan\n    model: claude-sonnet-5-5\n`,
+  );
+  assert.deepEqual(validateWorker(withModel, "sample-worker", names), []);
+  const generated = workerPackage(withModel, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  const { metadata: pkg } = splitPackage(generated);
+  assert.equal(pkg.agents.find((agent) => agent.key === "sample-assistant").model, "claude-sonnet-5-5");
+  has(validateWorker(withModel.replace("model: claude-sonnet-5-5", "model: \"bad model\""), "sample-worker", names), "agents[0].model must be a model id");
+});
+
 test("workerRealPackage wraps the same fields in the real app's own nested shape, not this repository's", () => {
   const real = workerRealPackage(worker, playbooks);
   assert.equal(real.format, "openmaus.package");

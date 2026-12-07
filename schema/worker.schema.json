@@ -143,6 +143,7 @@
           "description": { "type": "string", "maxLength": 4000 },
           "color": { "enum": ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral"] },
           "soul": { "type": "string", "maxLength": 24000, "description": "This agent's own standing system prompt, under 24,000 bytes." },
+          "model": { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$", "description": "Model id to use for this agent when the installer's engine offers it (for example claude-sonnet-5-5); otherwise the installer's default. Optional." },
           "greeting": { "type": "string", "maxLength": 2000, "description": "This agent's own first-thread message. Falls back to QACI Duo's default greeting when omitted (not to the worker's own top-level `greeting`). Optional." },
           "playbooks": {
             "description": "Subset of this worker's own `playbooks` that this agent uses. Defaults to all of them when omitted.",
