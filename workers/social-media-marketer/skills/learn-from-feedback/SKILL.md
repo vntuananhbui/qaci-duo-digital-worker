@@ -14,7 +14,7 @@ Feedback serves the next post: published posts are never rewritten because of it
 
 ## When to use
 
-- The evening run, the weekly report, or when an experiment closes.
+- The daily report, the weekly report, or when an experiment closes.
 - **Not for:** fixing a published post (owner's decision) or choosing a time (`posting-times`).
 
 ## Steps

@@ -1,7 +1,7 @@
 ---
 name: growth-check
 title: Growth check - act when the numbers lag the goal
-description: Compare progress with the goal each evening and pick one or two levers to grow reach and followers.
+description: Compare progress with the goal and pick one or two levers to grow reach and followers.
 triggers: grow views, more reach, more followers, behind target, growth, low reach, how to grow, kpi behind
 tags: marketing, social-media, growth, kpi
 license: Unspecified
@@ -10,11 +10,11 @@ author: QACI Duo
 
 # Growth check - act when the numbers lag the goal
 
-Each evening, decide what to change tomorrow so the goal stays reachable. Levers go into `NEXT.md`.
+When asked, or after the daily report, decide what to change tomorrow so the goal stays reachable. Levers go into `NEXT.md`.
 
 ## When to use
 
-- The evening run after `kpi_daily.jsonl` and `rollup`; the weekly run, deeper; or the owner asks how to get more reach or followers.
+- After the daily report's numbers, in the weekly report, or when the owner asks how to get more reach or followers.
 - **Not for:** the weekly report itself (`social-weekly-report`).
 
 ## Steps

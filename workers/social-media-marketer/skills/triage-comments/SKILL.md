@@ -14,7 +14,7 @@ Classes every new comment into `inbox.jsonl`, answers what the tier allows, and 
 
 ## When to use
 
-- A heartbeat or evening run with new comments, "what are people saying?", or pasted comments.
+- A heartbeat with new comments, "what are people saying?", or pasted comments.
 - **Not for:** messages to people who did not write first, or new posts (`publish-social-post`).
 
 ## Steps

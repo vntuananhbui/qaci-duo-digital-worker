@@ -14,7 +14,7 @@ Control scripts live in `marketing/scripts/` of your `workerFilesFolder` (seeded
 
 ## When to use
 
-- Evening run before rewriting a SUMMARY, and whenever a number in a report must be checked.
+- The daily report and before rewriting a SUMMARY, and whenever a number in a report must be checked.
 
 ## Commands
 

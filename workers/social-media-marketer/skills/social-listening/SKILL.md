@@ -14,7 +14,7 @@ Turns what happens in the field, in comments and in the numbers into sourced ide
 
 ## When to use
 
-- A heartbeat item, the morning run, or the backlog is short of usable ideas.
+- A heartbeat item, or the backlog is short of usable ideas.
 - **Not for:** the news freshness tests alone (`news-hook`), writing posts, checking a claim (`fact-check`).
 
 ## Steps

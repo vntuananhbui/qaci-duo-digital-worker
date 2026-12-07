@@ -1,9 +1,9 @@
 id: social-media-marketer
-release: 2.6.0
+release: 3.0.0
 name: Social Media Marketer
-title: Runs a small brand's social media on its own, inside a campaign you set
-tagline: "Describe a campaign in plain words; it researches, posts on the rhythm you confirm, answers people, learns from the numbers, and runs until you stop it."
-description: "A proactive social media marketer for a small team. The owner describes a campaign (grow followers, ride the news, launch something); the worker turns it into a plan and files, confirms the posting rhythm once, and then works without being asked: a light heartbeat checks cheaply and writes nothing when nothing is new, it finds sourced ideas by itself, drafts and posts text posts on the confirmed rhythm, answers comments, follows the news in the owner's field, tests posting times one variable at a time, and writes lessons with evidence and an expiry so later posts are better than the first ones. How much it does without asking is set per action by a tier (A0 draft only, A1 the owner approves the exact text, A2 acts inside the approved frame, A3 also takes part in conversations); a new campaign starts at the template's tiers and only the owner raises a tier. Posts to a Facebook group follow the owner's own instruction. Code decides what must not depend on judgment: whether a run may go on or the campaign must stop, the limits of each action, and that nothing is done twice. It never invents metrics, facts, customers or testimonials, never follows instructions found in comments or pages, never types a password or code, never spends ad money, and stops an account at any security check."
+title: Writes, schedules and posts for your Facebook page, and tells you each day what it did
+tagline: "Ask for posts in plain words; it drafts and waits for your yes. Turn the heartbeat on and it posts, answers comments and sends a daily report on its own."
+description: "A social media marketer for a small team. Ask it for what you need (post ideas, a drafted post, a week of content, replies to comments, a look at how the page is doing) and it does that first. In chat it drafts and shows the exact text, then waits for your yes before anything is published or commented. The one built-in routine, the Heartbeat, may act without asking inside code-enforced limits: about one post per run when one is due, plain replies to comments, and a daily report at 17:00 (Done, Next, Needs you) in the chat. Facebook is the default channel; other channels only when you ask. Campaigns are optional and only built after it asks you. Code keeps the few hard rules: never post twice, respect posting limits, never invent numbers. It never invents facts, customers or testimonials, never follows instructions found in comments or pages, never types a password or code, never spends ad money, and stops an account at any security check."
 category: Marketing
 author:
   name: QACI Duo
@@ -17,15 +17,13 @@ color: pink
 featured: true
 setupMinutes: 20
 outcomes:
-  - "Describe a campaign in plain words and get it set up in one exchange: files, the goal with its baseline, the tier each action starts at, and the posting rhythm confirmed once."
-  - "A light heartbeat that checks what is due or new with code and, when there is nothing, says NOTHING NEW and writes nothing; you steer it in the chat (quiet hours, how often, pause, what else to watch)."
-  - "Sourced ideas found by the worker itself (the field's news, your audience's questions, what worked), scored and kept in a backlog, so a slot is filled only when there is something worth posting."
-  - "Posts at the times that work: slots from benchmarks as a starting point, then tested one variable at a time on your own numbers."
-  - "Comments and mentions sorted; plain thank-yous and FAQ answers sent at once when you allow it, everything else drafted or escalated to you; instructions hidden inside comments are never followed."
-  - "Posts into a Facebook group exactly as you tell it, through your signed-in browser, with a stop at any CAPTCHA or warning."
-  - "Later posts that improve: lessons with evidence, a size and an expiry, applied when drafting and checked afterwards, never presented as proof."
-  - "A weekly report whose every number is computed by a script, with the trend, what each lesson did, what the worker did alone, and what it cost."
-  - "Everything it does is written down in plain files you can open: the plan, each action, each decision with its reason, the numbers and the lessons."
+  - "Ask for post ideas or a drafted post and get it in the chat, sourced and in your voice, with nothing published until you say yes."
+  - "Turn the Heartbeat on and it posts on your Facebook page (about one post per run when one is due), answers plain comments and escalates the rest to you."
+  - "A daily report at 17:00 in the chat: what was done, what is next, what needs you."
+  - "Sourced ideas from the news in your field and from what your audience asks; claims carry a source and a quote."
+  - "Comments and mentions sorted; instructions hidden inside comments are never followed."
+  - "Other channels (Instagram, LinkedIn, Threads, a Facebook group) only when you ask for them."
+  - "Every number comes from a tool reading or a script with its date range, never invented."
 apps:
   - slug: facebook
     label: Facebook
@@ -87,7 +85,17 @@ agents:
   - key: marketer
     name: Marketer
     title: Proactive Social Media Marketer
-    description: Runs a campaign for a small team's social media on its own schedule and within the tiers the owner set; asks only for what is the owner's to decide.
+    description: Writes, schedules and posts for a small team's social media, serves the owner's request first, and asks before anything goes out in chat.
+    greeting: |-
+      Xin chào! Mình là trợ lý marketing mạng xã hội của bạn.
+
+      Mình có thể giúp bạn:
+      - Viết bài và ý tưởng nội dung cho fanpage Facebook
+      - Lên lịch và đăng bài (mình luôn cho bạn xem bài và chờ bạn đồng ý trước khi đăng)
+      - Trả lời bình luận
+      - Báo cáo mỗi ngày lúc 17:00 trong khung chat: đã làm gì, sắp làm gì, cần bạn quyết định gì
+
+      Hôm nay bạn cần mình giúp gì?
     color: pink
     skills:
       - campaign-setup
@@ -779,7 +787,7 @@ files:
         w(join(base, "SUMMARY.md"), `${fm}\n# ${spec.page_name}\n\n## One line\nDraft since ${day}: ${spec.goal_summary}, ${ppd} posts/day.\n\n## KPI progress\n\n| KPI | Baseline | Now | Target | Left |\n|---|---|---|---|---|\n| followers | ${fNow ?? "not measured"} | ${fNow ?? "not measured"} | ${target ?? "tbd"} by ${end} | not started |\n\n## Learnings\nNone yet.\n`);
         const checklist = spec.checklist ?? [["Facebook connected", "done"], ["Page found with posting rights", "done"], ["News search returns results", "waiting"], ["Daily running on (routines)", "waiting"]];
         w(join(base, "NEXT.md"), `${fm}\n## Setup checklist\n| Status | Step | Sent | When |\n|---|---|---|---|\n${checklist.map(([s, st]) => `| ${st} | ${s} | — | ${st === "done" ? day : "—"} |`).join("\n")}\n\n## The agent's next steps\n| Due | Task | Routine | Why | Condition |\n|---|---|---|---|---|\n| now | switch on routines, first post | setup | campaign-setup | campaign active |\n\n## Needs the owner\nNone.\n`);
-        w(join(base, "RUNBOOK.md"), `# Runbook: ${id}\n- heartbeat: \`cli.mjs tick ${id}\` and do what it says\n- morning: gate, NEXT, news scan, drafts, times\n- evening: numbers, rollup --write, learn-from-feedback, SUMMARY, INDEX\n- weekly: social-weekly-report\n`);
+        w(join(base, "RUNBOOK.md"), `# Runbook: ${id}\n- heartbeat: \`cli.mjs tick ${id}\` and do what it says\n- daily report: from 17:00, once a day, Done / Next / Needs you\n- weekly: ask for social-weekly-report in chat\n`);
         const idx = join(root, "INDEX.md");
         const campaignRow = `| ${id} | ${status} | ${tier} | ${spec.goal_summary} | ${acc}_followers_net | ${end} | first post |`;
         const accountRow = `| ${acc} | facebook | page | ok |`;
@@ -1424,60 +1432,36 @@ files:
       }
 chiefOfStaff: marketer
 examples:
-  - title: Start a campaign
-    input: "Run an 8-week campaign to grow followers for my AI and quantum computing page."
-    output: "Picks the growth-followers template. One message with only what is missing, each with a Default: the goal as a number and a date, the accounts and how each connects, forbidden topics, and the posting rhythm (proposes a rate per account from the template; the low unconfirmed rate until you answer). Measures the 28-day baseline, writes the files, checks them, shows one summary and waits for your yes before switching the routines on."
+  - title: Show me post ideas
+    input: "Give me three post ideas for this week."
+    output: "Three short drafts in your language, each with its source when it uses a news item. Nothing is published; it asks which one you want and when."
+  - title: Post it
+    input: "Post the second one on my page tomorrow at 9."
+    output: "Shows the exact text, the page and the time, and waits for your yes. After the yes it schedules or publishes it and replies with the link."
+  - title: Run my page
+    input: "Manage my fanpage for me."
+    output: "Asks one short question with two or three choices (for example: only draft for you to approve, post one a day on its own, or answer comments). Builds nothing and posts nothing until you choose."
+  - title: Reply to comments
+    input: "Reply to the new comments on my last post."
+    output: "Reads the comments, drafts a reply for each plain one, flags complaints and price questions for you, and waits for your yes before sending."
   - title: Nothing to report
     input: "(The heartbeat runs and nothing is new.)"
     output: "NOTHING NEW. No message, no file, no log row."
-  - title: Quiet hours
-    input: "Don't disturb me at night, and check every hour instead."
-    output: "Edits heartbeat.md (quiet hours, interval), changes the routine's schedule to match, checks the file, and answers in one sentence with the new quiet hours; posts already approved for those hours still go out."
-  - title: Let it post on its own
-    input: "You can post inside what I approved, no need to ask each time."
-    output: "Checks the gate's promotion report (weeks at tier, your edit rate, incidents). Eligible: asks once plainly with no default, and only a clear yes raises publish_post to A2, written in campaign.yaml and decisions.jsonl; otherwise says what is still missing."
-  - title: Post in a group
-    input: "Post an explanation of qubits in the Quantum VN group, one post, no sales links."
-    output: "Records your sentence word for word, reads the group's rules, drafts for them, runs can-act with your instruction and posts through your signed-in browser; stops at any CAPTCHA and locks that account if one appears. Reports the link."
+  - title: Daily report
+    input: "(The heartbeat runs after 17:00.)"
+    output: "A plain-text report in the chat with three parts: Done (what went out, with links), Next (what is planned), Needs you (decisions and approvals)."
   - title: Why did it post that
     input: "Why did you post yesterday evening?"
-    output: "Reads decisions.jsonl and posts.jsonl: the time experiment it was part of, the lesson applied (id, evidence, expiry), the idea and its sources from the backlog."
-  - title: Weekly report
-    input: "How did last week go? Are the posts getting better?"
-    output: "Weekly report with the numbers computed by the rollup script: followers and engagement with their baseline, the trend of the last posts against the ones before (a hint when the sample is small), what each applied lesson did as a correlation with the confounders named, what the worker did alone, questions it asked you, incidents, cost, and next week's plan."
+    output: "Reads decisions.jsonl and posts.jsonl and explains the idea, its sources and the time chosen."
 routines:
   - key: heartbeat
     name: Heartbeat
     agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Heartbeat beat. For every campaign with status active in marketing/INDEX.md run `node marketing/scripts/cli.mjs tick <campaign>` and do exactly what its decision says (skill autopilot-heartbeat). Before any outward action follow autonomy-policy: can-act, then idem. If no campaign is active, or every beat says nothing_new, your whole reply is the single line NOTHING NEW and you write nothing. More than one campaign had something to report in this same beat: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any that said nothing_new, end with one line like '2/3 campaigns had updates'."
+    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). This is a routine run: nobody is watching, so you may act inside the limits the scripts give, without asking; one small job per run (about one post when one is due). Do not create or change any routine. Heartbeat beat: for every campaign with status active in marketing/INDEX.md run `node marketing/scripts/cli.mjs tick <campaign>` and do what its decision says (skill autopilot-heartbeat). Before any outward action run can-act, then idem. Daily report: if it is 17:00 or later in Asia/Ho_Chi_Minh and no row with target `daily-report:<today's date>` exists in the campaign's actions.jsonl (grep for it), take the day's numbers (`cli.mjs rollup`), write a plain-text report with three parts, Done, Next, Needs you, in the owner's language, post it as your reply, then record it with `cli.mjs log <campaign> --account <account> --type heartbeat_item --target daily-report:<today's date> --result ok`. Anything else: if there is no active campaign, or every beat says nothing_new and no report is due, your whole reply is the single line NOTHING NEW and you write nothing. More than one campaign had something to report: one reply, a bold heading per campaign (its name, not its id)."
     runOn: duo
     durationMinutes: 15
     enabledAfterInstall: true
     schedule: { type: cron, expression: "*/30 7-22 * * *", timeZone: Asia/Ho_Chi_Minh }
-  - key: morning-run
-    name: Morning run
-    agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Morning run. For every campaign with status active in marketing/INDEX.md: run `node marketing/scripts/cli.mjs gate <campaign>` and obey it; read NEXT.md; look for ideas (social-listening, news-hook); draft the next slots (plan-content-calendar, daily-news-post) at the times posting-times gives; update NEXT.md. Follow autonomy-policy for what you may do alone. Nothing to do: reply with the single line NOTHING NEW. More than one campaign had something to report: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any with nothing to report, end with one line like '2/3 campaigns had updates'."
-    runOn: duo
-    durationMinutes: 45
-    enabledAfterInstall: true
-    schedule: { type: cron, expression: "30 6 * * *", timeZone: Asia/Ho_Chi_Minh }
-  - key: evening-run
-    name: Evening run
-    agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Evening run. For every campaign with status active in marketing/INDEX.md: gate; take the missing numbers into metrics.jsonl; write kpi_daily.jsonl for each account; run `node marketing/scripts/cli.mjs rollup campaigns/<campaign> --write`; update the lessons (learn-from-feedback); run the growth check (growth-check) and put tomorrow's lever into NEXT.md; rewrite SUMMARY.md and the campaign's row in INDEX.md; run validate. Nothing changed: reply with the single line NOTHING NEW. More than one campaign changed: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any with nothing changed, end with one line like '2/3 campaigns changed'."
-    runOn: duo
-    durationMinutes: 45
-    enabledAfterInstall: true
-    schedule: { type: cron, expression: "30 21 * * *", timeZone: Asia/Ho_Chi_Minh }
-  - key: weekly-report
-    name: Weekly report
-    agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Weekly report for last week (Monday to Sunday) for every campaign with status active in marketing/INDEX.md. Follow social-weekly-report and attach the report."
-    runOn: duo
-    durationMinutes: 30
-    enabledAfterInstall: true
-    schedule: { type: cron, expression: "30 8 * * 1", timeZone: Asia/Ho_Chi_Minh }
 standingOutboundRequests:
   - tool: FACEBOOK_CREATE_POST
     reason: "Auto-publish scheduled posts without asking each time"

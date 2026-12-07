@@ -14,7 +14,7 @@ Finds a fresh, sourced item to open a post with, cheap enough for one heartbeat 
 
 ## When to use
 
-- A heartbeat item, the morning run, or "what is in the news for us?".
+- A heartbeat item, or "what is in the news for us?".
 - **Not for:** checking a post's claims (`fact-check`), writing the post (`daily-news-post`), listening to the brand's audience (`social-listening`).
 
 ## Setup

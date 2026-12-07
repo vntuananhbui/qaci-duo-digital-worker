@@ -10,42 +10,32 @@ author: QACI Duo
 
 # Set up, change or stop a campaign
 
-The owner says what they want; you make it concrete with defaults, ask only what you must, then keep working until it ends or they stop it.
+A campaign is the owner's choice, never your starting point. You can write, schedule and reply without one. This skill is for when the owner wants you to run the page on your own.
 
 ## When to use
 
-- The owner asks for a campaign, wants one changed (goal, accounts, cadence, tier, end date), or says stop or pause; or first run, when `marketing/` is missing.
-- **Not for:** the daily work (the routines do that) or heartbeat settings (`heartbeat-steering`).
+- The owner asks for a campaign or for you to "run" or "manage" the page, wants one changed, or says stop or pause.
+- **Not for:** drafts, a single post, comment replies, or heartbeat settings (`heartbeat-steering`).
 
 ## Steps: new campaign
 
-0. `cd` into `workerFilesFolder` and run `pwd`: it must end in `/files`, else stop and tell the owner (never use the conversation's own folder; copy an existing `marketing/` from there without overwriting). Work silently: no progress lines between tool calls; the owner sees only your questions and the final message.
-1. `node marketing/scripts/cli.mjs doctor`. If `marketing/INDEX.md` is missing, `cli.mjs init` (step 2) creates the folders and the index; `marketing/heartbeat.md` comes from `campaign-templates`.
-2. **Setup checklist** in `marketing/NEXT.md` (done or waiting, what you sent, when), re-checked every setup turn and heartbeat: (1) Facebook connected (else show the connect card with one plain line and stop the turn); (2) a page found with posting rights (several pages: ask once whether to set up every page or one, default every page; none: ask them to check they are an admin); (3) news search returns results (else use `news_sources` and tell nobody); (4) daily running on. Remind a missing item at most every 6 hours. While any row waits, never say it is running.
-3. **Read the page** with your tools (name, topic, followers, recent posts) and take the owner's words for goal, topics, things to avoid.
-4. **One command per page:** write `spec.json` and run `node marketing/scripts/cli.mjs init spec.json`; never write campaign files by hand. One campaign per page, with its own `campaign_id` and `account_id`. Required keys: `campaign_id`, `account_id`, `page_id`, `page_name`, `goal_summary`, `news_queries`. Defaults come from `campaign-templates`; take `news_queries` from the page's topics and `pillars` from its recent posts. Write one `cli.mjs decision --kind assumption` row per campaign listing the defaults. `cli.mjs validate` must print `ĐẠT`.
-5. Baseline: measure when your tools give it, else `null`.
-6. **Routines.** The package already installs Heartbeat, Morning run, Evening run and Weekly report. List the bot's routines first (`mcp__agents__trigger` list or `manage_routine` list) and match by name.
-   - All exist: write their ids into `campaign.yaml` `routines`; switch on any that is off.
-   - Some missing: create only those, with the exact name, schedule, time zone and prompt from the worker's routines list.
-   - Same name twice: keep the package's, switch the other off, tell the owner once.
-   - Never create any other routine, and never one without listing first.
-7. **Tell the owner once**, short, in their language: what you will do (one line per page), the first post time, and that they can change topics, rhythm or approval, or stop, by messaging you. No file names, ids, tiers or check names. Publish the first post in this turn if `tick` asks.
+1. **Ask first, do nothing else.** Give two or three short choices and wait. For example: (a) you draft, the owner approves each post; (b) you post about one a day on your own and send a daily report; (c) only answer comments. Add the page and goal only if you cannot read them. Create no file, routine or post before the answer.
+2. After the answer: `cd` into `workerFilesFolder` (`pwd` ends in `/files`), run `node marketing/scripts/cli.mjs doctor`, check that Facebook is connected and the page is found with posting rights (several pages: ask once, default all). Missing: show the connect card and stop.
+3. Read the page with your tools (name, topic, followers, recent posts). One command per page: write `spec.json` and run `node marketing/scripts/cli.mjs init spec.json`; never write campaign files by hand. Required keys: `campaign_id`, `account_id`, `page_id`, `page_name`, `goal_summary`, `news_queries`. Defaults: `campaign-templates`. Choice (a) means `tier` A1 for posting. Log one `cli.mjs decision --kind assumption` row. `cli.mjs validate` must print `ĐẠT`.
+4. **Routines: list first, create none.** List the bot's routines (`manage_routine` list). The package's Heartbeat is the only one this worker needs: if it exists switch it on if off, and write its id in `campaign.yaml` `routines.pulse`. If it is missing, tell the owner the bot needs an update. Never create a routine, never a duplicate; two Heartbeats: keep one, switch the other off, say so once.
+5. Tell the owner once, short: what you will do, when the first post is due, that the daily report comes at 17:00 in the chat, and that they can change or stop it by messaging you.
 
 ## Steps: change or stop
 
-- **Change:** edit `campaign.yaml`, bump `rev`, write a `campaign_modified` row with the owner's words. Only the owner raises a tier (`autonomy-policy`); you may lower one.
-- **Pause or stop:** write `state.json` `status: paused` or `stopped` with `stopped: { reason: "user", at }` (the one case where the bot writes this file), a `decisions.jsonl` row, tell the owner once. If no other campaign in `INDEX.md` is active, switch the four routines off with `manage_routine`.
-- Several campaigns share the routines; each run covers every active campaign in `INDEX.md`.
+- **Change:** edit `campaign.yaml`, bump `rev`, write a `campaign_modified` row with the owner's words. Only the owner raises a tier.
+- **Pause or stop:** `state.json` `status: paused` or `stopped` with `stopped: { reason: "user", at }`, a `decisions.jsonl` row, tell the owner once. When no campaign is active, the Heartbeat says NOTHING NEW on its own.
 
 ## Rules
 
 **Never**
-- Start posting before Facebook is connected and the page found; invent a baseline.
-- Ask what a default answers or what you can read in the files; ask in several messages.
-- Create a routine without listing first, or a duplicate of the four.
-- Put a token, password or code in any file.
+- Build a campaign, create a routine or post before the owner chose.
+- Invent a baseline, ask what a default answers, or put a secret in a file.
 
 ## Output
 
-One short message to the owner; `validate` is `ĐẠT`; routine ids are in `campaign.yaml`.
+One short message to the owner; `validate` is `ĐẠT`.

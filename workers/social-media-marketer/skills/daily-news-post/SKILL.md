@@ -14,7 +14,7 @@ Fills a news slot with one text draft built on fresh, sourced news, or no post w
 
 ## When to use
 
-- A news slot is due (heartbeat or morning run), or "write today's post from the news".
+- A news slot is due (heartbeat), or "write today's post from the news".
 - Owner only wants to see or try the content: make a draft only, no approval, no publishing (`publish-social-post`).
 - **Not for:** a month of posts (`plan-content-calendar`), publishing, scanning news (`news-hook`).
 

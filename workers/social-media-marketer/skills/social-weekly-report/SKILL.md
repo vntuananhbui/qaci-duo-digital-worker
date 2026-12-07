@@ -14,7 +14,7 @@ Every number comes from a tool reading, `metrics.jsonl`, `kpi_daily.jsonl` or th
 
 ## When to use
 
-- A weekly report is asked for, or the weekly routine fires.
+- A weekly report is asked for, (there is no weekly routine unless the owner asks for one).
 - **Not for:** one post's format (`format-rotation`), the daily summary (`autopilot-report`), writing a learning (`learn-from-feedback`).
 
 ## Setup

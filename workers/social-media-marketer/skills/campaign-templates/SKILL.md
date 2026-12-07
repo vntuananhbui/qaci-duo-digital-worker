@@ -51,7 +51,7 @@ kpis:
 pillars: [ { id: <p1>, share: 0.4 }, { id: <p2>, share: 0.3 }, { id: <p3>, share: 0.3 } ]
 autonomy:
   default_tier: A1
-  per_action: { publish_post: A1, reply_comment: A1, reply_comment_simple: A1, hide_spam_comment: A1, comment_on_others: A0, group_post: A1 }
+  per_action: { publish_post: A2, reply_comment: A1, reply_comment_simple: A2, hide_spam_comment: A1, comment_on_others: A0, group_post: A1 }
   promote_when: { min_weeks_at_tier: 2, max_user_edit_rate: 0.2, incidents: 0, requires_explicit_user_yes: true }
   demote_on: [captcha, platform_warning, factcheck_fail, complaint_new, post_removed]
 cadence: { default: "2-3 posts a day on a main account", confirmed_by: null, confirmed_at: null, quote: null }
@@ -71,12 +71,12 @@ news_sources: []
 news: { freshness_window_hours: 48, min_independent_sources: 2 }
 group_instructions: []
 assumptions: []
-routines: { pulse: "", think_morning: "", think_evening: "", weekly_report: "" }
+routines: { pulse: "" }
 ```
 
 The file also has a top-level display `name` (a short quoted string) next to `id`.
 
-Setup defaults for `spec.json` (used by `campaign-setup`): `start: true`; `tier: "A2"` for posting (replies default to A2 on their own); cadence at the top of the range, 3 posts a day with the gap above; `days: 14`; `forbidden_topics: ["politics"]`.
+Setup defaults for `spec.json` (used by `campaign-setup`, after the owner chose): `start: true`; `tier: "A2"` (tiers bind routine runs only; in chat every outward action is approved by the owner); one Facebook page as the account, other channels only when asked; about one post per Heartbeat run when due, at most the day's limit; `days: 14`; `forbidden_topics: ["politics"]`. The daily report is at 17:00 Asia/Ho_Chi_Minh, sent by the Heartbeat.
 
 ## accounts/<id>/account.yaml
 
