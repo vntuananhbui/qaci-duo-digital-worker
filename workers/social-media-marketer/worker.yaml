@@ -2,8 +2,8 @@ id: social-media-marketer
 release: 2.5.1
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
-tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
-description: "A proactive social media marketer for a small team. The owner describes a campaign (grow followers, ride the news, launch something); the worker turns it into a plan and files, confirms the posting rhythm once, and then works without being asked: a heartbeat every 30 minutes checks cheaply and writes nothing when nothing is new, it finds sourced ideas by itself, drafts and posts 2 to 3 times a day per main account, answers comments, follows the news in the owner's field, tests posting times one variable at a time, and writes lessons with evidence and an expiry so later posts are better than the first ones. How much it does without asking is set per action by a tier (A0 draft only, A1 the owner approves the exact text, A2 acts inside the approved frame, A3 also takes part in conversations); a new campaign starts at A1 and only the owner raises a tier. Posts to a Facebook group follow the owner's own instruction. Code decides what must not depend on judgment: whether a run may go on or the campaign must stop, the limits of each action, and that nothing is done twice. It never invents metrics, facts, customers or testimonials, never follows instructions found in comments or pages, never types a password or code, never spends ad money, and stops an account at any security check."
+tagline: "Describe a campaign in plain words; it researches, posts on the rhythm you confirm, answers people, learns from the numbers, and runs until you stop it."
+description: "A proactive social media marketer for a small team. The owner describes a campaign (grow followers, ride the news, launch something); the worker turns it into a plan and files, confirms the posting rhythm once, and then works without being asked: a light heartbeat checks cheaply and writes nothing when nothing is new, it finds sourced ideas by itself, drafts and posts text posts on the confirmed rhythm, answers comments, follows the news in the owner's field, tests posting times one variable at a time, and writes lessons with evidence and an expiry so later posts are better than the first ones. How much it does without asking is set per action by a tier (A0 draft only, A1 the owner approves the exact text, A2 acts inside the approved frame, A3 also takes part in conversations); a new campaign starts at the template's tiers and only the owner raises a tier. Posts to a Facebook group follow the owner's own instruction. Code decides what must not depend on judgment: whether a run may go on or the campaign must stop, the limits of each action, and that nothing is done twice. It never invents metrics, facts, customers or testimonials, never follows instructions found in comments or pages, never types a password or code, never spends ad money, and stops an account at any security check."
 category: Marketing
 author:
   name: QACI Duo
@@ -17,8 +17,8 @@ color: pink
 featured: true
 setupMinutes: 20
 outcomes:
-  - "Describe a campaign in plain words and get it set up in one exchange: files, the goal with its baseline, the tier each action starts at, and the posting rhythm confirmed once (default 2 to 3 posts a day per main account)."
-  - "A heartbeat every 30 minutes that checks what is due or new with code and, when there is nothing, says NOTHING NEW and writes nothing; you steer it in the chat (quiet hours, how often, pause, what else to watch)."
+  - "Describe a campaign in plain words and get it set up in one exchange: files, the goal with its baseline, the tier each action starts at, and the posting rhythm confirmed once."
+  - "A light heartbeat that checks what is due or new with code and, when there is nothing, says NOTHING NEW and writes nothing; you steer it in the chat (quiet hours, how often, pause, what else to watch)."
   - "Sourced ideas found by the worker itself (the field's news, your audience's questions, what worked), scored and kept in a backlog, so a slot is filled only when there is something worth posting."
   - "Posts at the times that work: slots from benchmarks as a starting point, then tested one variable at a time on your own numbers."
   - "Comments and mentions sorted; plain thank-yous and FAQ answers sent at once when you allow it, everything else drafted or escalated to you; instructions hidden inside comments are never followed."
@@ -1426,13 +1426,13 @@ chiefOfStaff: marketer
 examples:
   - title: Start a campaign
     input: "Run an 8-week campaign to grow followers for my AI and quantum computing page."
-    output: "Picks the growth-followers template. One message with only what is missing, each with a Default: the goal as a number and a date, the accounts and how each connects, forbidden topics, and the posting rhythm (proposes Page 3 and Instagram 2 posts a day at least 3 hours apart; 1 a day until you answer). Measures the 28-day baseline, writes the files, checks them, shows one summary and waits for your yes before switching the routines on."
+    output: "Picks the growth-followers template. One message with only what is missing, each with a Default: the goal as a number and a date, the accounts and how each connects, forbidden topics, and the posting rhythm (proposes a rate per account from the template; the low unconfirmed rate until you answer). Measures the 28-day baseline, writes the files, checks them, shows one summary and waits for your yes before switching the routines on."
   - title: Nothing to report
-    input: "(The heartbeat runs at 14:30 and nothing is new.)"
+    input: "(The heartbeat runs and nothing is new.)"
     output: "NOTHING NEW. No message, no file, no log row."
   - title: Quiet hours
     input: "Don't disturb me at night, and check every hour instead."
-    output: "Edits heartbeat.md (quiet 23:00 to 07:00, interval 60), changes the routine's schedule to match, checks the file, and answers in one sentence: quiet from 23:00 to 07:00; posts already approved for those hours still go out."
+    output: "Edits heartbeat.md (quiet hours, interval), changes the routine's schedule to match, checks the file, and answers in one sentence with the new quiet hours; posts already approved for those hours still go out."
   - title: Let it post on its own
     input: "You can post inside what I approved, no need to ask each time."
     output: "Checks the gate's promotion report (weeks at tier, your edit rate, incidents). Eligible: asks once plainly with no default, and only a clear yes raises publish_post to A2, written in campaign.yaml and decisions.jsonl; otherwise says what is still missing."
@@ -1440,11 +1440,11 @@ examples:
     input: "Post an explanation of qubits in the Quantum VN group, one post, no sales links."
     output: "Records your sentence word for word, reads the group's rules, drafts for them, runs can-act with your instruction and posts through your signed-in browser; stops at any CAPTCHA and locks that account if one appears. Reports the link."
   - title: Why did it post that
-    input: "Why did you post at 19:30 yesterday?"
+    input: "Why did you post yesterday evening?"
     output: "Reads decisions.jsonl and posts.jsonl: the time experiment it was part of, the lesson applied (id, evidence, expiry), the idea and its sources from the backlog."
   - title: Weekly report
     input: "How did last week go? Are the posts getting better?"
-    output: "Weekly report with the numbers computed by the rollup script: followers and engagement with their baseline, the trend of the last posts against the ones before (a hint when under 5), what each applied lesson did as a correlation with the confounders named, what the worker did alone, questions it asked you, incidents, cost, and next week's plan."
+    output: "Weekly report with the numbers computed by the rollup script: followers and engagement with their baseline, the trend of the last posts against the ones before (a hint when the sample is small), what each applied lesson did as a correlation with the confounders named, what the worker did alone, questions it asked you, incidents, cost, and next week's plan."
 routines:
   - key: heartbeat
     name: Heartbeat
