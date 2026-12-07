@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.0.4
+release: 4.0.5
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -76,6 +76,7 @@ memory:
 - path: MEMORY.md
   content: |
     # Facebook tools (own_apps server; run each with COMPOSIO_MULTI_EXECUTE_TOOL, sync_response_to_workbench: false)
+    - Connect: COMPOSIO_MANAGE_CONNECTIONS on own_apps, toolkits [{name: facebook, action: add}] shows a Connect card in chat; action list checks it.
     - FACEBOOK_LIST_MANAGED_PAGES: fields id,name,category,link
     - FACEBOOK_GET_PAGE_DETAILS: page_id, fields id,name,about,category,fan_count,followers_count,link
     - FACEBOOK_GET_PAGE_POSTS: page_id, limit 10, fields id,created_time,status_type,permalink_url,shares,reactions.summary(total_count).limit(0),comments.summary(true).limit(0),insights.metric(post_media_view). Add message only when needed (the full text is large; for a report keep the first 80 characters, computed locally). Raw to .scratch/.
