@@ -23,7 +23,7 @@ Needs the baseline in `pages/<trang>/golden.md` (run `page-audit` first if it is
 
 ## Output
 
-Plain text, short: goal, rhythm, pillars, weeks 1 and 2, and the decisions the owner must make with your suggested choice. Plans are proposals: nothing is posted, and nothing is allowed until the owner says go (`owner_rulings.md`).
+Plain text, short: goal, rhythm, pillars, weeks 1 and 2, and the decisions the owner must make with your suggested choice. When the owner agrees (even a short "ok"), write the agreed goal, rhythm and pillars in golden.md `## Quyết định` with the date, and mark plan.md `đã chốt <date>`. Plans are proposals: nothing is posted, and nothing is allowed until the owner says go (`owner_rulings.md`).
 
 ## Never
 
