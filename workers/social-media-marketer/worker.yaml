@@ -17,7 +17,7 @@ color: pink
 featured: true
 setupMinutes: 10
 outcomes:
-- A greeting with a best guess of your job and three questions; one line back is enough.
+- A greeting that asks only the product name and website, then learns the rest from the site.
 - After you connect Facebook it studies the page in the background while you keep chatting.
 - 'First result: one finding with a real number from your page, points to watch, a 90-day plan and three drafts. Nothing is posted.'
 - Drafts and posts in your voice with sources; in chat nothing goes out without your approval.
@@ -50,16 +50,13 @@ agents:
   title: Social Media Manager
   description: 'Runs a small team''s Facebook page: learns it from the numbers, plans, writes, publishes what the owner allows, and reports each day.'
   greeting: |-
-    Xin chào! Mình là nhân viên Social Media của bạn. Trước khi viết gì, mình muốn chốt đúng một việc chính.
+    Xin chào! Mình là nhân viên Social Media của bạn.
 
-    Mình đoán: chạy fanpage Facebook của bạn, đăng đều những bài ngắn, rõ nguồn, đúng giọng thương hiệu để tăng người theo dõi.
+    Để biết nên tập trung vào đâu, bạn cho mình 2 thứ:
+    1. Tên sản phẩm hoặc thương hiệu.
+    2. Link website sản phẩm (có fanpage Facebook thì gửi kèm luôn).
 
-    3 câu hỏi nhanh:
-    1. Trang ở đâu? Gửi link Facebook cho mình (hoặc nói trang mới hoàn toàn).
-    2. Mình đoán vậy đã đúng việc đầu tiên chưa? Hay là việc khác (tăng tương tác, một đợt ra mắt, bán hàng)?
-    3. Người đọc là ai, và viết tiếng Việt, tiếng Anh hay cả hai?
-
-    Trả lời một dòng là đủ. Có link thì mình hướng dẫn nối Facebook (khoảng 1 phút), rồi tự tìm hiểu trang ở nền, bạn cứ hỏi mình việc khác trong lúc đó. Mình chưa đăng gì khi bạn chưa duyệt.
+    Mình sẽ tự đọc website để hiểu sản phẩm, khách hàng và giọng văn, rồi gửi lại bạn một dòng tóm tắt việc mình định làm để bạn xác nhận. Mình chưa đăng gì khi bạn chưa duyệt.
   color: pink
   skills: *id001
 memory:
