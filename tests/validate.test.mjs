@@ -471,6 +471,32 @@ test("a team brief that is too large is refused", () => {
   has(validateWorker(huge, "sample-worker", names), "teamBrief must be text under");
 });
 
+test("a worker's own greeting and an agent's own greeting both round-trip into the generated package, independently", () => {
+  const withGreeting = worker
+    .replace(
+      "setupMinutes: 3\n",
+      `setupMinutes: 3\ngreeting: Hi, I'm the Sample Worker. What would you like me to do?\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Has its own greeting.\n    color: cyan\n    greeting: Hi, I'm the Sample Assistant.\n`,
+    );
+  assert.deepEqual(validateWorker(withGreeting, "sample-worker", names), []);
+  const generated = workerPackage(withGreeting, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  const { metadata: pkg } = splitPackage(generated);
+  assert.equal(pkg.agents[0].greeting, "Hi, I'm the Sample Worker. What would you like me to do?");
+  const assistant = pkg.agents.find((agent) => agent.key === "sample-assistant");
+  assert.equal(assistant.greeting, "Hi, I'm the Sample Assistant.");
+  assert.equal(workerPackage(worker, playbooks).includes("greeting"), false, "omitted by default");
+});
+
+test("a greeting longer than 2,000 characters is refused, at worker and agent level", () => {
+  const long = "x".repeat(2001);
+  has(validateWorker(worker.replace("setupMinutes: 3\n", `setupMinutes: 3\ngreeting: "${long}"\n`), "sample-worker", names), "greeting must be text of at most 2,000 characters");
+  const agentLong = worker.replace(
+    "license: MIT\n",
+    `license: MIT\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Testing.\n    color: cyan\n    greeting: "${long}"\n`,
+  );
+  has(validateWorker(agentLong, "sample-worker", names), "agents[0].greeting must be text of at most 2,000 characters");
+});
+
 test("workerRealPackage wraps the same fields in the real app's own nested shape, not this repository's", () => {
   const real = workerRealPackage(worker, playbooks);
   assert.equal(real.format, "openmaus.package");
@@ -529,4 +555,23 @@ test("files are refused when a path, a size or a count would not travel", () => 
   has(validateWorker(withFiles(many), "sample-worker", names), "more than 20 files");
   const big = Array.from({ length: 5 }, (_, index) => ({ path: `f${index}.md`, content: "x".repeat(250 * 1024) }));
   has(validateWorker(withFiles(big), "sample-worker", names), "larger than 1 MB in total");
+});
+
+const withMemory = (notes) => worker.replace("setupMinutes: 3\n", `setupMinutes: 3\nmemory:\n${notes.map((note) => `  - path: ${JSON.stringify(note.path)}\n    content: ${JSON.stringify(note.content)}\n`).join("")}`);
+
+test("a worker's memory becomes the lead agent's seed.memory next to seed.files", () => {
+  const memory = withMemory([{ path: "MEMORY.md", content: "- fact\n" }, { path: "memory/facebook.md", content: "x" }]);
+  assert.deepEqual(validateWorker(memory, "sample-worker", names), []);
+  const real = workerRealPackage(memory, playbooks);
+  assert.deepEqual(real.package.agents[0].seed, { memory: { "MEMORY.md": "- fact\n", "memory/facebook.md": "x" } });
+  assert.deepEqual(validatePackage(workerPackage(memory, playbooks), "sample-worker"), []);
+});
+
+test("memory is refused when a path or a size would not travel", () => {
+  const one = (path, content = "x") => validateWorker(withMemory([{ path, content }]), "sample-worker", names);
+  for (const path of ["notes.md", "memory/a.txt", "memory/../a.md", "memory/2026-12-07.md/x.md", "memory/.hidden.md", "/MEMORY.md"]) {
+    has(one(path), "must be MEMORY.md or memory/<topic>.md");
+  }
+  has(one("MEMORY.md", "x".repeat(256 * 1024 + 1)), "is larger than 256 KB");
+  has(validateWorker(withMemory([{ path: "MEMORY.md", content: "x" }, { path: "MEMORY.md", content: "y" }]), "sample-worker", names), "is listed twice");
 });
