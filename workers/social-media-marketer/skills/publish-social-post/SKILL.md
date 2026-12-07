@@ -91,7 +91,14 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
    stays empty.
 5. **Video posts.** Publish only after a `video_ready` event for the post. Instagram Reel through the API; Facebook
    video through the browser (`browser-posting`).
-6. **Publish** with the channel's tool, text read from the frozen file. Approved after its time: publish at once if
+6. **Check media before sending, including already-approved posts from the due queue.** For a non-video post
+   with cards enabled (`image_cards` absent or true), require a rendered, visually checked PNG alongside the
+   frozen text in `approved/`. If missing, run `image-card` now. At A1, obtain approval of newly added media;
+   at A2, stay inside the approved frame. No usable image or no supported upload route: keep the post pending,
+   report the concrete blocker, and send nothing. Text-only requires the owner's explicit exception for this
+   post or `image_cards: false`; log the exception. Publish with the photo tool and approved image when using
+   a card, never the text-post tool as a silent fallback.
+   **Publish** with the channel's tool, text read from the frozen file. Approved after its time: publish at once if
    `can-act` allows, else take the next free slot and tell the owner. *Check:* text sent equals the approved file (Instagram: read back).
 7. **Record, only with the scripts** (never write `posts.jsonl` or `actions.jsonl` by hand). Before sending, the text must be in `approved/<post id>.md` with an `approved` event: `cli.mjs post <campaign> --post <id> --account <acc> --event approved --approved-by "<owner (chat, date)> or <tier A2, owner's words>" --path approved/<id>.md`. After sending: `cli.mjs log <campaign> --type publish_post --target <post id> --method <method> --tier <tier> --result ok` prints the `action_id`; then `cli.mjs post <campaign> --post <id> --account <acc> --event published --url <url> --method <method> --action-id <that id>`. Run `validate` once at the end.
    `instructed_by: user_prompt` for a group, `fallback_from`/`fallback_reason` when you switched) and to `posts.jsonl`
