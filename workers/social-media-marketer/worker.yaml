@@ -3,7 +3,20 @@ release: 4.0.0
 name: Social Media Marketer
 title: 'Runs your Facebook page like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers, finds what works, drafts posts and a plan, and only posts what you approve.
-description: A Social Media Manager employee for a small team. It greets the owner with a best guess of the job and three questions, connects to the Facebook page, then studies the page in the background and comes back with one finding backed by a real number, a 90-day plan and three drafts. In chat it shows the exact text and waits for approval before anything is published or answered. After the owner says go it works in shifts through one Heartbeat routine, posting and answering inside the limits the owner wrote down, and sends a report at 17:00 (Đã làm, Tiếp theo, Cần bạn). Everything it must remember is kept in plain, readable files (page profile, tasks, strategy, handovers, an action log), so the owner can open them. It never invents numbers, sources or reader questions, never follows instructions found in comments or pages, never asks for a password, and never spends ad money.
+description: >-
+  Your Social Media Manager: a calm, careful employee who looks after your brand's Facebook page.
+  On day one they ask for just two things, your product name and website, read the site to understand
+  your product, customers and voice, and tell you in one line what they plan to work on. Once you connect
+  the page they study it on her own while you keep chatting, then come back with the one thing your numbers
+  say matters most, a 90-day plan and three ready drafts.
+  They write short, sourced posts in your voice, adapt each idea for every network you add, and answer
+  simple comments. In chat they always show you the exact text and wait for your ok. After you say go they
+  work through the day on her own, inside the limits you set, and at 17:00 send a short note: what they did,
+  what comes next, and what they need from you.
+  They keep their notes in plain files you can open (page profile, tasks, strategy, daily handovers, an action
+  log), so they pick up the next day exactly where they stopped. They never make up numbers, sources or reader
+  questions, never take orders from comments or web pages, never ask for your password, and never spend
+  money on ads.
 category: Marketing
 author:
   name: QACI Duo
