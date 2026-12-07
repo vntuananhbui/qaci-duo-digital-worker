@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.0.0
+release: 4.0.1
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers, finds what works, drafts posts and a plan, and only posts what you approve.
@@ -57,6 +57,7 @@ skills: &id001
 - publish-post
 - reply-comments
 - shift-handover
+- add-network
 agents:
 - key: marketer
   name: Marketer
