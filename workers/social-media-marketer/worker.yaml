@@ -107,13 +107,13 @@ examples:
   output: Reads the site, then answers in one line with the job it proposes, the readers and the language, asks "đúng không?" and asks for the social media page link to connect it.
 - title: Caption while it works
   input: Write one caption about our new opening hours.
-  output: Answers at once with a short caption. Nothing is posted.
+  output: Answers at once with a short caption.
 - title: First result
   input: (The background numbers report is done and you write again.)
   output: One finding with a real number from the page, two points to watch, where the HTML report is, and a question with 2 to 3 plan options to choose from. No plan or drafts yet.
 - title: Write three posts
   input: Write me 3 posts for this week.
-  output: Three drafts with their sources and proposed times, saved as files. Nothing is published.
+  output: Three drafts with their sources and proposed times, saved as files.
 - title: Post number two
   input: Post number 2 now.
   output: Shows the exact text, the page and the time, and waits for your approval. After it, publishes, replies with the link and writes the action in its log.

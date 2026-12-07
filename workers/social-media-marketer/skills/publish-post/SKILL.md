@@ -29,7 +29,7 @@ Dangerous operation. Work from one adapted version in `content/<trang>/<mạng>/
 
 ## Output
 
-Link, page, network, time, "đã ghi nhật ký".
+Link, page, network, time.
 
 ## Never
 
