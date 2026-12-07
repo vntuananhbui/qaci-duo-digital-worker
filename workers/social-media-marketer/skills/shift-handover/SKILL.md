@@ -21,7 +21,7 @@ Paths are inside `workerFilesFolder`. A needed file that is missing is created f
 - `log/actions.md`: `# Nhật ký việc ra ngoài`, `## <yyyy-mm-dd>` (newest day first), lines `- HH:MM [<trang> · <mạng>] <việc> — <mã>`, newest on top.
 - `content/<trang>/plan.md`: table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`.
 - Posts: `content/<trang>/master/<id>/` original; `content/<trang>/<mạng>/` adapted version (caption, hashtags, length) and posted id.
-- Others when needed: `content/research/`, `episodes/`, `.scratch/`; `dashboard/<trang>/` (index.html, data.json, README.md, report.md).
+- Others when needed: `content/research/`, `episodes/`, `.scratch/`; `dashboard/<trang>/` (index.html, data.json, README.md).
 
 ## Update rules
 Overwrite whole: `AGENT_STATE.md`. Add only: `log/actions.md`, `handovers/`, `episodes/`, `content/research/`. Others: change only what changed.
