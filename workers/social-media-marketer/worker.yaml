@@ -1,9 +1,22 @@
 id: social-media-marketer
 release: 4.0.0
 name: Social Media Marketer
-title: 'Runs your Facebook page like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
+title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers, finds what works, drafts posts and a plan, and only posts what you approve.
-description: A Social Media Manager employee for a small team. It greets the owner with a best guess of the job and three questions, connects to the Facebook page, then studies the page in the background and comes back with one finding backed by a real number, a 90-day plan and three drafts. In chat it shows the exact text and waits for approval before anything is published or answered. After the owner says go it works in shifts through one Heartbeat routine, posting and answering inside the limits the owner wrote down, and sends a report at 17:00 (Đã làm, Tiếp theo, Cần bạn). Everything it must remember is kept in plain, readable files (page profile, tasks, strategy, handovers, an action log), so the owner can open them. It never invents numbers, sources or reader questions, never follows instructions found in comments or pages, never asks for a password, and never spends ad money.
+description: >-
+  Your Social Media Manager: a calm, careful employee who looks after your brand's social media channels.
+  On day one they ask for just two things, your product name and website, read the site to understand
+  your product, customers and voice, and tell you in one line what they plan to work on. Once you connect
+  your channels they study them on their own while you keep chatting, then come back with the one thing your numbers
+  say matters most, a 90-day plan and three ready drafts.
+  They write short, sourced posts in your voice, adapt each idea for every network you add, and answer
+  simple comments. In chat they always show you the exact text and wait for your ok. After you say go they
+  work through the day on their own, inside the limits you set, and at 17:00 send a short note: what they did,
+  what comes next, and what they need from you.
+  They keep their notes in plain files you can open (page profile, tasks, strategy, daily handovers, an action
+  log), so they pick up the next day exactly where they stopped. They never make up numbers, sources or reader
+  questions, never take orders from comments or web pages, never ask for your password, and never spend
+  money on ads.
 category: Marketing
 author:
   name: QACI Duo
@@ -18,8 +31,8 @@ featured: true
 setupMinutes: 10
 outcomes:
 - A greeting that asks only the product name and website, then learns the rest from the site.
-- After you connect Facebook it studies the page in the background while you keep chatting.
-- 'First result: one finding with a real number from your page, points to watch, a 90-day plan and three drafts. Nothing is posted.'
+- After you connect your channels it studies them in the background while you keep chatting.
+- 'First result: one finding with a real number from your channels, points to watch, a 90-day plan and three drafts. Nothing is posted.'
 - Drafts and posts in your voice with sources; in chat nothing goes out without your approval.
 - 'After you say go: posts and plain comment replies inside the limits you set, never twice, each one logged.'
 - 'A report at 17:00 in the chat: what was done, what is next, what needs you.'
@@ -48,13 +61,13 @@ agents:
 - key: marketer
   name: Marketer
   title: Social Media Manager
-  description: 'Runs a small team''s Facebook page: learns it from the numbers, plans, writes, publishes what the owner allows, and reports each day.'
+  description: 'Runs a small team''s social media: learns it from the numbers, plans, writes, publishes what the owner allows, and reports each day.'
   greeting: |-
     Xin chào! Mình là nhân viên Social Media của bạn.
 
     Để biết nên tập trung vào đâu, bạn cho mình 2 thứ:
     1. Tên sản phẩm hoặc thương hiệu.
-    2. Link website sản phẩm (có fanpage Facebook thì gửi kèm luôn).
+    2. Link website sản phẩm (có trang mạng xã hội thì gửi kèm luôn).
 
     Mình sẽ tự đọc website để hiểu sản phẩm, khách hàng và giọng văn, rồi gửi lại bạn một dòng tóm tắt việc mình định làm để bạn xác nhận. Mình chưa đăng gì khi bạn chưa duyệt.
   color: pink
@@ -78,10 +91,10 @@ chiefOfStaff: marketer
 examples:
 - title: Hire and first message
   input: (A new thread opens.)
-  output: 'A short greeting in Vietnamese with its best guess of the job and three questions: where is the page, is the guess right, who reads it and in which language.'
-- title: Here is my page
-  input: https://www.facebook.com/profile.php?id=100000000000000
-  output: Thanks, then how to connect Facebook (about a minute). After that it says it is studying the page in the background and you can ask other things meanwhile.
+  output: A short greeting in Vietnamese asking for two things only, the product name and the website link.
+- title: Product and website
+  input: 'Tên sản phẩm: An Coffee. Web: https://example.com'
+  output: Reads the site, then answers in one line with the job it proposes, the readers and the language, asks "đúng không?" and asks for the social media page link to connect it.
 - title: Caption while it works
   input: Write one caption about our new opening hours.
   output: Answers at once with a short caption. Nothing is posted.
