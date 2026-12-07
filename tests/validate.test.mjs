@@ -556,3 +556,22 @@ test("files are refused when a path, a size or a count would not travel", () => 
   const big = Array.from({ length: 5 }, (_, index) => ({ path: `f${index}.md`, content: "x".repeat(250 * 1024) }));
   has(validateWorker(withFiles(big), "sample-worker", names), "larger than 1 MB in total");
 });
+
+const withMemory = (notes) => worker.replace("setupMinutes: 3\n", `setupMinutes: 3\nmemory:\n${notes.map((note) => `  - path: ${JSON.stringify(note.path)}\n    content: ${JSON.stringify(note.content)}\n`).join("")}`);
+
+test("a worker's memory becomes the lead agent's seed.memory next to seed.files", () => {
+  const memory = withMemory([{ path: "MEMORY.md", content: "- fact\n" }, { path: "memory/facebook.md", content: "x" }]);
+  assert.deepEqual(validateWorker(memory, "sample-worker", names), []);
+  const real = workerRealPackage(memory, playbooks);
+  assert.deepEqual(real.package.agents[0].seed, { memory: { "MEMORY.md": "- fact\n", "memory/facebook.md": "x" } });
+  assert.deepEqual(validatePackage(workerPackage(memory, playbooks), "sample-worker"), []);
+});
+
+test("memory is refused when a path or a size would not travel", () => {
+  const one = (path, content = "x") => validateWorker(withMemory([{ path, content }]), "sample-worker", names);
+  for (const path of ["notes.md", "memory/a.txt", "memory/../a.md", "memory/2026-12-07.md/x.md", "memory/.hidden.md", "/MEMORY.md"]) {
+    has(one(path), "must be MEMORY.md or memory/<topic>.md");
+  }
+  has(one("MEMORY.md", "x".repeat(256 * 1024 + 1)), "is larger than 256 KB");
+  has(validateWorker(withMemory([{ path: "MEMORY.md", content: "x" }, { path: "MEMORY.md", content: "y" }]), "sample-worker", names), "is listed twice");
+});

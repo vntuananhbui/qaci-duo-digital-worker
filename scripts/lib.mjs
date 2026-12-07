@@ -428,6 +428,8 @@ const WORKER_FIELDS = new Set([
   "greeting",
   // Starter files copied into each member's working files folder (package agents[chiefOfStaff].seed.files).
   "files",
+  // Starter notes for the lead agent's memory (package agents[chiefOfStaff].seed.memory): MEMORY.md and memory/<topic>.md.
+  "memory",
   // Tool+account pairs the owner is taken to have pre-approved to send without a card, but only when the member
   // installs the worker for themselves (assignTo "me", no admin assignment) — an admin/team install ignores this
   // field entirely. Mirrors the real app's shared/package-format.ts (standingOutboundRequestSchema).
@@ -442,6 +444,8 @@ export const isSeedFilePath = (path) => {
   return path.length <= 400 && parts.length <= 8 && parts[0].toLowerCase() !== "from-threads"
     && parts.every((part) => /^[\w][\w .-]{0,99}$/.test(part) && !part.endsWith("."));
 };
+// Mirrors QACI Duo's shared/package-format.ts isSeedPath: starter notes travel as MEMORY.md plus topic files.
+export const isSeedMemoryPath = (path) => path === "MEMORY.md" || (path.startsWith("memory/") && /^[\w][\w .-]{0,199}\.md$/.test(path.slice(7)));
 export const MAX_EXAMPLES = 12;
 
 /** The text under one `## heading` of a Markdown body. */
@@ -522,6 +526,32 @@ export function validateWorker(markdown, slug, playbookNames) {
         if (bytes > SEED_FILE_MAX_BYTES) fail(`${at} (${file.path}) is larger than 256 KB`);
       }
       if (total > SEED_FILES_MAX_BYTES) fail("files is larger than 1 MB in total");
+    }
+  }
+
+  if (worker.memory !== undefined) {
+    if (!Array.isArray(worker.memory)) fail("memory must be a list of {path, content}");
+    else {
+      if (worker.memory.length > SEED_FILES_MAX) fail(`memory has more than ${SEED_FILES_MAX} files`);
+      const seen = new Set();
+      let total = 0;
+      for (const [index, note] of worker.memory.entries()) {
+        const at = `memory[${index}]`;
+        if (!note || typeof note !== "object" || typeof note.path !== "string" || typeof note.content !== "string") {
+          fail(`${at} needs a text path and content`);
+          continue;
+        }
+        if (!isSeedMemoryPath(note.path)) {
+          fail(`${at}.path "${note.path}" must be MEMORY.md or memory/<topic>.md`);
+          continue;
+        }
+        if (seen.has(note.path)) fail(`${at}.path is listed twice: ${note.path}`);
+        seen.add(note.path);
+        const bytes = Buffer.byteLength(note.content);
+        total += bytes;
+        if (bytes > SEED_FILE_MAX_BYTES) fail(`${at} (${note.path}) is larger than 256 KB`);
+      }
+      if (total > SEED_FILES_MAX_BYTES) fail("memory is larger than 1 MB in total");
     }
   }
 
@@ -699,9 +729,12 @@ function packageFields(worker, playbooksByName) {
     ...extraAgents.map((extra) => agent(extra.key, extra.name, extra.title, extra.description, extra.color, extra, extra.connections)),
   ];
   const chiefOfStaff = worker.chiefOfStaff ?? worker.id;
-  if (worker.files?.length) {
+  if (worker.files?.length || worker.memory?.length) {
     const chief = agents.find((entry) => entry.key === chiefOfStaff);
-    chief.seed = { files: Object.fromEntries(worker.files.map((file) => [file.path, file.content])) };
+    chief.seed = {
+      ...(worker.memory?.length ? { memory: Object.fromEntries(worker.memory.map((note) => [note.path, note.content])) } : {}),
+      ...(worker.files?.length ? { files: Object.fromEntries(worker.files.map((file) => [file.path, file.content])) } : {}),
+    };
   }
   const rooms = (worker.rooms ?? []).map((room) => ({
     key: room.key, name: room.name, members: room.members, bulletin: room.bulletin, defaultResponder: room.defaultResponder,

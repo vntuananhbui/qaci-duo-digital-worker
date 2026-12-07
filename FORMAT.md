@@ -126,6 +126,8 @@ for themselves (`assignTo: "me"`, no admin assignment); an admin or team install
 
 `files` (optional) is a list of `{path, content}` starter files (up to 20, each at most 256 KB, 1 MB in all; relative paths of plain names, at most 8 folders deep, no `..`, no leading `/`, no backslash, no name starting with a dot, never under `from-threads/`, no duplicates). They become the lead agent's `seed.files` in the generated package. QACI Duo copies them into each member's `workerFilesFolder` on Team Personal the first time that member opens a thread; it never overwrites a file already there, and a file the member deletes stays deleted.
 
+`memory` (optional) is a list of `{path, content}` starter notes for the lead agent's memory (up to 20, each at most 256 KB, 1 MB in all; `path` is `MEMORY.md` or `memory/<topic>.md`, no duplicates). They become the lead agent's `seed.memory` in the generated package, which QACI Duo loads on every kind of install (unlike `files`). QACI Duo loads `MEMORY.md` into every turn (200 lines / 24 KB), so keep it to short durable facts, not rules or procedures.
+
 See [`templates/worker/`](templates/worker/) for a commented example and
 [`schema/worker.schema.json`](schema/worker.schema.json) for the declarative shape.
 
