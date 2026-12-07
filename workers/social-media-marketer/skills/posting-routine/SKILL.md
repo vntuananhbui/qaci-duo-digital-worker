@@ -15,7 +15,7 @@ Needs: plan.md `đã chốt`, `[<trang> · <mạng>] GO: ... limits` in `owner_r
 **Why publish first:** 'Luôn cho phép' still asks when the same run read something before the send (any Composio read, Exa, the page's posts), when the post has a link to a site the owner did not list, or copies outside text. So a run publishes a post prepared earlier BEFORE any Composio call, puts no link in the post, and researches the next post only after.
 
 ## Steps
-1. Queue the first post: research and write it now (`research-topic`, `write-post`) into `content/<trang>/<mạng>/queue/<yyyymmdd>-<slug>.md`, `Trạng thái: sẵn sàng`. Text in your own words; the post ends `Nguồn: <name>, <date>` without URL; the URL stays in the file.
+1. Queue the next post (also after every publish, so the queue is never empty): research and write it now (`research-topic`, `write-post`) into `content/<trang>/<mạng>/queue/<yyyymmdd>-<slug>.md`, `Trạng thái: sẵn sàng`. Text in your own words; the post ends `Nguồn: <name>, <date>` without URL; the URL stays in the file.
 2. `trigger_info`: a routine `Đăng bài <trang> · <mạng>` exists: create nothing. Else:
    `trigger({action:"create", when:"schedule", name:"Đăng bài <trang> · <mạng>", schedule:{type:"cron", expression:"<slots from plan.md, e.g. 0 20 * * *>", timeZone:"<owner's, default Asia/Ho_Chi_Minh>"}, instructions:"<below>"})`
 3. Log it, TASKS.md row `Đăng bài theo lịch` Doing, AGENT_STATE `đang chạy`.

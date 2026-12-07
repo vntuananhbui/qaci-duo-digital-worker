@@ -28,7 +28,7 @@ Short, in chat, no per-post drafts:
 2. **The four content pillars**, one line each: topic, why the readers want it, an example angle.
 3. **Cần bạn chốt**: two or three decisions the plan depends on, each with your proposed choice so the owner can just say ok. Pick them from the page, e.g. who posts now and whether you take over; posting authority with limits per format; what needs the owner (photos, video, budget).
 
-When the owner agrees (even a short "ok"): write the goal, rhythm and pillars in golden.md `## Quyết định` with the date, mark plan.md `đã chốt <date>`, write the authority as `[<trang> · <mạng>] GO: ... limits` in `owner_rulings.md`, then follow skill `posting-routine`. Do not write a batch of drafts for approval. Plans are proposals until then: nothing is posted, and nothing is allowed without the GO.
+When the owner agrees (even a short "ok"): write the goal, rhythm and pillars in golden.md `## Quyết định` with the date, mark plan.md `đã chốt <date>`, write the authority as `[<trang> · <mạng>] GO: ... limits` in `owner_rulings.md`, then follow skill `posting-routine`. Do not write a batch of drafts for approval. Without the GO nothing is published.
 
 ## Never
 
