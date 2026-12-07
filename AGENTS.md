@@ -87,6 +87,12 @@ Knowing this decides how to write a skill. The relevant app code is `server/inst
 - **Background tasks replace the answer.** A shell command that outlives its timeout is moved to the background,
   and when it finishes it wakes the bot and can overwrite the final reply. Helpers must have a hard deadline, and the
   skill must say to run them in the foreground and wait for anything that went to the background.
+- **`greeting` is the first message.** QACI Duo posts it on install and at the top of every new thread. It goes
+  on the agent the owner talks to (`chiefOfStaff`); a top-level `greeting` covers only the worker's own agent.
+  Write it like a colleague introducing themselves and asking for what they need to start; the soul or main skill
+  must handle the answer it asks for.
+- **`memory:` is always in context.** It becomes the lead agent's `seed.memory`; `MEMORY.md` is loaded into every
+  turn (200 lines / 24 KB). Keep it to short durable facts (tool quirks, ids); rules go in `BRIEF.md`, a soul or a skill.
 - **`release` drives updates.** It is published in `catalog.json`; installed copies are offered an update when it
   is higher. Bump it for every change to the worker or to any playbook or skill it carries.
 
