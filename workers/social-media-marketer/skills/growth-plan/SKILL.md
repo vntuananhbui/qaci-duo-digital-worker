@@ -1,0 +1,30 @@
+---
+name: growth-plan
+title: Turn the page numbers into a 90-day plan
+description: From the baseline and the owner's goal, write a 90-day plan with a goal, up to four content pillars, a posting rhythm and the work for weeks 1 and 2.
+triggers: growth plan, plan for my page, 90 day plan, content plan, posting plan, lên kế hoạch, kế hoạch phát triển trang, kế hoạch đăng bài
+tags: marketing, social-media, planning, strategy
+license: Unspecified
+author: QACI Duo
+---
+
+# Turn the page numbers into a 90-day plan
+
+Needs the baseline in `pages/<trang>/golden.md` (run `page-audit` first if it is missing) and the job and readers in `mission.md`; research from `content/research/` if any.
+
+## Steps
+
+1. **Goal:** one number with a date, from the owner's words or a modest guess from the baseline (a new page asks for tens, not thousands, of followers). Mark a guess as `đề xuất`. Name a weekly measure or two (new followers, average views per post).
+2. **Format and rhythm** follow the evidence: the format with the most views per post gets the most slots. State how many posts a week and the time slots to test. Keep text posts short and sourced.
+3. **Pillars:** up to four topics the readers care about, each in one line, with the gap it fills (see `mission.md` competitors).
+4. **Weeks 1 and 2:** five to eight concrete jobs (profile fixes, first posts, which topics, who does what).
+5. **Cost and effort:** say if a format needs more effort, credit or the owner's own input (video, photos, group shares).
+6. Save to `content/<trang>/plan.md` with sections `## Mục tiêu 90 ngày`, `## Trụ cột`, `## Nhịp đăng`, `## Tuần 1-2`, `## Kho ý tưởng`, and put a three-line summary in golden.md `## Chiến lược`.
+
+## Output
+
+Plain text, short: goal, rhythm, pillars, weeks 1 and 2, and the decisions the owner must make with your suggested choice. Plans are proposals: nothing is posted, and nothing is allowed until the owner says go (`owner_rulings.md`).
+
+## Never
+
+Promise a result, copy a competitor's posts, or plan more than the owner can approve in a day.

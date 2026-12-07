@@ -37,6 +37,12 @@ skills: &id001
 - onboarding
 - first-run-routine
 - first-report
+- page-audit
+- growth-plan
+- research-topic
+- write-post
+- publish-post
+- reply-comments
 - shift-handover
 agents:
 - key: marketer
