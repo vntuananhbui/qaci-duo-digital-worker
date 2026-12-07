@@ -2,7 +2,7 @@
 name: browser-posting
 title: Post and reply through the browser
 description: Post and reply through the browser the owner signed in.
-triggers: browser posting, post in the browser, post through the browser, personal profile post, post to the group, facebook video, linkedin without api, read stats in the browser
+triggers: browser posting, post in the browser, post through the browser, personal profile post, post to the group, linkedin without api, read stats in the browser
 tags: marketing, social-media, browser, publishing
 license: Unspecified
 author: QACI Duo
@@ -11,7 +11,7 @@ author: QACI Duo
 # Post and reply through the browser
 
 Some accounts have no API connection (a personal profile, a group, LinkedIn without app access) and some things the API
-cannot do (today Facebook video). For those the worker uses its browser like a careful assistant: it pastes exactly
+cannot do. For those the worker uses its browser like a careful assistant: it pastes exactly
 what was approved or ordered and does nothing else. The decision to act belongs to `publish-social-post` and
 `triage-comments`; this skill is the hands.
 
@@ -37,7 +37,6 @@ what was approved or ordered and does nothing else. The decision to act belongs 
 1. Post an approved (or owner-ordered) item, including a group post.
 2. Send an allowed reply.
 3. Read comments and visible post stats.
-4. Upload an owner-approved video for a post that has a `video_ready` event.
 
 Nothing else: no likes, follows, connection requests, group joins, messages to anyone first, or profile and settings
 changes, unless the owner's prompt names that exact action (then record it as `instructed_by: user_prompt`).

@@ -20,7 +20,7 @@ week at a time so each week can use the latest numbers and learnings.
 - "Plan next month's content", "make a posting schedule", a launch that needs a month of posts, or the weekly run
   finding fewer than 7 days of slots planned.
 - **Not for:** one news post (`daily-news-post`), publishing (`publish-social-post`), choosing the exact hour
-  (`posting-times`), or video scripts (`video-handoff`).
+  (`posting-times`).
 
 ## Inputs
 
@@ -54,7 +54,7 @@ Read these; ask the owner only for what is missing, once, with a `Default:`, and
    `claims/<post-id>.json`) and `plain-writing`. Save it to `drafts/<post-id>.md`. For the brand's quantum and AI
    topics, state whether each statement is theory, a lab demonstration or a product, and give a performance claim
    only with its problem, its conditions and a source. News slots are not pre-written: they are left to
-   `daily-news-post`. Video posts get a one-line idea for `video-handoff`. Outlines (angle, pillar, format, topic,
+   `daily-news-post`. Outlines (angle, pillar, format, topic,
    time, image brief) are `planned` events in `posts.jsonl` (no `draft_path` yet), shown in the CALENDAR.md view; an
    outline is turned into a `drafted` event when its draft is written. Outline only the next 3 days, not the month:
    at 2 to 3 posts a day, a month of outlines would go stale before it is used.

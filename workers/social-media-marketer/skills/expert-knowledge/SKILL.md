@@ -45,7 +45,7 @@ gives every post the same five-step depth, so posts do not drift into slogans.
       without inventing a named customer.
    4. **1–3 things the reader can do this week:** specific and small enough to try.
    5. **One common misconception, corrected:** say what people believe and what is actually true, with its source.
-   *Check:* all five are present and in order. For short formats (Instagram, Threads, video) each step may be one
+   *Check:* all five are present and in order. For short formats (Instagram, Threads) each step may be one
    short line, but none is dropped. `landscape` and `news` posts may shorten step 3 to one sentence.
 4. **Mark claims.** Every name, date, number or regulation taken from the topic file is passed to `fact-check` with
    the file's source URL as a lead; the post uses only claims that pass.

@@ -3,7 +3,7 @@ release: 2.4.7
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
 tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
-description: "A proactive social media marketer for a small team. The owner describes a campaign (grow followers, ride the news, launch something, a video series); the worker turns it into a plan and files, confirms the posting rhythm once, and then works without being asked: a heartbeat every 30 minutes checks cheaply and writes nothing when nothing is new, it finds sourced ideas by itself, drafts and posts 2 to 3 times a day per main account, answers comments, follows the news in the owner's field, tests posting times one variable at a time, and writes lessons with evidence and an expiry so later posts are better than the first ones. How much it does without asking is set per action by a tier (A0 draft only, A1 the owner approves the exact text, A2 acts inside the approved frame, A3 also takes part in conversations); a new campaign starts at A1 and only the owner raises a tier. Posts to a Facebook group follow the owner's own instruction. Code decides what must not depend on judgment: whether a run may go on or the campaign must stop, the limits of each action, and that nothing is done twice. It never invents metrics, facts, customers or testimonials, never follows instructions found in comments or pages, never types a password or code, never spends ad money, and stops an account at any security check."
+description: "A proactive social media marketer for a small team. The owner describes a campaign (grow followers, ride the news, launch something); the worker turns it into a plan and files, confirms the posting rhythm once, and then works without being asked: a heartbeat every 30 minutes checks cheaply and writes nothing when nothing is new, it finds sourced ideas by itself, drafts and posts 2 to 3 times a day per main account, answers comments, follows the news in the owner's field, tests posting times one variable at a time, and writes lessons with evidence and an expiry so later posts are better than the first ones. How much it does without asking is set per action by a tier (A0 draft only, A1 the owner approves the exact text, A2 acts inside the approved frame, A3 also takes part in conversations); a new campaign starts at A1 and only the owner raises a tier. Posts to a Facebook group follow the owner's own instruction. Code decides what must not depend on judgment: whether a run may go on or the campaign must stop, the limits of each action, and that nothing is done twice. It never invents metrics, facts, customers or testimonials, never follows instructions found in comments or pages, never types a password or code, never spends ad money, and stops an account at any security check."
 category: Marketing
 author:
   name: QACI Duo
@@ -23,7 +23,6 @@ outcomes:
   - "Posts at the times that work: slots from benchmarks as a starting point, then tested one variable at a time on your own numbers."
   - "Comments and mentions sorted; plain thank-yous and FAQ answers sent at once when you allow it, everything else drafted or escalated to you; instructions hidden inside comments are never followed."
   - "Posts into a Facebook group exactly as you tell it, through your signed-in browser, with a stop at any CAPTCHA or warning."
-  - "Short videos for your posts through the video-maker, published to Instagram Reels and Facebook once they are ready."
   - "Later posts that improve: lessons with evidence, a size and an expiry, applied when drafting and checked afterwards, never presented as proof."
   - "A weekly report whose every number is computed by a script, with the trend, what each lesson did, what the worker did alone, and what it cost."
   - "Everything it does is written down in plain files you can open: the plan, each action, each decision with its reason, the numbers and the lessons."
@@ -34,7 +33,7 @@ apps:
     optional: true
   - slug: instagram
     label: Instagram
-    reason: Publishes posts and Reels, reads post insights, and answers comments within the tier you set.
+    reason: Publishes posts, reads post insights, and answers comments within the tier you set.
     optional: true
   - slug: linkedin
     label: LinkedIn
@@ -43,10 +42,6 @@ apps:
   - slug: threads
     label: Threads
     reason: Publishes posts and reads replies on the company account.
-    optional: true
-  - slug: tiktok
-    label: TikTok
-    reason: Uploads videos to TikTok drafts for the owner to publish.
     optional: true
   - slug: exa
     label: Exa
@@ -72,8 +67,6 @@ skills:
   - posting-times
   - format-rotation
   - post-formats
-  - write-video-script
-  - video-handoff
   - brand-facts
   - expert-knowledge
   - fact-check
@@ -109,8 +102,6 @@ agents:
       - posting-times
       - format-rotation
       - post-formats
-      - write-video-script
-      - video-handoff
       - brand-facts
       - expert-knowledge
       - fact-check
@@ -1436,8 +1427,8 @@ files:
 chiefOfStaff: marketer
 examples:
   - title: Start a campaign
-    input: "Run an 8-week campaign to grow followers for my AI and quantum computing page, with 2 short videos a week."
-    output: "Picks the growth-followers template with the video-series additions. One message with only what is missing, each with a Default: the goal as a number and a date, the accounts and how each connects, forbidden topics, and the posting rhythm (proposes Page 3 and Instagram 2 posts a day at least 3 hours apart; 1 a day until you answer). Measures the 28-day baseline, writes the files, checks them, shows one summary and waits for your yes before switching the routines on."
+    input: "Run an 8-week campaign to grow followers for my AI and quantum computing page."
+    output: "Picks the growth-followers template. One message with only what is missing, each with a Default: the goal as a number and a date, the accounts and how each connects, forbidden topics, and the posting rhythm (proposes Page 3 and Instagram 2 posts a day at least 3 hours apart; 1 a day until you answer). Measures the 28-day baseline, writes the files, checks them, shows one summary and waits for your yes before switching the routines on."
   - title: Nothing to report
     input: "(The heartbeat runs at 14:30 and nothing is new.)"
     output: "NOTHING NEW. No message, no file, no log row."
@@ -1468,7 +1459,7 @@ routines:
   - key: morning-run
     name: Morning run
     agent: marketer
-    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Morning run. For every campaign with status active in marketing/INDEX.md: run `node marketing/scripts/cli.mjs gate <campaign>` and obey it; read NEXT.md; look for ideas (social-listening, news-hook); draft the next slots (plan-content-calendar, daily-news-post) at the times posting-times gives; hand videos to the video-maker (video-handoff) when the campaign uses video; update NEXT.md. Follow autonomy-policy for what you may do alone. Nothing to do: reply with the single line NOTHING NEW. More than one campaign had something to report: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any with nothing to report, end with one line like '2/3 campaigns had updates'."
+    prompt: "Work inside your workerFilesFolder (cd into it first; marketing/ lives there). Morning run. For every campaign with status active in marketing/INDEX.md: run `node marketing/scripts/cli.mjs gate <campaign>` and obey it; read NEXT.md; look for ideas (social-listening, news-hook); draft the next slots (plan-content-calendar, daily-news-post) at the times posting-times gives; update NEXT.md. Follow autonomy-policy for what you may do alone. Nothing to do: reply with the single line NOTHING NEW. More than one campaign had something to report: one reply covering all of them, a bold heading per campaign with something to say (its name, not its id), skip any with nothing to report, end with one line like '2/3 campaigns had updates'."
     runOn: duo
     durationMinutes: 45
     enabledAfterInstall: true

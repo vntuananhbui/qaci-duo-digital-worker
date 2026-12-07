@@ -67,7 +67,7 @@ share counts. Do not use the deprecated `INSTAGRAM_GET_USER_MEDIA` or
    (k = 5, or the largest k that fits, at least 3), read from `metrics.jsonl`. Show n; under 5 per side: "hint only".
 6. **Applied learnings.** List the `applied_learnings` (`L-…`) found in `posts.jsonl` for this range, with each learning's
    line in `accounts/<id>/learnings.md`. Show the ER and reach of the posts that used each one next to the account's
-   median. Word it as correlation and name the confounders (topic, time, format, news, a video the same day, small n);
+   median. Word it as correlation and name the confounders (topic, time, format, news, small n);
    never write "worked" or "proven". Confirming a learning belongs to `learn-from-feedback`.
 7. **Autonomy.** From the rollup: outward actions, share done at tier A2 or higher, questions to the owner, skipped
    duplicates, fallbacks. Incidents (warnings, `channel_locked`, `blocked_by_policy`, removed posts, escalated complaints):

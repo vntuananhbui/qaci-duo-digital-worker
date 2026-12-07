@@ -15,7 +15,7 @@ The only skill that publishes: final copy per channel, approved at the campaign'
 ## When to use
 
 - "Publish Tuesday's post", "post in the group as I said", or the run that publishes approved, due posts.
-- **Not for:** planning (`plan-content-calendar`), drafting news (`daily-news-post`), replies (`triage-comments`), making video (`video-handoff`).
+- **Not for:** planning (`plan-content-calendar`), drafting news (`daily-news-post`), replies (`triage-comments`).
 
 ## Showing content is not publishing
 
@@ -28,15 +28,14 @@ When the owner only asks to **see** content ("cho tôi các bài post nội dung
 | The draft (`drafts/<post-id>.md`) and its `posts.jsonl` row | yes | none |
 | Account | no | the draft's `account` |
 | Time | no | `scheduled_for`, inside a posting-times slot |
-| Media file(s) | no | none; Instagram needs an image or video |
+| Media file(s) | no | none; Instagram needs an image |
 
 ## Before you start
 
 Run `node marketing/scripts/cli.mjs gate <campaign>` (installed by `autopilot-guard`). Read
 `accounts/<id>/account.yaml` and the campaign's `autonomy.per_action`, `cadence`, `limits`.
 - **Two ways to post, one rule.** Use the app (API) when the account has one. Use the browser the owner signed in
-  (`browser-posting`) for accounts without an app, for groups, and for what the API cannot do (today Facebook video;
-  Instagram Reels go through the API). When you switch, write `fallback_from` and `fallback_reason` on the action.
+  (`browser-posting`) for accounts without an app, for groups, and for what the API cannot do. When you switch, write `fallback_from` and `fallback_reason` on the action.
   Never switch accounts inside one browser profile. No tool for either way: tell the owner, stop.
 - Load tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`; call the first for the
   toolkits below, run them with the second. Take parameter names from the returned schema; never guess.
@@ -48,13 +47,12 @@ Run `node marketing/scripts/cli.mjs gate <campaign>` (installed by `autopilot-gu
 | Facebook text post | `FACEBOOK_CREATE_POST` (`page_id`, `message`) |
 | Facebook photo post | `FACEBOOK_CREATE_PHOTO_POST` (`page_id`, `message`, `photo` = an uploaded file object, **never a local path**; see "Posting an image") |
 | Instagram account id | `INSTAGRAM_GET_USER_INFO` (save the id in `account.yaml`) |
-| Instagram post, step 1: container | `INSTAGRAM_POST_IG_USER_MEDIA` (`ig_user_id`, `caption`, and the file itself: `image_file` for a photo, or `video_file` with `media_type: "REELS"` and `share_to_feed: true` for a Reel). |
-| Instagram post, step 2: publish | `INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH` (`ig_user_id`, `creation_id` = the id from step 1; `max_wait_seconds: 120` for a Reel). Run it right after step 1: a container expires within 24 hours |
+| Instagram post, step 1: container | `INSTAGRAM_POST_IG_USER_MEDIA` (`ig_user_id`, `caption`, and the file itself: `image_file`). |
+| Instagram post, step 2: publish | `INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH` (`ig_user_id`, `creation_id` = the id from step 1). Run it right after step 1: a container expires within 24 hours |
 | Instagram post, read back | `INSTAGRAM_GET_IG_MEDIA` (`ig_media_id`, `fields: "caption,permalink"`) |
 | LinkedIn author | `LINKEDIN_GET_MY_INFO` (gives the `urn:li:person:<id>` author) |
 | LinkedIn post | `LINKEDIN_CREATE_LINKED_IN_POST` (`author`, `commentary` = the post text, `visibility: "PUBLIC"`, `lifecycleState: "PUBLISHED"`); not connected: `browser-posting` |
 | Threads post (optional) | `THREADS_CREATE_AND_SHARE_POST` (`text`) |
-| TikTok video to drafts (optional) | `TIKTOK_UPLOAD_VIDEO` (`file_to_upload`, **`publish: false`**: the video lands in the owner's TikTok inbox as a draft), then `TIKTOK_FETCH_PUBLISH_STATUS` (`publish_id`). Never set `publish: true` |
 
 Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POST_STATUS`, `INSTAGRAM_CREATE_POST`.
 
@@ -74,7 +72,7 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
    | Channel | Length and form |
    |---|---|
    | Facebook | long, 80-200 words |
-   | Instagram | short caption + 5-15 hashtags; image or video required |
+   | Instagram | short caption + 5-15 hashtags; image required |
    | LinkedIn | 150-250 words, max 3 hashtags |
    | Threads | up to 500 characters, 3-4 sourced data points |
    | Group | the owner's text, written for the group's rules (step 2) |
@@ -93,8 +91,7 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
      yourself with `approved_by: policy:A2`, then report it in the next summary. A claim you cannot source twice, a new
      channel or a forbidden-adjacent topic is outside the frame: ask.
 4. **Gate every outward action.** Run `node marketing/scripts/cli.mjs can-act <campaign> --account A --type publish_post`
-   (add `--approved` when the owner approved this exact text, `--prompted` for a group post the owner ordered,
-   `--format video` for video), then `idem <campaign> --account A --type T --target <post-id>`. Do the action only if
+   (add `--approved` when the owner approved this exact text, `--prompted` for a group post the owner ordered), then `idem <campaign> --account A --type T --target <post-id>`. Do the action only if
    both allow it. Exit 3 (`can-act`) is a refusal: read `reason`, report it, never override it — **except** the one
    case `autonomy-policy` names: the owner gave a direct, explicit instruction to post this exact text right now.
    Then re-run with `--urgent` instead, and log it at once (`decision --kind override --quote "<owner's exact
@@ -102,9 +99,7 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
    Limits come from `campaign.yaml` through `can-act` (defaults: 1 a day until the owner confirms the rhythm, then
    2-3 a day per main account, 180 minutes apart). Post inside `posting-times` slots; a slot with no sourced idea
    stays empty.
-5. **Video posts.** Publish only after a `video_ready` event for the post. Instagram Reel through the API; Facebook
-   video through the browser (`browser-posting`).
-6. **Check media before sending, including already-approved posts from the due queue.** For a non-video post
+5. **Check media before sending, including already-approved posts from the due queue.** For a post
    with cards enabled (`image_cards` absent or true), require a rendered, visually checked PNG alongside the
    frozen text in `approved/`. If missing, run `image-card` now. At A1, obtain approval of newly added media;
    at A2, stay inside the approved frame. No usable image or no supported upload route: keep the post pending,
@@ -113,15 +108,15 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
    a card, never the text-post tool as a silent fallback.
    **Publish** with the channel's tool (for an image, follow "Posting an image" above), text read from the frozen file. Approved after its time: publish at once if
    `can-act` allows, else take the next free slot and tell the owner. *Check:* text sent equals the approved file (Instagram: read back).
-7. **Record, only with the scripts** (never write `posts.jsonl` or `actions.jsonl` by hand). Before sending, the text must be in `approved/<post id>.md` with an `approved` event: `cli.mjs post <campaign> --post <id> --account <acc> --event approved --approved-by "<owner (chat, date)> or <tier A2, owner's words>" --path approved/<id>.md`. After sending: `cli.mjs log <campaign> --type publish_post --target <post id> --method <method> --tier <tier> --result ok` prints the `action_id`; then `cli.mjs post <campaign> --post <id> --account <acc> --event published --url <url> --method <method> --action-id <that id>`. Run `validate` once at the end.
+6. **Record, only with the scripts** (never write `posts.jsonl` or `actions.jsonl` by hand). Before sending, the text must be in `approved/<post id>.md` with an `approved` event: `cli.mjs post <campaign> --post <id> --account <acc> --event approved --approved-by "<owner (chat, date)> or <tier A2, owner's words>" --path approved/<id>.md`. After sending: `cli.mjs log <campaign> --type publish_post --target <post id> --method <method> --tier <tier> --result ok` prints the `action_id`; then `cli.mjs post <campaign> --post <id> --account <acc> --event published --url <url> --method <method> --action-id <that id>`. Run `validate` once at the end.
    `instructed_by: user_prompt` for a group, `fallback_from`/`fallback_reason` when you switched) and to `posts.jsonl`
    a `published` event (`url, method, action_id`). Failure: `failed` with the exact error, one retry at most (follow
    `classify-api`), tell the owner.
-8. **Warnings.** A CAPTCHA, security check, "unusual activity", "temporarily blocked" or a lost sign-in: stop that
+7. **Warnings.** A CAPTCHA, security check, "unusual activity", "temporarily blocked" or a lost sign-in: stop that
    account at once; run `classify-api` / `classify-page` and do what it prescribes; write the exact message to
    `accounts/<id>/account.yaml` (`status: locked`, `locked_until`, `lock_reason`); append a `channel_locked` action;
    lower the tier, tell the owner. Do not retry or solve it.
-9. **After publishing,** metrics read later go to `metrics.jsonl` (null when not shown, never 0; `source` api or
+8. **After publishing,** metrics read later go to `metrics.jsonl` (null when not shown, never 0; `source` api or
    browser).
 
 ## Output
