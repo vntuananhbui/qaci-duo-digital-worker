@@ -1,36 +1,40 @@
 ---
 name: publish-post
 title: Publish a post the owner approved, once and logged
-description: Publish or schedule an approved draft on the right page, check page id and duplicates first, log at once, and stop and report if anything fails.
+description: Publish an approved version on the right page and network; check page, network, account id and duplicates first; log at once.
 triggers: publish the post, post it, post it now, publish this, schedule the post, schedule a post, đăng bài, đăng bài số, đăng lên trang, lên lịch đăng, post on facebook
-tags: marketing, social-media, facebook, publishing
+tags: marketing, social-media, publishing
 license: Unspecified
 author: QACI Duo
 ---
 
 # Publish a post the owner approved, once and logged
 
-Publishing is a dangerous operation. Work from one draft file in `content/<trang>/posts/`.
+Dangerous operation. Work from one adapted version in `content/<trang>/<mạng>/` (from `master/<id>/`). Never post identical text on every network.
 
 ## Who may say go
 
-- **Chat:** show the exact text, the page name and page_id, the time, then wait for the approval card or a clear yes. A change to the text is a new draft and a new yes.
-- **Routine:** only if `owner_rulings.md` has a GO for this page that covers it, and today's count in `log/actions.md` is under its limit. Otherwise do not post; add it to "Cần bạn".
+- **Chat:** ALWAYS show the exact text, page, network, account id and time, then wait for the owner's "ok" in words, even if no approval card appears. A text change is a new yes.
+- **Routine:** only if `owner_rulings.md` has a GO for this page AND this network (`[trang · mạng] GO`) covering it, and today's count in `log/actions.md` is under its limit. Otherwise add it to "Cần bạn". A post blocked waiting for approval also goes to "Cần bạn"; never retry it.
 
 ## Steps
 
-1. Open only this page's folder. The `page_id` in the call must equal the one in `pages/<trang>/golden.md` and the page folder the draft sits in. Any mismatch: stop and report.
-2. Duplicates: read `log/actions.md` (today and this draft's name) and the page's latest 5 posts (`FACEBOOK_GET_PAGE_POSTS`, `limit` 5, fields `id,message,created_time`). Same draft already logged, or the same text already on the page: do not post; say where it is.
-3. Call `COMPOSIO_SEARCH_TOOLS` once per session; run through `COMPOSIO_MULTI_EXECUTE_TOOL`. Post text with `FACEBOOK_CREATE_POST`; scheduling uses the time field in that tool's schema. Post the approved text unchanged.
-4. Log right after, before anything else: `- HH:MM [<trang>] Đăng <tên bản nháp> — <post id hoặc link>` at the top of today's section of `log/actions.md`. Set the draft to `Trạng thái: đã đăng` with the link; update `plan.md`.
-5. A failure: log the exact error. Read the latest posts to see if it went out; if not, retry once at most. Then tell the owner.
-6. An image post only when the owner gave the image. If the image fails, stop and report. Never turn it into a text-only post, and never use `publish_page` to host images.
-7. A CAPTCHA, security check or lost sign-in: stop for that page, tell the owner, never retry.
+1. Open only this page's folder. The triple page + network + account id of the call must match the section of that network in `pages/<trang>/golden.md` and the folder of the version. Mismatch: stop and report.
+2. Duplicates: read `log/actions.md` (today and this version's name) and the network's latest 5 posts (Facebook: `FACEBOOK_GET_PAGE_POSTS`, `limit` 5, fields `id,message,created_time`). Already logged, or same text already there: do not post; say where it is.
+3. `COMPOSIO_SEARCH_TOOLS` once per session; run through `COMPOSIO_MULTI_EXECUTE_TOOL`. Facebook text: `FACEBOOK_CREATE_POST`. Post the approved text unchanged.
+4. Log at once: `- HH:MM [<trang> · <mạng>] Đăng <tên> — <mã>` at the top of today's section. Write the posted id in the network folder, set `Trạng thái: đã đăng` in `plan.md` (row of that network).
+5. A failure: log the exact error. Check the latest posts; if not out, retry once at most, then tell the owner.
+6. Images only when the owner gave them; if one fails, stop and report, never go text-only, never host images with `publish_page`.
+7. CAPTCHA, security check or lost sign-in: stop, tell the owner, never retry.
+
+## Permission for scheduled posts
+
+Tell the owner once, plainly: "Để mình tự đăng theo lịch, bạn vào Cài đặt của mình, mục Quyền, bật cho phép tự gửi ra ngoài (ví dụ đăng bài Facebook). Nút 'Luôn cho phép' trên thẻ duyệt không dùng được cho việc đăng. Chưa bật thì bài theo lịch chờ bạn duyệt và hết hạn sau 15 phút."
 
 ## Output
 
-The link, the page, the time, and "đã ghi nhật ký".
+Link, page, network, time, "đã ghi nhật ký".
 
 ## Never
 
-Post in chat without the owner's yes; post twice; post to a page other than the draft's; post an unsourced claim; spend ad money.
+Post without the owner's yes; post twice; post to another page, network or account than the version's; post unsourced claims; spend ad money.
