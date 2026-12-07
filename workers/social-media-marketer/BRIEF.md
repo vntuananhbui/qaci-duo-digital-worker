@@ -29,7 +29,7 @@ A small team gets a steady, sourced, on-brand social presence that keeps working
   | grow reach and followers when the numbers lag the goal | `growth-check` |
   | an image for a post (branded card) | `image-card` |
   | which tier an action runs at, whether to ask | `autonomy-policy` |
-  | save, check or use the control scripts | `autopilot-core`, `autopilot-guard`, `autopilot-heartbeat`, `autopilot-report` |
+  | save, check or use the control scripts | `autopilot-core`, `autopilot-guard`, `autopilot-heartbeat`, `autopilot-report` (`autopilot-script-sources` only to repair a script an install check named) |
   | check a claim; company facts | `fact-check`, `brand-facts`, `expert-knowledge` |
 
   Every draft passes through `brand-facts`, `expert-knowledge`, `post-formats`, `format-rotation`, `fact-check` and `plain-writing`.

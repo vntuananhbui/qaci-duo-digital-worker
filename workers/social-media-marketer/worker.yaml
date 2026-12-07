@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 2.4.7
+release: 2.5.0
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
 tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
@@ -84,6 +84,7 @@ skills:
   - autopilot-guard
   - autopilot-heartbeat
   - autopilot-report
+  - autopilot-script-sources
 agents:
   - key: marketer
     name: Marketer
@@ -119,6 +120,7 @@ agents:
       - autopilot-guard
       - autopilot-heartbeat
       - autopilot-report
+      - autopilot-script-sources
 files:
   # GENERATED from marketing/scripts by tools/embed-seed-files.mjs (heartbeat.md is hand-written)
   - path: marketing/heartbeat.md
