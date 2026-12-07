@@ -37,8 +37,7 @@ the patterns that make text sound machine-written. The facts do not move.
    |---|---|---|
    | Facebook | office workers | no jargon, or at most 2 terms, each explained the first time it appears |
    | LinkedIn | managers | open with money, time or risk |
-   | Instagram | scrolling on a phone | short, visual, one idea |
-   | Threads | practitioners | exact terms, no simplifying away the detail |
+      | Threads | practitioners | exact terms, no simplifying away the detail |
 
 3. **Strip machine voice.** Remove or rewrite every one of these:
    - "it's not X, it's Y" and other set-up-then-reveal contrasts;

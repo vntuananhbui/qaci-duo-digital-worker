@@ -55,7 +55,7 @@ Read these; ask the owner only for what is missing, once, with a `Default:`, and
    topics, state whether each statement is theory, a lab demonstration or a product, and give a performance claim
    only with its problem, its conditions and a source. News slots are not pre-written: they are left to
    `daily-news-post`. Outlines (angle, pillar, format, topic,
-   time, image brief) are `planned` events in `posts.jsonl` (no `draft_path` yet), shown in the CALENDAR.md view; an
+   time) are `planned` events in `posts.jsonl` (no `draft_path` yet), shown in the CALENDAR.md view; an
    outline is turned into a `drafted` event when its draft is written. Outline only the next 3 days, not the month:
    at 2 to 3 posts a day, a month of outlines would go stale before it is used.
 7. **Record each full draft** by tier (`campaign.yaml: autonomy.per_action.publish_post`):
@@ -106,9 +106,9 @@ Pillar share planned vs target: explain 38%/35%, ...   Empty slots (no sourced i
 
 ## Example
 
-**Request:** "Plan next month for the AI and quantum Page and Instagram."
+**Request:** "Plan next month for the AI and quantum Page."
 
-**Response outline:** Reads `campaign.yaml` (Page 3 a day, Instagram 2, gap 180 min, confirmed). Times from
+**Response outline:** Reads `campaign.yaml` (Page 3 a day, gap 180 min, confirmed). Times from
 `posting-times`. 41 backlog ideas fill 60 of 84 week 1 to 4 slots; 24 stay empty and are listed. Week 1 drafted in
 full at A1 (`drafted` + `awaiting_approval`), later weeks outlined, `applied_learnings: [L-0003]` where it fits, and
 CALENDAR.md rendered.

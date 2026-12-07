@@ -21,7 +21,7 @@ Measuring is not enough. Each evening, after the numbers are in, decide what to 
 1. **Pace.** From `campaign.yaml` (goal, start, end) and `accounts/<acc>/kpi_daily.jsonl`: expected so far = goal × elapsed days / total days; actual = latest − baseline. Ahead, on pace, or behind (below 80% of expected). Also median reach per post over the last 7 days.
 2. **Diagnose the bottleneck**, one of: too few people see the posts (reach), people see but do not react (engagement), people react but do not follow (conversion), too few posts (cadence).
 3. **Pick one or two levers** that fit the bottleneck and are not already running (check `decisions.jsonl` rows `growth_lever` of the last 7 days):
-   - Reach: share the post into groups the owner allowed (`group_instructions`), post at the best hours (`posting-times`), repost a strong post at another hour after 3 days, use an image card (`image-card`) instead of plain text.
+   - Reach: share the post into groups the owner allowed (`group_instructions`), post at the best hours (`posting-times`), repost a strong post at another hour after 3 days.
    - Engagement: a sharper first line, one clear question at the end, a series format, reply to every comment within the hour.
    - Conversion: end posts with what the page offers next ("tomorrow: part 2"), invite people who reacted to follow the page if the platform allows it.
    - Cadence: if the confirmed cadence is under 2 a day, propose 2 to 3 a day to the owner once (`cadence`), never raise it yourself.

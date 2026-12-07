@@ -58,7 +58,7 @@ Run `node marketing/scripts/cli.mjs gate <campaign>` first. Open each skill name
    append to `posts.jsonl` a `drafted` event (`pillar, format, topic, scheduled_for, draft_path, applied_learnings`;
    for a HOT item (news-scan's HOT rule) also `--data '{"hot":true}'`, so the deadline below is real). `[Owner
    fills` in the text: add `blocked` and list it in `NEXT.md`. **A0:** stop. **A1:** add `awaiting_approval` and show
-   the owner the exact text, image brief, claims (claim, url, quote), format reason and facts used. For a HOT item
+   the owner the exact text, claims (claim, url, quote), format reason and facts used. For a HOT item
    only, also state the deadline and default plainly: "... duyệt để đăng lúc `<scheduled_for>` không? Nếu không trả
    lời kịp giờ, mình sẽ đăng đúng bản nháp này lúc đó (mặc định cho tin nóng); nhắn mình bất cứ lúc nào trước đó nếu
    muốn sửa hoặc huỷ." — a non-HOT post never gets this phrasing: it keeps waiting with no default, as usual. **A2:**
@@ -72,7 +72,7 @@ Run `node marketing/scripts/cli.mjs gate <campaign>` first. Open each skill name
 Today's post: <date>, account <id>
 Hook: <headline> (<event date>, <source url>) -> pillar <pillar>   | or: no qualifying news, slot left empty
 | Account | Post id | Format (reason) | Words/chars | Tier | Events written |
-Preview: text, image brief, claims (claim | url | quote), facts used, applied learnings
+Preview: text, claims (claim | url | quote), facts used, applied learnings
 ```
 
 ## Quality checklist

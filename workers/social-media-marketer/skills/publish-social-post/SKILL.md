@@ -2,7 +2,7 @@
 name: publish-social-post
 title: Draft, approve and publish a social post
 description: Publish an approved post, checked and never twice.
-triggers: publish the post, publish this post, post it, post it now, schedule a post, schedule the post, publish on facebook, publish on instagram, post on facebook, post on instagram, post on linkedin, post to the group, publish approved posts
+triggers: publish the post, publish this post, post it, post it now, schedule a post, schedule the post, publish on facebook, post on facebook, post on linkedin, post to the group, publish approved posts
 tags: marketing, social-media, publishing, autonomy
 license: Unspecified
 author: QACI Duo
@@ -28,7 +28,6 @@ When the owner only asks to **see** content ("cho tôi các bài post nội dung
 | The draft (`drafts/<post-id>.md`) and its `posts.jsonl` row | yes | none |
 | Account | no | the draft's `account` |
 | Time | no | `scheduled_for`, inside a posting-times slot |
-| Media file(s) | no | none; Instagram needs an image |
 
 ## Before you start
 
@@ -45,24 +44,13 @@ Run `node marketing/scripts/cli.mjs gate <campaign>` (installed by `autopilot-gu
 |---|---|
 | Facebook Page id | `FACEBOOK_LIST_MANAGED_PAGES` (save the id in `account.yaml`) |
 | Facebook text post | `FACEBOOK_CREATE_POST` (`page_id`, `message`) |
-| Facebook photo post | `FACEBOOK_CREATE_PHOTO_POST` (`page_id`, `message`, `photo` = an uploaded file object, **never a local path**; see "Posting an image") |
-| Instagram account id | `INSTAGRAM_GET_USER_INFO` (save the id in `account.yaml`) |
-| Instagram post, step 1: container | `INSTAGRAM_POST_IG_USER_MEDIA` (`ig_user_id`, `caption`, and the file itself: `image_file`). |
-| Instagram post, step 2: publish | `INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH` (`ig_user_id`, `creation_id` = the id from step 1). Run it right after step 1: a container expires within 24 hours |
-| Instagram post, read back | `INSTAGRAM_GET_IG_MEDIA` (`ig_media_id`, `fields: "caption,permalink"`) |
 | LinkedIn author | `LINKEDIN_GET_MY_INFO` (gives the `urn:li:person:<id>` author) |
 | LinkedIn post | `LINKEDIN_CREATE_LINKED_IN_POST` (`author`, `commentary` = the post text, `visibility: "PUBLIC"`, `lifecycleState: "PUBLISHED"`); not connected: `browser-posting` |
 | Threads post (optional) | `THREADS_CREATE_AND_SHARE_POST` (`text`) |
 
-Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POST_STATUS`, `INSTAGRAM_CREATE_POST`.
+## Text only
 
-## Posting an image (Facebook and others)
-
-`FACEBOOK_CREATE_PHOTO_POST` does **not** accept a local file path (for example `drafts/p-1.png`) in `photo`: it is refused. Do this instead:
-1. Upload the file through Composio's upload route first: the file-upload helper that `COMPOSIO_SEARCH_TOOLS` lists (look for an upload or "request upload" tool), which returns an `s3key`, `name` and `mimetype`. Or run the upload from `COMPOSIO_REMOTE_WORKBENCH` (the file must be reachable there). Take the exact tool names from the schema; never guess.
-2. Call `FACEBOOK_CREATE_PHOTO_POST` with `photo` set to the object the schema asks for (the `s3key`/`name`/`mimetype` from step 1), plus `page_id` and `message`.
-3. **Never use `publish_page`** (or any page or file host) to put the image online: it only takes `.html` files and is unavailable. Do not try another host either.
-4. Cannot upload after one honest attempt (no upload tool, upload refused, photo tool refused): **stop**. Keep the post pending, write the exact error to `decisions.jsonl`, and tell the owner in one short message what blocked it. **Never fall back to `FACEBOOK_CREATE_POST` (text only) for a post that has an image**, unless the owner explicitly said "post it without the image" for this post.
+This package posts **text only**. Do not make, render, upload or attach an image, a card or any media file, and do not call a photo-post tool. A channel that cannot post without media (Instagram) is out of scope: do not post there; say so to the owner if asked. Instagram stays for reading comments and insights only.
 
 ## Procedure
 
@@ -72,8 +60,7 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
    | Channel | Length and form |
    |---|---|
    | Facebook | long, 80-200 words |
-   | Instagram | short caption + 5-15 hashtags; image required |
-   | LinkedIn | 150-250 words, max 3 hashtags |
+      | LinkedIn | 150-250 words, max 3 hashtags |
    | Threads | up to 500 characters, 3-4 sourced data points |
    | Group | the owner's text, written for the group's rules (step 2) |
 
@@ -99,15 +86,8 @@ Do not use the deprecated `INSTAGRAM_CREATE_MEDIA_CONTAINER`, `INSTAGRAM_GET_POS
    Limits come from `campaign.yaml` through `can-act` (defaults: 1 a day until the owner confirms the rhythm, then
    2-3 a day per main account, 180 minutes apart). Post inside `posting-times` slots; a slot with no sourced idea
    stays empty.
-5. **Check media before sending, including already-approved posts from the due queue.** For a post
-   with cards enabled (`image_cards` absent or true), require a rendered, visually checked PNG alongside the
-   frozen text in `approved/`. If missing, run `image-card` now. At A1, obtain approval of newly added media;
-   at A2, stay inside the approved frame. No usable image or no supported upload route: keep the post pending,
-   report the concrete blocker, and send nothing. Text-only requires the owner's explicit exception for this
-   post or `image_cards: false`; log the exception. Publish with the photo tool and approved image when using
-   a card, never the text-post tool as a silent fallback.
-   **Publish** with the channel's tool (for an image, follow "Posting an image" above), text read from the frozen file. Approved after its time: publish at once if
-   `can-act` allows, else take the next free slot and tell the owner. *Check:* text sent equals the approved file (Instagram: read back).
+5. **Publish** with the channel's tool, text only, read from the frozen file. Approved after its time: publish at once if
+   `can-act` allows, else take the next free slot and tell the owner. *Check:* text sent equals the approved file .
 6. **Record, only with the scripts** (never write `posts.jsonl` or `actions.jsonl` by hand). Before sending, the text must be in `approved/<post id>.md` with an `approved` event: `cli.mjs post <campaign> --post <id> --account <acc> --event approved --approved-by "<owner (chat, date)> or <tier A2, owner's words>" --path approved/<id>.md`. After sending: `cli.mjs log <campaign> --type publish_post --target <post id> --method <method> --tier <tier> --result ok` prints the `action_id`; then `cli.mjs post <campaign> --post <id> --account <acc> --event published --url <url> --method <method> --action-id <that id>`. Run `validate` once at the end.
    `instructed_by: user_prompt` for a group, `fallback_from`/`fallback_reason` when you switched) and to `posts.jsonl`
    a `published` event (`url, method, action_id`). Failure: `failed` with the exact error, one retry at most (follow

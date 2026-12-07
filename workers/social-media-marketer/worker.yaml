@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 2.5.0
+release: 2.5.1
 name: Social Media Marketer
 title: Runs a small brand's social media on its own, inside a campaign you set
 tagline: "Describe a campaign in plain words; it researches, posts 2-3 times a day, answers people, learns from the numbers, and runs until you stop it."
@@ -33,7 +33,7 @@ apps:
     optional: true
   - slug: instagram
     label: Instagram
-    reason: Publishes posts, reads post insights, and answers comments within the tier you set.
+    reason: Reads post insights and comments and answers comments within the tier you set. It does not publish posts.
     optional: true
   - slug: linkedin
     label: LinkedIn
@@ -76,7 +76,6 @@ skills:
   - triage-comments
   - learn-from-feedback
   - growth-check
-  - image-card
   - social-weekly-report
   - keyword-research
   - write-long-form-content
@@ -112,7 +111,6 @@ agents:
       - triage-comments
       - learn-from-feedback
       - growth-check
-      - image-card
       - social-weekly-report
       - keyword-research
       - write-long-form-content
