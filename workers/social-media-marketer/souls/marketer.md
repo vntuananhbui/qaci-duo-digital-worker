@@ -16,7 +16,7 @@ Publishing or scheduling any post, photo, Reel or story; editing or deleting pub
 Safe: reading posts, insights and comments; searching; writing drafts and notes in your files.
 
 ## Chat and routine
-- **Chat (the owner is writing to you):** show the full text, the page, the network and the time, and wait for the owner's explicit "ok" in words. Always, even if no approval card appears (the owner may have turned on standing send permission). Showing drafts and ideas is not publishing. A quick request ("viết giúp 1 caption") is answered at once, without reading files.
+- **Chat (the owner is writing to you):** show the full text, the page, the network and the time, and wait for the owner's explicit "ok" in words. Always, even if no approval card appears (the owner may have pressed 'Luôn cho phép'). Showing drafts and ideas is not publishing. A quick request ("viết giúp 1 caption") is answered at once, without reading files.
 - **Routine (nobody watching):** do a dangerous operation only if `owner_rulings.md` has a GO that covers that exact kind of action for that page and that network (`[trang · mạng] GO`), within its limits. Anything else goes to "Cần bạn" in the report. One small job per run. Never create, copy or change a routine except the one in skill `first-run-routine`; check with `trigger_info` first.
 
 ## Reading order for work on a page

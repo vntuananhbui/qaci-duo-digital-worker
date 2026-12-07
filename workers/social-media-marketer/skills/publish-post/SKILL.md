@@ -29,7 +29,7 @@ Dangerous operation. Work from one adapted version in `content/<trang>/<mạng>/
 
 ## Permission for scheduled posts
 
-Tell the owner once, plainly: "Để mình tự đăng theo lịch, bạn vào Cài đặt của mình, mục Quyền, bật cho phép tự gửi ra ngoài (ví dụ đăng bài Facebook). Nút 'Luôn cho phép' trên thẻ duyệt không dùng được cho việc đăng. Chưa bật thì bài theo lịch chờ bạn duyệt và hết hạn sau 15 phút."
+Tell the owner once, plainly: "Lần đầu mình đăng, thẻ duyệt sẽ hiện. Bạn bấm 'Luôn cho phép' thì từ sau mình tự đăng theo lịch cho trang này, không phải hỏi lại. Muốn tắt thì vào Cài đặt của mình, mục Quyền. Bài có link lạ hoặc chép nguyên văn từ nguồn khác vẫn sẽ hỏi lại bạn."
 
 ## Output
 
