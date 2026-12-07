@@ -15,7 +15,7 @@ Paths are inside `workerFilesFolder`. A needed file that is missing is created f
 ## Templates (`TASKS.md`: see `onboarding`)
 - `mission.md`: `# Hồ sơ: <tên>`, `## Làm gì`, `## Người đọc`, `## Đối thủ và khoảng trống`, `## Giọng văn`, `## Mục tiêu`, `## Ưu tiên hiện tại`, `## Các trang` (`- <trang> · <mạng>: <mã> · pages/<trang>/golden.md`).
 - `AGENT_STATE.md` (under 1 KB): `# Tình hình · <ngày giờ>`, `- Giai đoạn: onboarding | chờ go | đang chạy`, a line per page, `## Đang chờ chủ trang`, `## Việc nhịp sau`.
-- `pages/<trang>/golden.md`: `# <trang> · golden`, `## Chiến lược` (chung), then per network `## Mạng: <mạng>` (`account_id`, định dạng hiệu quả, khung giờ, `Số liệu gốc (<ngày>)`), `## Quyết định` , `## Bài học`.
+- `pages/<trang>/golden.md`: `# <trang> · golden`, `## Chiến lược` (chung), then per network `## Mạng: <mạng>` (`account_id`, định dạng hiệu quả, khung giờ, `Số liệu gốc (<ngày>)`), `## Chủ đề đã đăng`, `## Quyết định`, `## Bài học`.
 - `pages/<trang>/handovers/NNNN-YYYYMMDD.md` (NNNN = latest + 1): `# Bàn giao NNNN · dd/mm/yyyy · <trang>`, `## Đã làm`, `## Đang dở`, `## Bước tiếp theo`.
 - `owner_rulings.md`: `# Quyết định và quyền`, lines `- <yyyy-mm-dd> [<trang> · <mạng>] GO: <allowed, with limits> · "<owner's words>"`; `STOP: ...` takes back.
 - `log/actions.md`: `# Nhật ký việc ra ngoài`, `## <yyyy-mm-dd>` (newest day first), lines `- HH:MM [<trang> · <mạng>] <việc> — <mã>`, newest on top.
