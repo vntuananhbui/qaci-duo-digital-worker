@@ -423,6 +423,9 @@ const WORKER_FIELDS = new Set([
   // Optional v2 extension: a full standing soul per agent, declared MCP connection slots, and whole embedded skills
   // (as opposed to the lightweight `playbooks` mechanism). All additive; see FORMAT.md.
   "soul", "connections", "skills", "teamBrief", "examples",
+  // Optional: this worker's own agent's first-thread message (replaces QACI Duo's default greeting). An extra
+  // agent's own greeting is declared per-agent, inside its agents[] entry instead.
+  "greeting",
   // Starter files copied into each member's working files folder (package agents[chiefOfStaff].seed.files).
   "files",
   // Tool+account pairs the owner is taken to have pre-approved to send without a card, but only when the member
@@ -554,6 +557,7 @@ export function validateWorker(markdown, slug, playbookNames) {
   if (worker.teamBrief !== undefined && (typeof worker.teamBrief !== "string" || Buffer.byteLength(worker.teamBrief) > TEAM_BRIEF_MAX_BYTES)) {
     fail(`teamBrief must be text under ${TEAM_BRIEF_MAX_BYTES} bytes`);
   }
+  if (worker.greeting !== undefined && !text(worker.greeting, 2000)) fail("greeting must be text of at most 2,000 characters");
   if (worker.examples !== undefined) {
     if (!list(worker.examples, MAX_EXAMPLES)) fail(`examples allows at most ${MAX_EXAMPLES} entries`);
     for (const [index, example] of (Array.isArray(worker.examples) ? worker.examples : []).entries()) {
@@ -591,6 +595,7 @@ export function validateWorker(markdown, slug, playbookNames) {
       if (agent?.connections !== undefined && (!list(agent.connections, MAX_CONNECTIONS) || agent.connections.some((key) => !connectionKeys.has(key)))) {
         fail(`${at}.connections must name a key declared in this worker's own connections`);
       }
+      if (agent?.greeting !== undefined && !text(agent.greeting, 2000)) fail(`${at}.greeting must be text of at most 2,000 characters`);
     }
   }
   if (worker.chiefOfStaff !== undefined && !agentKeys.has(worker.chiefOfStaff)) fail(`chiefOfStaff "${worker.chiefOfStaff}" is not an agent key`);
@@ -680,6 +685,7 @@ function packageFields(worker, playbooksByName) {
     ...(skillsFor(extra) ? { skills: skillsFor(extra) } : {}),
     ...(extra?.soul ? { soul: extra.soul } : {}),
     ...(connectionKeys?.length ? { connections: connectionKeys } : {}),
+    ...(extra?.greeting ? { greeting: extra.greeting } : {}),
   });
   // A worker whose own top-level fields are not the team's lead — it names a real teammate as chiefOfStaff
   // instead — doesn't need a bot of its own: id/name/title/description/color stay package metadata only (the

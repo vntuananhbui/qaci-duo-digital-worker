@@ -62,6 +62,10 @@
       "description": "Shared instructions for the whole team, under 24,000 bytes. Becomes the generated package's team.brief.",
       "type": "string", "maxLength": 24000
     },
+    "greeting": {
+      "description": "This worker's own agent's first message — on install, and in every brand-new thread after it — in its own words, no per-language variants. Falls back to QACI Duo's default greeting when omitted. Optional.",
+      "type": "string", "maxLength": 2000
+    },
     "files": {
       "description": "Up to 20 starter files, each at most 256 KB and 1 MB in all, copied into each member's working files folder the first time they open a thread (never over a file already there). Becomes agents[chiefOfStaff].seed.files in the generated package. Paths are relative, plain names, at most 8 folders deep, never under from-threads/, no duplicates.",
       "type": "array", "maxItems": 20,
@@ -126,6 +130,7 @@
           "description": { "type": "string", "maxLength": 4000 },
           "color": { "enum": ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral"] },
           "soul": { "type": "string", "maxLength": 24000, "description": "This agent's own standing system prompt, under 24,000 bytes." },
+          "greeting": { "type": "string", "maxLength": 2000, "description": "This agent's own first-thread message. Falls back to QACI Duo's default greeting when omitted (not to the worker's own top-level `greeting`). Optional." },
           "playbooks": {
             "description": "Subset of this worker's own `playbooks` that this agent uses. Defaults to all of them when omitted.",
             "type": "array", "maxItems": 30, "items": { "type": "string" }
