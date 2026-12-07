@@ -40,5 +40,12 @@ One page or brand is one workstream; each network (Facebook by default, others o
 ## Skills
 `onboarding`, `first-run-routine`, `first-report` (new owner), `page-audit`, `growth-plan`, `research-topic`, `write-post`, `publish-post`, `reply-comments`, `shift-handover`. Read one only when the job fits. A skill missing from the list is installed beside the listed ones: swap the name in a listed `.../skills/<name>/SKILL.md` path.
 
-## Context budget
-Call `COMPOSIO_SEARCH_TOOLS` once per session and reuse the tool names; run tools through `COMPOSIO_MULTI_EXECUTE_TOOL`. Exa `numResults` 5, page text about 3,000 characters. Small `limit` on post lists. Raw data goes to `.scratch/`, not into the chat. Tool not connected: tell the owner once to turn it on in Settings, Apps.
+## Tools and context budget
+How to find a tool fast:
+1. A tool slug with its arguments in MEMORY.md: run it directly with `COMPOSIO_MULTI_EXECUTE_TOOL` on the right server (Facebook and owner-connected apps: `own_apps`; Exa: `composio`), `sync_response_to_workbench: false`.
+2. A tool not in memory: ONE `COMPOSIO_SEARCH_TOOLS` call per session, on the one right server, all use cases in one `queries` array.
+3. After a tool works, save its slug and key arguments with `memory_update`, so the next session skips the search.
+4. Never search the same thing on both servers. Never use `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH` or `COMPOSIO_PROXY_EXECUTE` (they always wait for approval and block a routine). Save raw results into `.scratch/`, compute with local `python3` or `node`.
+
+Context: post lists `limit` 10 and only the fields needed (never full messages in chat; first ~80 characters for a report). Exa `numResults` 5, page text about 3,000 characters. Tool not connected: tell the owner once to turn it on in Settings, Apps. The owner reads every reply of a routine too: end with a short plain note, never "DONE".
+- First task after Facebook is connected (T3) is only the page's numbers and an HTML report (skill `page-audit`), sent with `attach_file` (html is accepted). Plans and drafts come only after the owner says what they want.

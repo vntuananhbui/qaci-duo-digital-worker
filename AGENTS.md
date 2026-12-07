@@ -83,7 +83,7 @@ Knowing this decides how to write a skill. The relevant app code is `server/inst
 - **Apps start off.** A bot installed from a package has app access switched off. A skill that needs an app must say
   what to do when its tools are absent (tell the owner how to turn them on, then stop) and must name exact tools.
   Composio apps are loaded with `COMPOSIO_SEARCH_TOOLS` and run through `COMPOSIO_MULTI_EXECUTE_TOOL`.
-- **`attach_file` refuses `.html`.** Deliver Markdown (or another accepted type) and give the HTML's path in chat.
+- **`attach_file` accepts `.html`.** It is previewed in a sandboxed frame without scripts (and downloadable), so an attached report must be self-contained plain HTML/inline SVG, not JS-rendered.
 - **Background tasks replace the answer.** A shell command that outlives its timeout is moved to the background,
   and when it finishes it wakes the bot and can overwrite the final reply. Helpers must have a hard deadline, and the
   skill must say to run them in the foreground and wait for anything that went to the background.
