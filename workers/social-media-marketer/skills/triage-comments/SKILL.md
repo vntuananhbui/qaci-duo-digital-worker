@@ -28,13 +28,13 @@ tier allows and drafts the rest in short, specific words.
 
 ## Before you start
 
-Run `gate <campaign>`. Load the tools once (tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`;
+Run `gate <campaign>`. **Call `COMPOSIO_SEARCH_TOOLS` once per session**, write down the tool names and parameters it returns (in `NEXT.md` notes or your scratch notes), and reuse them; do not call it again for the same toolkit unless a call fails because a name or parameter is wrong. Load the tools once (tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`;
 call the first for `facebook`, `instagram`, `threads`; take parameter names from the schemas). No app tools: say so in
 one sentence and work from pasted comments and browser accounts.
 
 | Need | Tool |
 |---|---|
-| Facebook comments | `FACEBOOK_GET_PAGE_POSTS`, then `FACEBOOK_GET_COMMENTS` per post |
+| Facebook comments | `FACEBOOK_GET_PAGE_POSTS` (`limit: 5` and only the fields you need, for example `fields: "id,created_time,permalink_url"`; never `limit: 15` with full fields), then `FACEBOOK_GET_COMMENTS` per post |
 | Facebook reply | `FACEBOOK_CREATE_COMMENT` on the comment's id |
 | Facebook read a comment's replies | `FACEBOOK_GET_COMMENTS`, comment's id as parent (or tool search); checks the Page hasn't replied, before a retry |
 | Facebook hide comment | tool search `COMPOSIO_SEARCH_TOOLS` for a hide- or delete-comment tool on `facebook` (query "hide comment" / "delete comment"); use the exact name and parameters it returns, never a guessed one |

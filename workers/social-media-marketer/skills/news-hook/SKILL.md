@@ -36,14 +36,14 @@ Searching needs the **Exa** app (Composio toolkit `exa`) connected and enabled f
 package starts with app access off).
 - No app tools at all in your turn: tell the owner in one sentence to turn on app access (Settings of this bot,
   then Apps) and connect Exa, then end the turn.
-- Load the tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call
+- **Call `COMPOSIO_SEARCH_TOOLS` once per session**, write down the tool names and parameters it returns (in `NEXT.md` notes or your scratch notes), and reuse them; do not call it again for the same toolkit unless a call fails because a name or parameter is wrong. Load the tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call
   `COMPOSIO_SEARCH_TOOLS` for `exa`, then run tools through `COMPOSIO_MULTI_EXECUTE_TOOL`, batching calls. Take
   parameter names from the schema it returns; never guess them.
 
 | Need | Tool |
 |---|---|
-| Recent news on a phrase | `EXA_SEARCH` with `query: <phrase>`, `category: "news"`, `startPublishedDate: <window start, ISO 8601>`, `numResults: 10` |
-| Read an article or the primary source | `EXA_GET_CONTENTS_ACTION`, one URL per call |
+| Recent news on a phrase | `EXA_SEARCH` with `query: <phrase>`, `category: "news"`, `startPublishedDate: <window start, ISO 8601>`, `numResults: 5` |
+| Read an article or the primary source | `EXA_GET_CONTENTS_ACTION`, one URL per call, **never the whole page**: ask for a text excerpt capped at about 3000 characters (`text: {maxCharacters: 3000}` if the schema allows it; never plain `text: true`), or use highlights/summary instead |
 | **No Exa connected** (fallback, the usual case) | the RSS or Atom feeds in `campaign.yaml` `news_sources` (fetch with `curl -sL <feed>`; each item's `pubDate`/`updated` gives the date). If `news_sources` is empty, fill 6 to 10 feeds of credible outlets and official blogs for the pillars (for AI and quantum, for example the labs' and vendors' own blogs, arXiv listing feeds, established tech press) as an assumption with a `Default:`, and tell the owner the list once. Plain web search is the last resort: it cannot filter by date, so read the date on the page |
 
 If a tool is missing or fails, stop and say so in one line (heartbeat: leave the item undone); never fill the gap

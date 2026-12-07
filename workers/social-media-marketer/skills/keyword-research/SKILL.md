@@ -29,14 +29,14 @@ Finds what people actually search for and ask about the campaign's pillars, so `
 
 ## Before you start
 
-Run `gate <campaign>`. Load the tools once (tool search for `COMPOSIO_SEARCH_TOOLS` and
+Run `gate <campaign>`. Load the tools once. **Call `COMPOSIO_SEARCH_TOOLS` once per session**, write down the tool names and parameters it returns (in `NEXT.md` notes or your scratch notes), and reuse them; do not call it again for the same toolkit unless a call fails because a name or parameter is wrong. (tool search for `COMPOSIO_SEARCH_TOOLS` and
 `COMPOSIO_MULTI_EXECUTE_TOOL`; call the first for `exa`). No Exa connected: say so in one sentence and stop; do not
 guess topics from memory.
 
 | Need | Tool |
 |---|---|
-| Topics and questions on a phrase | `EXA_SEARCH` (`query`, `numResults: 10`; try the phrase plain and as a question, e.g. "how does X work") |
-| Read a promising result | `EXA_GET_CONTENTS_ACTION`, one URL per call, to confirm it is a real question or discussion, not an ad |
+| Topics and questions on a phrase | `EXA_SEARCH` (`query`, `numResults: 5`; try the phrase plain and as a question, e.g. "how does X work") |
+| Read a promising result | `EXA_GET_CONTENTS_ACTION`, one URL per call, capped at about 3000 characters (`text: {maxCharacters: 3000}` if the schema allows it; never plain `text: true` for a whole page), to confirm it is a real question or discussion, not an ad |
 
 ## Procedure
 

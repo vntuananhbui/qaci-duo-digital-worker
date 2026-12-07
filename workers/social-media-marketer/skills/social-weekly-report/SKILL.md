@@ -29,7 +29,7 @@ report is delivered, not approved: it is not an outward action.
 
 ## Before you start: app access
 
-Load the tools once: tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call
+Load the tools once. **Call `COMPOSIO_SEARCH_TOOLS` once per session**, write down the tool names and parameters it returns (in `NEXT.md` notes or your scratch notes), and reuse them; do not call it again for the same toolkit unless a call fails because a name or parameter is wrong. Tool search for `COMPOSIO_SEARCH_TOOLS` and `COMPOSIO_MULTI_EXECUTE_TOOL`, call
 `COMPOSIO_SEARCH_TOOLS` for `facebook`, `instagram`, `threads`, `google_analytics`, `googlesheets`, and use its schemas. No app tools at all in your turn: tell the owner in one sentence to turn
 on app access (Settings of this bot → Apps) and connect Facebook and Instagram at least, then stop. A single app
 missing: its numbers are "not measured (app not connected)"; carry on with the rest.
@@ -37,7 +37,7 @@ missing: its numbers are "not measured (app not connected)"; carry on with the r
 | Need | Tool |
 |---|---|
 | Facebook page totals | `FACEBOOK_GET_PAGE_INSIGHTS` (`page_id`, `metrics: "page_total_media_view_unique,page_post_engagements"`, `period: "day"`, `since`, `until`) |
-| Facebook posts in range, with engagement | `FACEBOOK_GET_PAGE_POSTS` (`page_id`, `since`, `until`, `fields: "id,message,created_time,permalink_url,reactions.summary(true),comments.summary(true),shares"`): engagements = reactions total + comments total + shares count |
+| Facebook posts in range, with engagement | `FACEBOOK_GET_PAGE_POSTS` (`page_id`, `since`, `until`, `limit: 25` per page of results, `fields: "id,message,created_time,permalink_url,reactions.summary(true),comments.summary(true),shares"`): engagements = reactions total + comments total + shares count |
 | Facebook post reach | `FACEBOOK_GET_POST_INSIGHTS` (`post_id`, `metrics: "post_total_media_view_unique"`) per post: unique viewers, used as reach |
 | Instagram posts in range | `INSTAGRAM_GET_IG_USER_MEDIA` (`ig_user_id: "me"`, `since`, `until` as Unix timestamps), then `INSTAGRAM_GET_IG_MEDIA_INSIGHTS` (`ig_media_id`, `metric: ["reach", "likes", "comments", "shares", "saved", "total_interactions"]`) per post |
 | Instagram account totals | `INSTAGRAM_GET_USER_INSIGHTS` |

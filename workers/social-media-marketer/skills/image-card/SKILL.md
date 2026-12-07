@@ -40,11 +40,11 @@ Posts with an image usually reach more people than plain text. This skill turns 
    and stderr (or "not executable"). Distinguish discovery, launch and rendering failures. Tell the owner the
    concrete blocker in a short text reply. Re-probe on the next eligible attempt; do not reuse an old failure
    as proof that the current environment lacks Chrome.
-3. Look at the PNG yourself (read the image): text cut off, overflow or wrong characters means fix the HTML and render again (at most 2 tries).
+3. Check the PNG **without opening it**: never `Read` the PNG or print its base64 (it adds 100k+ characters to the context). Check with the file size (`stat`, must be more than a few KB), the dimensions (`file <png>` or the PNG header: 1080×1080) and the renderer's exit code and stderr. Check the text instead in the HTML you wrote: the title at most 8 words, each point at most 12 words, no unescaped characters, `<meta charset="utf-8">`. A blank-looking file (tiny size) or wrong dimensions means fix the HTML and render again (at most 2 tries).
 
 ## Publish with the card
 - The card is part of the approved post: copy it next to the text in `approved/` and say "with image" when asking for approval at A1.
-- Facebook Page through Composio: look up the photo tool's schema (`FACEBOOK_CREATE_PHOTO_POST` or the one Composio lists) and send the image as the schema asks (a file upload or a public URL) with the post text as the caption. If the tool only takes a URL and you have none, keep the post pending and report the upload blocker; do not silently switch to a text post.
+- Facebook Page through Composio: look up the photo tool's schema (`FACEBOOK_CREATE_PHOTO_POST` or the one Composio lists) and upload the PNG as `publish-social-post` says ("Posting an image": Composio upload to get an `s3key`, or `COMPOSIO_REMOTE_WORKBENCH`; never a local path in `photo`, never `publish_page` as a host) and send it with the post text as the caption. If you cannot upload it, keep the post pending and report the blocker; do not silently switch to a text post.
 - Record as for any post (`publish-social-post`), with `format` and a note `image: card`. `format-rotation` counts card posts so the experiment "card vs text" can be read later.
 
 ## Never

@@ -40,7 +40,11 @@ Work silently through every step below, including the drafting, approving and pu
 1. **Read the page yourself** with your tools: name, topic, follower count, the last posts. Take the owner's words if they gave any (goal, topics, things to avoid).
 2. **Start with defaults in one command, once per page.** For each page being set up (one, or every page when the owner picked "every page"): write `spec.json` and run `node marketing/scripts/cli.mjs init spec.json`; never write those files by hand. A distinct `campaign_id`/`account_id` per page (for example the page's own id or slug). Defaults: `start: true`, `tier: "A2"` for posting (adding this worker means the owner wants it to post on its own; comment replies default to A2 on their own regardless of `tier`, see `autonomy-policy`), `posts_per_day: 3`, `min_gap_minutes: 180`, `days: 14`, `target_followers_gain` about 50 (more if the page is already large), `forbidden_topics: ["politics"]`, `news_queries` 4 to 8 phrases from the page's topics, `pillars` from its recent posts. Required keys: `campaign_id`, `account_id`, `page_id`, `page_name`, `goal_summary`, `news_queries`. Then one `cli.mjs decision --kind assumption` row per campaign listing its defaults. `cli.mjs validate` must print `ĐẠT` for each.
 3. **Measure the baseline** (followers, engagement of recent posts) when your tools give it; else `null`.
-4. **Daily running.** If the worker's routines are already on for this owner, write their ids in `campaign.yaml` `routines`. If not, create the heartbeat, morning run, evening run and weekly report with `schedule_routine` from this conversation (names, schedules and prompts from the worker's routines list) and write their ids. Never create other routines.
+4. **Daily running. The package already installs four routines** (Heartbeat, Morning run, Evening run, Weekly report, all in the Asia/Ho_Chi_Minh time zone). Never create them again. First **list the routines this bot already has** (`mcp__agents__trigger` with `list`, or `manage_routine` with list, whichever you have) and match them by name: Heartbeat, Morning run, Evening run, Weekly report.
+   - All four exist: write their ids in `campaign.yaml` `routines` (`pulse`, `think_morning`, `think_evening`, `weekly_report`); if one is switched off, switch it on. Create nothing.
+   - Some are missing: create **only the missing ones**, with exactly the name, the cron schedule, the time zone `Asia/Ho_Chi_Minh` and the prompt from the worker's routines list (never your own times, never a `daily time` without a time zone), then write the ids.
+   - Two routines with the same name: keep the one with the package's schedule, switch the other off with `manage_routine`, and tell the owner once.
+   - Never create any other routine, and never create one in a later turn without listing first.
 5. **Tell the owner once, short, in their language:** what you will do (3 posts a day on page X, reply to comments, a short report each evening — one line per page when there are several), the first post time(s), and "Muốn đổi gì (số bài, chủ đề, duyệt trước khi đăng) hay dừng thì cứ nhắn mình." No file names, ids, tiers or check names. Then publish the first post of each campaign in this same turn if `tick` asks for it.
 
 ## Procedure: change or stop
@@ -64,11 +68,12 @@ Work silently through every step below, including the drafting, approving and pu
 - [ ] `news_queries` has 4 to 8 phrases.
 - [ ] `marketing/` and `marketing/heartbeat.md` exist under `workerFilesFolder` (`pwd` ends in `/files`).
 - [ ] The four routines are on and their ids are in `campaign.yaml`.
-- [ ] No routine other than the four shared ones was created.
+- [ ] The routine list was read before anything was created; no routine was created twice, and none other than the four shared ones exists.
 
 ## Guardrails
 
 **Never**
 - Start posting before Facebook is connected and the page found, invent a baseline, or ask questions a default answers.
 - Ask the owner something you can read from their files, or ask in several messages.
+- Create a routine without listing the existing ones first, or create one that already exists (a second Heartbeat, Morning run, Evening run or Weekly report).
 - Put a token, password or code in any file.

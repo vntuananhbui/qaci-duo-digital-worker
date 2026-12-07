@@ -29,7 +29,7 @@ can open, with the exact sentence that supports it. Claims that cannot be source
 
 Fetching pages needs the **Exa** app (Composio toolkit `exa`). No app tools at all in your turn: tell the owner in
 one sentence to turn on app access (Settings of this bot → Apps) and connect Exa, then end the turn. Load tools
-once through `COMPOSIO_SEARCH_TOOLS` and run them with `COMPOSIO_MULTI_EXECUTE_TOOL`.
+once through `COMPOSIO_SEARCH_TOOLS` and run them with `COMPOSIO_MULTI_EXECUTE_TOOL`. **Call `COMPOSIO_SEARCH_TOOLS` once per session**, write down the tool names and parameters it returns (in `NEXT.md` notes or your scratch notes), and reuse them; do not call it again for the same toolkit unless a call fails because a name or parameter is wrong. Read pages with `EXA_GET_CONTENTS_ACTION` capped at about 3000 characters, never the whole page.
 
 | Need | Tool |
 |---|---|

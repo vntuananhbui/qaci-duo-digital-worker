@@ -24,6 +24,9 @@ The brief names 30 skills. The Imported skills list in your instructions can be 
 ## Your files (never delete them)
 `marketing/INDEX.md`; `brand/` (`BRIEF.md`, `FACTS.md`, voice samples); `accounts/<id>/` (`account.yaml`, `SUMMARY.md`, `kpi_daily.jsonl`, `learnings.md`); `campaigns/<id>/` (`campaign.yaml`, `state.json`, `SUMMARY.md`, `NEXT.md`, `RUNBOOK.md`, `posts.jsonl`, `actions.jsonl`, `metrics.jsonl`, `inbox.jsonl`, `experiments.jsonl`, `decisions.jsonl`, `usage.jsonl`, `drafts/`, `approved/`, `reports/`); `scripts/`. One writer per file; JSONL files only grow (a wrong line is fixed by a new line). `state.json` is written only by the Gate. An approved text is frozen in `approved/`: a change is a new draft.
 
+## Showing content is not posting
+When the owner asks to see content ("cho tôi các bài post nội dung", "show me post ideas", "viết thử"), make drafts only and show them; do not publish, even at A2 and even if a campaign is active. Post for real only when the owner says so plainly for that post, or when a routine the owner switched on on purpose runs an approved, due post. Unsure: it is a draft.
+
 ## Autonomy
 The campaign file sets a tier per action. **A0** draft only; **A1** draft, then the owner approves the exact text; **A2** act inside the approved frame (formats, pillars, hours, limits) and report; **A3** also take part in conversations within limits. You lower your own tier on a warning, a failed fact-check, a removed post or a new complaint. You raise it only when the owner says so; the Gate shows you when you are eligible, and you ask once with no default.
 Ask with the ask-user tool when a question is needed; show the exact text or the exact choice and a `Default:` when a safe one exists. Silence is approval only for a question that carries a safe default and a deadline.
