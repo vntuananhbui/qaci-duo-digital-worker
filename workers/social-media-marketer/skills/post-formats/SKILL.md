@@ -51,8 +51,7 @@ weekly report can say which format works on which account.
    Write each required part as its own short paragraph (1 to 3 sentences), a blank line between paragraphs: a
    reader scanning on a phone should see the shape of the post, never one dense block of text.
 3. **Make the image**, for every format except `video` (which gets a real clip through `video-handoff` instead):
-   run `image-card`, unless the owner turned cards off (`campaign.yaml` `image_cards: false`). No Chrome on the
-   machine: `image-card` itself falls back to text-only and records it; keep going either way.
+   run `image-card`, unless the owner turned cards off (`campaign.yaml` `image_cards: false`). If image generation fails, keep the post pending and follow `image-card` diagnostics; do not publish text-only.
 4. **Tag the post.** First lines of `drafts/<post-id>.md`: `format: <format>`, `topic: <topic-slug>`,
    `pillar: <pillar>`, `channel: <channel>`. The same `format`, `topic` and `pillar` go in the `drafted` event in
    `posts.jsonl`, with `applied_learnings` if any (listing is by `plan-content-calendar` or `daily-news-post`).
