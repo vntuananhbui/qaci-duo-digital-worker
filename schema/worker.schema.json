@@ -62,6 +62,10 @@
       "description": "Shared instructions for the whole team, under 24,000 bytes. Becomes the generated package's team.brief.",
       "type": "string", "maxLength": 24000
     },
+    "greetingForm": {
+      "description": "A form card QACI Duo shows right under the greeting so the owner fills in boxes instead of typing: a show_widget tree with a Card root holding one Form (onSubmitAction {type}), its fields (Input, Textarea, Select...) and a submit Button. No password fields; under 8,000 bytes. Pressing submit sends the values to the bot as the owner's first message. QACI Duo versions without form support ignore it, so the greeting must still work alone.",
+      "type": "object"
+    },
     "greeting": {
       "description": "This worker's own agent's first message — on install, and in every brand-new thread after it — in its own words, no per-language variants. Falls back to QACI Duo's default greeting when omitted. Optional.",
       "type": "string", "maxLength": 2000
@@ -144,6 +148,7 @@
           "color": { "enum": ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral"] },
           "soul": { "type": "string", "maxLength": 24000, "description": "This agent's own standing system prompt, under 24,000 bytes." },
           "model": { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$", "description": "Model id to use for this agent when the installer's engine offers it (for example claude-sonnet-5-5); otherwise the installer's default. Optional." },
+          "greetingForm": { "type": "object", "description": "This agent's own greeting form (see the top-level greetingForm)." },
           "greeting": { "type": "string", "maxLength": 2000, "description": "This agent's own first-thread message. Falls back to QACI Duo's default greeting when omitted (not to the worker's own top-level `greeting`). Optional." },
           "playbooks": {
             "description": "Subset of this worker's own `playbooks` that this agent uses. Defaults to all of them when omitted.",

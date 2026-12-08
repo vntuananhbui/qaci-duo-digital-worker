@@ -426,6 +426,8 @@ const WORKER_FIELDS = new Set([
   // Optional: this worker's own agent's first-thread message (replaces QACI Duo's default greeting). An extra
   // agent's own greeting is declared per-agent, inside its agents[] entry instead.
   "greeting",
+  // Optional: a form card QACI Duo shows right under the greeting (a show_widget tree); agents[].greetingForm per agent.
+  "greetingForm",
   // Starter files copied into each member's working files folder (package agents[chiefOfStaff].seed.files).
   "files",
   // Starter notes for the lead agent's memory (package agents[chiefOfStaff].seed.memory): MEMORY.md and memory/<topic>.md.
@@ -588,6 +590,8 @@ export function validateWorker(markdown, slug, playbookNames) {
     fail(`teamBrief must be text under ${TEAM_BRIEF_MAX_BYTES} bytes`);
   }
   if (worker.greeting !== undefined && !text(worker.greeting, 2000)) fail("greeting must be text of at most 2,000 characters");
+  const formProblem = greetingFormProblem(worker.greetingForm);
+  if (formProblem) fail(`greetingForm ${formProblem}`);
   if (worker.examples !== undefined) {
     if (!list(worker.examples, MAX_EXAMPLES)) fail(`examples allows at most ${MAX_EXAMPLES} entries`);
     for (const [index, example] of (Array.isArray(worker.examples) ? worker.examples : []).entries()) {
@@ -626,6 +630,8 @@ export function validateWorker(markdown, slug, playbookNames) {
         fail(`${at}.connections must name a key declared in this worker's own connections`);
       }
       if (agent?.greeting !== undefined && !text(agent.greeting, 2000)) fail(`${at}.greeting must be text of at most 2,000 characters`);
+      const agentFormProblem = greetingFormProblem(agent?.greetingForm);
+      if (agentFormProblem) fail(`${at}.greetingForm ${agentFormProblem}`);
       if (agent?.model !== undefined && (!text(agent.model, 200) || !/^[A-Za-z0-9][A-Za-z0-9._:\/-]*$/.test(agent.model))) fail(`${at}.model must be a model id of at most 200 characters, e.g. claude-sonnet-5-5`);
     }
   }
@@ -717,6 +723,7 @@ function packageFields(worker, playbooksByName) {
     ...(extra?.soul ? { soul: extra.soul } : {}),
     ...(connectionKeys?.length ? { connections: connectionKeys } : {}),
     ...(extra?.greeting ? { greeting: extra.greeting } : {}),
+    ...(extra?.greetingForm ? { greetingForm: extra.greetingForm } : {}),
     ...(extra?.model ? { model: extra.model } : {}),
   });
   // A worker whose own top-level fields are not the team's lead — it names a real teammate as chiefOfStaff
@@ -1000,4 +1007,37 @@ const ALLOWED_FILES = [
 /** Files a pull request may not add: anything outside the known layout (binaries, scripts beside a playbook, …). */
 export function disallowedFiles(paths) {
   return paths.filter((path) => !ALLOWED_FILES.some((pattern) => pattern.test(path)));
+}
+
+export const GREETING_FORM_MAX_BYTES = 8000;
+
+/** A light check of a greeting form (QACI Duo validates the full widget tree on import): a Card with a Form whose
+ * onSubmitAction is set and a submit Button, field names unique, no password field. Returns the problem or null. */
+export function greetingFormProblem(form) {
+  if (form === undefined) return null;
+  if (!form || typeof form !== "object" || Array.isArray(form)) return "must be a widget object";
+  if (form.type !== "Card") return 'must have type "Card" at its root';
+  if (Buffer.byteLength(JSON.stringify(form)) > GREETING_FORM_MAX_BYTES) return `must be under ${GREETING_FORM_MAX_BYTES} bytes`;
+  const names = new Set();
+  let forms = 0, submits = 0, problem = null;
+  const walk = (node, inForm) => {
+    if (problem || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach((child) => walk(child, inForm)); return; }
+    if (node.type === "Form") {
+      forms += 1;
+      if (!node.onSubmitAction || typeof node.onSubmitAction.type !== "string") problem = "Form needs onSubmitAction: {type}";
+      inForm = true;
+    }
+    if (node.type === "Button" && node.submit === true) { if (!inForm) problem = "submit Button must sit inside a Form"; submits += 1; }
+    if (typeof node.name === "string" && ["Input", "Textarea", "Select", "RadioGroup", "Checkbox"].includes(node.type)) {
+      if (names.has(node.name)) problem = `repeats the field name "${node.name}"`;
+      names.add(node.name);
+    }
+    if (node.inputType === "password") problem = "must not ask for a password";
+    for (const [key, value] of Object.entries(node)) if (key !== "onSubmitAction" && typeof value === "object") walk(value, inForm);
+  };
+  walk(form, false);
+  if (problem) return problem;
+  if (forms !== 1 || submits < 1 || names.size === 0) return "needs exactly one Form with at least one field and a submit Button";
+  return null;
 }

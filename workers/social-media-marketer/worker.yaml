@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.0.13
+release: 4.0.14
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -72,6 +72,39 @@ agents:
     Bạn cho mình xin 2 thông tin nhé:
     - Tên sản phẩm và link website
     - Fanpage hoặc trang mạng xã hội (nếu đã có)
+
+    Bạn điền vào ô bên dưới hoặc nhắn thẳng cho mình đều được.
+  greetingForm:
+    type: Card
+    children:
+    - type: Form
+      gap: 3
+      onSubmitAction:
+        type: onboarding.start
+      children:
+      - type: Input
+        name: product
+        label: Tên sản phẩm
+        placeholder: Ví dụ An Coffee
+        required: true
+      - type: Input
+        name: website
+        label: Website
+        inputType: url
+        placeholder: https://...
+      - type: Input
+        name: page
+        label: Fanpage hoặc trang mạng xã hội (nếu có)
+        placeholder: https://www.facebook.com/...
+      - type: Textarea
+        name: note
+        label: Ghi chú thêm (không bắt buộc)
+        placeholder: Người đọc chính, mục tiêu, điều cần tránh...
+        rows: 2
+      - type: Button
+        label: Gửi cho mình
+        submit: true
+        style: primary
   color: pink
   skills: *id001
 memory:
