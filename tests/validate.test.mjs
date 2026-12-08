@@ -588,3 +588,26 @@ test("memory is refused when a path or a size would not travel", () => {
   has(one("MEMORY.md", "x".repeat(256 * 1024 + 1)), "is larger than 256 KB");
   has(validateWorker(withMemory([{ path: "MEMORY.md", content: "x" }, { path: "MEMORY.md", content: "y" }]), "sample-worker", names), "is listed twice");
 });
+
+const FORM = '{type: Card, children: [{type: Form, onSubmitAction: {type: onboarding.start}, children: [{type: Input, name: product, label: Product}, {type: Button, label: Send, submit: true}]}]}';
+
+test("a greeting form round-trips into the generated package, at worker and agent level", () => {
+  const withForm = worker.replace(
+    "setupMinutes: 3\n",
+    `setupMinutes: 3\ngreeting: Hi.\ngreetingForm: ${FORM}\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Has its own form.\n    color: cyan\n    greetingForm: ${FORM}\n`,
+  );
+  assert.deepEqual(validateWorker(withForm, "sample-worker", names), []);
+  const generated = workerPackage(withForm, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  const { metadata: pkg } = splitPackage(generated);
+  assert.equal(pkg.agents[0].greetingForm.children[0].type, "Form");
+  assert.equal(pkg.agents.find((agent) => agent.key === "sample-assistant").greetingForm.type, "Card");
+});
+
+test("a greeting form without a submit, with a password field or a repeated name is refused", () => {
+  const put = (form) => validateWorker(worker.replace("setupMinutes: 3\n", `setupMinutes: 3\ngreetingForm: ${form}\n`), "sample-worker", names);
+  has(put("{type: Text, value: hi}"), 'greetingForm must have type "Card" at its root');
+  has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x}]}]}"), "greetingForm needs exactly one Form with at least one field and a submit Button");
+  has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x, inputType: password}, {type: Button, label: S, submit: true}]}]}"), "greetingForm must not ask for a password");
+  has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x}, {type: Input, name: x}, {type: Button, label: S, submit: true}]}]}"), 'greetingForm repeats the field name "x"');
+});

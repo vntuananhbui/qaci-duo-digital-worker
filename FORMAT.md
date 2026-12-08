@@ -90,6 +90,7 @@ people.
 | `connections` | no | Up to 20 declared MCP slots, available to be handed to a specific agent (see below): `key`, `label`, `reason`, `mcp: {transport: http\|sse, url, valueNames}`. A slot never carries a secret value — only the address and the names of the header values an installer supplies |
 | `examples` | no | Up to 12 suggested questions, shown on the worker's page: `title` (≤120 chars), `input` (a realistic request, ≤4,000 chars), `output` (an outline of the response, ≤8,000 chars) |
 | `greeting` | no | This worker's own agent's first message — on install, and in every brand-new thread after it — in its own words, at most 2,000 characters, no per-language variants. Falls back to QACI Duo's built-in default greeting when omitted |
+| `greetingForm` | no | A form card QACI Duo shows right under the greeting so the owner fills in boxes instead of typing: a show_widget tree with a Card root holding one Form (onSubmitAction {type}), its fields (Input, Textarea, Select...) and a submit Button. No password fields; under 8,000 bytes. Pressing submit sends the values to the bot as the owner's first message. QACI Duo versions without form support ignore it, so the greeting must still work alone. Per agent: `agents[].greetingForm`. |
 
 A worker needs at least one `playbooks` or `skills` entry (or both); a playbook folder may be used as either, or both,
 across different workers.

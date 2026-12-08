@@ -31,6 +31,17 @@ greeting: |-
   Chào bạn, mình là <vai trò> mới của team. Rất vui được làm việc cùng bạn!
 
   Bạn cho mình xin <thứ cần để bắt đầu> nhé.
+# Optional: boxes the owner fills in under the greeting (agents[].greetingForm on an agent). Keep the greeting
+# working alone: older QACI Duo versions ignore the form.
+# greetingForm:
+#   type: Card
+#   children:
+#   - type: Form
+#     onSubmitAction: {type: onboarding.start}
+#     children:
+#     - {type: Input, name: product, label: Tên sản phẩm, required: true}
+#     - {type: Input, name: website, label: Website, inputType: url}
+#     - {type: Button, label: Gửi, submit: true, style: primary}
 # Optional: Composio apps the worker uses. `slug` must be the exact Composio toolkit slug (lowercase), e.g. exa,
 # github, gmail, deepwiki_mcp, cve_now_mcp, semanticscholar. Check it before you commit; see AGENTS.md, "Declaring
 # apps and MCP connections". Never put a key or token here: the owner connects the app in the bot's Settings → Apps.

@@ -87,6 +87,8 @@ Knowing this decides how to write a skill. The relevant app code is `server/inst
 - **Background tasks replace the answer.** A shell command that outlives its timeout is moved to the background,
   and when it finishes it wakes the bot and can overwrite the final reply. Helpers must have a hard deadline, and the
   skill must say to run them in the foreground and wait for anything that went to the background.
+- **`greetingForm` (optional) puts fill-in boxes under the greeting**: a Card with one Form, its fields and a submit
+  Button; the values reach the bot as the owner's first message. The greeting must still make sense without it.
 - **`greeting` is the first message.** QACI Duo posts it on install and at the top of every new thread. It goes
   on the agent the owner talks to (`chiefOfStaff`); a top-level `greeting` covers only the worker's own agent.
   Write it like a colleague introducing themselves and asking for what they need to start; the soul or main skill
