@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v19 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v20 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,14 +31,15 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v8", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v5", "check_report.py": "check v9", "fast.py": "fast v11", "edit.py": "edit v3", "audit.py": "audit v1", "svlib.py": "svlib v2", "quick.py": "quick v1"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v6", "check_report.py": "check v10", "fast.py": "fast v12", "edit.py": "edit v3", "audit.py": "audit v1", "svlib.py": "svlib v2", "quick.py": "quick v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
              "anchors.txt", "idea_queries.txt", "backlog.jsonl", "check.txt", "new_items.jsonl",
              # what edit.py, a deep dive and check_report.py read back after delivery (fast.py v10+)
              "claims.jsonl", "plan.json", "plan.md", "question.txt", "audience.txt", "mode.txt", "key_works.txt", "prior_art.md",
-             "ideas.json", "synthesis.json", "gaps.json", "citation_audit.json", "audit_state.json"}
+             "ideas.json", "synthesis.json", "gaps.json", "citation_audit.json", "audit_state.json",
+             "graph.json", "facets.json"}  # the evidence graph and its facets: graph-update and the page rebuild read them
 HB_TEMPLATE = """---
 schema_version: 1
 enabled: true
@@ -302,6 +303,17 @@ def search_new(d, qfile, since, seen_key):
         if key and key not in seen: new.append(r); seen.add(key)
     mark(d, seen_key + "_at", {seen_key: sorted(seen)[-3000:]})
     return new, health
+def graph_new(d):
+    # Papers that cite the report's core papers since the last update (OpenAlex, 1-2 requests): new graph nodes and edges only.
+    if not os.path.exists(os.path.join(d, "work", "graph.json")): return []
+    try: out = subprocess.run([sys.executable, os.path.join(SCRIPTS, "search.py"), "graph-update", d], capture_output=True, text=True, timeout=90).stdout
+    except subprocess.TimeoutExpired: return []
+    rows = []
+    for l in out.splitlines():
+        if l.startswith("GRAPH_NEW "):
+            try: rows.append(json.loads(l[10:]))
+            except ValueError: pass
+    return rows
 def improve_brief(n, d, it):
     # Everything one IMPROVE beat needs, so it never reads skills, INDEX or the whole report.
     keys = {w for w in re.findall(r"[A-Za-z][\w./-]{3,}", it["note"]) if re.search(r"[A-Z0-9/]", w[1:]) or "-" in w}
@@ -368,8 +380,11 @@ def tick():
         qf = os.path.join(wd, "queries.txt")
         if cfg["scan"].get("enabled") and os.path.exists(qf) and due(st, "scan_seen_at", cfg["scan"]["every"]):
             new, _ = search_new(d, qf, (st.get("delivered_at") or today)[:10], "scan_seen")
+            cites = graph_new(d); seen = {(r.get("url") or "").lower() for r in cites}
+            new = cites + [r for r in new if (r.get("url") or "").lower() not in seen]
             if new:
-                wjl(os.path.join(wd, "new_items.jsonl"), new[:40]); work.append(f"WEEKLY {n} {len(new)} new items in work/new_items.jsonl — screen, add worthwhile ones to the backlog, send one digest")
+                wjl(os.path.join(wd, "new_items.jsonl"), new[:40])
+                work.append(f"WEEKLY {n} {len(new)} new items in work/new_items.jsonl ({len(cites)} cite the report's core papers: field cites_core) — screen, add worthwhile ones to the backlog, send one digest")
     if urgent or work: hb_state({"last_work": iso(now())})
     active = any(st_of(d).get("status") in ("delivered", "in_progress", "improving") and (st_of(d).get("watch") or {}).get("enabled", True) and not stable(d) for _, d in topics())
     idle_days = mins_since(hs.get("last_work") or hs.get("since") or iso(now())) / 1440
@@ -439,16 +454,18 @@ if __name__ == "__main__":
 ```
 
 ## Fast pipeline script (fast.py)
-Save as research/scripts/fast.py. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
+Save as research/scripts/fast.py. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
 
 ```python
-# surveyor-script fast v11
+# surveyor-script fast v12
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
 # and targeted fixes -> figures, HTML, check. Only hard rules: answer first, every claim sourced, certainty stated.
 # Usage: python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
 # Env: SURVEYOR_ASSUMED=1 skips the ambiguity question; SURVEYOR_FAST_MODEL / SURVEYOR_WRITER_MODEL pick models.
+# v12: after screening, an evidence graph (search.py graph: OpenAlex / Semantic Scholar references, no model tokens) steers
+# which kept papers are read, names the foundations they share and is drawn on the page.
 import urllib.parse
 import concurrent.futures as cf, datetime, json, math, os, re, subprocess, sys, threading, time, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -495,7 +512,8 @@ Return ONLY JSON:
             "paper_queries": ["0-4 short field-term queries for paper search (English)"],
             "passages": ["0-3 full sentences a relevant paper would contain (English), for full-text search"],
             "web_queries": ["0-3 web queries (English) for the non-paper sources"],
-            "reads": "how many sources to read in full for this sub-question (0-4)"}}],
+            "reads": "how many sources to read in full for this sub-question (0-4)",
+            "label": "2-4 word Vietnamese label for this sub-question (shown in the evidence graph)"}}],
  "key_works": ["0-8 exact titles of works a domain expert would expect to see"],
  "scope": "narrow | medium | broad: how much of the field the answer must cover (narrow = one method/question with a few key papers; broad = a whole field or many competing families)",
  "scope_why": "one short sentence",
@@ -728,6 +746,80 @@ for pid, v in POOL.items():
     if v.get("key") and pid not in KEEP: KEEP[pid] = (set(v["subqs"]) - {"key", "all"}) or {SUBQ[0]["id"]}
 log(f"screen (keep {len(KEEP)}, read {len(READ)})")
 
+# ---------- 3b. evidence graph (no model tokens): who cites whom among the kept papers steers the reading list ----------
+# The sub-questions are the report's facets. A hub (a kept paper many others cite) is a foundation: it gives its reading slot
+# back unless it is a key work. Every branch (papers that cite each other or share references) and every sub-question that
+# planned reads gets one; a paper from the top of a sub-question's list is read before one from the bottom.
+LABEL = {s["id"]: " ".join(str(s.get("label") or "").split()[:6]) or " ".join(s["q"].split()[:6]) for s in SUBQ}
+wr("facets.json", json.dumps([{"name": LABEL[s["id"]], "id": s["id"], "q": s["q"]} for s in SUBQ], ensure_ascii=False))
+REL, ORDER = {}, {}
+for s in SUBQ:  # each sub-question's keep list is best first
+    v = sel.get(s["id"]) if isinstance(sel, dict) else None
+    ks = [p for p in (v.get("keep", []) if isinstance(v, dict) else []) if p in KEEP]
+    for n, p in enumerate(ks): REL[p] = max(REL.get(p, 0), round(1 - n / max(1, len(ks)), 3)); ORDER.setdefault(p, len(ORDER))
+for p in KEEP: ORDER.setdefault(p, len(ORDER))
+def facets_of(i): return [LABEL[q] for q in sorted(KEEP.get(i) or ()) if q in LABEL]
+def direct(i): return bool(POOL.get(i, {}).get("key"))
+def in_win(i): d_ = str(POOL[i].get("date") or ""); return not d_ or d_[:7] >= SINCE[:len(d_[:7])]
+def grow(i):
+    v = POOL[i]
+    return {"id": i, "title": v["title"], "url": v["url"], "date": v["date"], "oa_url": v.get("oa_url"), "corpus": i[1:] if i[:1] == "s" and i[1:].isdigit() else None, "facets": facets_of(i)}
+with open(os.path.join(W, "graph_in.jsonl"), "w", encoding="utf-8") as f:
+    for i in KEEP:
+        if POOL[i]["type"] == "paper": f.write(json.dumps(grow(i), ensure_ascii=False) + "\n")
+try: GR_OUT = subprocess.run([sys.executable, os.path.join(HERE, "search.py"), "graph", D, os.path.join(W, "graph_in.jsonl")], capture_output=True, text=True, timeout=90).stdout
+except subprocess.TimeoutExpired: GR_OUT = "GRAPH status=none (timeout)"
+try: G = json.load(open(os.path.join(W, "graph.json"), encoding="utf-8"))
+except Exception: G = {}
+CLUSTER, HUBS = G.get("clusters") or {}, set(G.get("hub_nodes") or [])
+def plan_reads(read, keep, order, rel, cluster, hubs, facets_of, want, direct, in_win, paper, title, cap):
+    # The reading list after the graph: hubs out unless direct; one read per branch (2+ kept papers) and per wanted facet;
+    # a top-of-list paper (or key work) inside the window replaces a bottom-of-list one; then back to the planned count.
+    read, moves = list(read), []
+    def pick(pool, why):
+        for i in sorted(pool, key=lambda i: order.get(i, 999)):
+            if i not in read and (i not in hubs or direct(i)):
+                read.append(i); moves.append(f"read {i} ({why}): {title(i)}"); return
+    for i in [i for i in read if i in hubs and not direct(i)]:
+        read.remove(i); moves.append(f"background {i} (cited by many kept papers; not read as core): {title(i)}")
+        pick([j for j in keep if paper(j) and set(facets_of(j)) & set(facets_of(i))], f"the slot {i} gave back")
+    for c in sorted(set(cluster.values())):
+        mem = [i for i in keep if cluster.get(i) == c and paper(i)]
+        if len(mem) >= 2 and not any(i in read for i in mem): pick(mem, f"branch {c + 1} had no read")
+    for fn in want:
+        sup = [i for i in keep if fn in facets_of(i)]
+        if sup and not any(i in read for i in sup): pick(sup, f"facet '{fn}' had no read")
+    must = sorted([i for i in keep if (direct(i) or rel.get(i, 0) >= 0.85) and (i not in hubs or direct(i)) and in_win(i) and i not in read and paper(i)], key=lambda i: (not direct(i), -rel.get(i, 0)))
+    for i in must:
+        weak = sorted([j for j in read if paper(j) and not direct(j) and rel.get(j, 0.5) <= 0.35], key=lambda j: rel.get(j, 0.5))
+        if not weak: break
+        read[read.index(weak[0])] = i; moves.append(f"read {i} instead of {weak[0]} (top of its list): {title(i)}")
+    def spare(i):  # a read that can go back to abstract depth without leaving its branch or a facet unread
+        if direct(i) or rel.get(i, 0.5) >= 0.85 or not paper(i): return False
+        c = cluster.get(i)
+        if c is not None and sum(cluster.get(j) == c for j in read) < 2: return False
+        return all(sum(fn in facets_of(j) for j in read) >= 2 for fn in facets_of(i) if fn in want)
+    while len(read) > cap:
+        drop = next((i for i in sorted(read, key=lambda i: -order.get(i, 999)) if spare(i)), None)
+        if not drop: break
+        read.remove(drop); moves.append(f"abstract {drop} (made room): {title(drop)}")
+    return read[:cap + 2], moves
+_want = [LABEL[s["id"]] for s in SUBQ if s.get("reads", 0) > 0]
+READ, MOVES = plan_reads(READ, list(KEEP), ORDER, REL, CLUSTER, HUBS, facets_of, _want, direct, in_win, lambda i: POOL[i]["type"] == "paper", lambda i: POOL[i]["title"][:90], max(len(READ), 1))
+for i in READ: KEEP.setdefault(i, {SUBQ[0]["id"]})
+open(os.path.join(W, "search_log.md"), "a", encoding="utf-8").write("\n".join(l for l in GR_OUT.splitlines() if l.startswith("GRAPH")) + "\n" + "\n".join("graph: " + m for m in MOVES) + "\n")
+def gfields(i):  # what the report check and the page's graph read back from evidence.jsonl
+    return {"relevance": REL.get(i), "closest": direct(i), "read_selected": i in READ, "facets": facets_of(i), "cluster": CLUSTER.get(i), "hub": i in HUBS, "in_window": in_win(i)}
+def gsum():  # the citation structure the writers may describe (real edges only)
+    if not G.get("edges") and not G.get("hubs"): return "No citation data this run: do not describe who cites whom."
+    t = lambda i: POOL[i]["title"][:80] if i in POOL else ""
+    br = "; ".join(f"branch {c + 1}: " + " | ".join(t(i) for i in KEEP if CLUSTER.get(i) == c)[:400] for c in sorted(set(CLUSTER.values())))
+    fd = "; ".join(f"{h['title'][:80]} ({h.get('year')}, cited by {h['n']} kept papers) <{h.get('url')}>" for h in (G.get("hubs") or [])[:5])
+    return (f"Citation structure of the kept papers (OpenAlex / Semantic Scholar references): {br or 'no branches'}. Foundations: {fd or 'none'}. "
+            "Use it to describe the strands and name the foundations as background; never state that one paper cites another unless it follows from this.")
+GSUM = gsum()
+log(f"graph ({G.get('status', 'none')}, {len(G.get('edges') or [])} edges, {len(G.get('hubs') or [])} foundations, {len(MOVES)} reading changes)")
+
 # ---------- 4. read: extract claims with VERBATIM quotes, checked by code against the text ----------
 EXTRACT = f"""Research question: {Q}
 Return ONLY JSON: {{"what": "what this source is and does in 2 sentences", "setting": "who/what was studied: population, data, task, conditions (one line)",
@@ -815,7 +907,7 @@ def build_ev():
     for pid, sq in KEEP.items():
         v = POOL[pid]; ax = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{2})(\d{2})\.", v["url"] or "")
         if not v["date"] and ax: v["date"] = f"20{ax.group(1)}-{ax.group(2)}"
-        e = {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "authors": v.get("authors") or [], "source_type": v["type"], "subqs": sorted(sq)}
+        e = {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "authors": v.get("authors") or [], "source_type": v["type"], "subqs": sorted(sq), **gfields(pid)}
         if pid in DEEP: e.update(DEEP[pid])
         else: e.update(read_depth="snippet" if v["texts"] else "metadata", what=clip(" … ".join(v["texts"]), 400))
         out.append(e)
@@ -892,6 +984,12 @@ with cf.ThreadPoolExecutor(2) as _p:  # coverage round and frontier/recency swee
 ev = build_ev()
 _have = {e["id"] for e in ev}
 ev += [e for e in FRNEW if e["id"] not in _have]
+_have = {re.sub(r"\W", "", (e.get("title") or "").lower())[:50] for e in ev}
+for h in (G.get("hubs") or [])[:4]:  # foundations the kept papers cite most (real references): background sources the writers may name
+    if h.get("url") and h.get("title") and re.sub(r"\W", "", h["title"].lower())[:50] not in _have:
+        ev.append({"id": h["id"], "title": h["title"], "url": h["url"], "date": str(h.get("year") or ""), "authors": h.get("authors") or [], "source_type": "paper",
+                   "read_depth": "metadata", "relation": "foundational", "in_window": False, "cited_by_kept": h["n"], "subqs": [],
+                   "what": f"Foundational work cited by {h['n']} of the kept papers (OpenAlex / Semantic Scholar references); background, not read."})
 wr("gaps.json", json.dumps(gaps, ensure_ascii=False))
 with open(os.path.join(W, "evidence.jsonl"), "w") as f:
     for e in ev: f.write(json.dumps(e, ensure_ascii=False) + "\n")
@@ -976,6 +1074,7 @@ A table | Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả t�
 ## Khoảng trống
 A first line in italics: _Dựa trên {nsrc} nguồn ({nfull} bài đọc toàn văn, còn lại đọc tóm tắt)._ Then 3 bullets, one sentence each, starting with "Chưa thấy" or stating the problem directly. If a gap is partly done, name who did part of it.
 At most 650 words (tables included).
+{GSUM}
 {WRULES}""", model=WRITER, timeout=300)
 FIELD = None if DEEPDIR else cf.ThreadPoolExecutor(1).submit(write_field)
 
@@ -1176,6 +1275,7 @@ if not page: page = claude(f"""Write a short Vietnamese research brief answering
 Reader: {AUD}, smart but new to the topic. Goal: {GOAL}
 Use ONLY this material (links included):\n{PACKJ}
 {STRUCT}
+{GSUM}
 Rules: at most {1700 if DEEPDIR else 1150} words (tables included). Paragraphs of at most 3 sentences. Short sentences, one idea each, at most 2 numbers per sentence. Every number must say which model/system and which dataset or benchmark it comes from (e.g. "GPT-4o trên benchmark X"); never merge numbers from different setups into one statement. Explain each technical term the first time in a few plain words. No hedging chains. Do not write "trong các nguồn đã đọc" anywhere except the italic line. Never invent sources or numbers; a sentence may only cite the sources listed next to that point.""", model=WRITER, timeout=300)
 page = re.sub(r"^`{3}(?:markdown|md)?\s*\n|\n`{3}\s*$", "", page.strip())
 _nd = len(re.findall(r"(?m)^### ", re.split(r"(?m)^## Hướng làm mới", page)[-1].split("\n## ")[0])) if "## Hướng làm mới" in page else 0
@@ -1387,6 +1487,10 @@ for u, st in GH.items():  # state the live status next to every PR/issue link, d
     lab = {"merged": "đã merge", "closed": "đã đóng, chưa merge" if "/pull/" in u else "đã đóng", "open": "đang mở"}.get(st)
     if lab: body = re.sub(r"(\]\(" + re.escape(u) + r"\))(?!\s*\((?:đã|đang))", r"\1 (" + lab + ")", body)
 log(f"github status ({len(GH)} PR/issue links: {sorted(set(v for v in GH.values() if v))})")
+for f in [LABEL[s["id"]] for s in SUBQ if not any(s["id"] in (e.get("subqs") or []) for e in ev)]:
+    if not re.search(re.escape(f[:40]) + r"[^\n]{0,300}(chưa|không) (đủ|có) (bằng chứng|dữ liệu|nguồn)", body):
+        line = f"- **{f}:** chưa đủ bằng chứng trong các nguồn đã thu thập, nên báo cáo không kết luận về phần này."
+        body = re.sub(r"(?ms)(^## Điều chưa chắc\n.*?)(?=^## |\Z)", lambda m: m.group(1).rstrip() + "\n" + line + "\n\n", body, count=1) if "## Điều chưa chắc" in body else body.rstrip() + "\n\n## Điều chưa chắc\n\n" + line + "\n"
 md = f"# {title}\n\n" + body + "\n\n" + detail + "\n\n" + refs + refs_other + "\n"
 SECS = re.findall(r"(?m)^## ", body)
 md = re.sub(r"\s*\((?:tự chấm|self-rated|tự đánh giá)\)", "", md)

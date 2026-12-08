@@ -1,5 +1,5 @@
 id: literature-surveyor
-release: 3.12.4
+release: 3.13.0
 name: Surveyor
 title: Surveyor
 tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
@@ -33,7 +33,7 @@ examples:
 files:
   - path: research/scripts/search.py
     content: |
-      # surveyor-script search v8
+      # surveyor-script search v9
       import json, os, re, ssl, subprocess, sys, urllib.parse, urllib.request, concurrent.futures as cf
       import xml.etree.ElementTree as ET, datetime
       TODAY = datetime.date.today().isoformat()
@@ -167,6 +167,251 @@ files:
               return list(fn(q, since))
           except Exception as err:
               return [{"error": str(err), "source": fn.__name__, "query": q}]
+      # ---------- evidence graph: who cites whom among the shortlisted papers (no model tokens) ----------
+      # python3 search.py graph <topic-dir> [rows.jsonl]   rows: {id, title, url, date, arxiv?, doi?, corpus?, facets?}; default:
+      #     work/shortlist.tsv ids looked up in work/candidates_*.jsonl, else work/evidence.jsonl. Writes work/graph.json (also the
+      #     cache: a paper already resolved is never fetched again) and prints GRAPH lines.
+      # python3 search.py graph-update <topic-dir>        papers that cite the core papers since the last update (OpenAlex):
+      #     adds them as new nodes and edges and prints one GRAPH_NEW {json} line per paper.
+      # Edges come only from OpenAlex referenced_works or Semantic Scholar references, never from a model. Bounded: at most
+      # SURVEYOR_GRAPH_MAX_CALLS requests (default 8) and SURVEYOR_GRAPH_DEADLINE seconds (default 40); 429 backs off.
+      # Optional: OPENALEX_API_KEY or OPENALEX_MAILTO (polite pool), S2_API_KEY (Semantic Scholar).
+      GRAPH = {"calls": 0, "t0": time.time(), "errors": {}}
+      G_MAX = int(os.environ.get("SURVEYOR_GRAPH_MAX_CALLS", "8")); G_DEADLINE = float(os.environ.get("SURVEYOR_GRAPH_DEADLINE", "40"))
+      OA_SELECT = "id,doi,title,publication_date,cited_by_count,referenced_works,ids,authorships"
+      def g_left(): return GRAPH["calls"] < G_MAX and time.time() - GRAPH["t0"] < G_DEADLINE
+      def g_call(url, body=None, headers=None, source="openalex"):
+          # One bounded request: every attempt counts against the budget; 429/5xx wait (Retry-After, at most 8 s) and retry twice.
+          for attempt in range(3):
+              if not g_left():
+                  GRAPH["errors"][source] = GRAPH["errors"].get(source, "") or "budget"; return None
+              GRAPH["calls"] += 1
+              try:
+                  req = urllib.request.Request(url, data=body, headers=dict(UA, **(headers or {})))
+                  with urllib.request.urlopen(req, timeout=min(20, max(3, G_DEADLINE - (time.time() - GRAPH["t0"]))), context=CTX) as r:
+                      return json.loads(r.read())
+              except urllib.error.HTTPError as err:
+                  GRAPH["errors"][source] = f"HTTP {err.code}"
+                  if err.code not in (429, 500, 502, 503) or attempt == 2: return None
+                  try: wait = float(err.headers.get("Retry-After") or 0)
+                  except (TypeError, ValueError): wait = 0
+                  time.sleep(min(8, wait or 1.5 * 2 ** attempt))
+              except Exception as err:
+                  GRAPH["errors"][source] = type(err).__name__
+                  if attempt == 2: return None
+                  time.sleep(1.0)
+          return None
+      def oa_url(params):
+          key, mail = os.environ.get("OPENALEX_API_KEY"), os.environ.get("OPENALEX_MAILTO")
+          return "https://api.openalex.org/works?" + params + (("&api_key=" + urllib.parse.quote(key)) if key else ("&mailto=" + urllib.parse.quote(mail)) if mail else "")
+      def keys_of(row):
+          # Every identifier a row carries, normalized: arxiv:2401.12345, doi:10.x/y, oa:W123, corpus:123, s2:<paperId>.
+          blob = " ".join(str(row.get(k) or "") for k in ("url", "arxiv", "doi", "oa_url", "id"))
+          ks = set()
+          for a in re.findall(r"(?i)arxiv[^\d\s]{0,12}(\d{4}\.\d{4,5})", blob) + ([row["arxiv"]] if re.fullmatch(r"\d{4}\.\d{4,5}", str(row.get("arxiv") or "")) else []):
+              ks |= {"arxiv:" + a, "doi:10.48550/arxiv." + a}
+          for m in re.findall(r"(?i)\b(10\.\d{4,9}/[^\s\"'<>|]+)", blob): ks.add("doi:" + m.lower().rstrip(".,;)"))
+          for m in re.findall(r"openalex\.org/(W\d+)", blob): ks.add("oa:" + m)
+          for m in re.findall(r"semanticscholar\.org/(?:p|paper)/(?:[^/\s]+/)?(\w+)", blob): ks.add(("corpus:" if m.isdigit() else "s2:") + m)
+          if str(row.get("corpus") or "").isdigit(): ks.add("corpus:" + str(row["corpus"]))
+          return ks
+      def oa_keys(w):
+          ks = {"oa:" + str(w.get("id") or "").rsplit("/", 1)[-1]}
+          if w.get("doi"): ks.add("doi:" + w["doi"].lower().split("doi.org/", 1)[-1])
+          ids = w.get("ids") or {}
+          if ids.get("doi"): ks.add("doi:" + str(ids["doi"]).lower().split("doi.org/", 1)[-1])
+          m = re.search(r"(\d{4}\.\d{4,5})", str(ids.get("arxiv") or ""))
+          if m: ks |= {"arxiv:" + m.group(1), "doi:10.48550/arxiv." + m.group(1)}
+          return ks
+      def s2_keys(p):
+          ext = (p or {}).get("externalIds") or {}
+          ks = {"s2:" + p["paperId"]} if (p or {}).get("paperId") else set()
+          if ext.get("ArXiv"): ks |= {"arxiv:" + ext["ArXiv"], "doi:10.48550/arxiv." + ext["ArXiv"]}
+          if ext.get("DOI"): ks.add("doi:" + ext["DOI"].lower())
+          if ext.get("CorpusId"): ks.add("corpus:" + str(ext["CorpusId"]))
+          return ks
+      def g_rows(topic, path):
+          def jl(p): return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip().startswith("{")] if os.path.exists(p) else []
+          if path: return jl(path)
+          w = os.path.join(topic, "work"); sl = os.path.join(w, "shortlist.tsv")
+          if os.path.exists(sl):
+              want = [l.split("\t")[0].strip() for l in open(sl, encoding="utf-8") if l.strip() and not l.startswith("cid")]
+              pool = {}
+              for f in sorted(os.listdir(w)):
+                  if f.startswith("candidates_") and f.endswith(".jsonl"):
+                      for r in jl(os.path.join(w, f)): pool.setdefault(str(r.get("cid") or ""), r)
+              rows = [dict(pool[c], id=c) for c in want if c in pool]
+              if rows: return rows
+          return [dict(r, id=r.get("id")) for r in jl(os.path.join(w, "evidence.jsonl")) if r.get("source_type", "paper") == "paper"]
+      def g_load(topic):
+          try: return json.load(open(os.path.join(topic, "work", "graph.json"), encoding="utf-8"))
+          except (OSError, ValueError): return {}
+      def g_save(topic, g):
+          os.makedirs(os.path.join(topic, "work"), exist_ok=True)
+          json.dump(g, open(os.path.join(topic, "work", "graph.json"), "w", encoding="utf-8"), ensure_ascii=False)
+      def communities(nodes, wts):
+          # Greedy modularity merging (Clauset-Newman-Moore, stdlib, deterministic): start alone, merge the pair of groups that
+          # raises modularity most, stop when no merge helps. Returns node -> group representative.
+          m2 = sum(w for a in wts for w in wts[a].values())
+          comm = {n: n for n in nodes}; members = {n: {n} for n in nodes}
+          deg = {n: sum(wts.get(n, {}).values()) for n in nodes}
+          while m2:
+              tot = {c: sum(deg[x] for x in ms) for c, ms in members.items()}; between = {}
+              for a in nodes:
+                  for b, w in wts.get(a, {}).items():
+                      if comm[a] < comm[b]: between[(comm[a], comm[b])] = between.get((comm[a], comm[b]), 0) + w
+              gain = sorted(((2 * (w / m2 - tot[x] * tot[y] / m2 ** 2), x, y) for (x, y), w in between.items()), key=lambda t: (-t[0], t[1], t[2]))
+              if not gain or gain[0][0] <= 1e-9: break
+              _, x, y = gain[0]
+              for n in members.pop(y): comm[n] = x; members[x].add(n)
+          return comm
+      def graph_build(topic, path=None):
+          rows = [r for r in g_rows(topic, path) if r.get("id") and r.get("title")]
+          g = g_load(topic); papers = g.get("papers") or {}
+          norm = lambda t: re.sub(r"\W", "", str(t or "").lower())[:50]
+          for r in rows:  # merge rows into the cache; a resolved paper keeps its references (an id reused by a new search starts over)
+              p = papers.setdefault(str(r["id"]), {})
+              if p.get("title") and norm(p["title"]) != norm(r["title"]): p.clear()
+              p.update({k: r.get(k) for k in ("title", "url", "date") if r.get(k)}); p["keys"] = sorted(set(p.get("keys") or []) | keys_of(r))
+              if r.get("facets"): p["facets"] = sorted(set(r["facets"]))
+          todo = [i for i in (str(r["id"]) for r in rows) if "refs" not in papers[i] and papers[i].get("tried") != TODAY]
+          by_key = lambda ids: {k: i for i in ids for k in papers[i]["keys"]}
+          # 1. OpenAlex: DOIs (arXiv papers as 10.48550/arxiv.<id>) and OpenAlex ids, 50 per request
+          idx = by_key(todo); dois = sorted({k[4:] for k in idx if k.startswith("doi:")}); wids = sorted({k[3:] for k in idx if k.startswith("oa:")})
+          batches = [("doi:", dois[i:i + 50]) for i in range(0, len(dois), 50)] + [("openalex:", wids[i:i + 50]) for i in range(0, len(wids), 50)]
+          for field, part in batches:
+              res = g_call(oa_url("per-page=50&select=" + OA_SELECT + "&filter=" + field + "|".join(urllib.parse.quote(x, safe="/.:") for x in part)))
+              for w in (res or {}).get("results", []):
+                  ks = oa_keys(w); hit = next((idx[k] for k in ks if k in idx), None)
+                  if hit and "refs" not in papers[hit]:
+                      papers[hit].update(keys=sorted(set(papers[hit]["keys"]) | ks), oa=w["id"].rsplit("/", 1)[-1], cited_by=w.get("cited_by_count"),
+                                         refs=["oa:" + x.rsplit("/", 1)[-1] for x in (w.get("referenced_works") or [])], via="openalex")
+                      if not papers[hit]["refs"]: del papers[hit]["refs"]  # OpenAlex often lists no references for a preprint: try S2
+          # 2. Semantic Scholar batch for what OpenAlex could not give references for (one request, up to 500 ids)
+          left = [i for i in todo if "refs" not in papers[i]]
+          sid = {}
+          for i in left:
+              ks = papers[i]["keys"]
+              k = next((k for k in ks if k.startswith("arxiv:")), None) or next((k for k in ks if k.startswith("doi:") and "10.48550" not in k), None) or next((k for k in ks if k.startswith("corpus:")), None)
+              if k: sid[i] = {"arxiv": "ARXIV:", "doi": "DOI:", "corpus": "CorpusId:"}[k.split(":")[0]] + k.split(":", 1)[1]
+          if sid:
+              hdr = {"Content-Type": "application/json"}
+              if os.environ.get("S2_API_KEY") or os.environ.get("SEMANTIC_SCHOLAR_API_KEY"): hdr["x-api-key"] = os.environ.get("S2_API_KEY") or os.environ["SEMANTIC_SCHOLAR_API_KEY"]
+              order = list(sid)
+              res = g_call("https://api.semanticscholar.org/graph/v1/paper/batch?fields=paperId,externalIds,citationCount,references.paperId,references.externalIds,references.title,references.year",
+                           body=json.dumps({"ids": [sid[i] for i in order]}).encode(), headers=hdr, source="semanticscholar")
+              meta = g.setdefault("ref_meta", {})
+              for i, p in zip(order, res if isinstance(res, list) else []):
+                  if not p or not p.get("references"): continue
+                  refs = []
+                  for r in p["references"]:
+                      rk = sorted(s2_keys(r))
+                      if not rk: continue
+                      refs.append(rk[0])
+                      meta.setdefault(rk[0], {"keys": rk, "title": r.get("title"), "year": r.get("year")})
+                  papers[i].update(keys=sorted(set(papers[i]["keys"]) | s2_keys(p)), cited_by=p.get("citationCount"), refs=refs, via="semanticscholar")
+          for i in todo: papers[i]["tried"] = TODAY  # a paper no source could resolve is asked again tomorrow, not on every rerun
+          g["papers"] = papers; g_save(topic, g)  # cache what was fetched before anything else can fail
+          # 3. edges, foundations (hubs), branches, computed over this shortlist only
+          ids = [str(r["id"]) for r in rows]; idx = by_key(ids); meta = g.get("ref_meta") or {}
+          def owner(k):  # a reference key -> the shortlisted paper it names (S2 refs carry several ids)
+              if k in idx: return idx[k]
+              return next((idx[x] for x in (meta.get(k) or {}).get("keys", []) if x in idx), None)
+          edges, ext = [], {}
+          for a in ids:
+              for k in papers[a].get("refs") or []:
+                  b = owner(k)
+                  if b and b != a: edges.append({"source": a, "target": b, "via": papers[a]["via"]})
+                  elif not b: ext.setdefault(k, set()).add(a)
+          edges = [dict(t) for t in {tuple(sorted(e.items())) for e in edges}]; edges.sort(key=lambda e: (e["source"], e["target"]))
+          kept_updates = [e for e in g.get("edges") or [] if e.get("added") and e["target"] in ids]  # papers a later update found citing the core
+          with_refs = [i for i in ids if papers[i].get("refs")]
+          k_hub = max(3, round(0.2 * len(with_refs)))
+          indeg = {}
+          for e in edges: indeg[e["target"]] = indeg.get(e["target"], 0) + 1
+          hub_nodes = sorted([i for i in ids if indeg.get(i, 0) >= k_hub], key=lambda i: -indeg[i])
+          hubs = sorted(([k, sorted(v)] for k, v in ext.items() if len(v) >= k_hub), key=lambda kv: -len(kv[1]))[:10]
+          want = [k[3:] for k, _ in hubs if k.startswith("oa:") and not (meta.get(k) or {}).get("title") and (meta.get(k) or {}).get("asked") != TODAY]
+          if want:  # titles of the OpenAlex foundations, one request
+              res = g_call(oa_url("per-page=50&select=id,doi,title,publication_year,cited_by_count,authorships&filter=openalex:" + "|".join(want)))
+              if res is not None: meta.update({"oa:" + w: {"asked": TODAY} for w in want})
+              for w in (res or {}).get("results", []):
+                  meta["oa:" + w["id"].rsplit("/", 1)[-1]] = {"keys": sorted(oa_keys(w)), "title": w.get("title"), "year": w.get("publication_year"), "cited_by": w.get("cited_by_count"),
+                      "authors": [((a.get("author") or {}).get("display_name") or "") for a in (w.get("authorships") or [])][:3], "url": w.get("doi") or w.get("id")}
+          g["ref_meta"] = meta
+          hub_rows = []
+          for k, citers in hubs:
+              m = meta.get(k) or {}
+              if not m.get("title"): continue
+              url = m.get("url") or next((("https://doi.org/" + x[4:]) for x in m.get("keys", []) if x.startswith("doi:") and "10.48550" not in x), None) or \
+                    next((("https://arxiv.org/abs/" + x[6:]) for x in m.get("keys", []) if x.startswith("arxiv:")), None) or ("https://openalex.org/" + k[3:] if k.startswith("oa:") else None)
+              hub_rows.append({"id": "H:" + k, "title": m["title"], "year": m.get("year"), "authors": m.get("authors") or [], "url": url, "n": len(citers), "citers": citers,
+                               "cited_by": m.get("cited_by"), "via": papers[citers[0]].get("via", "openalex")})
+          # branches: shared references (cosine of the reference sets, bibliographic coupling) plus direct citations, ignoring
+          # references nearly everyone shares and citations of a hub (a hub is a common foundation, not a branch); weak links dropped.
+          common = {k for k, v in ext.items() if len(v) > 0.4 * max(1, len(with_refs))}
+          refsets = {i: set(papers[i].get("refs") or []) - common for i in with_refs}
+          pair = {}
+          for x, a in enumerate(with_refs):
+              for b in with_refs[x + 1:]:
+                  s = len(refsets[a] & refsets[b])
+                  if s: pair[(a, b)] = s / ((len(refsets[a]) * len(refsets[b])) ** 0.5)
+          for e in edges:
+              if e["target"] not in hub_nodes and e["source"] not in hub_nodes:
+                  k = tuple(sorted((e["source"], e["target"]))); pair[k] = pair.get(k, 0) + 0.25
+          wts = {}
+          for (a, b), w in pair.items():
+              if w >= 0.2:
+                  for x, y in ((a, b), (b, a)): wts.setdefault(x, {})[y] = w
+          linked = [i for i in ids if i in wts]
+          lab = communities(linked, wts); size = {}
+          for i in linked: size[lab[i]] = size.get(lab[i], 0) + 1
+          rank = {l: n for n, l in enumerate(sorted(size, key=lambda l: (-size[l], l)))}
+          clusters = {i: rank[lab[i]] for i in linked if size[lab[i]] >= 2}
+          n_ok = len(with_refs)
+          status = "none" if not n_ok else "ok" if n_ok >= 0.5 * len(ids) else "partial"
+          g.update(schema=1, updated=TODAY, status=status, papers=papers, nodes=ids, edges=edges + kept_updates, hubs=hub_rows, hub_nodes=hub_nodes, clusters=clusters,
+                   calls=GRAPH["calls"], errors=GRAPH["errors"], with_refs=n_ok, sources={s: sum(papers[i].get("via") == s for i in ids) for s in ("openalex", "semanticscholar")})
+          g_save(topic, g)
+          title = lambda i: (papers[i].get("title") or "")[:90]
+          print(f"GRAPH status={status} papers={len(ids)} with_refs={n_ok} edges={len(edges)} foundations={len(hub_rows)} branches={len(set(clusters.values()))} calls={GRAPH['calls']}"
+                + (f" errors={json.dumps(GRAPH['errors'])}" if GRAPH["errors"] else ""))
+          for i in hub_nodes: print(f"GRAPH_HUB {i} cited by {indeg[i]} shortlisted papers (background unless it answers the question directly): {title(i)}")
+          for h in hub_rows[:6]: print(f"GRAPH_FOUNDATION cited by {h['n']} shortlisted papers: {h['title'][:90]} ({h.get('year') or '?'})")
+          for c in sorted(set(clusters.values())):
+              mem = [i for i in ids if clusters.get(i) == c]
+              print(f"GRAPH_BRANCH {c + 1}: " + ", ".join(mem[:12]) + f" — e.g. {title(mem[0])}")
+          if status == "none": print("GRAPH_NONE no citation data (" + (", ".join(f"{k}: {v}" for k, v in GRAPH["errors"].items()) or "no identifiers") + "): the report draws paper–facet links only; never invent citation edges")
+      def graph_update(topic):
+          g = g_load(topic); papers = g.get("papers") or {}
+          core = {p["oa"]: i for i, p in papers.items() if p.get("oa") and p.get("kind") != "new" and i in (g.get("nodes") or [])}
+          if not core: print("GRAPH_UPDATE skipped: no core paper has an OpenAlex id"); return
+          last = max([u.get("date", "") for u in g.get("updates") or []] + [g.get("updated") or TODAY])
+          since = (datetime.date.fromisoformat(last) - datetime.timedelta(days=30)).isoformat()  # late-indexed papers; known ones are skipped
+          known = {p.get("oa") for p in papers.values() if p.get("oa")}; new, ws = [], sorted(core)
+          seen_keys = {k for p in papers.values() for k in p.get("keys") or []}
+          for part in [ws[i:i + 50] for i in range(0, len(ws), 50)]:
+              res = g_call(oa_url("per-page=50&sort=publication_date:desc&select=" + OA_SELECT + "&filter=cites:" + "|".join(part) + ",from_publication_date:" + since))
+              if res is None: print(f"GRAPH_UPDATE_FAILED {json.dumps(GRAPH['errors'])}: no new edges recorded"); return
+              for w in res.get("results", []):
+                  if len(new) >= 15: break  # newest first; the next update picks up the rest
+                  wid = w["id"].rsplit("/", 1)[-1]
+                  if wid in known or oa_keys(w) & seen_keys: continue
+                  known.add(wid)
+                  cited = sorted({core[r.rsplit("/", 1)[-1]] for r in (w.get("referenced_works") or []) if r.rsplit("/", 1)[-1] in core})
+                  if not cited: continue
+                  nid = "N:" + wid
+                  papers[nid] = {"title": w.get("title"), "url": w.get("doi") or w.get("id"), "date": w.get("publication_date"), "keys": sorted(oa_keys(w)), "oa": wid,
+                                 "kind": "new", "added": TODAY, "via": "openalex", "authors": [((a.get("author") or {}).get("display_name") or "") for a in (w.get("authorships") or [])][:3]}
+                  g.setdefault("edges", []).extend({"source": nid, "target": c, "via": "openalex", "added": TODAY} for c in cited)
+                  new.append(nid)
+                  print("GRAPH_NEW " + json.dumps({"title": w.get("title"), "url": papers[nid]["url"], "date": w.get("publication_date"), "source": "citation-graph", "source_type": "paper",
+                                                   "cites_core": [(papers[c].get("title") or "")[:100] for c in cited]}, ensure_ascii=False))
+          g["papers"] = papers; g.setdefault("updates", []).append({"date": TODAY, "since": since, "new": new}); g_save(topic, g)
+          print(f"GRAPH_UPDATE new={len(new)} since={since} calls={GRAPH['calls']}")
+      if len(sys.argv) > 2 and sys.argv[1] in ("graph", "graph-update"):
+          (graph_build(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None) if sys.argv[1] == "graph" else graph_update(sys.argv[2]))
+          sys.exit(0)
       queries = [l.strip() for l in open(sys.argv[1]) if l.strip()]
       hits, errors = {}, {}
       with cf.ThreadPoolExecutor(12) as pool:
@@ -2036,7 +2281,7 @@ files:
       open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap}[spec["type"]](spec)))
   - path: research/scripts/check_report.py
     content: |
-      # surveyor-script check v9
+      # surveyor-script check v10
       import json, os, re, sys
       d = sys.argv[1] if len(sys.argv) > 1 else "."
       md = open(os.path.join(d, "REPORT.md")).read()
@@ -2158,14 +2403,65 @@ files:
           tables = re.findall(r"(?m)(?:^\|.*\n?){4,}", top)
           if not any(re.search(r"(?i)mạnh|strength|ưu điểm", t) and re.search(r"(?i)yếu|weakness|nhược", t) for t in tables):
               problems.append("the question asks for strengths and weaknesses: open with a strengths | weaknesses table (with sources) before anything else")
+      # ---------- evidence graph and reading choice: facets with support, the right papers read, a self-contained page ----------
+      def jlines(p):
+          out = []
+          for l in rd(p).splitlines():
+              if not l.strip().startswith("{"): continue
+              try: out.append(json.loads(l))
+              except ValueError: pass
+          return out
+      EVALL = jlines("work/evidence.jsonl"); EV = [e for e in EVALL if e.get("source_type", "paper") == "paper"]
+      try: FAC = [f["name"] for f in json.loads(rd("work/facets.json") or "[]") if isinstance(f, dict) and f.get("name")]
+      except (ValueError, TypeError): FAC = []
+      if FAC and any("facets" in e for e in EVALL):
+          for f in FAC:
+              sup = [e for e in EVALL if f in (e.get("facets") or [])]  # a docs page or a repo supports a facet as well as a paper
+              h = re.search(r"(?m)^#{2,4} [^\n]*" + re.escape(f[:40]), md) or re.search(re.escape(f[:40]), body)
+              part = md[h.end():h.end() + 2500].split("\n#")[0] if h else ""
+              said = re.search(r"(?i)(chưa|không) (đủ|có) (bằng chứng|dữ liệu|nguồn)|thiếu bằng chứng|insufficient evidence|no evidence", part)
+              if not sup and not said:
+                  problems.append(f"facet \"{f}\" has no source in the ledger: say \"chưa đủ bằng chứng\" in its paragraph (or find a source for it), never fill it from memory")
+              elif sup and not any(e.get("read_selected") or e.get("read_depth") in ("full", "snippet") for e in sup):
+                  print(f"REPORT_CHECK WARN facet \"{f}\" rests only on abstracts ({len(sup)} sources): read one of them or say so")
+      read_set = [e for e in EV if e.get("read_selected")] or [e for e in EV if e.get("read_depth") == "full"]
+      if read_set and any(isinstance(e.get("relevance"), (int, float)) for e in EV):
+          dec = rd("work/decisions.md").lower()
+          rel = lambda e: e.get("relevance") if isinstance(e.get("relevance"), (int, float)) else 0.5
+          must = [e for e in EV if (e.get("closest") or (rel(e) >= 0.85 and not e.get("hub"))) and e.get("in_window") is not False and e not in read_set
+                  and (e.get("title") or "@@")[:40].lower() not in dec]
+          weak = sorted([e for e in read_set if not e.get("closest") and rel(e) <= 0.35], key=rel)
+          if must and weak:
+              problems.append(f"\"{must[0].get('title', '')[:70]}\" (closest or most relevant) is not read while \"{weak[0].get('title', '')[:70]}\" (less relevant) is: "
+                              "read the first in full with fetch.py and use it, or record in decisions.md why it is not needed")
+          for e in read_set:
+              if e.get("hub") and not e.get("closest") and rel(e) < 0.85:
+                  print(f"REPORT_CHECK WARN \"{e.get('title', '')[:70]}\" is a foundation many kept papers cite but was read as a core paper: keep it as background unless it answers the question")
+      # the page is self-contained: nothing loads from the network except the Google Fonts stylesheet
+      for pat, what in ((r"<script[^>]*\bsrc\s*=", "a script file"), (r"<iframe", "an iframe"), (r"<(?:img|source|video|audio|embed|object)[^>]+(?:src|data)\s*=\s*['\"]?(?:https?:)?//", "an image or media file"),
+                        (r"<link[^>]+href\s*=\s*['\"]?(?:https?:)?//(?!fonts\.(?:googleapis|gstatic)\.com)", "a stylesheet"), (r"url\(\s*['\"]?(?:https?:)?//(?!fonts\.)", "a CSS resource"),
+                        (r"@import\s+(?:url\()?['\"]?(?:https?:)?//(?!fonts\.)", "a CSS import"), (r"\bfetch\(|XMLHttpRequest|new WebSocket|import\(\s*['\"]https?:", "a network request in script")):
+          hit = re.search(pat, html, re.I)
+          if hit: problems.append(f"REPORT.html loads {what} from the network (\"{hit.group(0)[:60]}\"): the page must be self-contained; rebuild with build_html.py")
+      try: GR = json.loads(rd("work/graph.json") or "{}")
+      except ValueError: GR = {}
+      if GR or (FAC and any(e.get("facets") for e in EV)):
+          if 'id="evidence-graph"' not in html and "id='evidence-graph'" not in html:
+              problems.append("work/graph.json or facet tags exist but REPORT.html has no evidence graph: rebuild with build_html.py")
+          bad = [e for e in GR.get("edges") or [] if e.get("via") not in ("openalex", "semanticscholar")]
+          if bad: problems.append(f"{len(bad)} citation edges in the graph have no OpenAlex / Semantic Scholar source: drop them, never add edges by hand")
+          if not GR.get("edges") and "evidence-graph" in html and "eg-degraded" not in html:
+              problems.append("no citation edges were fetched but the evidence graph does not say so: rebuild with build_html.py")
       print("REPORT_CHECK " + ("OK" if not problems else "FAIL\n- " + "\n- ".join(problems)))
       sys.exit(1 if problems else 0)
   - path: research/scripts/build_html.py
     content: |
-      # surveyor-script build v5
+      # surveyor-script build v6
       import html, json, os, re, sys
       # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
       # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
+      # v6: an interactive evidence graph (work/graph.json from search.py graph) at the end of the field map (Các cách làm chính or
+      # Bức tranh nghiên cứu), self-contained.
       d = sys.argv[1] if len(sys.argv) > 1 else "."
       src = open(os.path.join(d, "REPORT.md"), encoding="utf-8").read()
       CSS = """:root{--paper:#fff;--band:#f5f7fa;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--hair:#e2e8f0;--acc:#2563eb;--acc-t:#1e40af;--acc2:#0d9488;--ok:#15803d;--okb:#dcfce7;--part:#b45309;--partb:#fef3c7;--no:#64748b;--nob:#f1f5f9;--warn:#b91c1c;--warnb:#fef2f2}
@@ -2320,6 +2616,243 @@ files:
           while i < len(lines) and lines[i].strip() and not re.match(r"(#{1,4}\s|`{3}|\||!\[|>|\s*([-*]|\d+\.)\s)", lines[i]):
               para.append(lines[i].strip()); i += 1
           out.append("<p>" + inline(" ".join(para)) + "</p>")
+      # ---------- evidence graph: the kept papers, who cites whom, the foundations they share and the facets they support ----------
+      # Self-contained: an SVG laid out here (no network, no library), native tooltips and a node/edge list that work without
+      # JavaScript, plus a few lines of JS for hover/tap highlighting. Data: work/graph.json (search.py graph), evidence.jsonl, facets.json.
+      EG_CSS = """.eg{margin:2em 0 1em;border:1px solid var(--hair);border-radius:14px;padding:18px;background:var(--paper)}
+      .eg h3{margin:0 0 .4em}.eg p{font-size:.92em;margin:0 0 .6em}.eg .eg-note{color:var(--mute)}
+      .eg-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8em;color:var(--mute);margin:6px 0 10px;padding:0;list-style:none}
+      .eg-legend li{display:flex;align-items:center;gap:6px}.eg-legend svg{flex:none}
+      .eg-row{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}@media (min-width:900px){.eg-row{grid-template-columns:minmax(0,1fr) 230px}}
+      .eg-canvas{overflow-x:auto;border:1px solid var(--hair);border-radius:10px;background:var(--band)}
+      .eg-svg{display:block;width:100%;min-width:460px;height:auto;color:var(--ink2)}
+      .eg-svg .e{fill:none;stroke:var(--mute);stroke-width:1.1;opacity:.5}.eg-svg .e.cite{stroke:var(--ink2);stroke-width:1.4;opacity:.7}
+      .eg-svg .e.facet{stroke-dasharray:4 3;opacity:.4}.eg-svg .e.found{opacity:.22;stroke-width:.9}.eg-svg .e.new{stroke:var(--acc2);opacity:.85}.eg-svg marker path{fill:var(--ink2)}
+      .eg-svg .n circle{stroke:var(--band);stroke-width:2}.eg-svg .n.read circle{stroke:var(--ink);stroke-width:2.5}
+      .eg-svg .n.hub circle{fill:#64748b}.eg-svg .n.new circle{fill:var(--band);stroke:var(--acc2);stroke-width:2.5;stroke-dasharray:3 2}
+      .eg-svg .n.facet path{fill:var(--paper);stroke:var(--ink2);stroke-width:1.5}.eg-svg .n.facet.empty path{stroke:var(--warn);stroke-dasharray:3 2}
+      .eg-svg text{font:600 12px/1 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--band);stroke-width:3px;stroke-linejoin:round}
+      .eg-svg .num{fill:#fff;stroke:none;font-size:12.5px;text-anchor:middle;dominant-baseline:central}.eg-svg .n.new .num{fill:var(--ink)}
+      .eg-svg .lb{font-weight:500;font-size:11.5px}.eg-svg .facet .lb{font-weight:650}
+      .eg-svg .n{cursor:pointer}.eg-svg .n:focus{outline:none}.eg-svg .n:focus circle,.eg-svg .n:focus path{stroke:var(--acc);stroke-width:3.5}
+      .eg-svg.focus .n:not(.hl),.eg-svg.focus .e:not(.hl){opacity:.12}.eg-svg .e.hl{opacity:1;stroke-width:2}
+      .c0{fill:#2563eb}.c1{fill:#0d9488}.c2{fill:#d97706}.c3{fill:#7c3aed}.c4{fill:#db2777}.c5{fill:#65a30d}.c6{fill:#0891b2}.c7{fill:#dc2626}.cx{fill:#475569}
+
+      .eg-info{border:1px solid var(--hair);border-radius:10px;padding:10px 12px;font-size:.84em;line-height:1.5;background:var(--band);min-width:0;align-self:start}
+      .eg-info b{color:var(--ink)}.eg-info p{margin:.3em 0 0;font-size:1em;color:var(--ink2)}
+      .eg-list{margin-top:10px;font-size:.86em}.eg-list ul{list-style:none;padding-left:0}.eg-list summary{cursor:pointer;color:var(--acc-t);font-weight:600}.eg-list li{margin:.35em 0}.eg-list .m{color:var(--mute)}
+      .eg-hint{display:none;font-size:.78em;color:var(--mute);margin:4px 0 0}@media (max-width:640px){.eg-svg .lb{display:none}.eg-hint{display:block}.eg{padding:12px}}
+      @media print{.eg-canvas{overflow:visible}.eg-svg{min-width:0}}"""
+      EG_JS = """(function(){var r=document.getElementById('evidence-graph');if(!r)return;var D=JSON.parse(r.querySelector('script[type="application/json"]').textContent),
+      s=r.querySelector('svg'),info=r.querySelector('.eg-info'),pin=null,first=info.innerHTML;
+      function el(t,x){var e=document.createElement(t);if(x!=null)e.textContent=x;return e}
+      function clear(){s.classList.remove('focus');r.querySelectorAll('.hl').forEach(function(e){e.classList.remove('hl')})}
+      function show(id){var n=D.nodes[id];if(!n)return;clear();s.classList.add('focus');var nb={};nb[id]=1;
+      D.edges.forEach(function(e,i){if(e[0]===id||e[1]===id){nb[e[0]]=nb[e[1]]=1;var l=s.querySelector('[data-e="'+i+'"]');if(l)l.classList.add('hl')}});
+      Object.keys(nb).forEach(function(k){var g=s.querySelector('[data-id="'+k+'"]');if(g)g.classList.add('hl')});
+      info.textContent='';var b=el('b',n.k+' ');if(/^https?:/.test(n.u||'')){var a=el('a',n.t);a.href=n.u;b.appendChild(a)}else b.appendChild(document.createTextNode(n.t));
+      info.appendChild(b);n.l.forEach(function(x){info.appendChild(el('p',x))})}
+      r.querySelectorAll('[data-id]').forEach(function(g){var id=g.getAttribute('data-id');
+      g.addEventListener('mouseenter',function(){if(!pin)show(id)});g.addEventListener('focus',function(){show(id)});
+      g.addEventListener('click',function(ev){if(ev.target.tagName==='A')return;pin=pin===id?null:id;if(pin)show(id);else{clear();info.innerHTML=first}})});
+      s.addEventListener('mouseleave',function(){if(!pin){clear();info.innerHTML=first}});
+      r.addEventListener('keydown',function(ev){if(ev.key==='Escape'){pin=null;clear();info.innerHTML=first}})})();"""
+      def eg_layout(ids, links, fixed, W, H, iters=320, inner=None):
+          # Deterministic force layout (Fruchterman-Reingold): fixed nodes (facets) hold the rim, the rest settle inside.
+          import hashlib, math
+          pos = {}
+          for n in ids:
+              if n in fixed: pos[n] = list(fixed[n]); continue
+              h = int(hashlib.md5(n.encode()).hexdigest(), 16)
+              a, rr = (h % 360) * math.pi / 180, 0.15 + (h // 360 % 100) / 300
+              pos[n] = [W / 2 + math.cos(a) * rr * W, H / 2 + math.sin(a) * rr * H]
+          k = 0.7 * math.sqrt(W * H / max(1, len(ids))); t = W / 8
+          rx, ry = inner or (W / 2 - 40, H / 2 - 30)  # free nodes stay inside this ellipse (the facets and their labels hold the rim)
+          for _ in range(iters):
+              disp = {n: [0.0, 0.0] for n in ids}
+              for x, a in enumerate(ids):
+                  for b in ids[x + 1:]:
+                      dx, dy = pos[a][0] - pos[b][0], pos[a][1] - pos[b][1]; d2 = max(dx * dx + dy * dy, 1.0); f = k * k / d2
+                      disp[a][0] += dx * f; disp[a][1] += dy * f; disp[b][0] -= dx * f; disp[b][1] -= dy * f
+              for a, b, w in links:
+                  dx, dy = pos[a][0] - pos[b][0], pos[a][1] - pos[b][1]; d = max(math.hypot(dx, dy), 0.1); f = d * w / k
+                  disp[a][0] -= dx * f; disp[a][1] -= dy * f; disp[b][0] += dx * f; disp[b][1] += dy * f
+              for n in ids:
+                  if n in fixed: continue
+                  dx, dy = disp[n][0] - (pos[n][0] - W / 2) * 0.06, disp[n][1] - (pos[n][1] - H / 2) * 0.06; d = max(math.hypot(dx, dy), 0.01)
+                  x, y = pos[n][0] + dx / d * min(d, t) - W / 2, pos[n][1] + dy / d * min(d, t) - H / 2
+                  e = math.hypot(x / rx, y / ry)
+                  if e > 1: x, y = x / e, y / e
+                  pos[n] = [W / 2 + x, H / 2 + y]
+              t = max(1.0, t * 0.985)
+          for _ in range(80):  # no two circles overlap: push close pairs apart (facets hold their place), stay inside the ellipse
+              moved = False
+              for x, a in enumerate(ids):
+                  for b in ids[x + 1:]:
+                      dx, dy = pos[a][0] - pos[b][0], pos[a][1] - pos[b][1]; d = math.hypot(dx, dy)
+                      lim = 80 if (a in fixed) != (b in fixed) else 30  # a facet's label sits around its diamond
+                      if d >= lim or (a in fixed and b in fixed): continue
+                      if d < 0.01: dx, dy, d = 1.0, 0.0, 1.0
+                      push = (lim - d) / 2 + 0.5; ux, uy = dx / d * push, dy / d * push
+                      for n, sg in ((a, 1), (b, -1)):
+                          if n in fixed: continue
+                          k_ = 2 if (a in fixed or b in fixed) else 1
+                          x_, y_ = pos[n][0] + sg * ux * k_ - W / 2, pos[n][1] + sg * uy * k_ - H / 2; e = math.hypot(x_ / rx, y_ / ry)
+                          if e > 1: x_, y_ = x_ / e, y_ / e
+                          pos[n] = [W / 2 + x_, H / 2 + y_]
+                      moved = True
+              if not moved: break
+          return pos
+      def evidence_graph():
+          import math
+          def jl(p):
+              try: return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip().startswith("{")]
+              except (OSError, ValueError): return []
+          try: G = json.load(open(os.path.join(d, "work", "graph.json"), encoding="utf-8"))
+          except (OSError, ValueError): G = {}
+          try: FAC = [f["name"] for f in json.load(open(os.path.join(d, "work", "facets.json"), encoding="utf-8")) if isinstance(f, dict) and f.get("name")][:10]
+          except (OSError, ValueError, TypeError): FAC = []
+          ev = [e for e in jl(os.path.join(d, "work", "evidence.jsonl")) if e.get("source_type", "paper") == "paper" and e.get("url") and e.get("relation") != "foundational"]
+          tagged = any(e.get("facets") for e in ev)
+          if not G and not tagged: return "", ""
+          gp = G.get("papers") or {}; norm = lambda t: re.sub(r"\W", "", str(t or "").lower())[:50]
+          by_title = {norm(p.get("title")): k for k, p in gp.items()}
+          def gid(e): return str(e.get("id")) if str(e.get("id")) in gp else by_title.get(norm(e.get("title")))
+          deg = {}
+          for x in G.get("edges") or []: deg[x["target"]] = deg.get(x["target"], 0) + 1; deg[x["source"]] = deg.get(x["source"], 0) + 1
+          read = lambda e: e.get("read_selected") or e.get("read_depth") == "full"
+          ev.sort(key=lambda e: (not read(e), not e.get("closest"), -deg.get(gid(e) or "", 0), -(e.get("relevance") or 0)))
+          ev = ev[:24]
+          FAC = FAC or sorted({f for e in ev for f in e.get("facets") or []})[:10]
+          nodes, edges, letters = {}, [], "ABCDEFGH"
+          for n, e in enumerate(ev, 1):
+              hub = e.get("hub") and not read(e) and not e.get("closest")
+              nodes["p" + str(n)] = {"kind": "hub" if hub else "core", "k": f"[{n}]", "num": str(n), "t": e.get("title") or "", "u": e.get("url"), "g": gid(e),
+                                     "cl": e.get("cluster"), "read": read(e), "date": str(e.get("date") or "")[:7], "facets": [f for f in e.get("facets") or [] if f in FAC], "e": e}
+          of_g = {v["g"]: k for k, v in nodes.items() if v["g"]}
+          SRC = {"openalex": "OpenAlex", "semanticscholar": "Semantic Scholar"}
+          for x in G.get("edges") or []:
+              a, b = of_g.get(x["source"]), of_g.get(x["target"])
+              if a and b and a != b: edges.append([a, b, "cite", SRC.get(x.get("via"), x.get("via"))])
+          for j, h in enumerate([h for h in G.get("hubs") or [] if any(c in of_g for c in h.get("citers") or [])][:8]):
+              hid = "h" + letters[j]
+              nodes[hid] = {"kind": "hub", "k": f"[{letters[j]}]", "num": letters[j], "t": h.get("title") or "", "u": h.get("url"), "n": h.get("n"), "date": str(h.get("year") or "")}
+              edges += [[of_g[c], hid, "found", SRC.get(h.get("via"), h.get("via"))] for c in h.get("citers") or [] if c in of_g]
+          upd = (G.get("updates") or [])[-1:]; newp = []
+          for u in upd:
+              for nid in (u.get("new") or [])[:8]:
+                  p = gp.get(nid) or {}; cited = [of_g[x["target"]] for x in G.get("edges") or [] if x["source"] == nid and x["target"] in of_g]
+                  if not cited: continue
+                  k = "n" + str(len(newp) + 1); newp.append(k)
+                  nodes[k] = {"kind": "new", "k": f"[mới {len(newp)}]", "num": "+", "t": p.get("title") or "", "u": p.get("url"), "date": str(p.get("date") or "")[:7]}
+                  edges += [[k, c, "new", "OpenAlex"] for c in cited]
+          ncite = sum(1 for x in edges if x[2] in ("cite", "found", "new"))
+          for j, f in enumerate(FAC):
+              nodes["f" + str(j)] = {"kind": "facet", "k": "Khía cạnh:", "t": f, "u": None}
+              edges += [[k, "f" + str(j), "facet", "Surveyor gắn"] for k, v in nodes.items() if f in (v.get("facets") or [])]
+          W, H = 720, 560
+          fixed = {}
+          for j in range(len(FAC)):
+              a = -math.pi / 2 + 2 * math.pi * j / max(1, len(FAC))
+              fixed["f" + str(j)] = [W / 2 + math.cos(a) * (W / 2 - 105), H / 2 + math.sin(a) * (H / 2 - 48)]
+          wt = {"cite": 0.9, "found": 0.35, "new": 0.6, "facet": 0.45}
+          pos = eg_layout(list(nodes), [(a, b, wt[t]) for a, b, t, _ in edges], fixed, W, H, inner=(W / 2 - 175, H / 2 - 105) if FAC else None)
+          def rad(k):
+              v = nodes[k]
+              return 13 if v["kind"] == "core" and v["read"] else 10.5 if v["kind"] == "core" else min(17, 7 + 2.2 * math.sqrt(v.get("n") or 1)) if v["kind"] == "hub" else 9
+          esc = lambda t: html.escape(str(t or ""), quote=True)
+          VERB = {"cite": "trích dẫn", "found": "trích dẫn", "new": "trích dẫn", "facet": "được gắn khía cạnh"}
+          svg_e = []
+          for i, (a, b, t, src) in enumerate(edges):
+              (x1, y1), (x2, y2) = pos[a], pos[b]; d0 = max(math.hypot(x2 - x1, y2 - y1), 0.1); rb = rad(b) + (3 if t != "facet" else 0)
+              x2s, y2s = x2 - (x2 - x1) / d0 * rb, y2 - (y2 - y1) / d0 * rb
+              mk = " marker-end='url(#eg-arr)'" if t in ("cite", "new") else ""
+              svg_e.append(f"<line class='e {t}' data-e='{i}' x1='{x1:.1f}' y1='{y1:.1f}' x2='{x2s:.1f}' y2='{y2s:.1f}'{mk}><title>{esc(nodes[a]['k'])} {VERB[t]} {esc(nodes[b]['k'] if t != 'facet' else nodes[b]['t'])} · nguồn: {esc(src)}</title></line>")
+          svg_n = []
+          for k, v in nodes.items():
+              x, y = pos[k]; tip = f"{v['k']} {v['t']}" + (f" ({v['date']})" if v.get("date") else "")
+              lab = v["t"] if v["kind"] == "facet" else (v["t"][:24] + ("…" if len(v["t"]) > 24 else "")) if v.get("read") or v["kind"] == "hub" else ""
+              side = "end" if x > W * 0.62 else "start"; lx = (-rad(k) - 5) if side == "end" else (rad(k) + 5)
+              if v["kind"] == "facet":
+                  s = 10; shape = f"<path d='M0,{-s}L{s},0L0,{s}L{-s},0Z'/>"
+                  words, lines = lab.split(), [""]
+                  for w_ in words:  # two lines of at most ~22 characters, centred on the diamond
+                      if len(lines[-1]) + len(w_) > 22 and lines[-1]: lines.append("")
+                      lines[-1] = (lines[-1] + " " + w_).strip()
+                  lines = lines[:2] if len(lines) <= 2 else [lines[0], (lines[1] + " " + " ".join(lines[2:]))[:21] + "…"]
+                  ly = (-16 - 13 * (len(lines) - 1)) if y < H / 2 else 24
+                  tsp = "".join(f"<tspan x='0' dy='{0 if n == 0 else 13}'>{esc(t_)}</tspan>" for n, t_ in enumerate(lines))
+                  cls = "n facet" + ("" if any(e[1] == k for e in edges) else " empty")
+                  svg_n.append(f"<g class='{cls}' data-id='{k}' tabindex='0' transform='translate({x:.1f},{y:.1f})'>{shape}<text class='lb' y='{ly}' text-anchor='middle'>{tsp}</text><title>{esc('Khía cạnh: ' + v['t'])}</title></g>")
+                  continue
+              cls = "n " + v["kind"] + (" read" if v.get("read") else "")
+              fill = "" if v["kind"] in ("hub", "new") else f" class='c{v['cl'] % 8}'" if isinstance(v.get("cl"), int) else " class='cx'"
+              svg_n.append(f"<g class='{cls}' data-id='{k}' tabindex='0' transform='translate({x:.1f},{y:.1f})'><circle r='{rad(k):.1f}'{fill}/>"
+                           f"<text class='num'>{esc(v['num'])}</text>" + (f"<text class='lb' x='{lx:.0f}' y='4' text-anchor='{side}'>{esc(lab)}</text>" if lab else "") + f"<title>{esc(tip)}</title></g>")
+          # what each node says in the panel and in the static list (precomputed; the JS only shows these strings)
+          def rel(k):
+              out = [f"{nodes[b]['k']}" for a, b, t, _ in edges if a == k and t in ("cite", "found", "new")]
+              inn = [f"{nodes[a]['k']}" for a, b, t, _ in edges if b == k and t in ("cite", "found", "new")]
+              so = ", ".join(sorted({s for a, b, t, s in edges if a == k and t != "facet"})); si = ", ".join(sorted({s for a, b, t, s in edges if b == k and t != "facet"}))
+              lines = []
+              if out: lines.append("Trích: " + ", ".join(out[:12]) + f" (nguồn: {so})")
+              if inn: lines.append("Được trích bởi: " + ", ".join(inn[:12]) + f" (nguồn: {si})")
+              if nodes[k].get("facets"): lines.append("Khía cạnh: " + "; ".join(nodes[k]["facets"]) + " (Surveyor gắn)")
+              if nodes[k]["kind"] == "facet":
+                  sup = [nodes[a]["k"] for a, b, t, _ in edges if b == k and t == "facet"]
+                  lines.append(("Bài đỡ: " + ", ".join(sup)) if sup else "Chưa có bài nào đỡ khía cạnh này trong các nguồn đã giữ.")
+              return lines
+          meta = {}
+          for k, v in nodes.items():
+              m = []
+              if v["kind"] == "core": m.append(("đọc trọng tâm" if v["read"] else "chỉ đọc tóm tắt") + (f" · nhánh {v['cl'] + 1}" if isinstance(v.get("cl"), int) else ""))
+              if v["kind"] == "hub": m.append("công trình nền" + (f", được {v['n']} bài đã giữ trích" if v.get("n") else ", được nhiều bài đã giữ trích"))
+              if v["kind"] == "new": m.append("bài mới (lần cập nhật gần nhất)")
+              if v.get("date"): m.append(v["date"])
+              meta[k] = " · ".join(m)
+          data = {"nodes": {k: {"k": v["k"], "t": v["t"], "u": v.get("u") or "", "l": ([meta[k]] if meta[k] else []) + rel(k)} for k, v in nodes.items()},
+                  "edges": [[a, b] for a, b, _, _ in edges]}
+          js_data = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+          ncore = sum(v["kind"] == "core" for v in nodes.values()); nhub = sum(v["kind"] == "hub" for v in nodes.values())
+          per = {}
+          for _, _, t, s in edges:
+              if t != "facet": per[s] = per.get(s, 0) + 1
+          summ = (f"{ncore} bài, {nhub} công trình nền, {len(FAC)} khía cạnh; {ncite} cạnh trích dẫn thật"
+                  + (" (" + ", ".join(f"{s}: {n}" for s, n in sorted(per.items())) + ")" if per else "") + "."
+                  + (" Màu là nhánh: các bài trích nhau hoặc dùng chung tài liệu tham khảo." if any(isinstance(v.get("cl"), int) for v in nodes.values()) else ""))
+          notes = []
+          if not ncite:
+              notes.append("<p class='eg-note eg-degraded'>Lần này không lấy được quan hệ trích dẫn (OpenAlex và Semantic Scholar không trả lời hoặc giới hạn truy cập), "
+                           "nên đồ thị chỉ nối mỗi bài với khía cạnh Surveyor gắn; không có cạnh trích dẫn nào được suy đoán.</p>")
+          gaps = [f for j, f in enumerate(FAC) if not any(e[1] == "f" + str(j) and nodes[e[0]].get("read") for e in edges)]
+          if gaps: notes.append("<p class='eg-note'>Khía cạnh chưa có bài đọc trọng tâm nào đỡ: " + esc("; ".join(gaps)) + ".</p>")
+          for u in upd:
+              if newp:
+                  items = "; ".join(f"<a href='{esc(nodes[k]['u'])}'>{esc(nodes[k]['t'][:90])}</a> trích " + ", ".join(nodes[b]["k"] for a, b, t, _ in edges if a == k) for k in newp)
+                  dd = str(u.get("date") or ""); dd = f"{dd[8:10]}/{dd[5:7]}/{dd[:4]}" if len(dd) >= 10 else dd
+                  notes.append(f"<p>Cập nhật {esc(dd)}: {len(newp)} bài mới trích các bài lõi — {items}.</p>")
+          def chip(svg, text): return f"<li><svg width='16' height='12' aria-hidden='true'>{svg}</svg>{text}</li>"
+          legend = "".join(chip(f"<circle cx='6' cy='6' r='5' class='c{c % 8}'/>", f"Nhánh {c + 1}") for c in sorted({v['cl'] for v in nodes.values() if isinstance(v.get('cl'), int)}))
+          legend += chip("<circle cx='6' cy='6' r='5' class='cx'/>", "Bài chưa thuộc nhánh nào") + chip("<circle cx='6' cy='6' r='5' fill='none' stroke='currentColor' stroke-width='2'/>", "Viền đậm: bài đọc trọng tâm")
+          if nhub: legend += chip("<circle cx='6' cy='6' r='5' fill='#64748b'/>", "Công trình nền (cỡ theo số bài trích)")
+          if FAC: legend += chip("<path d='M6,1L11,6L6,11L1,6Z' fill='none' stroke='currentColor'/>", "Khía cạnh")
+          if ncite: legend += chip("<line x1='0' y1='6' x2='16' y2='6' stroke='currentColor' stroke-width='1.5'/>", "Trích dẫn (OpenAlex / Semantic Scholar)")
+          if FAC: legend += chip("<line x1='0' y1='6' x2='16' y2='6' stroke='currentColor' stroke-dasharray='3 2'/>", "Bài – khía cạnh (Surveyor gắn)")
+          if newp: legend += chip("<circle cx='6' cy='6' r='4.5' fill='none' stroke='var(--acc2)' stroke-width='2' stroke-dasharray='2 1.5'/>", "Bài mới trích bài lõi")
+          def li(k):
+              v = nodes[k]; t = f"<a href='{esc(v['u'])}'>{esc(v['t'])}</a>" if str(v.get("u") or "").startswith("http") else esc(v["t"])
+              return f"<li data-id='{k}'><b>{esc(v['k'])}</b> {t}<br><span class='m'>{esc(' · '.join(data['nodes'][k]['l']))}</span></li>"
+          lst = "".join(li(k) for k, v in nodes.items() if v["kind"] in ("core", "new")) + "".join(li(k) for k, v in nodes.items() if v["kind"] == "hub") + "".join(li(k) for k, v in nodes.items() if v["kind"] == "facet")
+          svg = (f"<svg class='eg-svg' viewBox='0 0 {W} {H}' role='img' aria-labelledby='eg-t'><title id='eg-t'>Đồ thị bằng chứng: {esc(summ)}</title>"
+                 "<defs><marker id='eg-arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0,0L10,5L0,10z'/></marker></defs>"
+                 "<g>" + "".join(svg_e) + "</g><g>" + "".join(svg_n) + "</g></svg>")
+          out = (f"<div class='eg' id='evidence-graph'><h3>Đồ thị bằng chứng</h3><p>{esc(summ)} Rê chuột, chạm hoặc Tab vào một nút để xem bài đó trích gì và được ai trích.</p>"
+                 + "".join(notes) + f"<ul class='eg-legend'>{legend}</ul><div class='eg-row'><div class='eg-canvas'>{svg}</div>"
+                 "<div class='eg-info' aria-live='polite'><b>Chọn một nút</b><p>Số trong vòng tròn là số thứ tự ở danh sách bên dưới; chữ cái là công trình nền.</p></div></div>"
+                 "<p class='eg-hint'>Kéo ngang để xem hết đồ thị.</p>"
+                 f"<details class='eg-list'><summary>Danh sách nút và cạnh (mỗi cạnh ghi nguồn)</summary><ul>{lst}</ul></details>"
+                 f"<script type='application/json'>{js_data}</script></div>")
+          return out, EG_CSS
       title = re.search(r"(?m)^#\s+(.*)", src)
       # Close sections: each \x01 marker opens one; everything before the first is the hero.
       body_html, opened = "", False
@@ -2329,6 +2862,12 @@ files:
           else:
               body_html += o + "\n"
       body_html = "<header class='hero'><div class='eyebrow'>QACI Surveyor · Báo cáo nghiên cứu</div>" + body_html + ("</section>" if opened else "</header>")
+      EG_HTML, EG_STYLE = evidence_graph()
+      if EG_HTML:  # inside the field-map section (else before the references), so numbering and contents stay as written
+          at = next((k for k, t in enumerate(secs, 1) if re.search(r"(?i)bức tranh|landscape|các cách làm chính|công trình liên quan", t)), None) or next((k - 1 for k, t in enumerate(secs, 1) if re.search(r"(?i)tham khảo|references", t)), None) or len(secs)
+          nxt = body_html.find(f"<section id='s{at + 1}'") if at else -1
+          cut = (nxt if nxt > 0 else len(body_html)) - len("</section>")
+          body_html = body_html[:cut] + EG_HTML + body_html[cut:] if body_html[cut:cut + 10] == "</section>" else body_html + EG_HTML
       toc = "<nav class='toc'><b>Mục lục</b>" + "".join(f"<a href='#s{k}'>{html.escape(re.sub(r'[*`]', '', t))}</a>" for k, t in enumerate(secs, 1)) + "</nav>"
 
       THEMES = {
@@ -2385,11 +2924,12 @@ files:
       FONTS = ("<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
                "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=" + THEMES.get(THEME, THEMES['slate'])[0] + "&display=swap' rel='stylesheet'>")
       doc = (f"<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-             f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}{THEMES.get(THEME, THEMES['slate'])[1]}</style></head><body>"
-             f"<div class='layout'>{toc}<main>{body_html}<footer>Tạo bởi QACI Surveyor · số liệu và trích dẫn có trong work/evidence.jsonl</footer></main></div></body></html>")
+             f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}{THEMES.get(THEME, THEMES['slate'])[1]}{EG_STYLE}</style></head><body>"
+             f"<div class='layout'>{toc}<main>{body_html}<footer>Tạo bởi QACI Surveyor · số liệu và trích dẫn có trong work/evidence.jsonl</footer></main></div>"
+             + (f"<script>{EG_JS}</script>" if EG_HTML else "") + "</body></html>")
       open(os.path.join(d, "REPORT.html"), "w", encoding="utf-8").write(doc)
       nlinks = doc.count('href="http')
-      print(f"BUILD_OK theme={THEME} figures={nfig[0]} links={nlinks} bytes={len(doc)}")
+      print(f"BUILD_OK theme={THEME} figures={nfig[0]} links={nlinks} bytes={len(doc)}" + (" evidence_graph=" + ("degraded" if "eg-degraded" in EG_HTML else "yes") if EG_HTML else ""))
       # One small QA screenshot of the top of the page (hero, first table) as JPEG; the model views only this file.
       import shutil, subprocess
       chrome = next((p for p in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", shutil.which("google-chrome") or "",
@@ -2411,7 +2951,7 @@ files:
           print("QA_SHOT none (no headless Chrome); inspect figures only")
   - path: research/scripts/rs.py
     content: |
-      # surveyor-script rs v19 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+      # surveyor-script rs v20 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
       # Root = the research/ folder this script lives under. Commands:
       #   doctor                                  which shared scripts are missing or outdated
       #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -2429,14 +2969,15 @@ files:
       import datetime as dt, json, os, re, shutil, subprocess, sys, time
       ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
       SCRIPTS = os.path.join(ROOT, "scripts")
-      EXPECTED = {"search.py": "search v8", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v5", "check_report.py": "check v9", "fast.py": "fast v11", "edit.py": "edit v3", "audit.py": "audit v1", "svlib.py": "svlib v2", "quick.py": "quick v1"}
+      EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v6", "check_report.py": "check v10", "fast.py": "fast v12", "edit.py": "edit v3", "audit.py": "audit v1", "svlib.py": "svlib v2", "quick.py": "quick v1"}
       STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
       LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
       KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
                    "anchors.txt", "idea_queries.txt", "backlog.jsonl", "check.txt", "new_items.jsonl",
                    # what edit.py, a deep dive and check_report.py read back after delivery (fast.py v10+)
                    "claims.jsonl", "plan.json", "plan.md", "question.txt", "audience.txt", "mode.txt", "key_works.txt", "prior_art.md",
-                   "ideas.json", "synthesis.json", "gaps.json", "citation_audit.json", "audit_state.json"}
+                   "ideas.json", "synthesis.json", "gaps.json", "citation_audit.json", "audit_state.json",
+                   "graph.json", "facets.json"}  # the evidence graph and its facets: graph-update and the page rebuild read them
       HB_TEMPLATE = """---
       schema_version: 1
       enabled: true
@@ -2700,6 +3241,17 @@ files:
               if key and key not in seen: new.append(r); seen.add(key)
           mark(d, seen_key + "_at", {seen_key: sorted(seen)[-3000:]})
           return new, health
+      def graph_new(d):
+          # Papers that cite the report's core papers since the last update (OpenAlex, 1-2 requests): new graph nodes and edges only.
+          if not os.path.exists(os.path.join(d, "work", "graph.json")): return []
+          try: out = subprocess.run([sys.executable, os.path.join(SCRIPTS, "search.py"), "graph-update", d], capture_output=True, text=True, timeout=90).stdout
+          except subprocess.TimeoutExpired: return []
+          rows = []
+          for l in out.splitlines():
+              if l.startswith("GRAPH_NEW "):
+                  try: rows.append(json.loads(l[10:]))
+                  except ValueError: pass
+          return rows
       def improve_brief(n, d, it):
           # Everything one IMPROVE beat needs, so it never reads skills, INDEX or the whole report.
           keys = {w for w in re.findall(r"[A-Za-z][\w./-]{3,}", it["note"]) if re.search(r"[A-Z0-9/]", w[1:]) or "-" in w}
@@ -2766,8 +3318,11 @@ files:
               qf = os.path.join(wd, "queries.txt")
               if cfg["scan"].get("enabled") and os.path.exists(qf) and due(st, "scan_seen_at", cfg["scan"]["every"]):
                   new, _ = search_new(d, qf, (st.get("delivered_at") or today)[:10], "scan_seen")
+                  cites = graph_new(d); seen = {(r.get("url") or "").lower() for r in cites}
+                  new = cites + [r for r in new if (r.get("url") or "").lower() not in seen]
                   if new:
-                      wjl(os.path.join(wd, "new_items.jsonl"), new[:40]); work.append(f"WEEKLY {n} {len(new)} new items in work/new_items.jsonl — screen, add worthwhile ones to the backlog, send one digest")
+                      wjl(os.path.join(wd, "new_items.jsonl"), new[:40])
+                      work.append(f"WEEKLY {n} {len(new)} new items in work/new_items.jsonl ({len(cites)} cite the report's core papers: field cites_core) — screen, add worthwhile ones to the backlog, send one digest")
           if urgent or work: hb_state({"last_work": iso(now())})
           active = any(st_of(d).get("status") in ("delivered", "in_progress", "improving") and (st_of(d).get("watch") or {}).get("enabled", True) and not stable(d) for _, d in topics())
           idle_days = mins_since(hs.get("last_work") or hs.get("since") or iso(now())) / 1440
@@ -2836,13 +3391,15 @@ files:
           else: index(); print("INDEX OK")
   - path: research/scripts/fast.py
     content: |
-      # surveyor-script fast v11
+      # surveyor-script fast v12
       # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
       # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
       # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
       # and targeted fixes -> figures, HTML, check. Only hard rules: answer first, every claim sourced, certainty stated.
       # Usage: python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
       # Env: SURVEYOR_ASSUMED=1 skips the ambiguity question; SURVEYOR_FAST_MODEL / SURVEYOR_WRITER_MODEL pick models.
+      # v12: after screening, an evidence graph (search.py graph: OpenAlex / Semantic Scholar references, no model tokens) steers
+      # which kept papers are read, names the foundations they share and is drawn on the page.
       import urllib.parse
       import concurrent.futures as cf, datetime, json, math, os, re, subprocess, sys, threading, time, urllib.request
       HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2889,7 +3446,8 @@ files:
                   "paper_queries": ["0-4 short field-term queries for paper search (English)"],
                   "passages": ["0-3 full sentences a relevant paper would contain (English), for full-text search"],
                   "web_queries": ["0-3 web queries (English) for the non-paper sources"],
-                  "reads": "how many sources to read in full for this sub-question (0-4)"}}],
+                  "reads": "how many sources to read in full for this sub-question (0-4)",
+                  "label": "2-4 word Vietnamese label for this sub-question (shown in the evidence graph)"}}],
        "key_works": ["0-8 exact titles of works a domain expert would expect to see"],
        "scope": "narrow | medium | broad: how much of the field the answer must cover (narrow = one method/question with a few key papers; broad = a whole field or many competing families)",
        "scope_why": "one short sentence",
@@ -3122,6 +3680,80 @@ files:
           if v.get("key") and pid not in KEEP: KEEP[pid] = (set(v["subqs"]) - {"key", "all"}) or {SUBQ[0]["id"]}
       log(f"screen (keep {len(KEEP)}, read {len(READ)})")
 
+      # ---------- 3b. evidence graph (no model tokens): who cites whom among the kept papers steers the reading list ----------
+      # The sub-questions are the report's facets. A hub (a kept paper many others cite) is a foundation: it gives its reading slot
+      # back unless it is a key work. Every branch (papers that cite each other or share references) and every sub-question that
+      # planned reads gets one; a paper from the top of a sub-question's list is read before one from the bottom.
+      LABEL = {s["id"]: " ".join(str(s.get("label") or "").split()[:6]) or " ".join(s["q"].split()[:6]) for s in SUBQ}
+      wr("facets.json", json.dumps([{"name": LABEL[s["id"]], "id": s["id"], "q": s["q"]} for s in SUBQ], ensure_ascii=False))
+      REL, ORDER = {}, {}
+      for s in SUBQ:  # each sub-question's keep list is best first
+          v = sel.get(s["id"]) if isinstance(sel, dict) else None
+          ks = [p for p in (v.get("keep", []) if isinstance(v, dict) else []) if p in KEEP]
+          for n, p in enumerate(ks): REL[p] = max(REL.get(p, 0), round(1 - n / max(1, len(ks)), 3)); ORDER.setdefault(p, len(ORDER))
+      for p in KEEP: ORDER.setdefault(p, len(ORDER))
+      def facets_of(i): return [LABEL[q] for q in sorted(KEEP.get(i) or ()) if q in LABEL]
+      def direct(i): return bool(POOL.get(i, {}).get("key"))
+      def in_win(i): d_ = str(POOL[i].get("date") or ""); return not d_ or d_[:7] >= SINCE[:len(d_[:7])]
+      def grow(i):
+          v = POOL[i]
+          return {"id": i, "title": v["title"], "url": v["url"], "date": v["date"], "oa_url": v.get("oa_url"), "corpus": i[1:] if i[:1] == "s" and i[1:].isdigit() else None, "facets": facets_of(i)}
+      with open(os.path.join(W, "graph_in.jsonl"), "w", encoding="utf-8") as f:
+          for i in KEEP:
+              if POOL[i]["type"] == "paper": f.write(json.dumps(grow(i), ensure_ascii=False) + "\n")
+      try: GR_OUT = subprocess.run([sys.executable, os.path.join(HERE, "search.py"), "graph", D, os.path.join(W, "graph_in.jsonl")], capture_output=True, text=True, timeout=90).stdout
+      except subprocess.TimeoutExpired: GR_OUT = "GRAPH status=none (timeout)"
+      try: G = json.load(open(os.path.join(W, "graph.json"), encoding="utf-8"))
+      except Exception: G = {}
+      CLUSTER, HUBS = G.get("clusters") or {}, set(G.get("hub_nodes") or [])
+      def plan_reads(read, keep, order, rel, cluster, hubs, facets_of, want, direct, in_win, paper, title, cap):
+          # The reading list after the graph: hubs out unless direct; one read per branch (2+ kept papers) and per wanted facet;
+          # a top-of-list paper (or key work) inside the window replaces a bottom-of-list one; then back to the planned count.
+          read, moves = list(read), []
+          def pick(pool, why):
+              for i in sorted(pool, key=lambda i: order.get(i, 999)):
+                  if i not in read and (i not in hubs or direct(i)):
+                      read.append(i); moves.append(f"read {i} ({why}): {title(i)}"); return
+          for i in [i for i in read if i in hubs and not direct(i)]:
+              read.remove(i); moves.append(f"background {i} (cited by many kept papers; not read as core): {title(i)}")
+              pick([j for j in keep if paper(j) and set(facets_of(j)) & set(facets_of(i))], f"the slot {i} gave back")
+          for c in sorted(set(cluster.values())):
+              mem = [i for i in keep if cluster.get(i) == c and paper(i)]
+              if len(mem) >= 2 and not any(i in read for i in mem): pick(mem, f"branch {c + 1} had no read")
+          for fn in want:
+              sup = [i for i in keep if fn in facets_of(i)]
+              if sup and not any(i in read for i in sup): pick(sup, f"facet '{fn}' had no read")
+          must = sorted([i for i in keep if (direct(i) or rel.get(i, 0) >= 0.85) and (i not in hubs or direct(i)) and in_win(i) and i not in read and paper(i)], key=lambda i: (not direct(i), -rel.get(i, 0)))
+          for i in must:
+              weak = sorted([j for j in read if paper(j) and not direct(j) and rel.get(j, 0.5) <= 0.35], key=lambda j: rel.get(j, 0.5))
+              if not weak: break
+              read[read.index(weak[0])] = i; moves.append(f"read {i} instead of {weak[0]} (top of its list): {title(i)}")
+          def spare(i):  # a read that can go back to abstract depth without leaving its branch or a facet unread
+              if direct(i) or rel.get(i, 0.5) >= 0.85 or not paper(i): return False
+              c = cluster.get(i)
+              if c is not None and sum(cluster.get(j) == c for j in read) < 2: return False
+              return all(sum(fn in facets_of(j) for j in read) >= 2 for fn in facets_of(i) if fn in want)
+          while len(read) > cap:
+              drop = next((i for i in sorted(read, key=lambda i: -order.get(i, 999)) if spare(i)), None)
+              if not drop: break
+              read.remove(drop); moves.append(f"abstract {drop} (made room): {title(drop)}")
+          return read[:cap + 2], moves
+      _want = [LABEL[s["id"]] for s in SUBQ if s.get("reads", 0) > 0]
+      READ, MOVES = plan_reads(READ, list(KEEP), ORDER, REL, CLUSTER, HUBS, facets_of, _want, direct, in_win, lambda i: POOL[i]["type"] == "paper", lambda i: POOL[i]["title"][:90], max(len(READ), 1))
+      for i in READ: KEEP.setdefault(i, {SUBQ[0]["id"]})
+      open(os.path.join(W, "search_log.md"), "a", encoding="utf-8").write("\n".join(l for l in GR_OUT.splitlines() if l.startswith("GRAPH")) + "\n" + "\n".join("graph: " + m for m in MOVES) + "\n")
+      def gfields(i):  # what the report check and the page's graph read back from evidence.jsonl
+          return {"relevance": REL.get(i), "closest": direct(i), "read_selected": i in READ, "facets": facets_of(i), "cluster": CLUSTER.get(i), "hub": i in HUBS, "in_window": in_win(i)}
+      def gsum():  # the citation structure the writers may describe (real edges only)
+          if not G.get("edges") and not G.get("hubs"): return "No citation data this run: do not describe who cites whom."
+          t = lambda i: POOL[i]["title"][:80] if i in POOL else ""
+          br = "; ".join(f"branch {c + 1}: " + " | ".join(t(i) for i in KEEP if CLUSTER.get(i) == c)[:400] for c in sorted(set(CLUSTER.values())))
+          fd = "; ".join(f"{h['title'][:80]} ({h.get('year')}, cited by {h['n']} kept papers) <{h.get('url')}>" for h in (G.get("hubs") or [])[:5])
+          return (f"Citation structure of the kept papers (OpenAlex / Semantic Scholar references): {br or 'no branches'}. Foundations: {fd or 'none'}. "
+                  "Use it to describe the strands and name the foundations as background; never state that one paper cites another unless it follows from this.")
+      GSUM = gsum()
+      log(f"graph ({G.get('status', 'none')}, {len(G.get('edges') or [])} edges, {len(G.get('hubs') or [])} foundations, {len(MOVES)} reading changes)")
+
       # ---------- 4. read: extract claims with VERBATIM quotes, checked by code against the text ----------
       EXTRACT = f"""Research question: {Q}
       Return ONLY JSON: {{"what": "what this source is and does in 2 sentences", "setting": "who/what was studied: population, data, task, conditions (one line)",
@@ -3209,7 +3841,7 @@ files:
           for pid, sq in KEEP.items():
               v = POOL[pid]; ax = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{2})(\d{2})\.", v["url"] or "")
               if not v["date"] and ax: v["date"] = f"20{ax.group(1)}-{ax.group(2)}"
-              e = {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "authors": v.get("authors") or [], "source_type": v["type"], "subqs": sorted(sq)}
+              e = {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "authors": v.get("authors") or [], "source_type": v["type"], "subqs": sorted(sq), **gfields(pid)}
               if pid in DEEP: e.update(DEEP[pid])
               else: e.update(read_depth="snippet" if v["texts"] else "metadata", what=clip(" … ".join(v["texts"]), 400))
               out.append(e)
@@ -3286,6 +3918,12 @@ files:
       ev = build_ev()
       _have = {e["id"] for e in ev}
       ev += [e for e in FRNEW if e["id"] not in _have]
+      _have = {re.sub(r"\W", "", (e.get("title") or "").lower())[:50] for e in ev}
+      for h in (G.get("hubs") or [])[:4]:  # foundations the kept papers cite most (real references): background sources the writers may name
+          if h.get("url") and h.get("title") and re.sub(r"\W", "", h["title"].lower())[:50] not in _have:
+              ev.append({"id": h["id"], "title": h["title"], "url": h["url"], "date": str(h.get("year") or ""), "authors": h.get("authors") or [], "source_type": "paper",
+                         "read_depth": "metadata", "relation": "foundational", "in_window": False, "cited_by_kept": h["n"], "subqs": [],
+                         "what": f"Foundational work cited by {h['n']} of the kept papers (OpenAlex / Semantic Scholar references); background, not read."})
       wr("gaps.json", json.dumps(gaps, ensure_ascii=False))
       with open(os.path.join(W, "evidence.jsonl"), "w") as f:
           for e in ev: f.write(json.dumps(e, ensure_ascii=False) + "\n")
@@ -3370,6 +4008,7 @@ files:
       ## Khoảng trống
       A first line in italics: _Dựa trên {nsrc} nguồn ({nfull} bài đọc toàn văn, còn lại đọc tóm tắt)._ Then 3 bullets, one sentence each, starting with "Chưa thấy" or stating the problem directly. If a gap is partly done, name who did part of it.
       At most 650 words (tables included).
+      {GSUM}
       {WRULES}""", model=WRITER, timeout=300)
       FIELD = None if DEEPDIR else cf.ThreadPoolExecutor(1).submit(write_field)
 
@@ -3570,6 +4209,7 @@ files:
       Reader: {AUD}, smart but new to the topic. Goal: {GOAL}
       Use ONLY this material (links included):\n{PACKJ}
       {STRUCT}
+      {GSUM}
       Rules: at most {1700 if DEEPDIR else 1150} words (tables included). Paragraphs of at most 3 sentences. Short sentences, one idea each, at most 2 numbers per sentence. Every number must say which model/system and which dataset or benchmark it comes from (e.g. "GPT-4o trên benchmark X"); never merge numbers from different setups into one statement. Explain each technical term the first time in a few plain words. No hedging chains. Do not write "trong các nguồn đã đọc" anywhere except the italic line. Never invent sources or numbers; a sentence may only cite the sources listed next to that point.""", model=WRITER, timeout=300)
       page = re.sub(r"^`{3}(?:markdown|md)?\s*\n|\n`{3}\s*$", "", page.strip())
       _nd = len(re.findall(r"(?m)^### ", re.split(r"(?m)^## Hướng làm mới", page)[-1].split("\n## ")[0])) if "## Hướng làm mới" in page else 0
@@ -3781,6 +4421,10 @@ files:
           lab = {"merged": "đã merge", "closed": "đã đóng, chưa merge" if "/pull/" in u else "đã đóng", "open": "đang mở"}.get(st)
           if lab: body = re.sub(r"(\]\(" + re.escape(u) + r"\))(?!\s*\((?:đã|đang))", r"\1 (" + lab + ")", body)
       log(f"github status ({len(GH)} PR/issue links: {sorted(set(v for v in GH.values() if v))})")
+      for f in [LABEL[s["id"]] for s in SUBQ if not any(s["id"] in (e.get("subqs") or []) for e in ev)]:
+          if not re.search(re.escape(f[:40]) + r"[^\n]{0,300}(chưa|không) (đủ|có) (bằng chứng|dữ liệu|nguồn)", body):
+              line = f"- **{f}:** chưa đủ bằng chứng trong các nguồn đã thu thập, nên báo cáo không kết luận về phần này."
+              body = re.sub(r"(?ms)(^## Điều chưa chắc\n.*?)(?=^## |\Z)", lambda m: m.group(1).rstrip() + "\n" + line + "\n\n", body, count=1) if "## Điều chưa chắc" in body else body.rstrip() + "\n\n## Điều chưa chắc\n\n" + line + "\n"
       md = f"# {title}\n\n" + body + "\n\n" + detail + "\n\n" + refs + refs_other + "\n"
       SECS = re.findall(r"(?m)^## ", body)
       md = re.sub(r"\s*\((?:tự chấm|self-rated|tự đánh giá)\)", "", md)

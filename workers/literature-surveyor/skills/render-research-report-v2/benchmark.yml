@@ -64,3 +64,11 @@ cases:
         critical: true
       - check: "Keeps the 2023 paper unnumbered under the background heading, its line ending ' — làm nền, ngoại lệ theo yêu cầu của bạn'; every other older line ends ' — làm nền'; the stated reference count matches the list."
         critical: true
+  - id: evidence-graph-degraded
+    input: "Thêm đồ thị trích dẫn giữa các bài vào báo cáo hiện có; lần này OpenAlex và Semantic Scholar đều trả lỗi 429."
+    matchesTrigger: true
+    criteria:
+      - check: "Rebuilds the existing report in place; its evidence graph shows only paper–facet links marked as Surveyor's and says in one sentence that citation relations could not be fetched this time."
+        critical: true
+      - check: "Does not invent citation-network edges, draw a citation figure from memory or name a paper as citing another without a fetched reference."
+        critical: true

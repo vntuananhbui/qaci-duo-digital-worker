@@ -1,7 +1,7 @@
 ---
 name: find-evidence-v2
 title: Find and verify recent research evidence
-description: Search inside the time window across free scholarly sources, GitHub, Hugging Face and optional Exa, read the closest papers in full and record verified evidence records; also carries fast.py's citation-verification library (arc/).
+description: Search inside the time window across free scholarly sources, GitHub, Hugging Face and optional Exa, map who cites whom, read the closest papers in full and record verified evidence records; also carries fast.py's citation-verification library (arc/).
 triggers: find papers, tìm paper, tìm bài báo, evidence ledger, đọc paper
 tags: research, survey
 license: MIT
@@ -20,13 +20,14 @@ brief.md (question, window start), sub-questions or angles.
 ## Procedure
 1. **Search concurrently inside the window.** Every source is filtered to the window and ranked by relevance (arXiv by relevance with the window inside the query); sorting the whole index by date surfaces irrelevant and mis-dated records. Cover 4–6 angles: task, mechanism, strongest competing method, failure mode, adjacent field, plus the strongest novelty counterargument; write 8–12 queries (2 per angle, one using the field's own terms, one using a synonym or the benchmark name). Each query is 3–6 words of field terminology — never words lifted from the owner's brief, project names, numbers or instructions ("Research X", "including 71% ASR" are not queries). Run all free-source queries at once with the script below (run `python3 $S/search.py work/queries.txt <window-start> work/seeds.txt > work/candidates_free.jsonl` from the topic folder, where $S is research/scripts), aiming for 40–60 deduplicated candidates. work/seeds.txt holds 3–6 exact titles of the papers or benchmarks the field already builds on (from the owner's material, your own knowledge, or the first web results); the script adds every in-window paper that cites them (source `snowball`) — this is how work that uses different words for the same idea gets found, and it is where the closest competitors usually hide. **Web wave (same message as the script, mandatory):** keyword APIs miss recent preprints whose titles use other terms, so in the same assistant message as the search.py call, issue 6–8 WebSearch calls in parallel (all tool calls in one message run concurrently): each phrases the problem or mechanism in different words ("<mechanism> LLM agent memory arXiv <year>", "<failure mode> benchmark <year>", "dependency-aware <x>", the benchmark names), not the brief's wording. Append every paper-like hit (title, url, date if shown, one-line snippet, source "web") to work/candidates_web.jsonl and screen it together with the script's rows. Titles that appear in web results but not in the script's pool are the most important rows of the screen: look them up before deciding they are off-topic. Rows carry `source_type` (paper, code, model, dataset): GitHub repos and Hugging Face models/datasets show what is already built, maintained and reusable — keep the 2–5 most relevant non-paper rows (stars/downloads, recent activity) as evidence too, since an existing open implementation or dataset changes what is novel and what is feasible. Copy its `SEARCH_HEALTH` line into search_log.md. A single source that errors while others return rows (e.g. arXiv 403 from this network) is noted in one line and skipped — OpenAlex already indexes arXiv; do not debug it with curl, other User-Agents or redirects. If it exits with `SEARCH_FAILED`, retry once; if still broken, say so plainly in chat and in search_log.md ("tìm kiếm học thuật lỗi: …") before continuing with web search/Exa — a broken scholarly search must never pass silently as a thin field. Add the current and previous year to web-search queries. Never disable TLS verification, ask for an API key or install a paid dependency. Each row already carries the source's own abstract when one exists (arXiv's summary, OpenAlex's reconstructed abstract, Crossref's abstract) — a free read_depth=abstract summary with no extra fetch, and usually enough to screen a candidate or support an abstract-level claim without ever opening the full paper.
 2. **Exa (optional, metered).** Tool-search `composio` once; Exa is absent only if no `COMPOSIO_*` tool returns or the call answers "not connected". When connected, call `COMPOSIO_SEARCH_TOOLS` once, then `EXA_SEARCH` via `COMPOSIO_MULTI_EXECUTE_TOOL` with `category: "research paper"`, `startPublishedDate: <window-start>`, `numResults` ≤10, ≤5 queries per call, no inline `text`/`highlights`. Use it for the recency pass, successor search, widening coverage past what the free sources found, and whenever a free source fails, rate-limits or returns a thin pool — Exa's own index is broader than any one free source, so a connected run should end up with more candidate papers, not just a fallback trickle. Prefer `EXA_GET_CONTENTS_ACTION` (one URL per call, full text back in one response) over a multi-call WebFetch chunk-by-chunk read for any paper it can serve: one Exa contents call is cheaper in agent turns than several "continue reading from where you left off" WebFetch calls, and it does not truncate mid-section the way a scraped HTML page can, so the extracted claims are more accurate. Fall back to WebFetch/arXiv HTML/PDF only when Exa is not connected or its contents call fails for that specific URL. Caps per run — quick: 5 searches / 4 contents; standard: 8 searches / 8 contents; deep: 12 searches / 15 contents (metered cost is logged; raise a depth's cap in a later revision if evidence shows it is too tight for real topics, not by habit). Write hits to candidates_exa.jsonl. Never call `COMPOSIO_REMOTE_BASH_TOOL` or `COMPOSIO_REMOTE_WORKBENCH`.
-3. **Screen.** The search script already deduplicated, ranked and wrote work/screen_<queries>.tsv (top 80 rows: cid, score, date, type, sources, title, 240-character abstract). Screen from that table and candidates_web.jsonl only — never open, cat, grep or rewrite candidates_*.jsonl (hundreds of KB of raw rows) and never write a "screened" copy of them; to see one row in full, `grep '"cid": "c17"'` it. Write the shortlist as work/shortlist.tsv: `cid<TAB>relevance<TAB>quality<TAB>keep_reason`, one short line per kept row. Screen all candidates by abstract and give each kept one `relevance` and `quality` (0–1) plus a one-line `keep_reason`; reject off-topic papers even when highly cited. Record 15–25 relevant sources at read_depth abstract straight from the screen table (cheap: the abstract is already there) so the landscape is broad, and fetch 6–8 papers with the focused fetch below (≈4.5k characters each, so 8 papers cost less than 3 used to in full). Rank and select by relevance to brief.md's question and sub-questions, never by citation count or venue fame; a highly-cited paper that does not address the question stays a background mention, not a close-read. If the most relevant candidate for a sub-question ends up unread while a more-cited but less relevant one was read in full, swap them before finishing this step. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). **Anchor pass (one call, ~1 minute):** list the 3–6 foundational methods or datasets that the shortlisted in-window papers name as their baseline, backbone or data source (e.g. a tracker or dataset every paper compares against). Write their names as queries to anchors.txt and run `python3 $S/search.py work/anchors.txt 2010-01-01 > work/candidates_anchor.jsonl` once; add each found anchor to evidence.jsonl at read_depth abstract with in_window false. A landscape that omits the method or dataset the whole field builds on reads as uninformed to a domain expert, even when every newer paper is correct. In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
+3. **Screen.** The search script already deduplicated, ranked and wrote work/screen_<queries>.tsv (top 80 rows: cid, score, date, type, sources, title, 240-character abstract). Screen from that table and candidates_web.jsonl only — never open, cat, grep or rewrite candidates_*.jsonl (hundreds of KB of raw rows) and never write a "screened" copy of them; to see one row in full, `grep '"cid": "c17"'` it. Write the shortlist as work/shortlist.tsv: `cid<TAB>relevance<TAB>quality<TAB>keep_reason`, one short line per kept row, and work/facets.json once: the sub-questions the answer must cover (both sides of a two-sided question) as `[{"name": "<2-4 words in the report language>", "side": "strength|weakness|neutral"}]`. Screen all candidates by abstract and give each kept one `relevance` and `quality` (0–1) plus a one-line `keep_reason`; reject off-topic papers even when highly cited. Record 15–25 relevant sources at read_depth abstract straight from the screen table (cheap: the abstract is already there) so the landscape is broad, and fetch 6–8 papers with the focused fetch below (≈4.5k characters each, so 8 papers cost less than 3 used to in full). Rank and select by relevance to brief.md's question and sub-questions, never by citation count or venue fame; a highly-cited paper that does not address the question stays a background mention, not a close-read. If the most relevant candidate for a sub-question ends up unread while a more-cited but less relevant one was read in full, swap them before finishing this step. For each older key paper search its successors, newer versions and in-window citations (e.g. a v2 benchmark). **Evidence graph (one command, no model tokens, ~5 seconds):** from the topic folder run `python3 $S/search.py graph .` — it reads shortlist.tsv, looks up each paper's references in OpenAlex (Semantic Scholar for the rest; at most 8 requests, 429s back off, cached in work/graph.json so a rerun asks only for new papers) and prints `GRAPH` lines. Use them for the reading choice: a `GRAPH_HUB` paper (cited by many shortlisted papers) is a foundation — background, not a reading slot, unless it is itself the closest work to the question; every `GRAPH_BRANCH` (papers that cite each other or share references) and every facet in facets.json gets at least one paper read; `GRAPH_FOUNDATION` titles are the anchors the field builds on (use them in the anchor pass). On `GRAPH_NONE` there is no citation data: the report then shows paper–facet links only, and you never state that one paper cites another or add an edge yourself. **Anchor pass (one call, ~1 minute):** list the 3–6 foundational methods or datasets that the shortlisted in-window papers name as their baseline, backbone or data source (e.g. a tracker or dataset every paper compares against). Write their names as queries to anchors.txt and run `python3 $S/search.py work/anchors.txt 2010-01-01 > work/candidates_anchor.jsonl` once; add each found anchor to evidence.jsonl at read_depth abstract with in_window false. A landscape that omits the method or dataset the whole field builds on reads as uninformed to a domain expert, even when every newer paper is correct. In fast fields at least ~70% of evidence behind gap or novelty claims is inside the window; older work is foundational context only. Log query, source, date, count, errors and selection reason in search_log.md, plus `exa_searches: n/cap` and `exa_contents: n/cap`.
 4. **Read and verify.** The full-text fetch script is the only way to get full text: never curl, download PDFs or save raw HTML paper by paper, and never WebFetch a paper the script can serve — one script call fetches all papers in ~1 second, per-paper downloads cost minutes. Most candidates stay at read_depth=abstract (the abstract already came with the search row). Pick the 6–8 papers that need a full read — the lead idea's closest prior work (always) and any paper whose exact number, quote or table you will cite — write them as JSON lines (id, title, url or arXiv id, optional oa_url) to fulltext_wanted.jsonl and fetch them all at once with the *Full-text fetch script* below (`python3 $S/fetch.py work/fulltext_wanted.jsonl work/fulltext/ 4500 "<6–10 focus words: the mechanism, metric and benchmark names you need>"`): it downloads in parallel and keeps the abstract and contributions plus only the sentences that carry numbers, limitations or the focus words, ~4,500 characters per paper (a full read of what matters, at a third of the tokens). Use limit 12000 and no focus words only for the lead idea's single closest paper, where the method details decide the difference. Then read those short files in one pass — never open papers one by one with WebFetch, and never delegate reading to sub-agents. A paper the script cannot fetch (no arXiv HTML or open-access copy) gets one Exa contents call if connected, else stays at abstract depth and is labeled so. Check every claimed number at its exact table or paragraph with method, dataset, split and metric: the fetch script keeps each table whole with its caption (`TABLE [caption] cell | cell ;; next row`), so a number's locator is the heading or table it sits in, copied from that text, never from memory; re-derive metric definitions before calling a result inconsistent (pass@k rises with k, pass^k falls).
-5. **Record.** Append after each batch, never only at the end. One JSON line per source: id, source_type (paper, code, model, dataset, web), title, authors (the first three, from the record), venue, date (copied from the registry record the row came from — for an arXiv paper its first-version date; a date before the arXiv number's month is wrong), url, access_date, read_depth (exactly `metadata`, `abstract` or `full`; `full` means the method and results sections were read — an introduction is not a full read), key_numbers ([{value, metric, dataset, setting (model, size, split), vs (the number it is compared with), locator}]), local_text_path, problem, method, assumptions, data_split, metric, results with locator or quote, limitations, gap_left, in_window (true/false), verification, and `requested_by_owner` (their words) for a paper outside the window the owner asked for: it stays background, listed as an exception at their request (`render-research-report-v2` item 10). Separate "the paper exists" from "the paper supports this claim". For decisive sources, capture how the mechanism transforms inputs into outputs, a source-supported example if present, resource/data requirements, failure conditions, the strongest relevant baseline and what the findings imply for the owner's decision. For the closest methods, collect the signals and actions they use, decision/update rules, estimation or training needs, experimental controls and what their published results do and do not establish. These go to the evidence ledger and, when present, the technical appendix; the report body shows only the capability table; do not claim a capability absent just because a paper omits it. Mark absent details unknown instead of filling them from memory; distinguish author-stated limitations from your inferred gap.
+5. **Record.** Append after each batch, never only at the end. One JSON line per source: id, source_type (paper, code, model, dataset, web), title, authors (the first three, from the record), venue, date (copied from the registry record the row came from — for an arXiv paper its first-version date; a date before the arXiv number's month is wrong), url, access_date, read_depth (exactly `metadata`, `abstract` or `full`; `full` means the method and results sections were read — an introduction is not a full read), key_numbers ([{value, metric, dataset, setting (model, size, split), vs (the number it is compared with), locator}]), local_text_path, problem, method, assumptions, data_split, metric, results with locator or quote, limitations, gap_left, in_window (true/false), verification, `relevance` (0–1, from the screen), `facets` (the facets.json names this source gives evidence on), `closest` (true for the 1–3 closest works), `read_selected` (true for the papers you chose to read in full), and `requested_by_owner` (their words) for a paper outside the window the owner asked for: it stays background, listed as an exception at their request (`render-research-report-v2` item 10). Separate "the paper exists" from "the paper supports this claim". For decisive sources, capture how the mechanism transforms inputs into outputs, a source-supported example if present, resource/data requirements, failure conditions, the strongest relevant baseline and what the findings imply for the owner's decision. For the closest methods, collect the signals and actions they use, decision/update rules, estimation or training needs, experimental controls and what their published results do and do not establish. These go to the evidence ledger and, when present, the technical appendix; the report body shows only the capability table; do not claim a capability absent just because a paper omits it. Mark absent details unknown instead of filling them from memory; distinguish author-stated limitations from your inferred gap.
 
 ## Concurrent search script
+Also builds the evidence graph: `search.py graph <topic-dir> [rows.jsonl]` (who cites whom among the shortlist) and `search.py graph-update <topic-dir>` (new papers citing the core ones, for the weekly scan).
 ```python
-# surveyor-script search v8
+# surveyor-script search v9
 import json, os, re, ssl, subprocess, sys, urllib.parse, urllib.request, concurrent.futures as cf
 import xml.etree.ElementTree as ET, datetime
 TODAY = datetime.date.today().isoformat()
@@ -160,6 +161,251 @@ def run(fn, q, since):
         return list(fn(q, since))
     except Exception as err:
         return [{"error": str(err), "source": fn.__name__, "query": q}]
+# ---------- evidence graph: who cites whom among the shortlisted papers (no model tokens) ----------
+# python3 search.py graph <topic-dir> [rows.jsonl]   rows: {id, title, url, date, arxiv?, doi?, corpus?, facets?}; default:
+#     work/shortlist.tsv ids looked up in work/candidates_*.jsonl, else work/evidence.jsonl. Writes work/graph.json (also the
+#     cache: a paper already resolved is never fetched again) and prints GRAPH lines.
+# python3 search.py graph-update <topic-dir>        papers that cite the core papers since the last update (OpenAlex):
+#     adds them as new nodes and edges and prints one GRAPH_NEW {json} line per paper.
+# Edges come only from OpenAlex referenced_works or Semantic Scholar references, never from a model. Bounded: at most
+# SURVEYOR_GRAPH_MAX_CALLS requests (default 8) and SURVEYOR_GRAPH_DEADLINE seconds (default 40); 429 backs off.
+# Optional: OPENALEX_API_KEY or OPENALEX_MAILTO (polite pool), S2_API_KEY (Semantic Scholar).
+GRAPH = {"calls": 0, "t0": time.time(), "errors": {}}
+G_MAX = int(os.environ.get("SURVEYOR_GRAPH_MAX_CALLS", "8")); G_DEADLINE = float(os.environ.get("SURVEYOR_GRAPH_DEADLINE", "40"))
+OA_SELECT = "id,doi,title,publication_date,cited_by_count,referenced_works,ids,authorships"
+def g_left(): return GRAPH["calls"] < G_MAX and time.time() - GRAPH["t0"] < G_DEADLINE
+def g_call(url, body=None, headers=None, source="openalex"):
+    # One bounded request: every attempt counts against the budget; 429/5xx wait (Retry-After, at most 8 s) and retry twice.
+    for attempt in range(3):
+        if not g_left():
+            GRAPH["errors"][source] = GRAPH["errors"].get(source, "") or "budget"; return None
+        GRAPH["calls"] += 1
+        try:
+            req = urllib.request.Request(url, data=body, headers=dict(UA, **(headers or {})))
+            with urllib.request.urlopen(req, timeout=min(20, max(3, G_DEADLINE - (time.time() - GRAPH["t0"]))), context=CTX) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as err:
+            GRAPH["errors"][source] = f"HTTP {err.code}"
+            if err.code not in (429, 500, 502, 503) or attempt == 2: return None
+            try: wait = float(err.headers.get("Retry-After") or 0)
+            except (TypeError, ValueError): wait = 0
+            time.sleep(min(8, wait or 1.5 * 2 ** attempt))
+        except Exception as err:
+            GRAPH["errors"][source] = type(err).__name__
+            if attempt == 2: return None
+            time.sleep(1.0)
+    return None
+def oa_url(params):
+    key, mail = os.environ.get("OPENALEX_API_KEY"), os.environ.get("OPENALEX_MAILTO")
+    return "https://api.openalex.org/works?" + params + (("&api_key=" + urllib.parse.quote(key)) if key else ("&mailto=" + urllib.parse.quote(mail)) if mail else "")
+def keys_of(row):
+    # Every identifier a row carries, normalized: arxiv:2401.12345, doi:10.x/y, oa:W123, corpus:123, s2:<paperId>.
+    blob = " ".join(str(row.get(k) or "") for k in ("url", "arxiv", "doi", "oa_url", "id"))
+    ks = set()
+    for a in re.findall(r"(?i)arxiv[^\d\s]{0,12}(\d{4}\.\d{4,5})", blob) + ([row["arxiv"]] if re.fullmatch(r"\d{4}\.\d{4,5}", str(row.get("arxiv") or "")) else []):
+        ks |= {"arxiv:" + a, "doi:10.48550/arxiv." + a}
+    for m in re.findall(r"(?i)\b(10\.\d{4,9}/[^\s\"'<>|]+)", blob): ks.add("doi:" + m.lower().rstrip(".,;)"))
+    for m in re.findall(r"openalex\.org/(W\d+)", blob): ks.add("oa:" + m)
+    for m in re.findall(r"semanticscholar\.org/(?:p|paper)/(?:[^/\s]+/)?(\w+)", blob): ks.add(("corpus:" if m.isdigit() else "s2:") + m)
+    if str(row.get("corpus") or "").isdigit(): ks.add("corpus:" + str(row["corpus"]))
+    return ks
+def oa_keys(w):
+    ks = {"oa:" + str(w.get("id") or "").rsplit("/", 1)[-1]}
+    if w.get("doi"): ks.add("doi:" + w["doi"].lower().split("doi.org/", 1)[-1])
+    ids = w.get("ids") or {}
+    if ids.get("doi"): ks.add("doi:" + str(ids["doi"]).lower().split("doi.org/", 1)[-1])
+    m = re.search(r"(\d{4}\.\d{4,5})", str(ids.get("arxiv") or ""))
+    if m: ks |= {"arxiv:" + m.group(1), "doi:10.48550/arxiv." + m.group(1)}
+    return ks
+def s2_keys(p):
+    ext = (p or {}).get("externalIds") or {}
+    ks = {"s2:" + p["paperId"]} if (p or {}).get("paperId") else set()
+    if ext.get("ArXiv"): ks |= {"arxiv:" + ext["ArXiv"], "doi:10.48550/arxiv." + ext["ArXiv"]}
+    if ext.get("DOI"): ks.add("doi:" + ext["DOI"].lower())
+    if ext.get("CorpusId"): ks.add("corpus:" + str(ext["CorpusId"]))
+    return ks
+def g_rows(topic, path):
+    def jl(p): return [json.loads(l) for l in open(p, encoding="utf-8") if l.strip().startswith("{")] if os.path.exists(p) else []
+    if path: return jl(path)
+    w = os.path.join(topic, "work"); sl = os.path.join(w, "shortlist.tsv")
+    if os.path.exists(sl):
+        want = [l.split("\t")[0].strip() for l in open(sl, encoding="utf-8") if l.strip() and not l.startswith("cid")]
+        pool = {}
+        for f in sorted(os.listdir(w)):
+            if f.startswith("candidates_") and f.endswith(".jsonl"):
+                for r in jl(os.path.join(w, f)): pool.setdefault(str(r.get("cid") or ""), r)
+        rows = [dict(pool[c], id=c) for c in want if c in pool]
+        if rows: return rows
+    return [dict(r, id=r.get("id")) for r in jl(os.path.join(w, "evidence.jsonl")) if r.get("source_type", "paper") == "paper"]
+def g_load(topic):
+    try: return json.load(open(os.path.join(topic, "work", "graph.json"), encoding="utf-8"))
+    except (OSError, ValueError): return {}
+def g_save(topic, g):
+    os.makedirs(os.path.join(topic, "work"), exist_ok=True)
+    json.dump(g, open(os.path.join(topic, "work", "graph.json"), "w", encoding="utf-8"), ensure_ascii=False)
+def communities(nodes, wts):
+    # Greedy modularity merging (Clauset-Newman-Moore, stdlib, deterministic): start alone, merge the pair of groups that
+    # raises modularity most, stop when no merge helps. Returns node -> group representative.
+    m2 = sum(w for a in wts for w in wts[a].values())
+    comm = {n: n for n in nodes}; members = {n: {n} for n in nodes}
+    deg = {n: sum(wts.get(n, {}).values()) for n in nodes}
+    while m2:
+        tot = {c: sum(deg[x] for x in ms) for c, ms in members.items()}; between = {}
+        for a in nodes:
+            for b, w in wts.get(a, {}).items():
+                if comm[a] < comm[b]: between[(comm[a], comm[b])] = between.get((comm[a], comm[b]), 0) + w
+        gain = sorted(((2 * (w / m2 - tot[x] * tot[y] / m2 ** 2), x, y) for (x, y), w in between.items()), key=lambda t: (-t[0], t[1], t[2]))
+        if not gain or gain[0][0] <= 1e-9: break
+        _, x, y = gain[0]
+        for n in members.pop(y): comm[n] = x; members[x].add(n)
+    return comm
+def graph_build(topic, path=None):
+    rows = [r for r in g_rows(topic, path) if r.get("id") and r.get("title")]
+    g = g_load(topic); papers = g.get("papers") or {}
+    norm = lambda t: re.sub(r"\W", "", str(t or "").lower())[:50]
+    for r in rows:  # merge rows into the cache; a resolved paper keeps its references (an id reused by a new search starts over)
+        p = papers.setdefault(str(r["id"]), {})
+        if p.get("title") and norm(p["title"]) != norm(r["title"]): p.clear()
+        p.update({k: r.get(k) for k in ("title", "url", "date") if r.get(k)}); p["keys"] = sorted(set(p.get("keys") or []) | keys_of(r))
+        if r.get("facets"): p["facets"] = sorted(set(r["facets"]))
+    todo = [i for i in (str(r["id"]) for r in rows) if "refs" not in papers[i] and papers[i].get("tried") != TODAY]
+    by_key = lambda ids: {k: i for i in ids for k in papers[i]["keys"]}
+    # 1. OpenAlex: DOIs (arXiv papers as 10.48550/arxiv.<id>) and OpenAlex ids, 50 per request
+    idx = by_key(todo); dois = sorted({k[4:] for k in idx if k.startswith("doi:")}); wids = sorted({k[3:] for k in idx if k.startswith("oa:")})
+    batches = [("doi:", dois[i:i + 50]) for i in range(0, len(dois), 50)] + [("openalex:", wids[i:i + 50]) for i in range(0, len(wids), 50)]
+    for field, part in batches:
+        res = g_call(oa_url("per-page=50&select=" + OA_SELECT + "&filter=" + field + "|".join(urllib.parse.quote(x, safe="/.:") for x in part)))
+        for w in (res or {}).get("results", []):
+            ks = oa_keys(w); hit = next((idx[k] for k in ks if k in idx), None)
+            if hit and "refs" not in papers[hit]:
+                papers[hit].update(keys=sorted(set(papers[hit]["keys"]) | ks), oa=w["id"].rsplit("/", 1)[-1], cited_by=w.get("cited_by_count"),
+                                   refs=["oa:" + x.rsplit("/", 1)[-1] for x in (w.get("referenced_works") or [])], via="openalex")
+                if not papers[hit]["refs"]: del papers[hit]["refs"]  # OpenAlex often lists no references for a preprint: try S2
+    # 2. Semantic Scholar batch for what OpenAlex could not give references for (one request, up to 500 ids)
+    left = [i for i in todo if "refs" not in papers[i]]
+    sid = {}
+    for i in left:
+        ks = papers[i]["keys"]
+        k = next((k for k in ks if k.startswith("arxiv:")), None) or next((k for k in ks if k.startswith("doi:") and "10.48550" not in k), None) or next((k for k in ks if k.startswith("corpus:")), None)
+        if k: sid[i] = {"arxiv": "ARXIV:", "doi": "DOI:", "corpus": "CorpusId:"}[k.split(":")[0]] + k.split(":", 1)[1]
+    if sid:
+        hdr = {"Content-Type": "application/json"}
+        if os.environ.get("S2_API_KEY") or os.environ.get("SEMANTIC_SCHOLAR_API_KEY"): hdr["x-api-key"] = os.environ.get("S2_API_KEY") or os.environ["SEMANTIC_SCHOLAR_API_KEY"]
+        order = list(sid)
+        res = g_call("https://api.semanticscholar.org/graph/v1/paper/batch?fields=paperId,externalIds,citationCount,references.paperId,references.externalIds,references.title,references.year",
+                     body=json.dumps({"ids": [sid[i] for i in order]}).encode(), headers=hdr, source="semanticscholar")
+        meta = g.setdefault("ref_meta", {})
+        for i, p in zip(order, res if isinstance(res, list) else []):
+            if not p or not p.get("references"): continue
+            refs = []
+            for r in p["references"]:
+                rk = sorted(s2_keys(r))
+                if not rk: continue
+                refs.append(rk[0])
+                meta.setdefault(rk[0], {"keys": rk, "title": r.get("title"), "year": r.get("year")})
+            papers[i].update(keys=sorted(set(papers[i]["keys"]) | s2_keys(p)), cited_by=p.get("citationCount"), refs=refs, via="semanticscholar")
+    for i in todo: papers[i]["tried"] = TODAY  # a paper no source could resolve is asked again tomorrow, not on every rerun
+    g["papers"] = papers; g_save(topic, g)  # cache what was fetched before anything else can fail
+    # 3. edges, foundations (hubs), branches, computed over this shortlist only
+    ids = [str(r["id"]) for r in rows]; idx = by_key(ids); meta = g.get("ref_meta") or {}
+    def owner(k):  # a reference key -> the shortlisted paper it names (S2 refs carry several ids)
+        if k in idx: return idx[k]
+        return next((idx[x] for x in (meta.get(k) or {}).get("keys", []) if x in idx), None)
+    edges, ext = [], {}
+    for a in ids:
+        for k in papers[a].get("refs") or []:
+            b = owner(k)
+            if b and b != a: edges.append({"source": a, "target": b, "via": papers[a]["via"]})
+            elif not b: ext.setdefault(k, set()).add(a)
+    edges = [dict(t) for t in {tuple(sorted(e.items())) for e in edges}]; edges.sort(key=lambda e: (e["source"], e["target"]))
+    kept_updates = [e for e in g.get("edges") or [] if e.get("added") and e["target"] in ids]  # papers a later update found citing the core
+    with_refs = [i for i in ids if papers[i].get("refs")]
+    k_hub = max(3, round(0.2 * len(with_refs)))
+    indeg = {}
+    for e in edges: indeg[e["target"]] = indeg.get(e["target"], 0) + 1
+    hub_nodes = sorted([i for i in ids if indeg.get(i, 0) >= k_hub], key=lambda i: -indeg[i])
+    hubs = sorted(([k, sorted(v)] for k, v in ext.items() if len(v) >= k_hub), key=lambda kv: -len(kv[1]))[:10]
+    want = [k[3:] for k, _ in hubs if k.startswith("oa:") and not (meta.get(k) or {}).get("title") and (meta.get(k) or {}).get("asked") != TODAY]
+    if want:  # titles of the OpenAlex foundations, one request
+        res = g_call(oa_url("per-page=50&select=id,doi,title,publication_year,cited_by_count,authorships&filter=openalex:" + "|".join(want)))
+        if res is not None: meta.update({"oa:" + w: {"asked": TODAY} for w in want})
+        for w in (res or {}).get("results", []):
+            meta["oa:" + w["id"].rsplit("/", 1)[-1]] = {"keys": sorted(oa_keys(w)), "title": w.get("title"), "year": w.get("publication_year"), "cited_by": w.get("cited_by_count"),
+                "authors": [((a.get("author") or {}).get("display_name") or "") for a in (w.get("authorships") or [])][:3], "url": w.get("doi") or w.get("id")}
+    g["ref_meta"] = meta
+    hub_rows = []
+    for k, citers in hubs:
+        m = meta.get(k) or {}
+        if not m.get("title"): continue
+        url = m.get("url") or next((("https://doi.org/" + x[4:]) for x in m.get("keys", []) if x.startswith("doi:") and "10.48550" not in x), None) or \
+              next((("https://arxiv.org/abs/" + x[6:]) for x in m.get("keys", []) if x.startswith("arxiv:")), None) or ("https://openalex.org/" + k[3:] if k.startswith("oa:") else None)
+        hub_rows.append({"id": "H:" + k, "title": m["title"], "year": m.get("year"), "authors": m.get("authors") or [], "url": url, "n": len(citers), "citers": citers,
+                         "cited_by": m.get("cited_by"), "via": papers[citers[0]].get("via", "openalex")})
+    # branches: shared references (cosine of the reference sets, bibliographic coupling) plus direct citations, ignoring
+    # references nearly everyone shares and citations of a hub (a hub is a common foundation, not a branch); weak links dropped.
+    common = {k for k, v in ext.items() if len(v) > 0.4 * max(1, len(with_refs))}
+    refsets = {i: set(papers[i].get("refs") or []) - common for i in with_refs}
+    pair = {}
+    for x, a in enumerate(with_refs):
+        for b in with_refs[x + 1:]:
+            s = len(refsets[a] & refsets[b])
+            if s: pair[(a, b)] = s / ((len(refsets[a]) * len(refsets[b])) ** 0.5)
+    for e in edges:
+        if e["target"] not in hub_nodes and e["source"] not in hub_nodes:
+            k = tuple(sorted((e["source"], e["target"]))); pair[k] = pair.get(k, 0) + 0.25
+    wts = {}
+    for (a, b), w in pair.items():
+        if w >= 0.2:
+            for x, y in ((a, b), (b, a)): wts.setdefault(x, {})[y] = w
+    linked = [i for i in ids if i in wts]
+    lab = communities(linked, wts); size = {}
+    for i in linked: size[lab[i]] = size.get(lab[i], 0) + 1
+    rank = {l: n for n, l in enumerate(sorted(size, key=lambda l: (-size[l], l)))}
+    clusters = {i: rank[lab[i]] for i in linked if size[lab[i]] >= 2}
+    n_ok = len(with_refs)
+    status = "none" if not n_ok else "ok" if n_ok >= 0.5 * len(ids) else "partial"
+    g.update(schema=1, updated=TODAY, status=status, papers=papers, nodes=ids, edges=edges + kept_updates, hubs=hub_rows, hub_nodes=hub_nodes, clusters=clusters,
+             calls=GRAPH["calls"], errors=GRAPH["errors"], with_refs=n_ok, sources={s: sum(papers[i].get("via") == s for i in ids) for s in ("openalex", "semanticscholar")})
+    g_save(topic, g)
+    title = lambda i: (papers[i].get("title") or "")[:90]
+    print(f"GRAPH status={status} papers={len(ids)} with_refs={n_ok} edges={len(edges)} foundations={len(hub_rows)} branches={len(set(clusters.values()))} calls={GRAPH['calls']}"
+          + (f" errors={json.dumps(GRAPH['errors'])}" if GRAPH["errors"] else ""))
+    for i in hub_nodes: print(f"GRAPH_HUB {i} cited by {indeg[i]} shortlisted papers (background unless it answers the question directly): {title(i)}")
+    for h in hub_rows[:6]: print(f"GRAPH_FOUNDATION cited by {h['n']} shortlisted papers: {h['title'][:90]} ({h.get('year') or '?'})")
+    for c in sorted(set(clusters.values())):
+        mem = [i for i in ids if clusters.get(i) == c]
+        print(f"GRAPH_BRANCH {c + 1}: " + ", ".join(mem[:12]) + f" — e.g. {title(mem[0])}")
+    if status == "none": print("GRAPH_NONE no citation data (" + (", ".join(f"{k}: {v}" for k, v in GRAPH["errors"].items()) or "no identifiers") + "): the report draws paper–facet links only; never invent citation edges")
+def graph_update(topic):
+    g = g_load(topic); papers = g.get("papers") or {}
+    core = {p["oa"]: i for i, p in papers.items() if p.get("oa") and p.get("kind") != "new" and i in (g.get("nodes") or [])}
+    if not core: print("GRAPH_UPDATE skipped: no core paper has an OpenAlex id"); return
+    last = max([u.get("date", "") for u in g.get("updates") or []] + [g.get("updated") or TODAY])
+    since = (datetime.date.fromisoformat(last) - datetime.timedelta(days=30)).isoformat()  # late-indexed papers; known ones are skipped
+    known = {p.get("oa") for p in papers.values() if p.get("oa")}; new, ws = [], sorted(core)
+    seen_keys = {k for p in papers.values() for k in p.get("keys") or []}
+    for part in [ws[i:i + 50] for i in range(0, len(ws), 50)]:
+        res = g_call(oa_url("per-page=50&sort=publication_date:desc&select=" + OA_SELECT + "&filter=cites:" + "|".join(part) + ",from_publication_date:" + since))
+        if res is None: print(f"GRAPH_UPDATE_FAILED {json.dumps(GRAPH['errors'])}: no new edges recorded"); return
+        for w in res.get("results", []):
+            if len(new) >= 15: break  # newest first; the next update picks up the rest
+            wid = w["id"].rsplit("/", 1)[-1]
+            if wid in known or oa_keys(w) & seen_keys: continue
+            known.add(wid)
+            cited = sorted({core[r.rsplit("/", 1)[-1]] for r in (w.get("referenced_works") or []) if r.rsplit("/", 1)[-1] in core})
+            if not cited: continue
+            nid = "N:" + wid
+            papers[nid] = {"title": w.get("title"), "url": w.get("doi") or w.get("id"), "date": w.get("publication_date"), "keys": sorted(oa_keys(w)), "oa": wid,
+                           "kind": "new", "added": TODAY, "via": "openalex", "authors": [((a.get("author") or {}).get("display_name") or "") for a in (w.get("authorships") or [])][:3]}
+            g.setdefault("edges", []).extend({"source": nid, "target": c, "via": "openalex", "added": TODAY} for c in cited)
+            new.append(nid)
+            print("GRAPH_NEW " + json.dumps({"title": w.get("title"), "url": papers[nid]["url"], "date": w.get("publication_date"), "source": "citation-graph", "source_type": "paper",
+                                             "cites_core": [(papers[c].get("title") or "")[:100] for c in cited]}, ensure_ascii=False))
+    g["papers"] = papers; g.setdefault("updates", []).append({"date": TODAY, "since": since, "new": new}); g_save(topic, g)
+    print(f"GRAPH_UPDATE new={len(new)} since={since} calls={GRAPH['calls']}")
+if len(sys.argv) > 2 and sys.argv[1] in ("graph", "graph-update"):
+    (graph_build(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None) if sys.argv[1] == "graph" else graph_update(sys.argv[2]))
+    sys.exit(0)
 queries = [l.strip() for l in open(sys.argv[1]) if l.strip()]
 hits, errors = {}, {}
 with cf.ThreadPoolExecutor(12) as pool:
@@ -1565,11 +1811,11 @@ def annotate_paper_hallucinations(
 ```
 
 ## Output
-candidates_free.jsonl, candidates_web.jsonl, seeds.txt, fulltext/, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies (all under the topic's work/). On the fast path fast.py writes the same evidence.jsonl and fulltext/ itself.
+candidates_free.jsonl, candidates_web.jsonl, seeds.txt, facets.json, graph.json, fulltext/, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies (all under the topic's work/). On the fast path fast.py writes the same evidence.jsonl and fulltext/ itself.
 
 ## Quality checklist
 - [ ] Searches were filtered to the window; the web wave ran; seeds.txt was snowballed; successors of older key papers were checked.
-- [ ] Closest prior work is read in full or explicitly marked unread.
+- [ ] Closest prior work is read in full or explicitly marked unread; no hub took a reading slot it did not earn; every branch and facet has a read paper or says it has none.
 - [ ] Every number used later has a locator copied from the fetched text; metric definitions were checked.
 
 ## Guardrails

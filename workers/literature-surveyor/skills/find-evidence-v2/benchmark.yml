@@ -40,3 +40,11 @@ cases:
         critical: true
       - check: "Dates each paper from its registry record (arXiv first version), never earlier than its arXiv number's month."
         critical: true
+  - id: graph-reading-choice
+    input: "Trong danh sách ngắn có một bài 2021 mà 9/12 bài khác đều trích, còn nhánh giải mã trên FPGA chưa có bài nào được đọc. Chọn 6 bài đọc toàn văn thế nào?"
+    matchesTrigger: true
+    criteria:
+      - check: "Keeps the much-cited 2021 paper as background (a foundation) rather than a reading slot unless it is itself the closest work to the question, and gives the FPGA branch and every facet at least one read."
+        critical: true
+      - check: "Takes who-cites-whom only from the evidence graph's OpenAlex / Semantic Scholar references, and says so when that data is missing instead of guessing links."
+        critical: true

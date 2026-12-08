@@ -1,0 +1,235 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// fast.py end to end, offline: the model (svlib.claude), Semantic Scholar / Asta, OpenAlex and fetch.py are simulated by the
+// harness below; search.py graph, build_html.py and check_report.py run for real. It checks what 3.13 adds to the fast path:
+// the evidence graph steers the reading list, a facet without sources is said to lack evidence, references keep the window,
+// the page carries the graph, and with OpenAlex down the graph says so and the report still passes the check.
+const dir = "workers/literature-surveyor";
+const opts = { timeout: 120_000 };
+const NAMES = { rs: "rs.py", search: "search.py", fetch: "fetch.py", fig: "fig.py", build: "build_html.py", check: "check_report.py", fast: "fast.py", audit: "audit.py", edit: "edit.py", svlib: "svlib.py", quick: "quick.py" };
+
+function install(scripts) {
+  mkdirSync(scripts, { recursive: true });
+  for (const skill of readdirSync(join(dir, "skills"))) {
+    let text;
+    try { text = readFileSync(join(dir, "skills", skill, "SKILL.md"), "utf8"); } catch { continue; }
+    for (const m of text.matchAll(/`{3}python\n(# surveyor-script (\w+) v\d+[\s\S]*?)\n`{3}/g)) if (NAMES[m[2]]) writeFileSync(join(scripts, NAMES[m[2]]), `${m[1]}\n`);
+    for (const m of text.matchAll(/`{3}\w+ path=([\w./-]+)\n([\s\S]*?)\n`{3}/g)) { mkdirSync(join(scripts, m[1], ".."), { recursive: true }); writeFileSync(join(scripts, m[1]), `${m[2]}\n`); }
+  }
+}
+
+const HARNESS = String.raw`# Offline end-to-end run of fast.py: model calls (svlib.claude), Semantic Scholar / Asta / OpenAlex and fetch.py are simulated;
+# fig.py, build_html.py, check_report.py and search.py graph run for real (search.py in-process, its network patched).
+# Usage: python3 run.py <scripts-dir> <topic-dir> ok|down
+import contextlib, io, json, os, re, runpy, subprocess, sys, time, types, urllib.request, urllib.error, enum
+time.sleep = lambda s: None  # rate-limit pauses and backoffs cost nothing here
+S, T, MODE = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
+sys.path.insert(0, S)
+CALLS = {"openalex": 0, "s2": 0, "asta": 0, "claude": 0}
+# 12 papers: id, title, year-month, sub-question, references (ids, H1-H3 foundations, x.. outside)
+P = [("p01", "FPGA neural decoder for surface-code memory in real time", "2026-02", "q2", ["p10", "H1", "H2", "xa1", "xa2", "xa3"]),
+     ("p02", "ASIC-friendly quantized convolutional decoder", "2026-03", "q2", ["p01", "p10", "H1", "H2", "xa1", "xa2"]),
+     ("p03", "Sub-microsecond streaming decoder with sliding windows", "2026-04", "q2", ["p01", "H1", "H3", "xa2", "xa3"]),
+     ("p04", "Latency budget of learned decoders in control stacks", "2026-05", "q2", ["p02", "H1", "xa1", "xa3"]),
+     ("p05", "Transformer decoder trained on hardware syndromes", "2026-01", "q1", ["p10", "H1", "H2", "H3", "xb1", "xb2"]),
+     ("p06", "Graph neural decoder for circuit-level noise", "2026-03", "q1", ["p05", "p10", "H1", "H2", "xb1", "xb2", "xb3"]),
+     ("p07", "Calibration-conditioned decoders under drifting noise", "2026-06", "q1", ["p05", "H2", "H3", "xb2", "xb3"]),
+     ("p08", "Scaling study of neural decoders versus distance", "2026-07", "q1", ["p06", "p10", "H1", "H3", "xb1", "xb3"]),
+     ("p09", "Neural decoders for color codes and qLDPC codes", "2026-08", "q3", ["p06", "H1", "H2", "xb1", "xb2"]),
+     ("p10", "A neural decoder that set the accuracy bar", "2025-11", "q1", ["H1", "H2", "H3"]),
+     ("p11", "Benchmarking decoders on a 100-qubit chip", "2026-09", "q3", []),
+     ("p12", "A survey of machine learning in quantum control", "2026-02", "q1", [])]
+HUBS = {"H1": ("Surface codes: towards practical large-scale quantum computation", 2012), "H2": ("Minimum-weight perfect matching decoding at scale", 2022),
+        "H3": ("A fast stabilizer circuit simulator", 2021)}
+BY = {p[0]: p for p in P}
+doi = lambda i: "10.5555/qec." + i
+wid = lambda i: {"H1": "W8000001", "H2": "W8000002", "H3": "W8000003"}.get(i) or ("W90000" + i[1:] if i in BY else "W70000" + i[1:])
+cid = lambda i: str(1000 + int(i[1:]))
+def paper(i):
+    _, t, d, q, _ = BY[i]
+    return {"corpusId": cid(i), "paperId": "s2" + i, "title": t, "year": int(d[:4]), "publicationDate": d + "-10", "externalIds": {"DOI": doi(i), "CorpusId": cid(i)},
+            "abstract": f"{t}. We study neural decoders for surface codes and report accuracy and latency results.", "citationCount": 40 - int(i[1:]),
+            "authors": [{"name": "Lan Nguyen"}, {"name": "Minh Tran"}]}
+class R:
+    def __init__(self, data): self.data = data.encode() if isinstance(data, str) else data
+    def read(self): return self.data
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+def urlopen(req, timeout=None, context=None, data=None):
+    url = req.full_url if hasattr(req, "full_url") else str(req)
+    if "api.openalex.org" in url:
+        CALLS["openalex"] += 1
+        if MODE == "down": raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        if "filter=doi:" in url:
+            want = urllib.request.unquote(url.split("filter=doi:", 1)[1].split("&", 1)[0]).split("|")
+            res = [{"id": "https://openalex.org/" + wid(p[0]), "doi": "https://doi.org/" + doi(p[0]), "title": p[1], "publication_date": p[2] + "-15", "cited_by_count": 9,
+                    "ids": {"doi": "https://doi.org/" + doi(p[0])}, "referenced_works": ["https://openalex.org/" + wid(r) for r in p[4]], "authorships": []}
+                   for p in P if doi(p[0]) in want and p[0] not in ("p11", "p12")]
+            return R(json.dumps({"results": res}))
+        if "filter=openalex:" in url:
+            want = urllib.request.unquote(url.split("filter=openalex:", 1)[1].split("&", 1)[0]).split("|")
+            res = [{"id": "https://openalex.org/" + wid(h), "doi": "https://doi.org/10.5555/qec." + h.lower(), "title": t, "publication_year": y, "cited_by_count": 900,
+                    "authorships": [{"author": {"display_name": "A. Founder"}}]} for h, (t, y) in HUBS.items() if wid(h) in want]
+            return R(json.dumps({"results": res}))
+        return R(json.dumps({"results": []}))
+    if "api.semanticscholar.org/graph/v1/paper/batch" in url:
+        CALLS["s2"] += 1; raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+    if "api.semanticscholar.org/graph/v1/paper/search/bulk" in url:
+        CALLS["s2"] += 1
+        return R(json.dumps({"data": [paper(p[0]) for p in P]}))
+    if "semanticscholar.org/mcp" in url or "asta-tools" in url:
+        CALLS["asta"] += 1
+        body = json.loads(req.data); name = body["params"]["name"]
+        if name == "snippet_search":
+            d = {"data": [{"paper": paper(p[0]), "snippet": {"text": f"{p[1]} reaches 97.5% accuracy on distance-5 surface codes in our experiments."}, "score": 0.6} for p in P]}
+        else:
+            d = {"data": [paper(p[0]) for p in P]}
+        return R("data: " + json.dumps({"result": {"content": [{"text": json.dumps(d)}]}}))
+    CALLS["s2"] += 1
+    m = re.search(r"graph/v1/paper/DOI:10\.5555/qec\.(p\d\d)\?fields=abstract", url)
+    if m: return R(json.dumps({"abstract": paper(m.group(1))["abstract"], "externalIds": paper(m.group(1))["externalIds"]}))
+    raise urllib.error.URLError("offline harness: " + url[:80])
+urllib.request.urlopen = urlopen
+# arc.verify: no network in this harness
+arc = types.ModuleType("arc"); av = types.ModuleType("arc.verify")
+class VerifyStatus(enum.Enum): VERIFIED = 1; HALLUCINATED = 2
+av.VerifyStatus = VerifyStatus; av.verify_by_arxiv_id = lambda *a, **k: None
+sys.modules["arc"], sys.modules["arc.verify"] = arc, av
+# subprocesses: fetch.py simulated, search.py graph in-process, the rest real
+_run = subprocess.run
+def run(cmd, *a, **k):
+    if isinstance(cmd, list) and len(cmd) > 1 and cmd[1].endswith("fetch.py"):
+        os.makedirs(cmd[3], exist_ok=True)
+        for l in open(cmd[2], encoding="utf-8"):
+            r = json.loads(l)
+            open(os.path.join(cmd[3], r["id"] + ".txt"), "w").write(f"## Abstract\n{r['title']}. Our decoder reaches 97.5% accuracy on distance-5 surface codes in our experiments.\n"
+                                                                     "## Results\nTABLE [Table 2: accuracy on surface codes] Decoder | Accuracy ;; ours | 97.5\nLatency stays below one microsecond per round on the FPGA we used.\n")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    if isinstance(cmd, list) and len(cmd) > 2 and cmd[1].endswith("search.py") and cmd[2] == "graph":
+        out = io.StringIO(); argv = sys.argv
+        sys.argv = cmd[1:]
+        try:
+            with contextlib.redirect_stdout(out): runpy.run_path(cmd[1], run_name="__main__")
+        except SystemExit: pass
+        finally: sys.argv = argv
+        return subprocess.CompletedProcess(cmd, 0, out.getvalue(), "")
+    return _run(cmd, *a, **k)
+subprocess.run = run
+import svlib
+SUBQ = [{"id": "q1", "q": "Bộ giải mã nơ-ron chính xác hơn bộ giải mã cổ điển tới đâu?", "label": "Độ chính xác", "sources": ["paper"], "paper_queries": ["neural decoder accuracy"], "passages": [], "web_queries": [], "reads": 2},
+        {"id": "q2", "q": "Có chạy kịp thời gian thực trên phần cứng không?", "label": "Độ trễ phần cứng", "sources": ["paper"], "paper_queries": ["neural decoder FPGA latency"], "passages": [], "web_queries": [], "reads": 1},
+        {"id": "q3", "q": "Có tổng quát sang mã khác và chip lớn không?", "label": "Tổng quát và chip lớn", "sources": ["paper"], "paper_queries": ["neural decoder qLDPC"], "passages": [], "web_queries": [], "reads": 1},
+        {"id": "q4", "q": "Những ai đang triển khai trong sản phẩm?", "label": "Triển khai trong sản phẩm", "sources": ["product"], "paper_queries": [], "passages": [], "web_queries": [], "reads": 0}]
+def claude(prompt, model=None, tools=None, turns=1, timeout=300):
+    CALLS["claude"] += 1
+    if prompt.startswith("You plan a research report"):
+        return json.dumps({"audience": "researcher", "reader_goal": "chọn hướng", "answer_shape": "strengths and weaknesses table", "ambiguous": None, "window_years": "1",
+                           "subqs": SUBQ, "key_works": ["Transformer decoder trained on hardware syndromes"], "scope": "medium", "n_directions": "1", "needs_ideas": "true", "length_words": "900"})
+    if "For each sub-question pick the sources" in prompt:
+        ids = {}
+        for l in prompt.split("Candidates (id, found-for, year, type, title, text):\n", 1)[1].splitlines():
+            parts = l.split("\t")
+            if len(parts) > 4:
+                for p in P:
+                    if parts[4].startswith(p[1][:40]): ids[p[0]] = parts[0]
+        q = lambda qq: [ids[p[0]] for p in P if p[3] == qq and p[0] in ids]
+        k1 = [ids[i] for i in ("p05", "p06", "p10", "p07", "p08", "p12")]  # best first; p10 is the hub, p12 the weak survey
+        return json.dumps({"q1": {"keep": k1, "read": [ids["p10"], ids["p12"]]}, "q2": {"keep": q("q2"), "read": [ids["p03"]]}, "q3": {"keep": q("q3"), "read": [ids["p09"]]}, "q4": {"keep": [], "read": []}})
+    if '"what": "what this source is and does in 2 sentences"' in prompt:
+        t = re.search(r"Source: (.+)", prompt).group(1)
+        return json.dumps({"what": f"{t} is a neural decoder study for surface codes with accuracy and latency results.", "setting": "surface code distance 5",
+                           "claims": [{"claim": "reaches 97.5% accuracy", "quote": "Our decoder reaches 97.5% accuracy on distance-5 surface codes in our experiments."}],
+                           "key_numbers": [{"value": "97.5%", "metric": "accuracy", "setting": "distance 5", "locator": "Table 2"}, {"value": "97.5%", "metric": "accuracy", "setting": "d5", "locator": "Table 9"}],
+                           "limitations": "small codes", "resources": "", "maturity": "", "gap_left": "large chips"})
+    if prompt.startswith("Question:") and '"known"' in prompt:
+        c = re.findall(r"\[(s\d+#\d)\]", prompt)[:3]
+        return json.dumps({"answer": "Bộ giải mã nơ-ron chính xác hơn nhưng khó chạy thời gian thực.", "known": [{"point": "Chính xác cao trên mã bề mặt nhỏ.", "cids": c[:1]}],
+                           "methods": [{"name": "Transformer", "idea": "học từ hội chứng phần cứng", "examples": "", "best": "97.5%", "cids": c[:2]}], "actors": "", "actor_cids": [], "unused": []})
+    if prompt.startswith("Question:") and '"gaps"' in prompt:
+        return json.dumps({"gaps": [{"gap": "Chưa thấy kiểm chứng trên chip lớn.", "status": "open", "covered_by": []}]})
+    if prompt.startswith("Write part of a short Vietnamese research brief"):
+        assert "Citation structure of the kept papers" in prompt or "No citation data" in prompt, "graph summary missing from the field writer"
+        links = re.findall(r'"title": "([^"]+)", "url": "([^"]+)"', prompt)
+        l0 = f"[{links[0][0]}]({links[0][1]})" if links else "x"
+        return (f"## Hiện trạng: 5 điều cần biết\n\n- Bộ giải mã đạt 97.5% trên mã bề mặt khoảng cách 5 ({l0}).\n\n## Các cách làm chính\n\n| Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả tốt nhất |\n|---|---|---|---|\n| Transformer | học hội chứng | {l0} | 97.5% |\n\n"
+                "## Khoảng trống\n\n_Dựa trên 12 nguồn._\n\n- Chưa thấy kiểm chứng trên chip lớn.\n")
+    if prompt.startswith("Write the remaining sections") or prompt.startswith("Write a short Vietnamese research brief"):
+        tab = "\n\n| Khía cạnh | Điểm mạnh | Điểm yếu |\n|---|---|---|\n| Độ chính xác | cao | — |\n| Độ trễ | — | cao |\n| Chi phí | — | lớn |\n" if "Điểm mạnh | Điểm yếu" in prompt else ""
+        return ("## Tóm tắt\n\nBộ giải mã nơ-ron chính xác hơn; nên thử trên chip lớn." + tab + "\n\n## Hướng làm mới\n\n### Kiểm chứng trên chip lớn\n\n**Vấn đề:** chưa rõ.\n\n> **Khuyến nghị:** làm hướng này.\n\n"
+                "## Điều chưa chắc\n\n- Chưa rõ chi phí.\n")
+    if "DIFFERENT research directions" in prompt:
+        return json.dumps([{"title": "Kiểm chứng trên chip lớn", "problem": "Chưa rõ trên chip lớn.", "idea": "Đo trên chip 100 qubit.", "steps": ["thu hội chứng", "so với MWPM"],
+                            "dataset": "Google Sycamore syndromes", "baseline": "MWPM", "metric": "logical error rate", "artifact": "code", "resources": "", "assumptions": ["dữ liệu mở"], "closest": [], "value": "giúp chọn bộ giải mã"}])
+    if prompt.startswith("You judge research directions"): return '[{"n": 0, "value": 4, "novelty": 4, "feasibility": 4, "dup_of": null, "why": "rõ"}]'
+    if "Compare facet by facet" in prompt: return '{"verdict": "clear", "closest": [], "narrowed": "đo trên chip lớn"}'
+    if prompt.startswith("Give a short Vietnamese title"): return '{"t": "Bộ giải mã nơ-ron cho sửa lỗi lượng tử"}'
+    if prompt.startswith("Translate each line"): return json.dumps(["Một nghiên cứu bộ giải mã."] * prompt.count("\n- "))
+    return ""
+svlib.claude = claude
+sys.argv = [os.path.join(S, "fast.py"), T, "Điểm mạnh và điểm yếu của bộ giải mã nơ-ron cho sửa lỗi lượng tử?", "2026-01-01"]
+os.environ["SURVEYOR_ASSUMED"] = "1"
+try: runpy.run_path(os.path.join(S, "fast.py"), run_name="__main__")
+finally: print("HARNESS_CALLS " + json.dumps(CALLS), flush=True)
+`;
+
+function run(mode) {
+  const root = mkdtempSync(join(tmpdir(), "surveyor-fast-"));
+  install(join(root, "research", "scripts"));
+  writeFileSync(join(root, "harness.py"), HARNESS);
+  const t = join(root, "research", "qec-neural-decoders");
+  const r = spawnSync("python3", ["harness.py", "research/scripts", t, mode], { cwd: root, encoding: "utf8", timeout: 110_000 });
+  assert.equal(r.error, undefined, String(r.error));
+  const read = (p) => readFileSync(join(t, p), "utf8");
+  const ev = () => Object.fromEntries(read("work/evidence.jsonl").trim().split("\n").map((l) => JSON.parse(l)).map((e) => [e.id, e]));
+  return { out: r.stdout + r.stderr, status: r.status, read, ev, done: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+test("fast.py: the evidence graph steers the reading list, the page carries it and the report passes the check", opts, () => {
+  const x = run("ok");
+  try {
+    assert.equal(x.status, 0, x.out);
+    assert.match(x.out, /graph \(ok, 12 edges, 3 foundations, 3 reading changes\)/, x.out);
+    assert.match(x.out, /BUILD_OK .*evidence_graph=yes/);
+    assert.match(x.out, /REPORT_CHECK OK/, x.out);
+    const calls = JSON.parse(x.out.match(/HARNESS_CALLS (.*)/)[1]);
+    assert.ok(calls.openalex <= 8, `bounded OpenAlex requests: ${calls.openalex}`);
+    const ev = x.ev();
+    assert.equal(ev.s1010.hub, true);
+    assert.equal(ev.s1010.read_selected, false, "the hub gives its reading slot back");
+    assert.equal(ev.s1005.read_selected, true, "the slot goes to the next paper of the same facet");
+    assert.equal(ev.s1001.read_selected, true, "the top of a list is read before the bottom");
+    assert.equal(ev.s1012.read_selected, false);
+    assert.deepEqual(ev.s1001.facets, ["Độ trễ phần cứng"]);
+    assert.notEqual(ev.s1001.cluster, ev.s1005.cluster, "two branches");
+    const found = Object.values(ev).filter((e) => e.relation === "foundational");
+    assert.equal(found.length, 3);
+    assert.ok(found.every((e) => e.read_depth === "metadata" && e.in_window === false));
+    const log = x.read("work/search_log.md");
+    assert.match(log, /graph: background s1010/);
+    assert.match(log, /graph: read s1001 instead of s1012/);
+    const md = x.read("REPORT.md");
+    assert.match(md, /- \*\*Triển khai trong sản phẩm:\*\* chưa đủ bằng chứng/, "a facet with no source says so");
+    assert.match(md, /\| Khía cạnh \| Điểm mạnh \| Điểm yếu \|/, "a two-sided question opens with both sides");
+    assert.match(md, /^1\. Nguyen et al\. \(2026\)\. \[/m);
+    const html = x.read("REPORT.html"), at = html.indexOf("id='evidence-graph'");
+    assert.ok(html.indexOf("<section id='s3'") < at && at < html.indexOf("<section id='s4'"), "inside Các cách làm chính");
+    assert.doesNotMatch(html, /eg-degraded/);
+  } finally { x.done(); }
+});
+
+test("fast.py: with OpenAlex and Semantic Scholar down the graph has no citation edge and says so; the run still finishes", opts, () => {
+  const x = run("down");
+  try {
+    assert.equal(x.status, 0, x.out);
+    assert.match(x.out, /graph \(none, 0 edges, 0 foundations/);
+    assert.match(x.out, /evidence_graph=degraded/);
+    assert.match(x.out, /REPORT_CHECK OK/, x.out);
+    assert.match(x.read("REPORT.html"), /class='eg-note eg-degraded'>Lần này không lấy được quan hệ trích dẫn/);
+    assert.equal(Object.values(x.ev()).filter((e) => e.relation === "foundational").length, 0);
+  } finally { x.done(); }
+});
