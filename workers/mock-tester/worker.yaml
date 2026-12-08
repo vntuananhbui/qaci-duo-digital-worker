@@ -1,0 +1,20 @@
+id: mock-tester
+owners:
+  - anhbt57@fpt.com
+release: 0.1.0
+name: Mock Tester
+title: A sample worker for trying the test library
+tagline: Summarises any text you paste into three bullet points — a mock to check the Test tab end to end.
+description: A sample Digital Worker on the test branch. It summarises text the owner pastes into three bullet points and nothing else. It uses no apps, sends nothing and changes no files. Not for real work.
+category: Productivity
+author:
+  name: QACI
+license: MIT
+tags:
+  - mock
+color: teal
+outcomes:
+  - A three-bullet summary of any text you paste
+setupMinutes: 1
+playbooks:
+  - mock-summary
