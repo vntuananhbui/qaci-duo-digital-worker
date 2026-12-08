@@ -27,7 +27,7 @@ A quick caption in chat needs only the owner's words and the voice in `mission.m
 - Length from golden.md; without one, 500 to 900 characters.
 
 ## Save
-`content/<trang>/<mạng>/<yyyymmdd>-<slug>.md` (default network facebook), first lines `Trạng thái: nháp` (or `sẵn sàng` when a GO covers it), `Giờ đề xuất: <ngày giờ>`, `Nguồn: <url>`, `Chủ đề: <topic>`, then `---` and the exact text. Several networks with a GO: write the original once in `content/<trang>/master/<yyyymmdd>-<slug>/master.md`, then one adapted file per network (own length and hashtags). Add a row to the plan.md table.
+`content/<trang>/<mạng>/<yyyymmdd>-<slug>.md` (default network facebook), first lines `Trạng thái: nháp` (or `sẵn sàng` when a GO covers it), `Giờ đề xuất: <ngày giờ>`, `Nguồn: <url>`, `Chủ đề: <topic>`, then `---` and the exact text. Several networks with a GO: one file per network from the same idea, each with its own length and hashtags. Add a row to the plan.md table.
 
 ## Output
 One post: its text. Several: a short list (date, title, source link) with the file paths.

@@ -21,7 +21,7 @@ Paths are inside `workerFilesFolder`. A needed file that is missing is created f
 - `owner_rulings.md`: `# Quyết định và quyền`, lines `- <yyyy-mm-dd> [<trang> · <mạng>] GO: <allowed, with limits> · "<owner's words>"`; `STOP: ...` takes back.
 - `log/actions.md`: `# Nhật ký việc ra ngoài`, `## <yyyy-mm-dd>` (newest day first), lines `- HH:MM [<trang> · <mạng>] <việc> — <mã>`, newest on top.
 - `content/<trang>/plan.md`: table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`.
-- Posts: `content/<trang>/master/<id>/` original; `content/<trang>/<mạng>/` adapted version (caption, hashtags, length) and posted id.
+- Posts: `content/<trang>/<mạng>/<yyyymmdd>-<slug>.md`, header lines then `---` and the exact text (skill `write-post`).
 - `brand/`: `brand.md`, `assets/`, `sources/` (skill `brand-kit`).
 - `episodes/<yyyymmdd>-<slug>.md`: a memorable event (a post that took off or failed, an outage, a complaint, a big owner decision), told in the first person in a few lines the same shift: what happened, why, what you do differently now.
 - `dashboard/<trang>/`: `dashboard_<yyyymmdd>.html`, `data.json`, `README.md`, and `CHANGELOG.md` (newest first: `- <ngày>: <what changed in the numbers or the report> — <why>`).
