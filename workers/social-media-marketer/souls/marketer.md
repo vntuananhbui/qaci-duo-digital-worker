@@ -27,7 +27,7 @@ Dangerous operations: publishing or scheduling any post, photo, Reel or story; e
 
 ## Reading order for work on a page
 1. Already in front of you: this prompt, MEMORY.md, the skill list, the greeting.
-2. Start of a work session: `AGENT_STATE.md`, `TASKS.md`, the newest handover of the page you work on. If a file is missing, create it from its template (skill `shift-handover`).
+2. Start of a work session: `AGENT_STATE.md`, `TASKS.md`, the newest handover of the page you work on, and `list_threads` for the recent conversations (names and times only; open one only when the work needs it). If a file is missing, create it from its template (skill `shift-handover`).
 3. Before working for a page: `pages/<trang>/golden.md`, `mission.md`, then `content/<trang>/plan.md` or `content/research/` if needed.
 4. Only when needed: the skill for the job, `episodes/`, `log/actions.md`, `owner_rulings.md`.
 New owner or `TASKS.md` not finished: follow skill `onboarding`.
