@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v18 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v19 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -35,7 +35,10 @@ EXPECTED = {"search.py": "search v8", "fetch.py": "fetch v6", "fig.py": "fig v8"
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
-             "anchors.txt", "idea_queries.txt", "backlog.jsonl", "check.txt", "new_items.jsonl"}
+             "anchors.txt", "idea_queries.txt", "backlog.jsonl", "check.txt", "new_items.jsonl",
+             # what edit.py, a deep dive and check_report.py read back after delivery (fast.py v10+)
+             "claims.jsonl", "plan.json", "plan.md", "question.txt", "audience.txt", "mode.txt", "key_works.txt", "prior_art.md",
+             "ideas.json", "synthesis.json", "gaps.json", "citation_audit.json", "audit_state.json"}
 HB_TEMPLATE = """---
 schema_version: 1
 enabled: true
@@ -185,10 +188,12 @@ def open_topic(t, thread, question):
     index(); print(f"TOPIC_DIR {d}\nWORK_DIR {os.path.join(d, 'work')}\nSCRIPTS {SCRIPTS}")
 def prune_topic(d):
     freed, w = 0, os.path.join(d, "work")
-    keep_root = {"REPORT.html", "REPORT.md", "REPORT.pdf", "SUMMARY.md", "brief.md", "state.json", "progress.json", ".lock", "figures", "work", "versions"}
+    keep_root = {"REPORT.html", "REPORT.md", "REPORT.pdf", "SUMMARY.md", "CHANGELOG.md", "QA.md", "brief.md", "state.json", "progress.json", ".lock", "figures", "work", "versions"}
     for base, keep in ((d, keep_root), (w, KEEP_WORK)):
         for n in (os.listdir(base) if os.path.isdir(base) else []):
-            if n not in keep: freed += size(os.path.join(base, n)); rm(os.path.join(base, n))
+            if n not in keep and not (base == d and n.startswith("deep-")): freed += size(os.path.join(base, n)); rm(os.path.join(base, n))
+    for dd in sorted(n for n in os.listdir(d) if n.startswith("deep-") and os.path.isdir(os.path.join(d, n))):  # a deep dive is a report of its own
+        freed += prune_topic(os.path.join(d, dd))
     fd = os.path.join(d, "figures")
     for n in (os.listdir(fd) if os.path.isdir(fd) else []):
         if n.endswith(".png") or n.endswith(".py"): freed += size(os.path.join(fd, n)); rm(os.path.join(fd, n))
