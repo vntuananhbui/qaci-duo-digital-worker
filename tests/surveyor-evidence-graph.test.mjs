@@ -323,12 +323,14 @@ tree = ast.parse(src)
 keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
 ns = {"json": json}
 exec(compile(ast.Module(body=keep, type_ignores=[]), sys.argv[1], "exec"), ns)
+sys.path.insert(0, ".")
 exec(open(sys.argv[3], encoding="utf-8").read(), ns)
 `;
 function planReads(body) {
   const tmp = mkdtempSync(join(tmpdir(), "surveyor-plan-"));
   try {
     writeFileSync(join(tmp, "fast.py"), script("fast"));
+    writeFileSync(join(tmp, "svlib.py"), script("svlib"));
     writeFileSync(join(tmp, "loader.py"), LOADER);
     writeFileSync(join(tmp, "case.py"), body);
     const run = python(["loader.py", "fast.py", JSON.stringify(["plan_reads"]), "case.py"], tmp);
@@ -353,4 +355,26 @@ print(json.dumps({"read": out[0], "moves": out[1], "big": big[0]}))`);
   assert.ok(!r.moves.some((x) => x.includes("read b")), "a top-of-list paper replaces only a bottom-of-list read");
   assert.equal(r.big.length, 14, "back to the planned reading count");
   assert.ok(r.big.includes("17"), "a key work is never dropped");
+});
+
+test("QA 3.13.0 K1: a 2025 paper the others cite stays read, and the only read of a branch is never swapped for an older foundation", opts, () => {
+  // The real case: the window starts 2024-12-08; s283693345 (12/2025, relevance 0.8) is a hub; s279464680 (06/2025, relevance 0.2)
+  // is the only in-window paper of branch 3; Willow (s271956884) is a key work and a hub whose date came back as the bare year 2024.
+  const r = planReads(`
+from svlib import in_window, date_of
+SINCE = "2024-12-08"
+P = {"s283693345": ("2025-12", 0.8, 4), "s279464680": ("2025-06", 0.2, 2), "s271956884": ("2024", 1.0, 4), "s252367378": ("2022-09", 0.4, 2),
+     "s268230941": ("2024-03", 0.1, 2), "s287475474": ("2026-04", 0.6, 0), "s282922468": ("2026-02", 0.5, 0)}
+keep = list(P); order = {i: n for n, i in enumerate(keep)}; rel = {i: P[i][1] for i in P}; cluster = {i: P[i][2] for i in P}
+fac = {"s283693345": ["Các họ kiến trúc"], "s279464680": ["Các họ kiến trúc"], "s271956884": ["Độ chính xác"], "s287475474": ["Độ trễ"], "s282922468": ["Độ trễ"]}
+out = plan_reads(["s283693345", "s287475474", "s282922468"], keep, order, rel, cluster, {"s283693345", "s271956884", "s252367378"}, lambda i: fac.get(i, []),
+                 ["Các họ kiến trúc", "Độ trễ"], lambda i: i == "s271956884", lambda i: in_window(P[i][0], SINCE) is not False, lambda i: True, lambda i: i, 3)
+print(json.dumps({"read": out[0], "moves": out[1], "win": [in_window("2025", SINCE), in_window("2024", SINCE), in_window("2024", "2024-01-01"), in_window("", SINCE),
+                  in_window("", SINCE, "https://arxiv.org/abs/2105.13082"), date_of("", "https://arxiv.org/abs/2606.30805"), in_window("2024-08", SINCE)]}))`);
+  assert.deepEqual(r.win, [true, false, true, null, false, "2026-06", false]);
+  assert.ok(r.read.includes("s283693345"), "a hub inside the window with relevance 0.8 keeps its read: " + r.moves.join("; "));
+  assert.ok(r.read.includes("s279464680"), "branch 3 gets its in-window paper: " + r.moves.join("; "));
+  assert.ok(!r.read.includes("s271956884"), "the 2024 foundation does not take the slot");
+  assert.ok(!r.moves.some((m) => m.includes("instead of s279464680")), r.moves.join("; "));
+  assert.ok(!r.read.includes("s252367378") && !r.read.includes("s268230941"), "branch 3's read is the in-window paper, not an older one");
 });

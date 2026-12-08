@@ -25,9 +25,20 @@ function install(scripts) {
 
 const HARNESS = String.raw`# Offline end-to-end run of fast.py: model calls (svlib.claude), Semantic Scholar / Asta / OpenAlex and fetch.py are simulated;
 # fig.py, build_html.py, check_report.py and search.py graph run for real (search.py in-process, its network patched).
-# Usage: python3 run.py <scripts-dir> <topic-dir> ok|down
-import contextlib, io, json, os, re, runpy, subprocess, sys, time, types, urllib.request, urllib.error, enum
-time.sleep = lambda s: None  # rate-limit pauses and backoffs cost nothing here
+# Usage: python3 run.py <scripts-dir> <topic-dir> ok|down [broad]
+# HARNESS_SCALE=0.01 simulates latency (model 12-25 s, WebSearch 45 s, API 0.7 s) on a clock running 100x faster: fast.py, its
+# time budget and its waits see simulated seconds; SIM_SECONDS in the output is the simulated wall time.
+import contextlib, io, json, os, re, runpy, subprocess, sys, time, types, urllib.request, urllib.error, enum, concurrent.futures as cf
+SCALE = float(os.environ.get("HARNESS_SCALE") or 0)
+_sleep, _time, _wait, T00 = time.sleep, time.time, cf.wait, time.time()
+if SCALE:  # a simulated clock: every second fast.py sleeps, waits or reads off the clock is SCALE real seconds
+    time.time = lambda: T00 + (_time() - T00) / SCALE
+    time.sleep = lambda x: _sleep(max(0, x) * SCALE)
+    cf.wait = lambda fs, timeout=None, return_when=cf.ALL_COMPLETED: _wait(fs, None if timeout is None else timeout * SCALE, return_when)
+else:
+    time.sleep = lambda s: None  # rate-limit pauses and backoffs cost nothing here
+def lag(seconds): time.sleep(seconds) if SCALE else None
+BROAD = len(sys.argv) > 4 and sys.argv[4] == "broad"
 S, T, MODE = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
 sys.path.insert(0, S)
 CALLS = {"openalex": 0, "s2": 0, "asta": 0, "claude": 0}
@@ -61,7 +72,7 @@ class R:
     def __enter__(self): return self
     def __exit__(self, *a): return False
 def urlopen(req, timeout=None, context=None, data=None):
-    url = req.full_url if hasattr(req, "full_url") else str(req)
+    url = req.full_url if hasattr(req, "full_url") else str(req); lag(0.7)
     if "api.openalex.org" in url:
         CALLS["openalex"] += 1
         if MODE == "down": raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
@@ -84,7 +95,11 @@ def urlopen(req, timeout=None, context=None, data=None):
         return R(json.dumps({"data": [paper(p[0]) for p in P]}))
     if "semanticscholar.org/mcp" in url or "asta-tools" in url:
         CALLS["asta"] += 1
-        body = json.loads(req.data); name = body["params"]["name"]
+        body = json.loads(req.data); name = body["params"]["name"]; args = body["params"]["arguments"]
+        if str(args.get("query") or "").endswith(" paper"):  # the named-work linker looks a name up: a paper the pool does not have yet
+            d = {"data": [{"paper": {"corpusId": "2013", "title": "AlphaQubit: learning to decode surface codes", "year": 2024, "authors": [{"name": "J. Bausch"}, {"name": "A. Senior"}],
+                                     "externalIds": {"ArXiv": "2310.05900", "CorpusId": "2013"}}, "snippet": {"text": "AlphaQubit decodes surface codes."}, "score": 0.9}]}
+            return R("data: " + json.dumps({"result": {"content": [{"text": json.dumps(d)}]}}))
         if name == "snippet_search":
             d = {"data": [{"paper": paper(p[0]), "snippet": {"text": f"{p[1]} reaches 97.5% accuracy on distance-5 surface codes in our experiments."}, "score": 0.6} for p in P]}
         else:
@@ -118,18 +133,30 @@ def run(cmd, *a, **k):
         except SystemExit: pass
         finally: sys.argv = argv
         return subprocess.CompletedProcess(cmd, 0, out.getvalue(), "")
+    if isinstance(cmd, list) and cmd and cmd[0] == "claude":  # the model: svlib.claude's own cache and cost accounting run for real
+        model, tools = cmd[cmd.index("--model") + 1], cmd[cmd.index("--tools") + 1]
+        out = claude(k.get("input") or "", model, [t for t in tools.split(",") if t])
+        cost = 0.06 if model == "sonnet" else 0.01
+        COSTS[model] = round(COSTS.get(model, 0) + cost, 2)
+        return subprocess.CompletedProcess(cmd, 0, json.dumps({"result": out, "total_cost_usd": cost}), "")
     return _run(cmd, *a, **k)
 subprocess.run = run
+COSTS = {}
 import svlib
 SUBQ = [{"id": "q1", "q": "Bộ giải mã nơ-ron chính xác hơn bộ giải mã cổ điển tới đâu?", "label": "Độ chính xác", "sources": ["paper"], "paper_queries": ["neural decoder accuracy"], "passages": [], "web_queries": [], "reads": 2},
         {"id": "q2", "q": "Có chạy kịp thời gian thực trên phần cứng không?", "label": "Độ trễ phần cứng", "sources": ["paper"], "paper_queries": ["neural decoder FPGA latency"], "passages": [], "web_queries": [], "reads": 1},
         {"id": "q3", "q": "Có tổng quát sang mã khác và chip lớn không?", "label": "Tổng quát và chip lớn", "sources": ["paper"], "paper_queries": ["neural decoder qLDPC"], "passages": [], "web_queries": [], "reads": 1},
         {"id": "q4", "q": "Những ai đang triển khai trong sản phẩm?", "label": "Triển khai trong sản phẩm", "sources": ["product"], "paper_queries": [], "passages": [], "web_queries": [], "reads": 0}]
+SUBQ5 = [{"id": "q5", "q": "Chi phí phần cứng ASIC ra sao?", "label": "Chi phí phần cứng", "sources": ["paper"], "paper_queries": ["ASIC neural decoder"], "passages": ["An ASIC decoder needs"], "web_queries": ["neural decoder ASIC power"], "reads": 2},
+         {"id": "q6", "q": "Kiểm chứng trên chip lớn đến đâu?", "label": "Chip lớn", "sources": ["paper", "benchmark"], "paper_queries": ["decoder 100-qubit chip"], "passages": [], "web_queries": [], "reads": 1}]
+KILL_AT = os.environ.get("HARNESS_KILL_AT")  # a prompt prefix: the run dies there, like a Bash call killed at its timeout
 def claude(prompt, model=None, tools=None, turns=1, timeout=300):
-    CALLS["claude"] += 1
+    if KILL_AT and prompt.startswith(KILL_AT): print("HARNESS_KILLED", flush=True); os._exit(143)
+    CALLS["claude"] += 1; lag(45 if tools else 25 if model == "sonnet" else 12)
     if prompt.startswith("You plan a research report"):
         return json.dumps({"audience": "researcher", "reader_goal": "chọn hướng", "answer_shape": "strengths and weaknesses table", "ambiguous": None, "window_years": "1",
-                           "subqs": SUBQ, "key_works": ["Transformer decoder trained on hardware syndromes"], "scope": "medium", "n_directions": "1", "needs_ideas": "true", "length_words": "900"})
+                           "subqs": SUBQ + (SUBQ5 if BROAD else []), "key_works": ["Transformer decoder trained on hardware syndromes"], "scope": "broad" if BROAD else "medium",
+                           "n_directions": "3" if BROAD else "1", "needs_ideas": "true", "length_words": "1500" if BROAD else "900"})
     if "For each sub-question pick the sources" in prompt:
         ids = {}
         for l in prompt.split("Candidates (id, found-for, year, type, title, text):\n", 1)[1].splitlines():
@@ -139,7 +166,13 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
                     if parts[4].startswith(p[1][:40]): ids[p[0]] = parts[0]
         q = lambda qq: [ids[p[0]] for p in P if p[3] == qq and p[0] in ids]
         k1 = [ids[i] for i in ("p05", "p06", "p10", "p07", "p08", "p12")]  # best first; p10 is the hub, p12 the weak survey
-        return json.dumps({"q1": {"keep": k1, "read": [ids["p10"], ids["p12"]]}, "q2": {"keep": q("q2"), "read": [ids["p03"]]}, "q3": {"keep": q("q3"), "read": [ids["p09"]]}, "q4": {"keep": [], "read": []}})
+        out = {"q1": {"keep": k1, "read": [ids["p10"], ids["p12"]]}, "q2": {"keep": q("q2"), "read": [ids["p03"]]}, "q3": {"keep": q("q3"), "read": [ids["p09"]]}, "q4": {"keep": [], "read": []}}
+        if BROAD: out.update(q5={"keep": [ids["p02"], ids["p04"]], "read": [ids["p02"], ids["p04"]]}, q6={"keep": [ids["p11"], ids["p07"]], "read": [ids["p11"]]})
+        return json.dumps(out)
+    if "Which sub-questions are still thin" in prompt:
+        return json.dumps([{"subq": "q2", "missing": "FPGA numbers", "kind": "paper", "queries": ["FPGA neural decoder latency", "ASIC decoder"]},
+                           {"subq": "q3", "missing": "qLDPC", "kind": "paper", "queries": ["neural decoder qLDPC", "color code decoder"]}]) if BROAD else "[]"
+    if "list up to 8 methods/systems they name as current state of the art" in prompt: return '["AlphaQubit", "Tesseract"]' if BROAD else "[]"
     if '"what": "what this source is and does in 2 sentences"' in prompt:
         t = re.search(r"Source: (.+)", prompt).group(1)
         return json.dumps({"what": f"{t} is a neural decoder study for surface codes with accuracy and latency results.", "setting": "surface code distance 5",
@@ -163,37 +196,41 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
         return ("## Tóm tắt\n\nBộ giải mã nơ-ron chính xác hơn; nên thử trên chip lớn." + tab + "\n\n## Hướng làm mới\n\n### Kiểm chứng trên chip lớn\n\n**Vấn đề:** chưa rõ.\n\n> **Khuyến nghị:** làm hướng này.\n\n"
                 "## Điều chưa chắc\n\n- Chưa rõ chi phí.\n")
     if "DIFFERENT research directions" in prompt:
-        return json.dumps([{"title": "Kiểm chứng trên chip lớn", "problem": "Chưa rõ trên chip lớn.", "idea": "Đo trên chip 100 qubit.", "steps": ["thu hội chứng", "so với MWPM"],
+        return json.dumps([{"title": "Bộ giải mã nhẹ trên FPGA", "problem": "Độ trễ.", "idea": "Lượng tử hoá.", "steps": ["huấn luyện", "đo"], "dataset": "Sycamore", "baseline": "MWPM",
+                            "metric": "latency", "artifact": "code", "resources": "", "assumptions": ["FPGA"], "closest": [], "value": "nhanh"}] * BROAD + [{"title": "Kiểm chứng trên chip lớn", "problem": "Chưa rõ trên chip lớn.", "idea": "Đo trên chip 100 qubit.", "steps": ["thu hội chứng", "so với MWPM"],
                             "dataset": "Google Sycamore syndromes", "baseline": "MWPM", "metric": "logical error rate", "artifact": "code", "resources": "", "assumptions": ["dữ liệu mở"], "closest": [], "value": "giúp chọn bộ giải mã"}])
-    if prompt.startswith("You judge research directions"): return '[{"n": 0, "value": 4, "novelty": 4, "feasibility": 4, "dup_of": null, "why": "rõ"}]'
+    if prompt.startswith("You judge research directions"): return json.dumps([{"n": n, "value": 4, "novelty": 4 - n % 2, "feasibility": 4, "dup_of": None, "why": "rõ"} for n in range(12)])
     if "Compare facet by facet" in prompt: return '{"verdict": "clear", "closest": [], "narrowed": "đo trên chip lớn"}'
+    if prompt.startswith("List the names of specific methods"): return '["AlphaQubit"]'
     if prompt.startswith("Give a short Vietnamese title"): return '{"t": "Bộ giải mã nơ-ron cho sửa lỗi lượng tử"}'
     if prompt.startswith("Translate each line"): return json.dumps(["Một nghiên cứu bộ giải mã."] * prompt.count("\n- "))
     return ""
-svlib.claude = claude
-sys.argv = [os.path.join(S, "fast.py"), T, "Điểm mạnh và điểm yếu của bộ giải mã nơ-ron cho sửa lỗi lượng tử?", "2026-01-01"]
+sys.argv = [os.path.join(S, "fast.py"), T, "Khảo sát bộ giải mã nơ-ron cho sửa lỗi lượng tử từ 2026: điểm mạnh và điểm yếu?" if BROAD else "Điểm mạnh và điểm yếu của bộ giải mã nơ-ron cho sửa lỗi lượng tử?"] + ([] if BROAD else ["2026-01-01"])
 os.environ["SURVEYOR_ASSUMED"] = "1"
 try: runpy.run_path(os.path.join(S, "fast.py"), run_name="__main__")
-finally: print("HARNESS_CALLS " + json.dumps(CALLS), flush=True)
+finally: print("HARNESS_CALLS " + json.dumps(dict(CALLS, paid=COSTS)) + f"\nSIM_SECONDS {round((_time() - T00) / SCALE) if SCALE else 0}", flush=True)
 `;
 
-function run(mode) {
-  const root = mkdtempSync(join(tmpdir(), "surveyor-fast-"));
+function run(mode, { broad = false, env = {}, root = null } = {}) {
+  root = root || mkdtempSync(join(tmpdir(), "surveyor-fast-"));
   install(join(root, "research", "scripts"));
   writeFileSync(join(root, "harness.py"), HARNESS);
   const t = join(root, "research", "qec-neural-decoders");
-  const r = spawnSync("python3", ["harness.py", "research/scripts", t, mode], { cwd: root, encoding: "utf8", timeout: 110_000 });
+  const r = spawnSync("python3", ["harness.py", "research/scripts", t, mode, ...(broad ? ["broad"] : [])], { cwd: root, encoding: "utf8", timeout: 110_000, env: { ...process.env, ...env } });
   assert.equal(r.error, undefined, String(r.error));
   const read = (p) => readFileSync(join(t, p), "utf8");
   const ev = () => Object.fromEntries(read("work/evidence.jsonl").trim().split("\n").map((l) => JSON.parse(l)).map((e) => [e.id, e]));
-  return { out: r.stdout + r.stderr, status: r.status, read, ev, done: () => rmSync(root, { recursive: true, force: true }) };
+  const paid = () => Object.values(JSON.parse((r.stdout.match(/HARNESS_CALLS (.*)/) || [0, "{}"])[1]).paid || {}).reduce((a, b) => a + b, 0);
+  return { out: r.stdout + r.stderr, status: r.status, read, ev, paid, root, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 test("fast.py: the evidence graph steers the reading list, the page carries it and the report passes the check", opts, () => {
   const x = run("ok");
   try {
     assert.equal(x.status, 0, x.out);
-    assert.match(x.out, /graph \(ok, 12 edges, 3 foundations, 3 reading changes\)/, x.out);
+    assert.match(x.out, /graph \(ok, 12 edges, 3 foundations, \d reading changes\)/, x.out);
+    assert.match(x.out, /named-work linker \(1 unlinked names/, "the linker looked a name up (the step that crashed 3.13.0)");
+    assert.match(x.out, /ESTIMATE scope=medium reads=\d+: about \$2\.6/);
     assert.match(x.out, /BUILD_OK .*evidence_graph=yes/);
     assert.match(x.out, /REPORT_CHECK OK/, x.out);
     const calls = JSON.parse(x.out.match(/HARNESS_CALLS (.*)/)[1]);
@@ -215,7 +252,7 @@ test("fast.py: the evidence graph steers the reading list, the page carries it a
     const md = x.read("REPORT.md");
     assert.match(md, /- \*\*Triển khai trong sản phẩm:\*\* chưa đủ bằng chứng/, "a facet with no source says so");
     assert.match(md, /\| Khía cạnh \| Điểm mạnh \| Điểm yếu \|/, "a two-sided question opens with both sides");
-    assert.match(md, /^1\. Nguyen et al\. \(2026\)\. \[/m);
+    assert.match(md, /^1\. Nguyen et al\. \(01\/2026\)\. \[/m, "the month comes with the date");
     const html = x.read("REPORT.html"), at = html.indexOf("id='evidence-graph'");
     assert.ok(html.indexOf("<section id='s3'") < at && at < html.indexOf("<section id='s4'"), "inside Các cách làm chính");
     assert.doesNotMatch(html, /eg-degraded/);
@@ -232,4 +269,33 @@ test("fast.py: with OpenAlex and Semantic Scholar down the graph has no citation
     assert.match(x.read("REPORT.html"), /class='eg-note eg-degraded'>Lần này không lấy được quan hệ trích dẫn/);
     assert.equal(Object.values(x.ev()).filter((e) => e.relation === "foundational").length, 0);
   } finally { x.done(); }
+});
+
+test("fast.py K1 (broad, the owner names a start year): six sub-questions, coverage and frontier rounds, the year sets the window", opts, () => {
+  const x = run("ok", { broad: true });
+  try {
+    assert.equal(x.status, 0, x.out);
+    assert.match(x.out, /FAST_DONE \d+s scope=broad/);
+    assert.match(x.out, /REPORT_CHECK OK/, x.out);
+    assert.match(x.out, /coverage \(2 gaps/);
+    assert.match(x.out, /frontier \(2 named/);
+    assert.equal(JSON.parse(x.read("work/plan.json")).since, "2026-01-01", "'từ 2026' in the question sets the window start");
+    assert.equal(JSON.parse(x.read("work/facets.json")).length, 6);
+  } finally { x.done(); }
+});
+
+test("fast.py rerun after the run was killed: the cached plan, search, reads and coverage are replayed, so it pays a fraction", opts, () => {
+  const full = run("ok", { broad: true });
+  const fresh = full.paid(); full.done();
+  const killed = run("ok", { broad: true, env: { HARNESS_KILL_AT: "Write the remaining sections" } });
+  try {
+    assert.match(killed.out, /HARNESS_KILLED/);
+    assert.doesNotMatch(killed.out, /FAST_DONE/);
+    const again = run("ok", { broad: true, root: killed.root });
+    assert.match(again.out, /RESUMED search from the interrupted run's cache/);
+    assert.match(again.out, /RESUMED coverage from the interrupted run's cache/);
+    assert.match(again.out, /REPORT_CHECK OK/, again.out);
+    assert.match(again.out, /cache_saved=\$0\.[1-9]/);
+    assert.ok(again.paid() < 0.5 * fresh, `the rerun paid ${again.paid()} against ${fresh} for a fresh run`);
+  } finally { killed.done(); }
 });

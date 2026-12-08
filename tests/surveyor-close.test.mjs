@@ -47,3 +47,34 @@ test("rs.py close keeps the files edit.py, a deep dive and the report check read
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("rs.py run starts fast.py detached and waits; wait picks it up again; close refuses while it runs; edit.py goes the same way", { timeout: 60_000 }, () => {
+  const root = mkdtempSync(join(tmpdir(), "surveyor-run-"));
+  try {
+    const scripts = join(root, "research", "scripts"), d = join(root, "research", "demo-topic");
+    mkdirSync(scripts, { recursive: true }); mkdirSync(join(d, "work"), { recursive: true });
+    writeFileSync(join(scripts, "rs.py"), script("rs"));
+    writeFileSync(join(scripts, "fast.py"), `import sys, time
+print("[   1.0s $0.01] plan", flush=True); print("ESTIMATE scope=broad", flush=True); time.sleep(3)
+if "crash" in sys.argv[2]: raise TypeError("'list' object is not callable")
+print("BUILD_OK x\\nREPORT_CHECK OK\\nFAST_DONE 3s cost=$0.01 window=" + (sys.argv[3] if len(sys.argv) > 3 else "-"), flush=True)
+`);
+    writeFileSync(join(scripts, "edit.py"), `print("EDIT_ANSWER\\nCâu trả lời.\\nEDIT_DONE 1s kind=answer")\n`);
+    const rs = (args, env = {}) => spawnSync("python3", ["research/scripts/rs.py", ...args], { cwd: root, encoding: "utf8", timeout: 30_000, env: { ...process.env, ...env } }).stdout;
+    const first = rs(["run", d, "câu hỏi", "2025-01-01"], { SURVEYOR_WAIT: "1" });
+    assert.match(first, /^JOB_RUNNING last step: \[   1\.0s \$0\.01\] plan/m, first);
+    assert.match(rs(["close", "demo-topic", "--thread", "t"]), /^BUSY demo-topic: a survey job is still running/m);
+    const second = rs(["run", d, "câu hỏi", "2025-01-01"]);
+    assert.match(second, /^JOB_ALREADY_RUNNING/m, "a second run never starts while one is going");
+    assert.match(second, /^FAST_DONE 3s cost=\$0\.01 window=2025-01-01$/m);
+    assert.match(second, /^JOB_EXIT 0$/m);
+    assert.match(rs(["wait", d]), /^JOB_EXIT 0$/m, "wait after the end prints the result again");
+    const crash = rs(["run", d, "crash"]);
+    assert.match(crash, /TypeError: 'list' object is not callable/);
+    assert.match(crash, /^JOB_EXIT 1$/m);
+    assert.match(rs(["edit", d, "giải thích hướng 2"]), /EDIT_ANSWER\nCâu trả lời\.\nEDIT_DONE 1s kind=answer\nJOB_EXIT 0/);
+    assert.match(readFileSync(join(d, "work", "job.log"), "utf8"), /#### run .*\n\[   1\.0s/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

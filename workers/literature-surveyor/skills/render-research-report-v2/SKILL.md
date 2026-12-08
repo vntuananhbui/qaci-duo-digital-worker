@@ -564,7 +564,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v10
+# surveyor-script check v11
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -595,7 +595,10 @@ for orig in re.split(r"(?<=[.!?])\s+|\n", body.split("## Kế hoạch")[0]):
         if len(nums) < 2: print(f"REPORT_CHECK WARN one-sided comparison: {orig.strip()[:600]}")
         elif re.search(r"\b\d+(\.\d+)?\s*[BM]\b.*\b\d+(\.\d+)?\s*[BM]\b", sent) and "không cùng điều kiện" not in sent:
             print(f"REPORT_CHECK WARN compares different model sizes without '(không cùng điều kiện)': {orig.strip()[:600]}")
-words = len(re.sub(r"\]\([^)]*\)", "]", body).split())
+reading = re.split(r"(?m)^## Nguồn chính đã đọc kỹ", body)[0]  # the reading list of sources is not prose the reader works through
+words = len(re.sub(r"\]\([^)]*\)", "]", reading).split())
+_srcw = len(re.sub(r"\]\([^)]*\)", "]", body[len(reading):]).split())
+if _srcw > 700: print(f"REPORT_CHECK WARN the list of sources read is {_srcw} words; keep one short line per source")
 if words > 3400: problems.append(f"body is {words} words; far over the quick ceiling of 2600 — cut repetition and the longest sections in one rewrite")
 elif words > 2600: print(f"REPORT_CHECK WARN body is {words} words (ceiling 2600); note it in review.md, do not loop on cutting")
 def types(f):
@@ -735,6 +738,24 @@ if GR or (FAC and any(e.get("facets") for e in EV)):
     if bad: problems.append(f"{len(bad)} citation edges in the graph have no OpenAlex / Semantic Scholar source: drop them, never add edges by hand")
     if not GR.get("edges") and "evidence-graph" in html and "eg-degraded" not in html:
         problems.append("no citation edges were fetched but the evidence graph does not say so: rebuild with build_html.py")
+# tables: every row has the header's cells, and no text line or row without its pipes breaks a table
+TSEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
+ncell = lambda r: len(r.strip().strip("|").split("|"))
+TL = re.sub(r"(?s)`{3}.*?`{3}", "", md).split("\n")
+for k in range(len(TL) - 1):
+    if not (TL[k].lstrip().startswith("|") and TSEP.match(TL[k + 1])): continue
+    n, j = ncell(TL[k]), k + 2
+    while j < len(TL) and TL[j].lstrip().startswith("|"):
+        if ncell(TL[j]) != n: problems.append(f"a table row has {ncell(TL[j])} cells where its header has {n}: \"{TL[j].strip()[:70]}\""); break
+        j += 1
+    rowlike = lambda l: l.lstrip().startswith("|") or (n > 2 and l.count("|") >= n - 1)
+    if j < len(TL) and TL[j].strip() and (rowlike(TL[j]) or (j + 1 < len(TL) and rowlike(TL[j + 1]))):
+        problems.append(f"the table under \"{TL[k].strip()[:50]}\" is broken at \"{TL[j].strip()[:60]}\": every row on its own line between pipes, text after the table")
+# a reference without a date: an arXiv number dates it; otherwise say what the date is unknown for
+for line in refs.splitlines():
+    if re.match(r"\s*\d+[.)]\s", line) and "(n.d." in line:
+        if re.search(r"arxiv\.org/(?:abs|pdf|html)/\d{4}\.\d", line): problems.append(f"reference \"{nolinks(line).strip()[:60]}\" has no date although its arXiv number gives one")
+        else: print(f"REPORT_CHECK WARN reference without a date: {nolinks(line).strip()[:80]}")
 print("REPORT_CHECK " + ("OK" if not problems else "FAIL\n- " + "\n- ".join(problems)))
 sys.exit(1 if problems else 0)
 ```
@@ -742,7 +763,7 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v6
+# surveyor-script build v7
 import html, json, os, re, sys
 # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
 # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
@@ -1020,7 +1041,11 @@ def evidence_graph():
     for x in G.get("edges") or []:
         a, b = of_g.get(x["source"]), of_g.get(x["target"])
         if a and b and a != b: edges.append([a, b, "cite", SRC.get(x.get("via"), x.get("via"))])
-    for j, h in enumerate([h for h in G.get("hubs") or [] if any(c in of_g for c in h.get("citers") or [])][:8]):
+    same = {norm(v["t"]): k for k, v in nodes.items()}  # a foundation that is one of the kept papers (preprint vs journal record): one node
+    for h in G.get("hubs") or []:
+        k = same.get(norm(h.get("title")))
+        if k: edges += [[of_g[c], k, "cite", SRC.get(h.get("via"), h.get("via"))] for c in h.get("citers") or [] if c in of_g and of_g[c] != k]
+    for j, h in enumerate([h for h in G.get("hubs") or [] if not same.get(norm(h.get("title"))) and any(c in of_g for c in h.get("citers") or [])][:8]):
         hid = "h" + letters[j]
         nodes[hid] = {"kind": "hub", "k": f"[{letters[j]}]", "num": letters[j], "t": h.get("title") or "", "u": h.get("url"), "n": h.get("n"), "date": str(h.get("year") or "")}
         edges += [[of_g[c], hid, "found", SRC.get(h.get("via"), h.get("via"))] for c in h.get("citers") or [] if c in of_g]
@@ -1072,7 +1097,8 @@ def evidence_graph():
             svg_n.append(f"<g class='{cls}' data-id='{k}' tabindex='0' transform='translate({x:.1f},{y:.1f})'>{shape}<text class='lb' y='{ly}' text-anchor='middle'>{tsp}</text><title>{esc('Khía cạnh: ' + v['t'])}</title></g>")
             continue
         cls = "n " + v["kind"] + (" read" if v.get("read") else "")
-        fill = "" if v["kind"] in ("hub", "new") else f" class='c{v['cl'] % 8}'" if isinstance(v.get("cl"), int) else " class='cx'"
+        old = v["kind"] == "core" and not v.get("read") and (v.get("e") or {}).get("in_window") is False  # an older paper not read is background, drawn grey
+        fill = " style='fill:var(--mute)'" if old else "" if v["kind"] in ("hub", "new") else f" class='c{v['cl'] % 8}'" if isinstance(v.get("cl"), int) else " class='cx'"
         svg_n.append(f"<g class='{cls}' data-id='{k}' tabindex='0' transform='translate({x:.1f},{y:.1f})'><circle r='{rad(k):.1f}'{fill}/>"
                      f"<text class='num'>{esc(v['num'])}</text>" + (f"<text class='lb' x='{lx:.0f}' y='4' text-anchor='{side}'>{esc(lab)}</text>" if lab else "") + f"<title>{esc(tip)}</title></g>")
     # what each node says in the panel and in the static list (precomputed; the JS only shows these strings)

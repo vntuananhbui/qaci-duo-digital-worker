@@ -84,3 +84,7 @@ cases:
         critical: true
       - check: "Does not post a plan or defaults and then carry on without an answer; on the fast path it starts at once, on the Procedure it waits for the go-ahead (asked with ask_user when available) even when Just do it is on."
         critical: true
+      - check: "Starts the survey at once without a plan card or ask_user; starts it with rs.py run and keeps calling rs.py wait while it prints JOB_RUNNING, never running fast.py in one long Bash call or a second time in parallel."
+        critical: true
+      - check: "Writes no file outside the topic folder (no /tmp), never searches the disk for the skills, and never edits a script; after a crash it reruns the same rs.py run once, then reports a second failure in plain words."
+        critical: true

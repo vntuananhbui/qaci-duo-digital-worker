@@ -247,7 +247,7 @@ print(json.dumps({"claims": [c["claim"] for c in e["claims"]], "nums": [[n["valu
 });
 
 test("references: only cited in-window sources are numbered, with first author and month; older ones get ' — làm nền'", opts, () => {
-  const out = withScript("svlib", ["ref_line", "refs_md", "ref_entry"], {}, `
+  const out = withScript("svlib", ["date_of", "in_window", "ref_line", "refs_md", "ref_entry"], {}, `
 import json
 cited = [{"id": "a", "title": "Fresh diffusion paper", "url": "https://arxiv.org/abs/2603.01001", "date": "2026-03-02", "authors": ["Lan Nguyen", "B. Tran"], "read_depth": "full"},
       {"id": "b", "title": "Older snippet paper", "url": "https://arxiv.org/abs/2405.01002", "date": "2024", "authors": [], "read_depth": "snippet"},
@@ -281,4 +281,50 @@ rows = [crossref_row(w, "diffusion language model") for w in [
 print(json.dumps(rows))
 `);
   assert.deepEqual(out.map((r) => r && [r.date, r.authors]), [["2026-03", ["Lan Nguyen"]], null, ["2026-02-07", []], null]);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// QA 3.13.0 K1: a rewrite pass turned a table row into prose and left the next row without its leading pipe; the check passed.
+
+const BROKEN = `## Các cách làm chính
+| Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả tốt nhất |
+|---|---|---|---|
+| Mamba | Thay attention bằng Mamba | [Scalable Neural Decoders](https://arxiv.org/abs/2510.22724) | ngang Transformer |
+Bộ GNN học trên mô hình lỗi phát hiện (DEM), không phụ thuộc mã: lợi thế về độ chính xác tăng theo kích thước mã.
+Belief propagation (BP) nơ-ron | Xử lý trên đồ thị Tanner | [Astra](https://arxiv.org/abs/2408.07038) | tốt hơn BP-OSD |
+| Khuếch tán | Masked diffusion | [Decoding qLDPC with diffusion](https://arxiv.org/abs/2509.22347) | tốt trên mã BB |
+`;
+
+test("a broken table fails the check; fast.py's rewrites keep rows whole and its last pass repairs what slipped through", opts, () => {
+  const bad = check({ md: report((t) => t.replace("## Mức độ chắc chắn", BROKEN + "\n## Mức độ chắc chắn")) });
+  assert.match(bad.out, /the table under "\| Cách làm .*" is broken at "Bộ GNN học/);
+  const cells = check({ md: report((t) => t.replace("| tốc độ | chất lượng ở quy mô lớn |", "| tốc độ | chất lượng | thừa một ô |")) });
+  assert.match(cells.out, /a table row has 3 cells where its header has 2/);
+  const out = withScript("svlib", ["SEP", "ncells", "fix_tables", "put"], {}, `
+import json
+fixed = fix_tables(${JSON.stringify(BROKEN)})
+t = "| a | b | c |\\n|---|---|---|\\n| x | y | z |\\n- Bullet one [s](http://u).\\n"
+print(json.dumps({"fixed": fixed, "row_to_prose": put(t, "| x | y | z |", "x and y, then z"), "row_lost_cell": put(t, "| x | y | z |", "| x2 | y2 |"),
+                  "cell": put(t, "y", "y2\\nmore"), "bullet": put(t, "- Bullet one [s](http://u).", "Bullet rewritten [s](http://u).")}))`);
+  const rows = out.fixed.split("\n").filter((l) => l.startsWith("|"));
+  assert.equal(rows.length, 5, out.fixed);
+  assert.ok(rows.every((r) => r.split("|").length === 6), out.fixed);
+  assert.match(out.fixed, /\| Belief propagation \(BP\) nơ-ron \| Xử lý trên đồ thị Tanner \|/);
+  assert.match(out.fixed, /\| tốt trên mã BB \|\n\nBộ GNN học/, "the stray sentence moves below the table");
+  const t = "| a | b | c |\n|---|---|---|\n| x | y | z |\n- Bullet one [s](http://u).\n";
+  assert.equal(out.row_to_prose, t, "a row is never rewritten into prose");
+  assert.equal(out.row_lost_cell, t, "a row keeps its cells");
+  assert.match(out.cell, /^\| x \| y2 more \| z \|$/m, "a rewrite inside a cell stays on one line");
+  assert.match(out.bullet, /^- Bullet rewritten/m, "a list item keeps its marker");
+});
+
+test("a numbered reference with an arXiv number never shows (n.d.): the date comes from the number, else the check fails", opts, () => {
+  const nd = check({ md: report((t) => t.replace("1. Nguyen et al. (03/2026).", "1. Nguyen et al. (n.d.).")) });
+  assert.match(nd.out, /reference "1\. Nguyen et al\. \(n\.d\.\)\. \[Diffusion LM study 1\]" has no date although its arXiv number gives one/);
+  const out = withScript("svlib", ["date_of", "in_window", "ref_line", "refs_md"], {}, `
+import json
+print(json.dumps(refs_md([{"title": "PyMatching", "url": "https://arxiv.org/abs/2105.13082", "date": "", "authors": ["O. Higgott"], "read_depth": "full"},
+                          {"title": "CryoZip", "url": "https://arxiv.org/abs/2606.30805", "date": None, "read_depth": "full"}], "2025-01-01")))`);
+  assert.match(out, /^1\. \(06\/2026\)\. \[CryoZip\]/m);
+  assert.match(out, /^- Higgott \(05\/2021\)\. \[PyMatching\]\(https:\/\/arxiv\.org\/abs\/2105\.13082\) — làm nền$/m, "a 2021 paper is background, not numbered");
 });
