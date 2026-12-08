@@ -28,6 +28,7 @@ minutes: treat a merge to `main` as a release.
 | `scripts/lib.mjs` | **Source of truth** for every rule: validators, package builder, catalog, allowed files, secret scan |
 | `scripts/validate.mjs`, `scripts/build.mjs` | `npm test` and `npm run build` entry points |
 | `scripts/benchmark.mjs`, `scripts/benchmark-lib.mjs` | Benchmark `init` / `check` / `judge` (LLM judge). The CI workflow that runs them is not switched on yet |
+| `scripts/promote.mjs` | Copies one worker from `test` into a `dev` branch without `owners` (CONTRIBUTING.md "Try a worker on the test branch"); run by `.github/workflows/promote.yml` |
 | `scripts/import-from-qaci-duo.mjs` | One-off porter from the app's `docs/playbooks/*.json` |
 | `tests/validate.test.mjs` | Node test runner tests for `lib.mjs` |
 | `schema/*.schema.json` | JSON Schema mirror of `lib.mjs`, for editors only. If it disagrees with `lib.mjs`, the schema is wrong |
@@ -178,8 +179,9 @@ reviewer must not merge a new app or tool name without it.
 
 `npm test` proves the format, not the behaviour. Before proposing a change to a worker's procedure:
 
-1. `npm run build` and import `dist/packages/<id>.json` into a real QACI Duo (Templates screen), turn on its apps,
-   and give it a realistic request — once with a message that matches a trigger and once with one that does not.
+1. Put the worker on the `test` branch with the person's email in `owners` (never on `dev`/`main`; `npm test`
+   refuses it there) and add it from QACI Duo's **Templates → Test** — or `npm run build` and import
+   `dist/packages/<id>.json` as an admin. Turn on its apps and give it a realistic request — once with a message that matches a trigger and once with one that does not.
 2. Compare against the previous release on the same requests. Note what improved, what regressed, and run time and
    cost, in the pull request's *Tried on* section.
 
