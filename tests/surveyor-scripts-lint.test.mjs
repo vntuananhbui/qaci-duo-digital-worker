@@ -40,7 +40,7 @@ test("Surveyor scripts compile and never rebind a module-level function or impor
       for (const m of text.matchAll(/`{3}python\n(# surveyor-script (\w+) v\d+[\s\S]*?)\n`{3}/g)) { const f = join(tmp, `${m[2]}.py`); writeFileSync(f, `${m[1]}\n`); files.push(f); }
       for (const m of text.matchAll(/`{3}python path=([\w./-]+)\n([\s\S]*?)\n`{3}/g)) { const f = join(tmp, m[1].replace(/\W/g, "_")); writeFileSync(f, `${m[2]}\n`); files.push(f); }
     }
-    assert.ok(files.length >= 13, `found ${files.length} scripts`);
+    assert.ok(files.length >= 11, `found ${files.length} scripts`);
     writeFileSync(join(tmp, "check.py"), CHECK);
     const run = spawnSync("python3", [join(tmp, "check.py"), ...files], { encoding: "utf8" });
     assert.equal(run.status, 0, run.stderr);

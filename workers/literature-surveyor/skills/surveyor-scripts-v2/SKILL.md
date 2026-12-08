@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v23 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v24 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -36,7 +36,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v8", "check_report.py": "check v12", "fast.py": "fast v15", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v5", "quick.py": "quick v1"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v8", "check_report.py": "check v12", "fast.py": "fast v16", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v6", "quick.py": "quick v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -535,10 +535,10 @@ if __name__ == "__main__":
 ```
 
 ## Fast pipeline script (fast.py)
-Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py run <topic-dir> "<question>" [YYYY-MM-DD]`, never directly: a broad survey takes 10-13 minutes, longer than one 10-minute Bash call, so rs.py runs it detached (log in work/job.log) and waits up to 9 minutes; `rs.py wait <topic-dir>` waits again. Model answers, API replies and the search and coverage pools are cached in work/cache, so running the same `rs.py run` after a crash or a kill replays what was paid for; it prints an `ESTIMATE` priced call by call after the plan and after screening, stops before any search with `ASK_BUDGET` (exit 5) when the plan is over `SURVEYOR_MAX_USD` (default 3.5; `SURVEYOR_BUDGET_OK=1` to go ahead), runs the novelty searches on the fast model, caps full reads (8/12/14 by scope) and drops look-ups that land in another field; a time budget (`SURVEYOR_TIME_BUDGET`, default 480 s) skips optional passes when the run falls behind. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
+Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py run <topic-dir> "<question>" [YYYY-MM-DD]`, never directly: a broad survey takes 10-13 minutes, longer than one 10-minute Bash call, so rs.py runs it detached (log in work/job.log) and waits up to 9 minutes; `rs.py wait <topic-dir>` waits again. Model answers, API replies and the search and coverage pools are cached in work/cache, so running the same `rs.py run` after a crash or a kill replays what was paid for; it prints an `ESTIMATE` priced call by call after the plan and after screening, stops before any search with `ASK_BUDGET` (exit 5) when the plan is over `SURVEYOR_MAX_USD` (default 3.5; `SURVEYOR_BUDGET_OK=1` to go ahead), runs the novelty searches on the fast model, caps full reads (8/12/14 by scope) and drops look-ups that land in another field; a time budget (`SURVEYOR_TIME_BUDGET`, default 480 s) skips optional passes when the run falls behind. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper by `svlib.arxiv_check`, the arXiv title test of AutoResearchClaw (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts next to it.
 
 ```python
-# surveyor-script fast v15
+# surveyor-script fast v16
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -707,7 +707,6 @@ if _tot > MAX_USD and not os.environ.get("SURVEYOR_BUDGET_OK") and not PARENT:
 
 # ---------- 2. search per sub-question ----------
 sys.path.insert(0, HERE)
-from arc.verify import verify_by_arxiv_id, VerifyStatus
 ALIAS = {}
 def akey(title, url):
     m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", url or "")
@@ -1702,12 +1701,11 @@ def vref(e):  # the verdict (VERIFIED / HALLUCINATED / ...) by arXiv id, cached 
     if not m: return e, None
     st = svlib.cget("verify|" + m.group(1) + "|" + e["title"])
     if st: return e, st
-    try: r = verify_by_arxiv_id(m.group(1), e["title"])
-    except Exception: return e, None
-    st = r.status.name if r is not None else None; svlib.cput("verify|" + m.group(1) + "|" + e["title"], st); return e, st
+    st = svlib.arxiv_check(m.group(1), e["title"])
+    svlib.cput("verify|" + m.group(1) + "|" + e["title"], st); return e, st
 _VX = cf.ThreadPoolExecutor(6); _vf = [_VX.submit(vref, e) for e in cited]; cf.wait(_vf, timeout=30)  # an unanswered check removes nothing
 VR = [f.result() if f.done() and f.exception() is None else (e, None) for f, e in zip(_vf, cited)]; _VX.shutdown(wait=False, cancel_futures=True)
-BADREF = [e for e, r in VR if r == VerifyStatus.HALLUCINATED.name]
+BADREF = [e for e, r in VR if r == "HALLUCINATED"]
 for e in BADREF:
     cited.remove(e); body = re.sub(r"\[([^\]]+)\]\(" + re.escape(e["url"]) + r"\)", r"\1", body)
 log(f"reference verify ({sum(r is not None for _, r in VR)} arXiv refs checked, {len(BADREF)} removed: {[e['title'][:40] for e in BADREF]})")
@@ -2075,7 +2073,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v5 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v6 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import hashlib, json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -2226,6 +2224,24 @@ def in_window(date, since, url=""):
     if not d or not since: return None if not d else True
     if len(d) == 4: return d > since[:4] or (d == since[:4] and since[5:7] in ("", "01"))
     return d >= since[:7]
+
+def arxiv_check(arxiv_id, title):
+    """Is the cited arXiv number the paper the report names? VERIFIED (title words overlap >= 0.8), SUSPICIOUS (>= 0.5),
+    HALLUCINATED (no such entry, or another paper), None when arXiv does not answer. The same test as verify_by_arxiv_id
+    in AutoResearchClaw (github.com/aiming-lab/AutoResearchClaw, MIT License), which fast.py used before as vendored arc/."""
+    import urllib.parse, urllib.request, xml.etree.ElementTree as ET
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    try:
+        u = "https://export.arxiv.org/api/query?" + urllib.parse.urlencode({"id_list": arxiv_id, "max_results": "1"})
+        root = ET.fromstring(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "research-surveyor/3"}), timeout=20).read().decode("utf-8"))
+    except Exception: return None
+    e = root.find("a:entry", ns)
+    found = " ".join(((e.findtext("a:title", "", ns) if e is not None else "") or "").split())
+    if e is None or "api/errors" in e.findtext("a:id", "", ns) or not found or found.lower() == "error": return "HALLUCINATED"
+    words = lambda t: set(re.sub(r"[^a-z0-9\s]", "", t.lower()).split()) - {""}
+    a, b = words(title), words(found)
+    sim = len(a & b) / max(len(a), len(b)) if a and b else 0.0
+    return "VERIFIED" if sim >= 0.8 else "SUSPICIOUS" if sim >= 0.5 else "HALLUCINATED"
 
 def ref_line(e):
     """One reference: 'First-author et al. (MM/YYYY). [Title](link)', the type added for a non-paper source."""

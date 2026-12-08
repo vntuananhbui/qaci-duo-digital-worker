@@ -118,11 +118,6 @@ def urlopen(req, timeout=None, context=None, data=None):
     if m: return R(json.dumps({"abstract": paper(m.group(1))["abstract"], "externalIds": paper(m.group(1))["externalIds"]}))
     raise urllib.error.URLError("offline harness: " + url[:80])
 urllib.request.urlopen = urlopen
-# arc.verify: no network in this harness
-arc = types.ModuleType("arc"); av = types.ModuleType("arc.verify")
-class VerifyStatus(enum.Enum): VERIFIED = 1; HALLUCINATED = 2
-av.VerifyStatus = VerifyStatus; av.verify_by_arxiv_id = lambda *a, **k: None
-sys.modules["arc"], sys.modules["arc.verify"] = arc, av
 # subprocesses: fetch.py simulated, search.py graph in-process, the rest real
 _run = subprocess.run
 def run(cmd, *a, **k):

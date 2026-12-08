@@ -29,7 +29,7 @@ function python(args, cwd) {
 }
 
 // Load only the named top-level functions and assignments of a script (its main body needs argv and the network).
-// Imports that need the rest of the install (arc/) are skipped; svlib.py sits next to the script.
+// Imports that need the rest of the install are skipped; svlib.py sits next to the script.
 const LOADER = `
 import ast, json, sys
 src = open(sys.argv[1], encoding="utf-8").read(); names = set(json.loads(sys.argv[2]))
