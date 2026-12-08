@@ -73,9 +73,17 @@ npm run build     # writes the generated library to dist/
 
 - **One skill:** paste the whole `SKILL.md` into QACI Duo under **Settings → Skills → Import a skill** (turn on
   **Advanced mode** to see *Skills*), switch it on, **Assign** it to a worker, and give the worker a real task.
-- **A whole worker:** after `npm run build`, import `dist/packages/<worker>.json` from QACI Duo's Templates screen.
-  QACI Duo shows a preview before anything is added. Turn on the apps the worker declares in the bot's
-  **Settings → Apps**.
+- **A whole worker, on the `test` branch (recommended):**
+  1. Put the worker in `workers/<id>/` on a branch made from `test` and add your email to `worker.yaml`:
+     `owners: [you@fpt.com]`. Open a pull request into `test`; once it is merged, `library-test` is published.
+  2. In QACI Duo open **Templates → Test**. Only the people in `owners` see the worker there; add it and try it.
+     Your copy is visible to you alone. Push a fix to `test` with a higher `release` to try again.
+  3. When it works, tag the commit (`<id>-v<release>`) and ask a maintainer to run **Actions → Promote to dev**
+     with the worker id and the tag. It copies the worker into a pull request against `dev` without `owners`,
+     after `npm test` passes as dev would. Continue at step 4 below.
+- **A whole worker, from a file (admins only):** after `npm run build`, import `dist/packages/<worker>.json` from
+  QACI Duo's Templates screen. QACI Duo shows a preview before anything is added. Turn on the apps the worker
+  declares in the bot's **Settings → Apps**.
 - **Browse locally:** `npm run site:dev` starts a small read-only site that lists every worker and skill in the
   repository, including yours on your branch.
 

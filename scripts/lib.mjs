@@ -418,6 +418,8 @@ export const WORKER_SECTIONS = ["Mission", "Working rules", "Completion rule"];
 const WORKER_FIELDS = new Set([
   "id", "release", "name", "title", "tagline", "description", "category", "author", "license", "tags", "color",
   "featured", "outcomes", "setupMinutes", "apps", "playbooks",
+  // The people a worker under test belongs to (the `test` branch only): QACI Duo shows it to them alone.
+  "owners",
   // Optional multi-agent extension (backward compatible: a worker with none of these behaves exactly as before).
   "agents", "chiefOfStaff", "rooms", "routines",
   // Optional v2 extension: a full standing soul per agent, declared MCP connection slots, and whole embedded skills
@@ -452,7 +454,30 @@ export function section(body, heading) {
 
 /** Every reason a Digital Worker file would not install; `playbookNames` are the playbooks in the repository
  * (shared pool: a name may be used as a lightweight playbook, a fully embedded skill, or both). */
-export function validateWorker(markdown, slug, playbookNames) {
+const OWNER_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_OWNERS = 20;
+
+/**
+ * Which library this checkout publishes: "test" (the `test` branch, published to `library-test`, where every worker
+ * may name its `owners`), "release" (`dev`/`main`, where `owners` must be gone), or undefined (anything else, e.g. a
+ * feature branch on a laptop: `owners` is checked for shape only). LIBRARY_CHANNEL wins; otherwise the branch GitHub
+ * Actions names (the pull request's base, or the pushed branch).
+ */
+export function libraryChannel(env = process.env) {
+  const explicit = env.LIBRARY_CHANNEL?.trim();
+  if (explicit === "test" || explicit === "release") return explicit;
+  const ref = env.GITHUB_BASE_REF || env.GITHUB_REF_NAME;
+  if (ref === "test") return "test";
+  if (ref === "dev" || ref === "main") return "release";
+  return undefined;
+}
+
+/** The owners' emails, trimmed and lowercased, as QACI Duo compares them; [] when the worker names none. */
+export function workerOwners(worker) {
+  return Array.isArray(worker.owners) ? worker.owners.map((email) => String(email).trim().toLowerCase()) : [];
+}
+
+export function validateWorker(markdown, slug, playbookNames, { channel } = {}) {
   const errors = [];
   const fail = (message) => errors.push(message);
   if (!SLUG.test(slug)) fail(`the folder name "workers/${slug}/" must use lowercase letters, digits and hyphens`);
@@ -468,6 +493,13 @@ export function validateWorker(markdown, slug, playbookNames) {
   for (const heading of WORKER_SECTIONS) if (!section(body, heading)) fail(`the body is missing a non-empty \`## ${heading}\` section`);
 
   if (worker.id !== slug) fail(`id must match the file name: \`id: ${slug}\``);
+  if (worker.owners !== undefined) {
+    if (channel === "release") {
+      fail("owners is only for the `test` branch; promote the worker with scripts/promote.mjs, which removes it");
+    } else if (!list(worker.owners, MAX_OWNERS) || worker.owners.length === 0 || worker.owners.some((email) => typeof email !== "string" || !OWNER_EMAIL.test(email.trim()))) {
+      fail(`owners needs 1-${MAX_OWNERS} email addresses`);
+    }
+  }
   if (!/^\d+\.\d+\.\d+$/.test(String(worker.release ?? ""))) fail("release must be a semantic version such as 1.0.0");
   if (!text(worker.name, 100)) fail("name is required (at most 100 characters)");
   if (!text(worker.title, 200)) fail("title is required (the role, at most 200 characters)");
@@ -894,6 +926,8 @@ export function workerLibraryFiles(markdown, playbooksByName) {
     members: members.length,
     skills: skills.map((skill) => skill.path),
     requires: { apps: (worker.apps ?? []).map((app) => app.label) },
+    // Only on `library-test`: who may see and add this worker under test (QACI Duo filters on it server-side).
+    ...(workerOwners(worker).length ? { owners: workerOwners(worker) } : {}),
   };
   return {
     entry,
