@@ -564,7 +564,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v12
+# surveyor-script check v13
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -760,6 +760,26 @@ _nums = [int(m.group(1)) for m in re.finditer(r"(?m)^\s*(\d+)[.)]\s+.*\]\(https?
 if _nums and _nums != list(range(1, len(_nums) + 1)):
     k = next(k for k, n in enumerate(_nums) if n != k + 1)
     problems.append(f"reference numbers are not 1..{len(_nums)} in order (after {_nums[k - 1] if k else 0} comes {_nums[k]}): run `rs.py fix` to renumber")
+# a "no source does X" sentence in the summary, the recommendation or the owner's reply must have been checked against the evidence
+ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b")
+_ns = lambda t: " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
+_ck = rd("work/absence_checked.json")
+if _ck:  # fast.py v17+ records the sentences it checked; a report without that record is not held to it
+    try: _okset = {_ns(x) for x in json.loads(_ck or "[]")}
+    except ValueError: _okset = set()
+    _sum = md.split("\n## ", 1)[0] + "\n" + (re.search(r"(?ms)^## Tóm tắt\n.*?(?=^## )", md) or re.search(r"(?s)\A", md)).group(0) + "\n" + "\n".join(re.findall(r"(?m)^>\s*\*\*Khuyến nghị:.*$", md)) + "\n" + rd("work/reply.md")
+    for x in re.split(r"(?<=[.!?])\s+|\n", _sum):
+        if ABSENT.search(re.sub(r"\]\([^)]*\)", "]", x)) and _ns(x) not in _okset and not any(_ns(x) in c or c in _ns(x) for c in _okset if c):
+            problems.append(f"\"{_ns(x)[:90]}\" says no source does something but was not checked against the evidence: rerun fast.py or name the closest source"); break
+# a bare arXiv number is a link; a numbered reference shares a word with the question
+for m in re.finditer(r"\[arXiv[:\s]\s*\d{4}\.\d{4,5}\](?!\()", md): print(f"REPORT_CHECK WARN {m.group(0)} has no link: write [arXiv NNNN.NNNNN](https://arxiv.org/abs/NNNN.NNNNN)"); break
+try: _plan = json.loads(rd("work/plan.json") or "{}")
+except ValueError: _plan = {}
+_tw = {w[:5] for s_ in _plan.get("subqs") or [] for q in (s_.get("paper_queries") or []) for w in re.findall(r"[a-z]{4,}", q.lower())}
+if _tw:
+    for line in refs.splitlines():
+        if re.match(r"\s*\d+[.)]\s", line) and "arxiv.org" in line and not _tw & {w[:5] for w in re.findall(r"[a-z]{4,}", nolinks(line).lower())}:
+            print(f"REPORT_CHECK WARN reference \"{nolinks(line).strip()[:70]}\" shares no word with the question: check it is the work meant")
 print("REPORT_CHECK " + ("OK" if not problems else "FAIL\n- " + "\n- ".join(problems)))
 sys.exit(1 if problems else 0)
 ```
@@ -767,7 +787,7 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v8
+# surveyor-script build v9
 import html, json, os, re, sys
 # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
 # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
@@ -944,7 +964,7 @@ EG_CSS = """.eg{margin:2em 0 1em;border:1px solid var(--hair);border-radius:14px
 .eg-svg .n.facet path{fill:var(--paper);stroke:var(--ink2);stroke-width:1.5}.eg-svg .n.facet.empty path{stroke:var(--warn);stroke-dasharray:3 2}
 .eg-svg text{font:600 12px/1 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--band);stroke-width:3px;stroke-linejoin:round}
 .eg-svg .num{fill:#fff;stroke:none;font-size:12.5px;text-anchor:middle;dominant-baseline:central}.eg-svg .n.new .num{fill:var(--ink)}
-.eg-svg .lb{font-weight:500;font-size:11.5px}.eg-svg .facet .lb{font-weight:650}
+.eg-svg .lb{font-weight:500;font-size:11.5px}.eg-svg text{pointer-events:none}.eg-svg .facet .lb{font-weight:650}
 .eg-svg .n{cursor:pointer}.eg-svg .n:focus{outline:none}.eg-svg .n:focus circle,.eg-svg .n:focus path{stroke:var(--acc);stroke-width:3.5}
 .eg-svg.focus .n:not(.hl),.eg-svg.focus .e:not(.hl){opacity:.12}.eg-svg .e.hl{opacity:1;stroke-width:2}
 .c0{fill:#2563eb}.c1{fill:#0d9488}.c2{fill:#d97706}.c3{fill:#7c3aed}.c4{fill:#db2777}.c5{fill:#65a30d}.c6{fill:#0891b2}.c7{fill:#dc2626}.cx{fill:#475569}
@@ -1211,7 +1231,8 @@ header.hero{background:linear-gradient(135deg,#0f172a 0%,#134e4a 100%);color:#f8
 header.hero h1,header.hero strong{color:#fff}header.hero p{color:#cbd5e1}header.hero .eyebrow{color:#5eead4}header.hero a{color:#99f6e4}
 .stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-left:4px solid #2dd4bf}.stat .v{color:#5eead4}.stat .l{color:#f1f5f9}.stat .s{color:#94a3b8}
 header.hero blockquote.lead{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);border-left-color:#2dd4bf;color:#e2e8f0}
-h2 .n{background:var(--acc);color:#fff;border-radius:8px;padding:2px 8px;font-size:.5em}"""),
+h2 .n{background:var(--acc);color:#fff;border-radius:8px;padding:2px 8px;font-size:.5em}
+@media (prefers-color-scheme:dark){:root{--acc:#2dd4bf;--acc-t:#5eead4;--acc2:#a78bfa}}"""),
  "dark": ("Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600", """
 :root{--paper:#0d1117;--band:#161b22;--ink:#f0f6fc;--ink2:#c9d1d9;--mute:#8b949e;--hair:#30363d;--acc:#38bdf8;--acc-t:#7dd3fc;--acc2:#f472b6;--ok:#4ade80;--okb:#052e16;--part:#fbbf24;--partb:#422006;--nob:#21262d;--warn:#f87171;--warnb:#2a0f12}
 body{font-family:'Inter',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}
@@ -1236,7 +1257,7 @@ h1{font-size:clamp(34px,5vw,58px);background:linear-gradient(90deg,#6d28d9,#db27
 .stat .v,.stat .l{color:#fff}.stat .s{color:rgba(255,255,255,.85)}
 h2 .n{font-size:1.6em;font-weight:700;color:transparent;-webkit-text-stroke:1.5px var(--acc);font-family:'Space Grotesk',sans-serif}
 blockquote.lead{border-left-color:var(--acc2);background:linear-gradient(90deg,#faf5ff,#fff)}
-@media (prefers-color-scheme:dark){:root{--band:#1e1530;--hair:#2e2347}blockquote.lead{background:var(--band)}}"""),
+@media (prefers-color-scheme:dark){:root{--band:#1e1530;--hair:#2e2347;--acc:#a78bfa;--acc-t:#c4b5fd;--acc2:#f472b6}blockquote.lead{background:var(--band)}}"""),
 }
 import hashlib
 _tf = os.path.join(d, "work", "theme.txt")

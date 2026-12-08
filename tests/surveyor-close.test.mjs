@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -98,4 +98,44 @@ test("a run stopped by the owner leaves a lock that the next open takes over ins
     rmSync(join(w, "job.pid"));
     assert.match(rs("open", "demo-topic", "--thread", "t3", "--question", "q"), /^BUSY demo-topic/m, "a live lock with no job still answers BUSY");
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("the fast path starts with one command, and the heartbeat is set up only for a requested watch (QA run 4: TB1 regression)", { timeout: 60_000 }, () => {
+  const root = mkdtempSync(join(tmpdir(), "surveyor-start-"));
+  try {
+    const scripts = join(root, "research", "scripts");
+    mkdirSync(scripts, { recursive: true });
+    for (const [n, f] of [["rs", "rs.py"], ["search", "search.py"], ["fetch", "fetch.py"], ["fig", "fig.py"], ["build", "build_html.py"], ["check", "check_report.py"], ["edit", "edit.py"], ["audit", "audit.py"], ["svlib", "svlib.py"], ["quick", "quick.py"]]) writeFileSync(join(scripts, f), script(n));
+    writeFileSync(join(scripts, "fast.py"), script("fast").split("\n")[0] + "\nimport sys, os\nopen(sys.argv[1] + '/work/reply.md', 'w').write('Câu trả lời.\\n')\nprint('FAST_DONE 1s cost=$0.00 since=' + (sys.argv[3] if len(sys.argv) > 3 else '-'))\n");
+    const rs = (...args) => spawnSync("python3", ["research/scripts/rs.py", ...args], { cwd: root, encoding: "utf8" }).stdout;
+    const out = rs("start", "demo-topic", "--thread", "t1", "--question", "câu hỏi", "--since", "2025-01-01");
+    assert.match(out, /^DOCTOR OK$/m);
+    assert.match(out, /^TOPIC_DIR /m);
+    assert.match(out, /^FAST_PATH started: ask the owner nothing/m);
+    assert.match(out, /^FAST_DONE 1s cost=\$0\.00 since=2025-01-01$/m);
+    assert.match(out, /^JOB_EXIT 0$/m);
+    assert.match(rs("heartbeat", "init"), /^HEARTBEAT_SKIPPED/m, "no heartbeat without a requested watch");
+    assert.ok(!existsSync(join(root, "research", "heartbeat.md")));
+    rs("close", "demo-topic", "--thread", "t1");
+    assert.equal(JSON.parse(readFileSync(join(root, "research", "demo-topic", "state.json"), "utf8")).watch.enabled, false);
+    assert.ok(existsSync(join(root, "research", "demo-topic", "work", "reply.md")), "close keeps the reply that was sent");
+    assert.match(rs("heartbeat", "init", "--watch"), /HEARTBEAT_FILE created/);
+    assert.match(rs("heartbeat", "armed"), /HEARTBEAT_ARMED/);
+    rs("open", "demo-topic-two", "--thread", "t2", "--question", "q"); rs("close", "demo-topic-two", "--thread", "t2");
+    assert.equal(JSON.parse(readFileSync(join(root, "research", "demo-topic-two", "state.json"), "utf8")).watch.enabled, true, "watched once a trigger exists");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("the fast path's rules carry no Procedure step: one start command, no plan card, no heartbeat init, no find", () => {
+  const skill = readFileSync(join(dir, "skills", "research-surveyor-v2", "SKILL.md"), "utf8");
+  const fast = skill.split("## Fast path")[1].split("\n## ")[0];
+  assert.match(fast, /rs\.py start <topic-id> --thread <thread id> --question/);
+  assert.doesNotMatch(fast, /rs\.py open|heartbeat init`? \(|rs\.py find|report_progress/);
+  assert.match(fast, /no plan card, no `ask_user`, no `heartbeat init` or `find`/);
+  assert.doesNotMatch(skill, /\*\*Plan check|Frame and persist|## Time budget/, "the Procedure lives in research-procedure-v2");
+  const proc = readFileSync(join(dir, "skills", "research-procedure-v2", "SKILL.md"), "utf8");
+  assert.match(proc, /\*\*Plan check \(new topic, once\):\*\*/);
+  assert.doesNotMatch(proc.split("1. **Frame and persist.**")[1].split("2. **Plan work.**")[0], /heartbeat init/, "step 1 no longer sets up a heartbeat");
+  assert.match(readFileSync(join(dir, "skills", "watch-research-v2", "SKILL.md"), "utf8"), /heartbeat init --watch/);
+  assert.doesNotMatch(readFileSync(join(dir, "BRIEF.md"), "utf8"), /report_progress/, "QACI Duo dev has no report_progress tool (QA run 4)");
 });

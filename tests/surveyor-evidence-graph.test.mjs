@@ -394,6 +394,7 @@ test("every report theme stays readable in dark mode (QA run 3: sidehead kept a 
       }
       assert.ok(contrast(vars["--ink"], vars["--paper"]) >= 7, `${theme}: ink ${vars["--ink"]} on paper ${vars["--paper"]}`);
       assert.ok(contrast(vars["--ink"], vars["--band"]) >= 4.5, `${theme}: ink on band ${vars["--band"]}`);
+      assert.ok(contrast(vars["--acc-t"], vars["--paper"]) >= 4.5, `${theme}: links ${vars["--acc-t"]} on paper ${vars["--paper"]} (QA run 4: lab 3.17, magazine 2.45)`);
     }
   } finally { x.done(); }
 });

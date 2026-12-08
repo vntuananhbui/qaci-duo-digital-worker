@@ -369,7 +369,7 @@ print(json.dumps({"hit": passages(${JSON.stringify(aq2)}, ["auxiliary loss", "in
 });
 
 test("the owner's reply: a clean draft is kept; one that names files or leaks an English line is rebuilt from the report", opts, () => {
-  const out = withScript("svlib", ["VI", "LEAK", "owner_reply"], {}, `
+  const out = withScript("svlib", ["VI", "LEAK", "ABSENT", "_norm_sent", "owner_reply"], {}, `
 import json, re
 md = "# T\\n\\n## Tóm tắt\\n\\nBộ giải mã nơ-ron chính xác hơn. Nên thử trên chip lớn. Câu thứ ba.\\n\\n| a | b |\\n|---|---|\\n\\n> **Khuyến nghị:** làm [hướng 1](https://x.org) trước.\\n"
 good = "Bộ giải mã nơ-ron chính xác hơn.\\nNên làm hướng 1 trước.\\nBáo cáo đầy đủ ở tệp đính kèm."
@@ -378,4 +378,26 @@ print(json.dumps([owner_reply(good, md), owner_reply("Fix the one FAIL.\\nĐã x
   for (const r of out.slice(1)) {
     assert.equal(r, "Bộ giải mã nơ-ron chính xác hơn. Nên thử trên chip lớn.\nNên làm trước: làm hướng 1 trước.\nBáo cáo đầy đủ ở tệp đính kèm.\n");
   }
+});
+
+test("a 'no source does X' sentence in the summary, the recommendation or the reply must have been checked against the evidence", opts, () => {
+  const md = report((t) => t.replace("Mô hình khuếch tán sinh song song và sửa được chỗ sai", "Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn"));
+  const { root, d } = topic({ md });
+  try {
+    const run = () => python([join(root, "research", "scripts", "check_report.py"), d], root).stdout;
+    assert.match(run(), /REPORT_CHECK OK/, "a report fast.py did not write keeps no record and is not held to it");
+    writeFileSync(join(d, "work", "absence_checked.json"), "[]");
+    assert.match(run(), /says no source does something but was not checked against the evidence/);
+    writeFileSync(join(d, "work", "absence_checked.json"), JSON.stringify(["Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu."]));
+    assert.match(run(), /REPORT_CHECK OK/);
+    writeFileSync(join(d, "work", "reply.md"), "Chưa ai làm điều này.\n");
+    assert.match(run(), /"Chưa ai làm điều này" says no source does something/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  const out = withScript("svlib", ["VI", "LEAK", "ABSENT", "_norm_sent", "owner_reply", "tidy", "fix_tables", "SEP", "ncells"], {}, `
+import json
+md = "# T\\n\\n## Tóm tắt\\n\\nCâu trả lời. Đã kiểm.\\n\\n## Khác\\n"
+print(json.dumps({"reply": owner_reply("Chưa nguồn nào làm X.\\nBáo cáo đầy đủ ở tệp đính kèm.", md, []),
+                  "tidy": tidy("Xem [arXiv 2604.08358] và arXiv:2610.03869 cùng [arXiv 2601.16123](https://arxiv.org/abs/2601.16123).")}))`);
+  assert.doesNotMatch(out.reply, /Chưa nguồn nào/, "an unchecked absence sentence in the reply is replaced");
+  assert.equal(out.tidy, "Xem [arXiv 2604.08358](https://arxiv.org/abs/2604.08358) và [arXiv 2610.03869](https://arxiv.org/abs/2610.03869) cùng [arXiv 2601.16123](https://arxiv.org/abs/2601.16123).");
 });
