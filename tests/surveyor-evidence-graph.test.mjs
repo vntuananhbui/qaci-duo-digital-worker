@@ -378,3 +378,36 @@ print(json.dumps({"read": out[0], "moves": out[1], "win": [in_window("2025", SIN
   assert.ok(!r.moves.some((m) => m.includes("instead of s279464680")), r.moves.join("; "));
   assert.ok(!r.read.includes("s252367378") && !r.read.includes("s268230941"), "branch 3's read is the in-window paper, not an older one");
 });
+
+test("every report theme stays readable in dark mode (QA run 3: sidehead kept a light page under light text)", opts, () => {
+  const x = topic("ok");
+  try {
+    const lum = (hex) => { const c = hex.replace("#", "").match(/../g).map((h) => parseInt(h, 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const contrast = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((p, q) => q - p); return (h + 0.05) / (l + 0.05); };
+    for (const theme of ["slate", "editorial", "lab", "dark", "sidehead", "magazine"]) {
+      const r = spawnSync("python3", [join(x.root, "scripts", "build_html.py"), x.t], { encoding: "utf8", env: { ...process.env, REPORT_THEME: theme } });
+      assert.equal(r.status, 0, r.stderr);
+      const css = x.read("REPORT.html").match(/<style>([\s\S]*?)<\/style>/)[1];
+      const vars = {};  // dark mode: every :root block in source order, the dark-media ones included
+      for (const m of css.matchAll(/@media \(prefers-color-scheme:dark\)\{:root\{([^}]*)\}|:root\{([^}]*)\}/g)) {
+        for (const d of (m[1] ?? m[2]).split(";")) { const [k, v] = d.split(":"); if (k && /^#[0-9a-f]{6}$/i.test((v || "").trim())) vars[k.trim()] = v.trim(); }
+      }
+      assert.ok(contrast(vars["--ink"], vars["--paper"]) >= 7, `${theme}: ink ${vars["--ink"]} on paper ${vars["--paper"]}`);
+      assert.ok(contrast(vars["--ink"], vars["--band"]) >= 4.5, `${theme}: ink on band ${vars["--band"]}`);
+    }
+  } finally { x.done(); }
+});
+
+test("graph nodes carry their reference numbers, and only papers chosen to be read are marked as focus reads", opts, () => {
+  const x = topic("ok");
+  try {
+    const html = x.read("REPORT.html"), md = x.read("REPORT.md");
+    const num = Object.fromEntries([...md.split("## Tài liệu tham khảo")[1].matchAll(/^(\d+)\.\s.*?\]\((https?:\/\/[^)\s]+)\)/gm)].map((m) => [m[2], m[1]]));
+    const data = JSON.parse(html.match(/<script type='application\/json'>([\s\S]*?)<\/script>/)[1].replace(/<\\\//g, "</"));
+    const core = Object.values(data.nodes).filter((n) => /^\[(\d+|g\d+)\]$/.test(n.k));
+    assert.ok(core.length > 5);
+    for (const n of core) assert.equal(n.k, num[n.u] ? `[${num[n.u]}]` : n.k.startsWith("[g") ? n.k : "?", `${n.t}: ${n.k}`);
+    assert.ok(core.some((n) => num[n.u]), "cited papers show the number of their reference");
+    assert.match(html, /Số trong vòng tròn là số của bài trong Tài liệu tham khảo/);
+  } finally { x.done(); }
+});

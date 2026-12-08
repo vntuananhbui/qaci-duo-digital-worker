@@ -564,7 +564,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v11
+# surveyor-script check v12
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -756,6 +756,10 @@ for line in refs.splitlines():
     if re.match(r"\s*\d+[.)]\s", line) and "(n.d." in line:
         if re.search(r"arxiv\.org/(?:abs|pdf|html)/\d{4}\.\d", line): problems.append(f"reference \"{nolinks(line).strip()[:60]}\" has no date although its arXiv number gives one")
         else: print(f"REPORT_CHECK WARN reference without a date: {nolinks(line).strip()[:80]}")
+_nums = [int(m.group(1)) for m in re.finditer(r"(?m)^\s*(\d+)[.)]\s+.*\]\(https?://", refs)]
+if _nums and _nums != list(range(1, len(_nums) + 1)):
+    k = next(k for k, n in enumerate(_nums) if n != k + 1)
+    problems.append(f"reference numbers are not 1..{len(_nums)} in order (after {_nums[k - 1] if k else 0} comes {_nums[k]}): run `rs.py fix` to renumber")
 print("REPORT_CHECK " + ("OK" if not problems else "FAIL\n- " + "\n- ".join(problems)))
 sys.exit(1 if problems else 0)
 ```
@@ -763,7 +767,7 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v7
+# surveyor-script build v8
 import html, json, os, re, sys
 # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
 # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
@@ -1028,14 +1032,20 @@ def evidence_graph():
     deg = {}
     for x in G.get("edges") or []: deg[x["target"]] = deg.get(x["target"], 0) + 1; deg[x["source"]] = deg.get(x["source"], 0) + 1
     read = lambda e: e.get("read_selected") or e.get("read_depth") == "full"
+    focus = lambda e: bool(e.get("read_selected"))  # chosen to be read in full; a paper read in full later (frontier, recency) is not a focus read
+    curl = lambda u: (re.search(r"(\d{4}\.\d{4,5})", u or "") or re.search(r"(10\.\d{4,9}/\S+)", (u or "").lower()) or re.search(r"(.+)", (u or "").rstrip("/").lower())).group(1)
+    _md = open(os.path.join(d, "REPORT.md"), encoding="utf-8").read()
+    refsec = _md.split("## Tài liệu tham khảo", 1)[1] if "## Tài liệu tham khảo" in _md else ""
+    refnum = {curl(m.group(2)): m.group(1) for m in re.finditer(r"(?m)^(\d+)\.\s.*?\]\((https?://[^)\s]+)\)", refsec)}  # a node carries its reference number
     ev.sort(key=lambda e: (not read(e), not e.get("closest"), -deg.get(gid(e) or "", 0), -(e.get("relevance") or 0)))
     ev = ev[:24]
     FAC = FAC or sorted({f for e in ev for f in e.get("facets") or []})[:10]
     nodes, edges, letters = {}, [], "ABCDEFGH"
     for n, e in enumerate(ev, 1):
         hub = e.get("hub") and not read(e) and not e.get("closest")
-        nodes["p" + str(n)] = {"kind": "hub" if hub else "core", "k": f"[{n}]", "num": str(n), "t": e.get("title") or "", "u": e.get("url"), "g": gid(e),
-                               "cl": e.get("cluster"), "read": read(e), "date": str(e.get("date") or "")[:7], "facets": [f for f in e.get("facets") or [] if f in FAC], "e": e}
+        rn = refnum.get(curl(e.get("url")))
+        nodes["p" + str(n)] = {"kind": "hub" if hub else "core", "k": f"[{rn}]" if rn else f"[g{n}]", "num": rn or "", "t": e.get("title") or "", "u": e.get("url"), "g": gid(e),
+                               "cl": e.get("cluster"), "read": focus(e), "full": read(e), "date": str(e.get("date") or "")[:7], "facets": [f for f in e.get("facets") or [] if f in FAC], "e": e}
     of_g = {v["g"]: k for k, v in nodes.items() if v["g"]}
     SRC = {"openalex": "OpenAlex", "semanticscholar": "Semantic Scholar"}
     for x in G.get("edges") or []:
@@ -1097,7 +1107,7 @@ def evidence_graph():
             svg_n.append(f"<g class='{cls}' data-id='{k}' tabindex='0' transform='translate({x:.1f},{y:.1f})'>{shape}<text class='lb' y='{ly}' text-anchor='middle'>{tsp}</text><title>{esc('Khía cạnh: ' + v['t'])}</title></g>")
             continue
         cls = "n " + v["kind"] + (" read" if v.get("read") else "")
-        old = v["kind"] == "core" and not v.get("read") and (v.get("e") or {}).get("in_window") is False  # an older paper not read is background, drawn grey
+        old = v["kind"] == "core" and (v.get("e") or {}).get("in_window") is False  # a paper older than the window is background, drawn grey (as in the reference list)
         fill = " style='fill:var(--mute)'" if old else "" if v["kind"] in ("hub", "new") else f" class='c{v['cl'] % 8}'" if isinstance(v.get("cl"), int) else " class='cx'"
         svg_n.append(f"<g class='{cls}' data-id='{k}' tabindex='0' transform='translate({x:.1f},{y:.1f})'><circle r='{rad(k):.1f}'{fill}/>"
                      f"<text class='num'>{esc(v['num'])}</text>" + (f"<text class='lb' x='{lx:.0f}' y='4' text-anchor='{side}'>{esc(lab)}</text>" if lab else "") + f"<title>{esc(tip)}</title></g>")
@@ -1117,7 +1127,8 @@ def evidence_graph():
     meta = {}
     for k, v in nodes.items():
         m = []
-        if v["kind"] == "core": m.append(("đọc trọng tâm" if v["read"] else "chỉ đọc tóm tắt") + (f" · nhánh {v['cl'] + 1}" if isinstance(v.get("cl"), int) else ""))
+        if v["kind"] == "core": m.append(("đọc trọng tâm" if v["read"] else "đọc toàn văn (bổ sung)" if v.get("full") else "chỉ đọc tóm tắt") + (" · ngoài khoảng năm, làm nền" if (v.get("e") or {}).get("in_window") is False else "")
+                                         + (f" · nhánh {v['cl'] + 1}" if isinstance(v.get("cl"), int) else ""))
         if v["kind"] == "hub": m.append("công trình nền" + (f", được {v['n']} bài đã giữ trích" if v.get("n") else ", được nhiều bài đã giữ trích"))
         if v["kind"] == "new": m.append("bài mới (lần cập nhật gần nhất)")
         if v.get("date"): m.append(v["date"])
@@ -1160,7 +1171,7 @@ def evidence_graph():
            "<g>" + "".join(svg_e) + "</g><g>" + "".join(svg_n) + "</g></svg>")
     out = (f"<div class='eg' id='evidence-graph'><h3>Đồ thị bằng chứng</h3><p>{esc(summ)} Rê chuột, chạm hoặc Tab vào một nút để xem bài đó trích gì và được ai trích.</p>"
            + "".join(notes) + f"<ul class='eg-legend'>{legend}</ul><div class='eg-row'><div class='eg-canvas'>{svg}</div>"
-           "<div class='eg-info' aria-live='polite'><b>Chọn một nút</b><p>Số trong vòng tròn là số thứ tự ở danh sách bên dưới; chữ cái là công trình nền.</p></div></div>"
+           "<div class='eg-info' aria-live='polite'><b>Chọn một nút</b><p>Số trong vòng tròn là số của bài trong Tài liệu tham khảo (nút không số: bài chưa được trích trong bài viết); chữ cái là công trình nền.</p></div></div>"
            "<p class='eg-hint'>Kéo ngang để xem hết đồ thị.</p>"
            f"<details class='eg-list'><summary>Danh sách nút và cạnh (mỗi cạnh ghi nguồn)</summary><ul>{lst}</ul></details>"
            f"<script type='application/json'>{js_data}</script></div>")
@@ -1215,7 +1226,8 @@ body{font-family:'IBM Plex Sans',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:
 h1{font-size:clamp(34px,4.6vw,56px);max-width:16ch;letter-spacing:-.03em}
 @media (min-width:900px){section{display:grid;grid-template-columns:300px minmax(0,1fr);column-gap:48px}section>h2{grid-column:1;grid-row:1/span 60;align-self:start;position:sticky;top:24px;display:block}section>h2 .n{display:block;margin-bottom:6px}section>*:not(h2){grid-column:2}}
 .stats{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.stat{background:none;border:0;border-top:1px solid var(--ink);border-radius:0;padding:14px 0}
-blockquote.lead{background:none;border:0;border-left:2px solid var(--acc);border-radius:0}"""),
+blockquote.lead{background:none;border:0;border-left:2px solid var(--acc);border-radius:0}
+@media (prefers-color-scheme:dark){:root{--paper:#0e1513;--band:#15201c;--hair:#24332e;--acc:#2dd4bf;--acc-t:#5eead4}}"""),
  "magazine": ("Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600", """
 :root{--acc:#7c3aed;--acc-t:#6d28d9;--acc2:#db2777;--band:#faf5ff;--hair:#ede9fe}
 body{font-family:'Inter',Arial,sans-serif}h1,h2,h3,.stat .v{font-family:'Space Grotesk',sans-serif}

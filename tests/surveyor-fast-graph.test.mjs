@@ -76,6 +76,10 @@ def urlopen(req, timeout=None, context=None, data=None):
     if "api.openalex.org" in url:
         CALLS["openalex"] += 1
         if MODE == "down": raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        if "/works/doi:10.1145/3505637" in url:
+            return R(json.dumps({"title": "PyMatching: A Python Package for Decoding Quantum Codes with Minimum-Weight Perfect Matching", "publication_date": "2022-01-31",
+                                 "authorships": [{"author": {"display_name": "Oscar Higgott"}}], "type": "article"}))
+        if "/works/doi:" in url: return R(json.dumps({}))
         if "filter=doi:" in url:
             want = urllib.request.unquote(url.split("filter=doi:", 1)[1].split("&", 1)[0]).split("|")
             res = [{"id": "https://openalex.org/" + wid(p[0]), "doi": "https://doi.org/" + doi(p[0]), "title": p[1], "publication_date": p[2] + "-15", "cited_by_count": 9,
@@ -122,6 +126,15 @@ sys.modules["arc"], sys.modules["arc.verify"] = arc, av
 # subprocesses: fetch.py simulated, search.py graph in-process, the rest real
 _run = subprocess.run
 def run(cmd, *a, **k):
+    if isinstance(cmd, list) and len(cmd) > 1 and cmd[1].endswith("fetch.py") and "fulltext_idea" in cmd[3]:
+        CALLS["idea_fetch"] = CALLS.get("idea_fetch", 0) + 1
+        for l in open(cmd[2], encoding="utf-8"):
+            r = json.loads(l)
+            open(os.path.join(cmd[3], r["id"] + ".txt"), "w").write(f"## 3.2 Training\n{r['title']}. " + (
+                "Furthermore, we introduce two key techniques to stabilize and accelerate learning: a novel auxiliary loss that tasks the network with predicting an idealized, "
+                "noise-free readout of the logical observable at every cycle. We use privileged simulator information to provide auxiliary labels at each experiment step."
+                if r["id"] == "s1005" else "We train on simulated syndromes with a standard cross-entropy loss on the final logical observable.") + "\n")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
     if isinstance(cmd, list) and len(cmd) > 1 and cmd[1].endswith("fetch.py"):
         os.makedirs(cmd[3], exist_ok=True)
         for l in open(cmd[2], encoding="utf-8"):
@@ -173,6 +186,9 @@ def price(model, prompt, tools):
 KILL_AT = os.environ.get("HARNESS_KILL_AT")  # a prompt prefix: the run dies there, like a Bash call killed at its timeout
 def claude(prompt, model=None, tools=None, turns=1, timeout=300):
     if KILL_AT and prompt.startswith(KILL_AT): print("HARNESS_KILLED", flush=True); os._exit(143)
+    aux = "auxiliary loss" in prompt
+    for key, flag in (("Compare facet by facet", "verdict_saw_passage"), ("For each work: are the claimed", "verify_saw_passage"), ("Sentences that cite this source", "cite_saw_passage")):
+        if key in prompt and aux: CALLS[flag] = CALLS.get(flag, 0) + 1
     CALLS["claude"] += 1; lag(45 if tools else 25 if model == "sonnet" else 12)
     if prompt.startswith("You plan a research report"):
         return json.dumps({"audience": "researcher", "reader_goal": "chọn hướng", "answer_shape": "strengths and weaknesses table", "ambiguous": None, "window_years": "1",
@@ -212,18 +228,33 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
         assert "Citation structure of the kept papers" in prompt or "No citation data" in prompt, "graph summary missing from the field writer"
         links = re.findall(r'"title": "([^"]+)", "url": "([^"]+)"', prompt)
         l0 = f"[{links[0][0]}]({links[0][1]})" if links else "x"
-        return (f"## Hiện trạng: 5 điều cần biết\n\n- Bộ giải mã đạt 97.5% trên mã bề mặt khoảng cách 5 ({l0}).\n\n## Các cách làm chính\n\n| Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả tốt nhất |\n|---|---|---|---|\n| Transformer | học hội chứng | {l0} | 97.5% |\n\n"
+        return (f"## Hiện trạng: 5 điều cần biết\n\n- Bộ giải mã đạt 97.5% trên mã bề mặt khoảng cách 5 ({l0}).\n- Matching là mốc so sánh ([bài nền 2022](https://doi.org/10.1145/3505637)).\n\n## Các cách làm chính\n\n| Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả tốt nhất |\n|---|---|---|---|\n| Transformer | học hội chứng | {l0} | 97.5% |\n\n"
                 "## Khoảng trống\n\n_Dựa trên 12 nguồn._\n\n- Chưa thấy kiểm chứng trên chip lớn.\n")
     if prompt.startswith("Write the remaining sections") or prompt.startswith("Write a short Vietnamese research brief"):
         tab = "\n\n| Khía cạnh | Điểm mạnh | Điểm yếu |\n|---|---|---|\n| Độ chính xác | cao | — |\n| Độ trễ | — | cao |\n| Chi phí | — | lớn |\n" if "Điểm mạnh | Điểm yếu" in prompt else ""
         return ("## Tóm tắt\n\nBộ giải mã nơ-ron chính xác hơn; nên thử trên chip lớn." + tab + "\n\n## Hướng làm mới\n\n### Kiểm chứng trên chip lớn\n\n**Vấn đề:** chưa rõ.\n\n> **Khuyến nghị:** làm hướng này.\n\n"
                 "## Điều chưa chắc\n\n- Chưa rõ chi phí.\n")
     if "DIFFERENT research directions" in prompt:
-        return json.dumps([{"title": "Bộ giải mã nhẹ trên FPGA", "problem": "Độ trễ.", "idea": "Lượng tử hoá.", "steps": ["huấn luyện", "đo"], "dataset": "Sycamore", "baseline": "MWPM",
+        return json.dumps([{"title": "Nhãn phụ theo lát thời gian", "problem": "Khó hội tụ ở khoảng cách lớn.", "idea": "Dùng Stim sinh nhãn phụ chẵn lẻ theo lát và huấn luyện đa nhiệm.", "steps": ["huấn luyện", "đo"], "dataset": "Sycamore", "baseline": "MWPM",
                             "metric": "latency", "artifact": "code", "resources": "", "assumptions": ["FPGA"], "closest": [], "value": "nhanh"}] * (3 * BROAD) + [{"title": "Kiểm chứng trên chip lớn", "problem": "Chưa rõ trên chip lớn.", "idea": "Đo trên chip 100 qubit.", "steps": ["thu hội chứng", "so với MWPM"],
                             "dataset": "Google Sycamore syndromes", "baseline": "MWPM", "metric": "logical error rate", "artifact": "code", "resources": "", "assumptions": ["dữ liệu mở"], "closest": [], "value": "giúp chọn bộ giải mã"}])
     if prompt.startswith("You judge research directions"): return json.dumps([{"n": n, "value": 4, "novelty": 4 - n % 2, "feasibility": 4, "dup_of": None, "why": "rõ"} for n in range(12)])
-    if "Compare facet by facet" in prompt: return '{"verdict": "clear", "closest": [], "narrowed": "đo trên chip lớn"}'
+    if "Compare facet by facet" in prompt:
+        u = "https://doi.org/10.5555/qec.p05"
+        aq = {"title": "Transformer decoder trained on hardware syndromes", "src": "s1005", "url": u, "shares": "cùng bài toán hội tụ ở khoảng cách lớn",
+              "differs": "Không đưa ra giải pháp nhãn phụ dày." if not aux else "Đã dùng auxiliary loss dự đoán readout không nhiễu ở mỗi chu kỳ; khác ở nhãn chẵn lẻ theo lát cắt."}
+        return json.dumps({"verdict": "overlap" if aux else "clear", "closest": [{"title": "kimmmjh/end_time", "url": "https://github.com/kimmmjh/end_time", "shares": "nhãn phụ", "differs": "mã khác"}, aq],
+                           "narrowed": "nhãn chẵn lẻ theo lát cắt"})
+    if "For each work: are the claimed" in prompt:
+        ks = re.findall(r"### Work (\d+): ([^\n]+)\nText: ([^\n]*(?:\n(?!### Work|Claimed:)[^\n]*)*)\nClaimed: shares = [^\n]*; differs = ([^\n]*)", prompt)
+        return json.dumps([{"k": int(k), "ok": not ("auxiliary loss" in txt and "Không" in dif), "correct_differs": "Có dùng auxiliary loss (nhãn phụ) ở mỗi chu kỳ." if "auxiliary loss" in txt else "",
+                            "covers_idea": False, "partial": "auxiliary loss" in txt} for k, t_, txt, dif in ks])
+    if "Write 3 short search queries" in prompt:
+        return json.dumps({"paper": ["auxiliary loss neural decoder", "dense supervision surface code decoder"], "practice": ["stim auxiliary labels"],
+                           "terms": ["auxiliary loss", "auxiliary labels", "intermediate labels", "multi-task"]})
+    if prompt.startswith("Write the chat reply that delivers"):
+        return ("Bộ giải mã nơ-ron mạnh về độ chính xác nhưng còn yếu về độ trễ.\nNên làm trước hướng kiểm chứng trên chip lớn.\nBáo cáo đầy đủ ở tệp đính kèm." if not BROAD
+                else "Fix the one FAIL.\n" + "\n".join(f"Dòng {k}" for k in range(11)) + "\nBáo cáo trong REPORT.html và REPORT.md.")
     if prompt.startswith("List the names of specific methods"): return '["AlphaQubit"]'
     if prompt.startswith("Give a short Vietnamese title"): return '{"t": "Bộ giải mã nơ-ron cho sửa lỗi lượng tử"}'
     if prompt.startswith("Translate each line"): return json.dumps(["Một nghiên cứu bộ giải mã."] * prompt.count("\n- "))
@@ -315,6 +346,23 @@ test("fast.py K1 (broad, the owner names a start year): six sub-questions, cover
     assert.ok(Object.values(ev).filter((e) => e.read_selected).length <= 14, "broad reads at most 14 papers in full");
     assert.equal(ev.s1007.read_selected, false, "a paper whose full text could not be fetched is not marked read");
     assert.equal(ev.s1007.read_failed, true);
+    // QA run 3 (C-new-1): the recommended idea repeated a technique of a source read in full (AQ2's auxiliary loss), and the report said
+    // that source lacked it. The source's own passage now reaches the verdict, the check of its statements and the citation check.
+    const calls = JSON.parse(x.out.match(/HARNESS_CALLS (.*)/)[1]);
+    assert.ok(calls.idea_fetch >= 1 && calls.verdict_saw_passage >= 1 && calls.verify_saw_passage >= 1 && calls.cite_saw_passage >= 1, JSON.stringify(calls));
+    const lead = JSON.parse(x.read("work/ideas.json")).picked[0].prior_art;
+    assert.equal(lead.closest[0].src, "s1005", "the read source that already does the mechanism is the closest work");
+    assert.equal(lead.closest[0].does_mechanism, true);
+    assert.match(lead.closest[0].differs, /auxiliary loss/);
+    assert.notEqual(lead.verdict, "clear");
+    // TB-new-1: a work linked by a generic name gets its title and year from OpenAlex, and its year puts it in the background list
+    assert.match(x.read("REPORT.md"), /^- Higgott \(01\/2022\)\. \[PyMatching: A Python Package[^\]]*\]\(https:\/\/doi\.org\/10\.1145\/3505637\) — làm nền$/m);
+    assert.doesNotMatch(x.read("REPORT.md"), /^\d+\. .*bài nền 2022/m);
+    // TB4: the reply the bot sends verbatim: the model's draft leaked a file name and an English line, so it was rebuilt from the report
+    const reply = x.read("work/reply.md").trim().split("\n");
+    assert.ok(reply.length <= 8, reply.join(" / "));
+    assert.doesNotMatch(reply.join("\n"), /REPORT|\.html|\.md|FAIL|Fix the/);
+    assert.equal(reply.at(-1), "Báo cáo đầy đủ ở tệp đính kèm.");
   } finally { x.done(); }
 });
 

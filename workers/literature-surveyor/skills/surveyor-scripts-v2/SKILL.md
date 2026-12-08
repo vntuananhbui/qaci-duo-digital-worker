@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v22 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v23 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -21,6 +21,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 #   run <TOPIC_DIR> "<question>" [YYYY-MM-DD]   start fast.py detached (log: work/job.log) and wait up to 9 minutes for it
 #   edit <TOPIC_DIR> "<request>"            the same for edit.py (a steer or deep dive runs a whole survey)
 #   wait <TOPIC_DIR>                        wait up to 9 more minutes; each prints the job's result lines, or JOB_RUNNING
+#   fix <TOPIC_DIR>                         after REPORT_CHECK FAIL: repair references and tables, rebuild and check again
 #   install <skills-dir>                    save every script block of the skills into research/scripts (no temp file)
 #   close <topic> --thread T                after delivery: score quality, prune work files, release lock, rebuild INDEX
 #   backlog <topic> add --type K --gain 1-5 --cost MIN --note "..."     record one concrete improvement
@@ -35,7 +36,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v7", "check_report.py": "check v11", "fast.py": "fast v14", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v4", "quick.py": "quick v1"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v8", "check_report.py": "check v12", "fast.py": "fast v15", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v5", "quick.py": "quick v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -261,6 +262,9 @@ def wait_job(d):
     if any(l.startswith("EDIT_ANSWER") for l in log): keep = log[next(k for k, l in enumerate(log) if l.startswith("EDIT_ANSWER")):]
     if code not in ("0", "3", "4", "5"): keep += ["--- last lines of work/job.log ---"] + log[-25:]
     print("\n".join(keep) + f"\nJOB_EXIT {code}")
+    rp = os.path.join(d, "work", "reply.md")
+    if code == "0" and os.path.exists(rp) and os.path.getmtime(rp) >= os.path.getmtime(logf) - 600:
+        print("OWNER_REPLY (send exactly these lines as your reply, after attaching the report; add nothing):\n" + open(rp, encoding="utf-8").read().strip() + "\nOWNER_REPLY_END")
 def install(skills):
     # every `# surveyor-script <name> vN` block and every ```<lang> path=<file> block of the skills, saved under research/scripts
     N = dict(rs="rs.py", search="search.py", fetch="fetch.py", fig="fig.py", build="build_html.py", check="check_report.py", fast="fast.py", edit="edit.py",
@@ -292,7 +296,7 @@ def close(t, thread, bump=False, result=None):
     st = st_of(d)
     if bump or result: refresh_summary(d, st, result)
     st["status"] = "delivered" if os.path.exists(os.path.join(d, "REPORT.html")) else "stopped"
-    st["delivered_at"] = iso(now()); st.setdefault("watch", {"enabled": True})  # proactive by default; the owner can turn it off
+    st["delivered_at"] = iso(now()); st.setdefault("watch", {"enabled": os.path.exists(os.path.join(ROOT, "heartbeat.md"))})  # on once the heartbeat is set up
     wr(os.path.join(d, "state.json"), st)
     pr = rd(os.path.join(d, "progress.json"), {}) or {}; pr.update(phase="delivered", status="done"); wr(os.path.join(d, "progress.json"), pr)
     lk = rd(os.path.join(d, ".lock"))
@@ -510,6 +514,11 @@ if __name__ == "__main__":
     elif cmd == "run": run_job(a[1], "fast.py", a[2:4])
     elif cmd == "edit": run_job(a[1], "edit.py", a[2:3])
     elif cmd == "wait": wait_job(a[1])
+    elif cmd == "fix":  # mechanical repairs after REPORT_CHECK FAIL (references, numbering, tables), then build and check again
+        sys.path.insert(0, SCRIPTS); import svlib
+        d = os.path.abspath(a[1]); print("REPAIRED " + svlib.fix_report(d))
+        for sc in ("build_html.py", "check_report.py"):
+            r = subprocess.run([sys.executable, os.path.join(SCRIPTS, sc), d], capture_output=True, text=True); print((r.stdout + r.stderr).strip().splitlines()[-1] if sc == "build_html.py" and (r.stdout + r.stderr).strip() else r.stdout.strip())
     elif cmd == "install": install(a[1])
     elif cmd == "backlog": backlog(a[1], a[2:] or ["list"], opt)
     elif cmd == "quality": quality(a[1])
@@ -529,7 +538,7 @@ if __name__ == "__main__":
 Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py run <topic-dir> "<question>" [YYYY-MM-DD]`, never directly: a broad survey takes 10-13 minutes, longer than one 10-minute Bash call, so rs.py runs it detached (log in work/job.log) and waits up to 9 minutes; `rs.py wait <topic-dir>` waits again. Model answers, API replies and the search and coverage pools are cached in work/cache, so running the same `rs.py run` after a crash or a kill replays what was paid for; it prints an `ESTIMATE` priced call by call after the plan and after screening, stops before any search with `ASK_BUDGET` (exit 5) when the plan is over `SURVEYOR_MAX_USD` (default 3.5; `SURVEYOR_BUDGET_OK=1` to go ahead), runs the novelty searches on the fast model, caps full reads (8/12/14 by scope) and drops look-ups that land in another field; a time budget (`SURVEYOR_TIME_BUDGET`, default 480 s) skips optional passes when the run falls behind. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
 
 ```python
-# surveyor-script fast v14
+# surveyor-script fast v15
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -542,6 +551,10 @@ Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py 
 #      Start it with `rs.py run` (detached, logged to work/job.log), never in one long Bash call.
 # v14: novelty searches (gap scan, scout) on the fast model, a spare idea checked only when one is scooped, a total cap on
 #      full reads, off-topic look-ups dropped, and an ESTIMATE priced call by call (QA runs: within 5%).
+# v15: each idea is checked against the full text of the sources already read (fetched again around the idea's own
+#      mechanism words) before and during the novelty verdict; a "work X does not do Y" statement is verified on that text;
+#      references take titles and dates from metadata, the report check's mechanical failures are repaired here, and the
+#      owner's reply is written to work/reply.md.
 # v13: model answers, API replies and the search / coverage pools are cached in work/cache, so a rerun after an interruption
 #      replays them for free; a time budget caps search and coverage and drops optional passes when behind.
 # v12: after screening, an evidence graph (search.py graph: OpenAlex / Semantic Scholar references, no model tokens) steers
@@ -582,15 +595,15 @@ def usd(model, cw, out, searches=0):
     m = next((k for k in PRICE if k in str(model).lower()), "sonnet"); pi, po = PRICE[m]
     return cw * pi * 1.25 / 1e6 + out * po / 1e6 + 0.01 * searches
 TOK = {"plan": (WRITER, 3000, 1700, 0), "web": (FAST, 7000, 600, 1), "screen": (WRITER, 20000, 3000, 0), "extract": (FAST, 1500, 300, 0),
-       "cover": (WRITER, 8000, 600, 0), "front": (FAST, 12000, 150, 0), "syn": (WRITER, 14000, 5000, 0), "field": (WRITER, 10000, 3000, 0),
-       "gapscan": (SCOUT, 17000, 1500, 2), "gen": (WRITER, 8000, 5000, 0), "judge": (WRITER, 20000, 2000, 0), "scout": (SCOUT, 38000, 1500, 3),
-       "qs": (FAST, 600, 100, 0), "verdict": (FAST, 15000, 800, 0), "verify": (FAST, 3000, 400, 0), "write": (WRITER, 12000, 3000, 0),
-       "names": (FAST, 5000, 150, 0), "cite": (FAST, 5000, 500, 0), "reader": (FAST, 6000, 600, 0), "post": (FAST, 15000, 15000, 0)}
+       "cover": (WRITER, 8000, 600, 0), "front": (FAST, 15000, 350, 0), "syn": (WRITER, 14000, 5000, 0), "field": (WRITER, 10000, 3000, 0),
+       "gapscan": (SCOUT, 12000, 1500, 2), "gen": (WRITER, 8000, 7000, 0), "judge": (WRITER, 20000, 2000, 0), "scout": (SCOUT, 45000, 2000, 3),
+       "qs": (FAST, 800, 250, 0), "verdict": (FAST, 28000, 1200, 0), "verify": (WRITER, 4000, 600, 0), "write": (WRITER, 12000, 9000, 0),
+       "names": (FAST, 5000, 150, 0), "cite": (FAST, 4000, 400, 0), "reader": (FAST, 6000, 600, 0), "post": (FAST, 23000, 17000, 0)}  # QA run 3 (3.13.2)
 def call(kind, tok=None): return usd(*(tok or TOK)[kind])
 def estimate(webs, reads, cov_gaps, cover_reads, idea_gaps, kills, cites, tok=None):
     """Model cost per pipeline step, USD, from call counts (the steps fast.py logs)."""
     c = lambda k: call(k, tok)
-    kill = c("scout") + c("qs") + c("verdict") + c("verify") + 2 * c("web")
+    kill = c("scout") + c("qs") + c("verdict") + c("verify") + 3 * c("web")
     return {"plan": c("plan"), "search": webs * c("web"), "screen": c("screen"), "read": reads * c("extract"),
             "coverage": c("cover") + c("front") + 2 * cov_gaps * c("web") + cover_reads * c("extract"), "synthesis": 2 * c("syn"),
             "ideas": c("field") + idea_gaps * (c("gapscan") + c("gen")) + c("judge") + kills * kill, "write": c("write"),
@@ -1132,6 +1145,11 @@ def frontier_round():
     RH = sorted({h for h in RH if on_topic(h) and (POOL[h]["date"] or "0")[:7] >= (datetime.date.today() - datetime.timedelta(days=400)).isoformat()[:7]}, key=lambda h: -POOL[h].get("cites", 0))[:5]
     have = {e["id"] for e in ev}
     NEW = list(dict.fromkeys([p for _, p in FR if p and p not in have] + [h for h in RH if h not in have]))[:CAP["front"] if left() > 0.4 * BUDGET else 2]
+    if NEW:  # a look-up by name or citations can land in another field ("CodeCircuit" for surface-code decoders): screen titles first
+        ok_ids = js(claude(f"Question: {Q}\nWhich of these works are about the question's own field (not merely sharing a word such as code, circuit or decoder)? "
+                           "Return ONLY a JSON list of their ids.\n" + "\n".join(f"{i}\t{POOL[i]['title']}\t{clip(POOL[i]['texts'][0] if POOL[i]['texts'] else '', 200)}" for i in NEW), timeout=60), None)
+        if isinstance(ok_ids, list): NEW = [i for i in NEW if i in ok_ids]
+        NEW = NEW[:max(2, CAP["total"] + 4 - len(READ))]  # the scope's reading cap counts these reads too
     fetch_all(NEW)  # read them like any other source (full text when open, else abstract)
     with cf.ThreadPoolExecutor(8) as pool: XN = [x for x in pool.map(extract, NEW)]
     out = []
@@ -1293,18 +1311,69 @@ Return ONLY a JSON list (max 6, closest first): [{{"title": "...", "url": "...",
         if isinstance(r, dict) and r.get("url") and r.get("title"):
             res.append(add("w" + re.sub(r"\W+", "", r["url"].lower())[-40:], r["title"], r["url"], r.get("date"), "paper", r.get("what") or "", "kill", 0.6))
     return [x for x in res if x]
+IDEA_TXT = {}  # source id -> passages of its full text that mention an idea's mechanism (the citation check sees them too)
+def term_hit(term, words):  # every word of the term (its first 5 letters) is in the window: "auxiliary label" finds "auxiliary labels"
+    ws = [w[:5] for w in re.findall(r"[a-z0-9]{3,}", term.lower())]
+    return bool(ws) and all(w in words for w in ws)
+def passages(text, terms, n=3, width=700):
+    sents = re.split(r"(?<=[.!?])\s+", " ".join(text.split()))
+    wins = [" ".join(sents[k:k + 2]) for k in range(len(sents))]
+    scored = []
+    for w in wins:
+        words = {x[:5] for x in re.findall(r"[a-z0-9]{3,}", w.lower())}
+        h = sum(term_hit(t, words) for t in terms)
+        if h: scored.append((h, w[:width]))
+    out = []
+    for h, w in sorted(scored, key=lambda x: -x[0]):
+        if not any(w[:120] in o for o in out): out.append(w)
+        if len(out) >= n: break
+    return out
+def read_sources_near(idea):  # the full-read sources an idea is most likely to repeat: its own closest claims, then the most related
+    full = [c for c in CLAIMS if (EVI.get(c["src"]) or {}).get("read_depth") == "full"]
+    ids = [str(x).split("#")[0] for x in idea.get("closest") or []] + [c["src"] for c in rel(json.dumps(idea, ensure_ascii=False), full, 40)]
+    return [i for i in dict.fromkeys(ids) if (EVI.get(i) or {}).get("read_depth") == "full"][:6]
+def mechanism_passages(idea, terms):
+    """The read sources near the idea, fetched again around its mechanism words (their focused first read may have cut the
+    methods and appendix), and the passages that name the mechanism."""
+    ids = read_sources_near(idea)
+    if not ids or not terms: return {}
+    import hashlib  # one folder per idea: ideas are checked in parallel and two may share a title
+    out = os.path.join(W, "fulltext_idea", hashlib.md5(json.dumps(idea, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:10]); os.makedirs(out, exist_ok=True)
+    wl = os.path.join(out, "wanted.jsonl")
+    with open(wl, "w", encoding="utf-8") as f:
+        for i in ids:
+            v = POOL.get(i) or EVI[i]
+            if v.get("url"): f.write(json.dumps({"id": i, "title": v.get("title"), "url": v.get("url"), "oa_url": v.get("oa_url")}, ensure_ascii=False) + "\n")
+    try: subprocess.run([sys.executable, os.path.join(HERE, "fetch.py"), wl, out, "30000", " ".join(terms)[:300]], capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired: pass
+    res = {}
+    for i in ids:
+        p_ = os.path.join(out, f"{i}.txt")
+        txt = (open(p_, encoding="utf-8").read() if os.path.exists(p_) else "") + "\n" + srctext_raw(i)
+        ps = passages(txt, terms)
+        if ps: res[i] = ps; IDEA_TXT.setdefault(i, []).extend(x for x in ps if x not in IDEA_TXT.get(i, []))
+    return res
 def kill(idea):
-    qs = js(claude(f"Idea: {idea.get('idea')}\nSteps: {idea.get('steps')}\nWrite 3 short search queries naming its core technique and setting generically (no idea name): 2 for papers, 1 for practice (GitHub issues/PRs, framework docs, release notes) where it may already be shipped. Return ONLY JSON {{\"paper\": [...], \"practice\": [...]}}.", timeout=60), {})
+    qs = js(claude(f"Idea: {idea.get('idea')}\nSteps: {idea.get('steps')}\nWrite 3 short search queries naming its core technique and setting generically (no idea name): 2 for papers, 1 for practice (GitHub issues/PRs, framework docs, release notes) where it may already be shipped. "
+                   "Also 4-8 short English terms a paper doing this would use for the core mechanism, synonyms included (e.g. 'auxiliary loss', 'intermediate labels', 'multi-task'). "
+                   "Return ONLY JSON {{\"paper\": [...], \"practice\": [...], \"terms\": [...]}}.", timeout=60), {})
     qs = qs if isinstance(qs, dict) else {}
+    terms = [str(t) for t in (qs.get("terms") or []) if isinstance(t, str) and 2 < len(t) < 50][:8]
+    MP = mechanism_passages(idea, terms)  # first the sources already read: their full text is at hand and costs nothing
     with cf.ThreadPoolExecutor(6) as tp:
         jobs = [tp.submit(scout, idea)] + \
                [tp.submit(web, str(q), "kill", "practice") for q in (qs.get("practice") or [])[:1]] + \
-               [tp.submit(oa, str(q), "kill", 10, "publicationDate:desc") for q in (qs.get("paper") or [])[:1]] + \
-               [tp.submit(snippet, str(q), "kill", 10) for q in (qs.get("paper") or [])[:1]] + \
+               [tp.submit(oa, str(q), "kill", 10, "publicationDate:desc") for q in (qs.get("paper") or [])[:2]] + \
+               [tp.submit(snippet, str(q), "kill", 10) for q in (qs.get("paper") or [])[:2] + ([" ".join(terms[:5])] if terms else [])] + \
+               [tp.submit(web, "arXiv " + " ".join(terms[:4]), "kill", "paper")] * bool(terms) + \
                [tp.submit(web, clip(idea.get("gap"), 200) + " existing method benchmark", "kill", "paper")]  # search with the gap's own wording too
         hits = list(dict.fromkeys(h for j in jobs for h in (j.result() or [])))
     lst = "\n".join(f"- {POOL[h]['title']} | {POOL[h]['url']} | {clip(POOL[h]['texts'][0] if POOL[h]['texts'] else '', 200)}" for h in hits[:35])
+    mp = "\n".join(f"- [{EVI[i]['title'][:90]}]({EVI[i]['url']}) (src {i}): " + " … ".join(ps) for i, ps in MP.items())
     v = js(claude(f"""Idea: {idea.get('title')}: {idea.get('idea')} (dataset {idea.get('dataset')}, metric {idea.get('metric')})
+Passages from sources ALREADY READ IN FULL that mention the idea's mechanism ({', '.join(terms)}). Check them first: a source whose passage already does the idea
+or its core mechanism is the closest work (list it first, its "shares" says so), and you may never say a source lacks what its passage shows:\n{mp or '(none)'}
+Prefer arXiv or peer-reviewed papers over ResearchGate pages, blogs or notebooks as closest when they cover the same.
 Web hits:\n{lst}\nEvidence claims (most related first):\n{ctab(rel(json.dumps(idea, ensure_ascii=False), CLAIMS, 150))[:45000]}
 Compare facet by facet (purpose, mechanism, evaluation/setting). If a framework/repo already ships the mechanism, that counts as scooped for an engineering idea. For an evidence claim give its source id (the part before #) as "src"; for a web hit copy its url exactly. Return ONLY JSON {{"verdict": "clear | overlap | scooped", "closest": [{{"title": "...", "src": "", "url": "...", "shares": "which facets", "differs": "the precise remaining difference"}}], "narrowed": "what remains new, one sentence"}}""", model=WRITER, timeout=200), {})
     v = v if isinstance(v, dict) else {}
@@ -1318,17 +1387,24 @@ Compare facet by facet (purpose, mechanism, evaluation/setting). If a framework/
     for c in v.get("closest", []) if isinstance(v.get("closest"), list) else []:
         if not isinstance(c, dict) or not c.get("url"): continue
         pp = next((x for x in list(EVI.values()) + list(POOL.values()) if x.get("url") == c["url"]), {})
-        text = clip(" ".join(pp.get("texts", [])) or pp.get("what") or "", 2000) + " " + clip(srctext_raw(pp.get("id", "")) if pp.get("id") else "", 2500)
+        sid_ = pp.get("id") or str(c.get("src") or "").split("#")[0]
+        text = ("Passages that name the idea's mechanism: " + " … ".join(MP[sid_]) + "\n" if sid_ in MP else "") + \
+               clip(" ".join(pp.get("texts", [])) or pp.get("what") or "", 2000) + " " + clip(srctext_raw(sid_) if sid_ else "", 2500)
         if len(text.strip()) < 80: c["unverified"] = True
         else: todo.append((c, text))
     if todo:
         chk = js(claude(f"Idea: {idea.get('idea')}\n" + "\n\n".join(f"### Work {k}: {c.get('title')}\nText: {t}\nClaimed: shares = {c.get('shares')}; differs = {c.get('differs')}" for k, (c, t) in enumerate(todo))
-                        + "\n\nFor each work: are the claimed statements true according to its text (a 'differs' that says the work lacks something the text shows it has is false)? Does the work already do the idea? Return ONLY JSON [{\"k\": 0, \"ok\": true, \"correct_differs\": \"\", \"covers_idea\": false}]", timeout=150), [])
+                        + "\n\nFor each work: are the claimed statements true according to its text (a 'differs' that says the work lacks something the text shows it has is false: then ok=false and correct_differs states what the work does)? Does the work already do the idea (covers_idea), or its core mechanism with a different setting (partial)? "
+                        "Return ONLY JSON [{\"k\": 0, \"ok\": true, \"correct_differs\": \"\", \"covers_idea\": false, \"partial\": false}]", model=WRITER, timeout=150), [])
         for r in chk if isinstance(chk, list) else []:
             try: c = todo[int(r["k"])][0]
             except Exception: continue
-            if r.get("ok") is False and r.get("correct_differs"): c["differs"] = r["correct_differs"]
+            if r.get("ok") is False and r.get("correct_differs"): c["differs"] = r["correct_differs"]; c["corrected"] = True
             if r.get("covers_idea") is True: v["verdict"] = "scooped"
+            if r.get("partial") is True or r.get("covers_idea") is True: c["does_mechanism"] = True
+        if isinstance(v.get("closest"), list):  # a work that already does the mechanism leads the comparison, so the page names it first
+            v["closest"] = sorted(v["closest"], key=lambda c: not (isinstance(c, dict) and c.get("does_mechanism")))
+            if any(isinstance(c, dict) and c.get("does_mechanism") for c in v["closest"]) and v.get("verdict") == "clear": v["verdict"] = "overlap"
     return dict(idea, prior_art=v or {"verdict": "overlap"})
 picked, used_gaps = [], set()
 for c in ranked:  # one direction per gap first, then fill; check 2 spares at the same time so a scooped idea is replaced without a second round
@@ -1512,13 +1588,13 @@ for s in sents:
 def srctext(sid):
     p = os.path.join(W, "fulltext", f"{sid}.txt")
     t = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
-    return clip(" ".join((POOL.get(sid) or {}).get("texts", [])) + "\n" + t, 9000)
+    return clip(" ".join((POOL.get(sid) or {}).get("texts", [])) + "\n" + " … ".join(IDEA_TXT.get(sid, [])) + "\n" + t, 12000)
 def cite_check(item):
     sid, ss = item; e = EVI[sid]
     srcinfo = {"title": e["title"], "setting": e.get("setting"), "what": e.get("what"), "claims": [{"claim": c["claim"], "quote": c["quote"]} for c in CLAIMS if c["src"] == sid], "key_numbers": (e.get("key_numbers") or [])[:6], "text": srctext(sid)}
     return sid, js(claude(f"""Source: {json.dumps(srcinfo, ensure_ascii=False)[:16000]}
 Sentences that cite this source ({e['url']}):\n""" + "\n".join(f"{k}. {s}" for k, s in enumerate(ss)) + """
-For each sentence: is what it attributes to this source faithful to the source (same population/setting, same numbers)? Also not faithful: a number given without the model/system and dataset it was measured on, or numbers from different setups merged as one result. If not, rewrite the sentence so it is faithful (add the missing model/dataset) (keep the link and the Vietnamese style), or reply DROP only if neither the claims nor the source text (abstract/full text) support it at all. If several sources are linked, attribute each number only to the source that states it. Never write remarks about the provenance itself (e.g. "nguồn gốc chưa được xác định") — fix or DROP.
+For each sentence: is what it attributes to this source faithful to the source (same population/setting, same numbers)? A sentence saying the source does NOT do, lack or offer something is faithful only if the source text supports that absence; when the text (passages included) shows the source does it, it is not faithful: rewrite it to say what the source does. Also not faithful: a number given without the model/system and dataset it was measured on, or numbers from different setups merged as one result. If not, rewrite the sentence so it is faithful (add the missing model/dataset) (keep the link and the Vietnamese style), or reply DROP only if neither the claims nor the source text (abstract/full text) support it at all. If several sources are linked, attribute each number only to the source that states it. Never write remarks about the provenance itself (e.g. "nguồn gốc chưa được xác định") — fix or DROP.
 Return ONLY JSON: [{"k": 0, "ok": true, "fix": ""}]""", timeout=120), [])
 with cf.ThreadPoolExecutor(10) as pool: verdicts = list(pool.map(cite_check, by_src.items()))
 NBAD = 0; audit = []
@@ -1636,9 +1712,20 @@ for e in BADREF:
     cited.remove(e); body = re.sub(r"\[([^\]]+)\]\(" + re.escape(e["url"]) + r"\)", r"\1", body)
 log(f"reference verify ({sum(r is not None for _, r in VR)} arXiv refs checked, {len(BADREF)} removed: {[e['title'][:40] for e in BADREF]})")
 POOLURL = {v["url"]: v for v in POOL.values() if v.get("url")}
+def link_meta(u):  # title, date and authors of a linked work the evidence does not hold: OpenAlex by DOI (arXiv as 10.48550), cached
+    m = re.search(r"doi\.org/(10\.[^\s?#]+)", u) or re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", u)
+    if not m: return {}
+    doi = m.group(1) if m.group(1).startswith("10.") else "10.48550/arXiv." + m.group(1)
+    q = "https://api.openalex.org/works/doi:" + urllib.parse.quote(doi, safe="/.:") + "?select=title,publication_date,authorships,type"
+    w = svlib.cget(q)
+    if w is None:
+        try: w = json.loads(urllib.request.urlopen(urllib.request.Request(q, headers={"User-Agent": "research-surveyor/3"}), timeout=10).read()); svlib.cput(q, w)
+        except Exception: w = {}
+    return {"title": w.get("title"), "date": w.get("publication_date") or "", "authors": [((a.get("author") or {}).get("display_name") or "") for a in (w.get("authorships") or [])][:3],
+            "type": "paper"} if w.get("title") else {}
 for txt_, u in re.findall(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", body):
     if canon(u) in seen: continue
-    v = POOLURL.get(u) or {}
+    v = POOLURL.get(u) or link_meta(u)  # the link text ("bài nền 2022") is never a title
     cited.append({"title": v.get("title") or txt_, "url": u, "date": v.get("date") or "", "authors": v.get("authors") or [], "source_type": v.get("type") or "web", "read_depth": "snippet"}); seen.add(canon(u))
 usedu = {canon(e["url"]) for e in cited}
 other = [e for e in rel(Q + " " + body[:3000], [dict(c, _e=EVI.get(c["src"])) for c in CLAIMS], 200) if e.get("_e") and canon(e["_e"]["url"]) not in usedu]
@@ -1703,7 +1790,18 @@ if warns:
     b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
     c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
     log(f"comparison fixes ({len(warns)} warnings, {len(lines)} lines rewritten)")
+if "REPORT_CHECK FAIL" in c.stdout:  # references out of the window, uncited or out of order, broken tables: repaired from the text itself
+    fixed = svlib.fix_report(D, SINCE)
+    b = subprocess.run([sys.executable, os.path.join(HERE, "build_html.py"), D], capture_output=True, text=True)
+    c = subprocess.run([sys.executable, os.path.join(HERE, "check_report.py"), D], capture_output=True, text=True)
+    log(f"report repair ({fixed}; check {'OK' if 'REPORT_CHECK OK' in c.stdout else 'still FAIL'})")
 wr("check.txt", c.stdout)
+_md = open(os.path.join(D, "REPORT.md"), encoding="utf-8").read()
+_rep = clip(claude(f"""Write the chat reply that delivers this research report to its owner, in Vietnamese, plain text, at most 6 lines:
+line 1 the answer to "{Q}" in one or two sentences; then the strongest point on each side or the recommended direction and its first experiment;
+then the closest existing work in one line; last line exactly: Báo cáo đầy đủ ở tệp đính kèm.
+Use only the report below. No file, folder, script or check names, no markdown links, no headings.\n\n{_md[:7000]}""", timeout=90), 2000)
+wr("reply.md", svlib.owner_reply(_rep, _md))
 for sig in RUN_ERR:
     f0 = FAILS.setdefault(sig, {"runs": 0, "last": 0}); f0["runs"] = f0["runs"] + 1 if time.time() - f0["last"] < 3 * 86400 else 1; f0["last"] = time.time()
 for sig in [s for s in FAILS if s not in RUN_ERR and not failing(s)]: FAILS.pop(sig)
@@ -1977,7 +2075,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v4 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v5 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import hashlib, json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -2156,9 +2254,58 @@ def ref_entry(text):
     t = re.sub(r"^\s*(?:\d+[.)]|[-*])\s+", "", text).strip()
     u, ti = re.search(r"\]\((https?://[^)\s]+)\)", t), re.search(r"\[([^\]]+)\]\(", t)
     m = re.search(r"\((?:(\d{1,2})/)?((?:19|20)\d{2})", re.sub(r"\]\([^)]*\)", "]", t))
+    if not m: m = re.search(r"(?:\b(\d{1,2})/)?\b((?:19|20)\d{2})\b", re.sub(r"\]\([^)]*\)", "]", t))  # a bare year anywhere, as the report check reads it
     date = (m.group(2) + (f"-{int(m.group(1)):02d}" if m.group(1) else "")) if m else ""
     return {"line": t, "url": u.group(1) if u else "", "title": ti.group(1) if ti else t, "date": date,
             "in_window": False if "làm nền" in t else None, "requested_by_owner": "ngoại lệ" in t or None}
+
+def fix_report(d, since=""):
+    """Mechanical repairs of REPORT.md after a failed report check: references rebuilt from their own lines (numbered only inside
+    the window, uncited numbered ones dropped, numbers 1..n, older ones to the background list) and broken tables mended.
+    Titles are never invented: each line keeps its title, link and date. Returns a short summary."""
+    p = os.path.join(d, "REPORT.md"); md = open(p, encoding="utf-8").read(); done = []
+    if not since:
+        try: since = json.load(open(os.path.join(d, "work", "plan.json"), encoding="utf-8")).get("since") or ""
+        except (OSError, ValueError): since = ""
+        if not since:
+            for b in ("work/brief.md", "brief.md"):
+                try: m = re.search(r"(?mi)^window start:\s*(\d{4}-\d{2}-\d{2})", open(os.path.join(d, b), encoding="utf-8").read())
+                except OSError: m = None
+                if m: since = m.group(1); break
+    head, sep, tail = md.partition("## Tài liệu tham khảo")
+    if sep:
+        sec, _, rest = tail.partition("\n## ")
+        rest = ("\n## " + rest) if rest else ""
+        entries = []
+        for l in sec.splitlines():
+            if not re.match(r"\s*(?:\d+[.)]|[-*])\s+.*\]\(https?://", l): continue
+            e = ref_entry(l); num = re.match(r"\s*(\d+)[.)]", l)
+            if num and e["url"] not in head and (e["title"][:40] not in head) and not re.search(r"\[" + num.group(1) + r"(?:[,–-][^\]]*)?\]", head):
+                done.append("dropped an uncited reference"); continue
+            entries.append(e)
+        new = refs_md(entries, since)
+        if new.strip() != ("## Tài liệu tham khảo" + sec).strip(): done.append("rebuilt the reference list")
+        md = head + new + "\n" + rest
+    md2 = fix_tables(md)
+    if md2 != md: done.append("mended tables")
+    open(p, "w", encoding="utf-8").write(md2)
+    return "; ".join(dict.fromkeys(done)) or "nothing to repair"
+
+VI = set("ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ")
+LEAK = re.compile(r"\b[\w-]+\.(?:html|md|py|jsonl?|txt|svg)\b|research/|work/|\bREPORT\b|\bFAIL\b|check_report|fast\.py|rs\.py|`", re.I)
+def owner_reply(text, md):
+    """The delivery message: at most 8 lines, Vietnamese, the answer first, no file, script or check names. A model draft that
+    breaks a rule is replaced by one built from the report's summary and recommendation."""
+    plain = lambda t: re.sub(r"\*\*|__|^#+\s*|^>\s*", "", re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)).strip()
+    lines = [plain(l) for l in (text or "").splitlines() if l.strip()]
+    english = lambda l: len(l.split()) >= 5 and not (VI & set(l.lower()))
+    if lines and len(lines) <= 8 and not any(LEAK.search(l) or english(l) for l in lines):
+        return "\n".join(lines) + "\n"
+    summ = re.search(r"(?ms)^## Tóm tắt\s*\n(.*?)(?=^\||^## |\Z)", md)
+    sents = re.split(r"(?<=[.!?])\s+", plain(" ".join((summ.group(1) if summ else "").split())))
+    rec = re.search(r"(?m)^>\s*\*\*Khuyến nghị:\*\*\s*(.+)$", md)
+    out = [" ".join(sents[:2]).strip()] + ([plain("Nên làm trước: " + rec.group(1))] if rec else []) + ["Báo cáo đầy đủ ở tệp đính kèm."]
+    return "\n".join(l for l in out if l and not LEAK.search(l)) + "\n"
 ```
 
 ## Quick answer script (quick.py)

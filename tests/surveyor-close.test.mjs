@@ -39,6 +39,7 @@ test("rs.py close keeps the files edit.py, a deep dive and the report check read
     for (const f of ["REPORT.md", "CHANGELOG.md", "QA.md", "scratch.txt", "deep-20261208-x/REPORT.md", "deep-20261208-x/work/plan.json", "deep-20261208-x/work/fulltext/a.txt"]) put(f, "x");
     const run = rs("close", "demo-topic", "--thread", "t1");
     assert.match(run.stdout, /CLOSED demo-topic/, run.stderr);
+    assert.equal(JSON.parse(readFileSync(join(d, "state.json"), "utf8")).watch.enabled, false, "no heartbeat set up: the topic is not marked as watched");
     const left = files(d);
     for (const f of ["work/plan.json", "work/claims.jsonl", "work/question.txt", "work/prior_art.md", "work/mode.txt", "work/ideas.json", "work/evidence.jsonl",
       "CHANGELOG.md", "QA.md", "REPORT.md", "deep-20261208-x/REPORT.md", "deep-20261208-x/work/plan.json"]) assert.ok(left.includes(f), `${f} was pruned`);
@@ -57,6 +58,7 @@ test("rs.py run starts fast.py detached and waits; wait picks it up again; close
     writeFileSync(join(scripts, "fast.py"), `import sys, time
 print("[   1.0s $0.01] plan", flush=True); print("ESTIMATE scope=broad", flush=True); time.sleep(3)
 if "crash" in sys.argv[2]: raise TypeError("'list' object is not callable")
+open(sys.argv[1] + "/work/reply.md", "w").write("Câu trả lời.\\nBáo cáo đầy đủ ở tệp đính kèm.\\n")
 print("BUILD_OK x\\nREPORT_CHECK OK\\nFAST_DONE 3s cost=$0.01 window=" + (sys.argv[3] if len(sys.argv) > 3 else "-"), flush=True)
 `);
     writeFileSync(join(scripts, "edit.py"), `print("EDIT_ANSWER\\nCâu trả lời.\\nEDIT_DONE 1s kind=answer")\n`);
@@ -69,6 +71,7 @@ print("BUILD_OK x\\nREPORT_CHECK OK\\nFAST_DONE 3s cost=$0.01 window=" + (sys.ar
     assert.match(second, /^JOB_ALREADY_RUNNING/m, "a second run never starts while one is going");
     assert.match(second, /^FAST_DONE 3s cost=\$0\.01 window=2025-01-01$/m);
     assert.match(second, /^JOB_EXIT 0$/m);
+    assert.match(second, /^OWNER_REPLY \(send exactly these lines[^\n]*\nCâu trả lời\.\nBáo cáo đầy đủ ở tệp đính kèm\.\nOWNER_REPLY_END$/m, "the reply the bot sends verbatim");
     assert.match(rs(["wait", d]), /^JOB_EXIT 0$/m, "wait after the end prints the result again");
     const crash = rs(["run", d, "crash"]);
     assert.match(crash, /TypeError: 'list' object is not callable/);

@@ -334,3 +334,48 @@ print(json.dumps(refs_md([{"title": "Sparse Blossom", "url": "https://doi.org/10
   assert.match(sb, /^1\. \(2025\)\. \[Sparse Blossom\]/m, "a foundation whose record is dated inside the window is numbered");
   assert.match(sb, /^- \(2021\)\. \[Stim\].* — làm nền$/m);
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// QA run 3: the reference list a hand repair left (numbers 20 -> 22, a 2022 work numbered under a made-up name).
+
+test("rs.py fix repairs a reference list mechanically: older works to the background, numbers 1..n, nothing renamed", opts, () => {
+  const broken = report((t) => t.replace("12. Nguyen et al. (03/2026). [Diffusion LM study 12]", "14. Nguyen et al. (03/2026). [Diffusion LM study 12]")
+    .replace("## Mức độ chắc chắn", "Matching là mốc ([bài nền 2022](https://doi.org/10.1145/3505637)).\n\n## Mức độ chắc chắn")
+    .replace("\n\n**Nền tảng", "\n13. (n.d., web). [bài nền 2022](https://doi.org/10.1145/3505637)\n\n**Nền tảng"));
+  const { root, d } = topic({ md: broken });
+  try {
+    const scripts = join(root, "research", "scripts");
+    writeFileSync(join(scripts, "svlib.py"), script("svlib")); writeFileSync(join(scripts, "rs.py"), script("rs")); writeFileSync(join(scripts, "build_html.py"), script("build"));
+    const before = python([join(scripts, "check_report.py"), d], root).stdout;
+    assert.match(before, /reference numbers are not 1\.\.13 in order \(after 11 comes 14\)/, before);
+    const fix = python([join(scripts, "rs.py"), "fix", d], root).stdout;
+    assert.match(fix, /REPAIRED .*rebuilt the reference list/, fix);
+    assert.match(fix, /REPORT_CHECK OK/, fix);
+    const md = readFileSync(join(d, "REPORT.md"), "utf8");
+    assert.match(md, /^12\. Nguyen et al\. \(03\/2026\)\. \[Diffusion LM study 12\]/m);
+    assert.match(md, /^- \(n\.d\., web\)\. \[bài nền 2022\]\(https:\/\/doi\.org\/10\.1145\/3505637\) — làm nền$/m, "kept as written, moved by its year, never renamed");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("the passages around an idea's mechanism are found in a source's full text (AQ2, arXiv 2512.07737)", opts, () => {
+  const aq2 = "Furthermore, we introduce two key techniques to stabilize and accelerate learning: a novel auxiliary loss that tasks the network with predicting an idealized, noise-free readout of the logical observable, and a random input dropout method. Details of the network architecture and training process are described in Methods. 3.3 Decoding at scale AQ2 achieves near-optimal accuracy on the surface code up to code distance 23. A.3.3 Intermediate data When simulating data, we have some privileged information about quantum states. We use this privileged information to provide the model with some auxiliary labels at each experiment step.";
+  const out = withScript("fast", ["term_hit", "passages"], {}, `
+import json
+print(json.dumps({"hit": passages(${JSON.stringify(aq2)}, ["auxiliary loss", "intermediate labels", "multi-task"]), "miss": passages("We decode with matching only.", ["auxiliary loss"])}))`);
+  assert.ok(out.hit.length >= 2, JSON.stringify(out.hit));
+  assert.match(out.hit[0], /novel auxiliary loss/);
+  assert.ok(out.hit.some((p) => /auxiliary labels at each experiment step/.test(p)), "the appendix sentence that gives auxiliary labels at each step is found too");
+  assert.deepEqual(out.miss, []);
+});
+
+test("the owner's reply: a clean draft is kept; one that names files or leaks an English line is rebuilt from the report", opts, () => {
+  const out = withScript("svlib", ["VI", "LEAK", "owner_reply"], {}, `
+import json, re
+md = "# T\\n\\n## Tóm tắt\\n\\nBộ giải mã nơ-ron chính xác hơn. Nên thử trên chip lớn. Câu thứ ba.\\n\\n| a | b |\\n|---|---|\\n\\n> **Khuyến nghị:** làm [hướng 1](https://x.org) trước.\\n"
+good = "Bộ giải mã nơ-ron chính xác hơn.\\nNên làm hướng 1 trước.\\nBáo cáo đầy đủ ở tệp đính kèm."
+print(json.dumps([owner_reply(good, md), owner_reply("Fix the one FAIL.\\nĐã xong.\\nXem REPORT.html.", md), owner_reply("\\n".join(["Dòng"] * 12), md)]))`);
+  assert.equal(out[0], "Bộ giải mã nơ-ron chính xác hơn.\nNên làm hướng 1 trước.\nBáo cáo đầy đủ ở tệp đính kèm.\n");
+  for (const r of out.slice(1)) {
+    assert.equal(r, "Bộ giải mã nơ-ron chính xác hơn. Nên thử trên chip lớn.\nNên làm trước: làm hướng 1 trước.\nBáo cáo đầy đủ ở tệp đính kèm.\n");
+  }
+});
