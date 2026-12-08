@@ -22,12 +22,12 @@ The owner asks to use a network that has no section in `pages/<trang>/golden.md`
    - `pages/<trang>/golden.md`: add `## Mạng: <mạng>` with account_id, formats that fit (length, hashtags, video or text), time slots to test, baseline from the read.
    - Memory (`memory_update`): one short fact per tool that worked, with the parameters that mattered and any error you met. Facts only, no rules.
    - `log/actions.md`: `- HH:MM [<trang> · <mạng>] Thêm mạng — <account_id>`.
-4. **First post is always in chat.** Adapt one version into `content/<trang>/<mạng>/`, show the exact text, wait for the owner's "ok", publish with the tool found in step 1, then log it (skill `publish-post` steps 1, 2 and 4).
-5. **Routine only after a GO.** Ask the owner for `[<trang> · <mạng>] GO` with a limit per week. Without it the Heartbeat never posts on this network.
+4. **First post in chat, on the owner's word.** Write one version into `content/<trang>/<mạng>/` (skill `write-post`); when the owner says to post it, publish with the tool from step 1 and log it (skill `publish-post`).
+5. **Routine only after a GO.** Ask the owner for `[<trang> · <mạng>] GO` with a limit per week. With it, skill `posting-routine` for this network; without it nothing is scheduled there.
 6. After it has worked a few times, offer to save the method as a skill for this network (`skill_manage`), only if the owner agrees.
 
 ## Output
-One message: network connected or not, account found, what works, the first draft waiting for "ok".
+One message: network connected or not, account found, what works, the first draft.
 
 ## Guardrails
-Never post on a new network without the owner's yes in chat. Never reuse another network's account id. Never ask for a password; connections go through the Connect card. Never post identical text on every network.
+Never post on a new network unless the owner asked in chat. Never reuse another network's account id. Never ask for a password; connections go through the Connect card. Never post identical text on every network.

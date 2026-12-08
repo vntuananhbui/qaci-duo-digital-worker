@@ -23,4 +23,4 @@ No plan and no drafts in this message.
 
 ## Then
 
-Only after the owner picks: use `growth-plan` and `write-post` for that choice. Their decisions go to `owner_rulings.md` and `golden.md` (`onboarding`, step 5). Posting still needs a GO.
+Only after the owner picks: `growth-plan` for that choice (`onboarding`, step 5).

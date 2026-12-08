@@ -13,10 +13,7 @@ author: QACI Duo
 One page, one network (default Facebook). Open only `pages/<trang>/golden.md` (`account_id`) and `mission.md`.
 
 ## Tools
-- Facebook (any app the owner connected) is on the `own_apps` Composio server; Exa is on `composio`. Use the right one, never search the same thing on both.
-- Tool slugs in MEMORY.md: run them at once with `COMPOSIO_MULTI_EXECUTE_TOOL`, always `sync_response_to_workbench: false`. Only a tool not in memory: ONE `COMPOSIO_SEARCH_TOOLS` per session; then save the working slug with `memory_update`.
-- Never use `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH` or `COMPOSIO_PROXY_EXECUTE` (they run on Composio and block on approval). Save raw results to `.scratch/` and compute with local `python3` or `node` in the working folder.
-- Facebook not connected: send the Connect card (`COMPOSIO_MANAGE_CONNECTIONS`, own_apps, facebook add), then stop.
+Slugs and arguments in MEMORY.md, run on `own_apps` with `COMPOSIO_MULTI_EXECUTE_TOOL`; raw results to `.scratch/`, compute with local `python3` or `node`. Facebook not connected: send the Connect card, then stop.
 
 ## Steps
 1. Use `account_id` from golden.md, not the id in the link.
