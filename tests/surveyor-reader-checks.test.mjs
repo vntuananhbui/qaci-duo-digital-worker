@@ -369,15 +369,18 @@ print(json.dumps({"hit": passages(${JSON.stringify(aq2)}, ["auxiliary loss", "in
 });
 
 test("the owner's reply: a clean draft is kept; one that names files or leaks an English line is rebuilt from the report", opts, () => {
-  const out = withScript("svlib", ["VI", "LEAK", "ABSENT", "_norm_sent", "owner_reply"], {}, `
+  const out = withScript("svlib", ["VI", "LEAK", "ABSENT", "_norm_sent", "reply_mismatch", "owner_reply"], {}, `
 import json, re
 md = "# T\\n\\n## Tóm tắt\\n\\nBộ giải mã nơ-ron chính xác hơn. Nên thử trên chip lớn. Câu thứ ba.\\n\\n| a | b |\\n|---|---|\\n\\n> **Khuyến nghị:** làm [hướng 1](https://x.org) trước.\\n"
 good = "Bộ giải mã nơ-ron chính xác hơn.\\nNên làm hướng 1 trước.\\nBáo cáo đầy đủ ở tệp đính kèm."
-print(json.dumps([owner_reply(good, md), owner_reply("Fix the one FAIL.\\nĐã xong.\\nXem REPORT.html.", md), owner_reply("\\n".join(["Dòng"] * 12), md)]))`);
+print(json.dumps([owner_reply(good, md), owner_reply("Fix the one FAIL.\\nĐã xong.\\nXem REPORT.html.", md), owner_reply("\\n".join(["Dòng"] * 12), md),
+                  owner_reply("Nên đo ở d=13 đến d=19.\\nBáo cáo đầy đủ ở tệp đính kèm.", md + "\\nĐo ở d=11–17.\\n"),
+                  owner_reply("Bộ giải mã nơ-ron chính xác hơn, d=11 đến d=15.\\nCông trình gần nhất: FPGA decoder.\\nBáo cáo đầy đủ ở tệp đính kèm.", md + "\\nĐo ở d=11–17.\\n", [], ["Rapids", "Micro Blossom"])]))`);
   assert.equal(out[0], "Bộ giải mã nơ-ron chính xác hơn.\nNên làm hướng 1 trước.\nBáo cáo đầy đủ ở tệp đính kèm.\n");
-  for (const r of out.slice(1)) {
+  for (const r of out.slice(1, 4)) {  // QA run 5 (TB-new-7): a reply with d=19, which the report (d=11–17) does not state, is rebuilt too
     assert.equal(r, "Bộ giải mã nơ-ron chính xác hơn. Nên thử trên chip lớn.\nNên làm trước: làm hướng 1 trước.\nBáo cáo đầy đủ ở tệp đính kèm.\n");
   }
+  assert.equal(out[4], "Bộ giải mã nơ-ron chính xác hơn, d=11 đến d=15.\nCông trình gần nhất: Rapids, Micro Blossom.\nBáo cáo đầy đủ ở tệp đính kèm.\n", "the closest work is the report's own");
 });
 
 test("a 'no source does X' sentence in the summary, the recommendation or the reply must have been checked against the evidence", opts, () => {
@@ -392,6 +395,15 @@ test("a 'no source does X' sentence in the summary, the recommendation or the re
     assert.match(run(), /REPORT_CHECK OK/);
     writeFileSync(join(d, "work", "reply.md"), "Chưa ai làm điều này.\n");
     assert.match(run(), /"Chưa ai làm điều này" says no source does something/);
+    // QA run 5 (TB-new-6): fast.py v18 also checks the research directions and "chỉ nêu / chưa nêu" sentences; its record says so
+    writeFileSync(join(d, "work", "reply.md"), "");
+    const dir_ = (t) => writeFileSync(join(d, "REPORT.md"), md.replace(/\n## Tài liệu tham khảo/, "\n## Hướng làm mới\n\n### Đo độ trễ đuôi\n\n**Vấn đề:** " + t + "\n\n## Tài liệu tham khảo"));
+    dir_("Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi.");
+    assert.match(run(), /REPORT_CHECK OK/, "a v17 record covers the summary only");
+    writeFileSync(join(d, "work", "absence_checked.json"), JSON.stringify({ scope: "directions", checked: ["Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu."] }));
+    assert.match(run(), /"Vấn đề: Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi" says no source does something but was not checked/);
+    writeFileSync(join(d, "work", "absence_checked.json"), JSON.stringify({ scope: "directions", checked: ["Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu.", "**Vấn đề:** Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi."] }));
+    assert.match(run(), /REPORT_CHECK OK/, "checked by fast.py: it passes");
   } finally { rmSync(root, { recursive: true, force: true }); }
   const out = withScript("svlib", ["VI", "LEAK", "ABSENT", "_norm_sent", "owner_reply", "tidy", "fix_tables", "SEP", "ncells"], {}, `
 import json

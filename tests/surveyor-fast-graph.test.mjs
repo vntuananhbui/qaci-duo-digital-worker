@@ -104,6 +104,17 @@ def urlopen(req, timeout=None, context=None, data=None):
               ("2611.31607", "Duet: Neural Decoding of Logical Clifford Circuits with Transversal Gates", "Someone")
         return R(f"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/{ent[0]}v1</id><published>2026-06-10T00:00:00Z</published>
 <title>{ent[1]}</title><summary>We decode several logical observables with a neural decoder and compare calibration of soft outputs.</summary><author><name>A. {ent[2]}</name></author></entry></feed>""")
+    if "export.arxiv.org/api/query" in url and "id_list" in url and BROAD:  # reference verify: arXiv's own record (QA run 5: AlphaQubit 1 has another title)
+        CALLS["arxiv_id"] = CALLS.get("arxiv_id", 0) + 1
+        aid = re.search(r"id_list=([0-9.]+)", url).group(1)
+        rec = {"2310.05900": ("Learning high-accuracy error decoding for quantum processors", "2023-10-09", ["Johannes Bausch", "Andrew W. Senior"]),
+               "2611.31607": ("Duet: Neural Decoding of Logical Clifford Circuits with Transversal Gates", "2026-11-20", ["A. Someone", "B. Other"])}.get(aid)
+        if not rec: return R('<feed xmlns="http://www.w3.org/2005/Atom"></feed>')
+        return R(f"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/{aid}v1</id><published>{rec[1]}T00:00:00Z</published>
+<title>{rec[0]}</title>""" + "".join(f"<author><name>{a}</name></author>" for a in rec[2]) + "</entry></feed>")
+    if "api.github.com/repos/NVIDIA/cudaqx/pulls/12" in url:  # QA run 5: a PR the report calls open is closed
+        CALLS["github"] = CALLS.get("github", 0) + 1
+        return R(json.dumps({"state": "closed", "merged_at": None}))
     if "api.semanticscholar.org/graph/v1/paper/batch" in url:
         CALLS["s2"] += 1; raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
     if "api.semanticscholar.org/graph/v1/paper/search/bulk" in url:
@@ -243,11 +254,11 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
         assert "Citation structure of the kept papers" in prompt or "No citation data" in prompt, "graph summary missing from the field writer"
         links = re.findall(r'"title": "([^"]+)", "url": "([^"]+)"', prompt)
         l0 = f"[{links[0][0]}]({links[0][1]})" if links else "x"
-        return (f"## Hiện trạng: 5 điều cần biết\n\n- Bộ giải mã đạt 97.5% trên mã bề mặt khoảng cách 5 ({l0}).\n- Matching là mốc so sánh ([bài nền 2022](https://doi.org/10.1145/3505637)).\n\n## Các cách làm chính\n\n| Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả tốt nhất |\n|---|---|---|---|\n| Transformer | học hội chứng | {l0} | 97.5% |\n\n"
+        return (f"## Hiện trạng: 5 điều cần biết\n\n- Bộ giải mã đạt 97.5% trên mã bề mặt khoảng cách 5 ({l0}).\n- Matching là mốc so sánh ([bài nền 2022](https://doi.org/10.1145/3505637)).\n" + ("- Người làm: NVIDIA ([CUDA-Q QEC](https://github.com/NVIDIA/cudaqx/pull/12), đang mở) và Google.\n" if BROAD else "") + "\n## Các cách làm chính\n\n| Cách làm | Ý tưởng | Công trình tiêu biểu | Kết quả tốt nhất |\n|---|---|---|---|\n| Transformer | học hội chứng | {l0} | 97.5% |\n\n"
                 "## Khoảng trống\n\n_Dựa trên 12 nguồn._\n\n- Chưa thấy kiểm chứng trên chip lớn.\n")
     if prompt.startswith("Write the remaining sections") or prompt.startswith("Write a short Vietnamese research brief"):
         tab = "\n\n| Khía cạnh | Điểm mạnh | Điểm yếu |\n|---|---|---|\n| Độ chính xác | cao | — |\n| Độ trễ | — | cao |\n| Chi phí | — | lớn |\n" if "Điểm mạnh | Điểm yếu" in prompt else ""
-        return ("## Tóm tắt\n\nBộ giải mã nơ-ron chính xác hơn; nên thử trên chip lớn." + (" Chưa nguồn nào chỉ ra khi nào bộ giải mã nơ-ron còn thắng MWPM lúc nhiễu trôi. Pre-decoder Ising cũng được nhắc." if BROAD else "") + tab + "\n\n## Hướng làm mới\n\n### Kiểm chứng trên chip lớn\n\n**Vấn đề:** chưa rõ.\n\n> **Khuyến nghị:** làm hướng này.\n\n"
+        return ("## Tóm tắt\n\nBộ giải mã nơ-ron chính xác hơn; nên thử trên chip lớn." + (" Chưa nguồn nào chỉ ra khi nào bộ giải mã nơ-ron còn thắng MWPM lúc nhiễu trôi. Pre-decoder Ising cũng được nhắc." if BROAD else "") + tab + "\n\n## Hướng làm mới\n\n### Kiểm chứng trên chip lớn\n\n**Vấn đề:** " + ("Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi." if BROAD else "chưa rõ.") + "\n\n> **Khuyến nghị:** làm hướng này.\n\n"
                 "## Điều chưa chắc\n\n- Chưa rõ chi phí.\n")
     if "DIFFERENT research directions" in prompt:
         return json.dumps([{"title": "Nhãn phụ theo lát thời gian", "problem": "Khó hội tụ ở khoảng cách lớn.", "idea": "Dùng Stim sinh nhãn phụ chẵn lẻ theo lát và huấn luyện đa nhiệm.", "steps": ["huấn luyện", "đo"], "dataset": "Sycamore", "baseline": "MWPM",
@@ -273,11 +284,25 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
         return json.dumps([{"title": "DavidDentelski/GNN-confidence-score", "url": "https://github.com/DavidDentelski/GNN-confidence-score", "type": "repo", "what": "GNN confidence scores"}])
     if prompt.startswith("Each Vietnamese sentence below says that no source does something"):
         CALLS["absence_check"] = CALLS.get("absence_check", 0) + 1
-        return json.dumps([{"i": 0, "contradicted": "FiLM-conditioned" in prompt, "new": "Trong các nguồn đã đọc, [FiLM-conditioned neural decoder robust to drifting hardware noise](https://doi.org/10.5555/qec.p13) "
-                            "đã cho thấy bộ giải mã nơ-ron thắng MWPM khi nhiễu trôi; điều còn mở là ước lượng prior từ ít shot."}])
+        if "(from its full text)" in prompt: CALLS["absence_saw_fulltext"] = CALLS.get("absence_saw_fulltext", 0) + 1
+        sents = re.findall(r"(?m)^(\d+)\. (.*)$", prompt.split("\n\nSentences:\n", 1)[1])
+        out = []
+        for i, x in sents:
+            if "nhiễu trôi" in x and "FiLM-conditioned" in prompt:
+                out.append({"i": int(i), "contradicted": True, "new": "Trong các nguồn đã đọc, [FiLM-conditioned neural decoder robust to drifting hardware noise](https://doi.org/10.5555/qec.p13) "
+                            "đã cho thấy bộ giải mã nơ-ron thắng MWPM khi nhiễu trôi; điều còn mở là ước lượng prior từ ít shot."})
+            elif "độ trễ đuôi" in x:  # QA run 5: Rapids reports 99%/99.9% percentiles
+                CALLS["absence_saw_direction"] = CALLS.get("absence_saw_direction", 0) + 1
+                out.append({"i": int(i), "contradicted": True, "new": "[Sub-microsecond streaming decoder with sliding windows](https://doi.org/10.5555/qec.p03) đã báo cáo phân vị 99% và 99,9% của độ trễ; điều còn mở là đuôi độ trễ của bộ giải mã nơ-ron quy ra tỉ lệ lỗi logic."})
+            else: out.append({"i": int(i), "contradicted": False, "new": ""})
+        return json.dumps(out)
+    if prompt.startswith("Each Vietnamese line mentions a GitHub PR/issue"):  # QA run 5: the model echoes the "0. [closed] " it was given
+        rows = re.findall(r"(?m)^(\d+\. \[\w+\] .*)$", prompt)
+        return json.dumps([r.replace("đang mở", "đã đóng") for r in rows], ensure_ascii=False)
     if prompt.startswith("Write the chat reply that delivers"):
         return ("Bộ giải mã nơ-ron mạnh về độ chính xác nhưng còn yếu về độ trễ.\nNên làm trước hướng kiểm chứng trên chip lớn.\nBáo cáo đầy đủ ở tệp đính kèm." if not BROAD
-                else "Fix the one FAIL.\n" + "\n".join(f"Dòng {k}" for k in range(11)) + "\nBáo cáo trong REPORT.html và REPORT.md.")
+                else "Fix the one FAIL.\n" + "\n".join(f"Dòng {k}" for k in range(11)) + "\nBáo cáo trong REPORT.html và REPORT.md." if os.environ.get("HARNESS_REPLY") != "drift"
+                else "Bộ giải mã nơ-ron chính xác hơn; nên bắt đầu đo ở d=13 đến d=19.\nCông trình gần nhất: FPGA decoder.\nBáo cáo đầy đủ ở tệp đính kèm.")  # QA run 5: numbers and names not in the report
     if prompt.startswith("List the names of specific methods"): return '["AlphaQubit", "Ising"]' if BROAD else '["AlphaQubit"]'
     if prompt.startswith("Give a short Vietnamese title"): return '{"t": "Bộ giải mã nơ-ron cho sửa lỗi lượng tử"}'
     if prompt.startswith("Translate each line"): return json.dumps(["Một nghiên cứu bộ giải mã."] * prompt.count("\n- "))
@@ -393,12 +418,40 @@ test("fast.py K1 (broad, the owner names a start year): six sub-questions, cover
     const md = x.read("REPORT.md"), summary = md.split("## Tóm tắt")[1].split("\n## ")[0];
     assert.doesNotMatch(summary, /Chưa nguồn nào chỉ ra/, "the summary's 'no source' sentence was checked and rewritten");
     assert.match(summary, /\[FiLM-conditioned neural decoder[^\]]*\]\(https:\/\/doi\.org\/10\.5555\/qec\.p13\)/);
-    assert.ok(JSON.parse(x.read("work/absence_checked.json")).length >= 1);
+    assert.ok(JSON.parse(x.read("work/absence_checked.json")).checked.length >= 2);
+    // QA run 5 (TB-new-6): a direction's problem said "the reports give only the mean, not the tail latency"; a read source reports
+    // the 99%/99.9% percentiles. The research directions are checked too, the full text read reaches the check, the label stays.
+    assert.ok(calls.absence_saw_direction >= 1 && calls.absence_saw_fulltext >= 1, JSON.stringify(calls));
+    assert.doesNotMatch(md, /chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi/);
+    assert.match(md, /^\*\*Vấn đề:\*\* \[Sub-microsecond streaming decoder[^\]]*\]\(https:\/\/doi\.org\/10\.5555\/qec\.p03\) đã báo cáo phân vị 99%/m);
+    // QA run 5 (TB-new-8): the GitHub-status rewrite echoed "0. [closed] " in front of a bullet of the 5-things list
+    assert.equal(calls.github, 1);
+    assert.doesNotMatch(md, /\d+\. \[(closed|open|merged)\]/);
+    assert.match(md, /^- Người làm: NVIDIA \(\[CUDA-Q QEC\]\(https:\/\/github\.com\/NVIDIA\/cudaqx\/pull\/12\)[^\n]*đã đóng/m);
+    assert.equal(md.split("## Hiện trạng: 5 điều cần biết")[1].split("\n## ")[0].match(/^- /gm).length, 3, "the list keeps its own bullets, nothing added");
+    // QA run 5 (TB-new-7): the reply names the recommended direction's closest work as the report links it
+    assert.match(reply.join("\n"), /^Công trình gần nhất: Transformer decoder trained on hardware syndromes\.$/m);
     assert.doesNotMatch(reply.join("\n"), /Chưa nguồn nào/);
     // TB-new-4: arXiv's own search (Duet) and a GitHub repo traced to its paper (2606.08758) reach the verdict
     assert.ok(calls.arxiv_search >= 2 && calls.verdict_saw_arxiv >= 1 && calls.verdict_saw_repo_paper >= 1, JSON.stringify(calls));
     // TB-new-5: "Ising" is a generic name: a look-up that lands in statistical physics is never linked or listed
     assert.doesNotMatch(md, /Ising model and percolation/);
+  } finally { x.done(); }
+});
+
+test("the reply says what the report says, and the check fails a direction's unchecked 'no source' sentence or a reply that does not (QA run 5)", opts, () => {
+  const x = run("ok", { broad: true, env: { HARNESS_REPLY: "drift" } });
+  try {
+    assert.match(x.out, /REPORT_CHECK OK/, x.out.slice(-3000));
+    const reply = x.read("work/reply.md");
+    assert.doesNotMatch(reply, /d=19|FPGA decoder/, "the draft named a distance and a work the report does not: it was rebuilt from the report");
+    assert.match(reply, /^Công trình gần nhất: Transformer decoder trained on hardware syndromes\.$/m);
+    const t = join(x.root, "research", "qec-neural-decoders"), check = () => spawnSync("python3", [join(x.root, "research", "scripts", "check_report.py"), t], { encoding: "utf8" }).stdout;
+    writeFileSync(join(t, "REPORT.md"), x.read("REPORT.md").replace("### Kiểm chứng trên chip lớn\n", "### Kiểm chứng trên chip lớn\n\n**Phần còn mới:** Các bài chỉ nêu độ trễ trung bình.\n"));
+    writeFileSync(join(t, "work", "reply.md"), "Nên đo ở d=13 đến d=19.\nBáo cáo đầy đủ ở tệp đính kèm.\n");
+    const out = check();
+    assert.match(out, /^- "Phần còn mới: Các bài chỉ nêu độ trễ trung bình" says no source does something but was not checked/m, out);
+    assert.match(out, /^- the reply to the owner names d=13, 15, 17, 19, which the report does not state/m);
   } finally { x.done(); }
 });
 

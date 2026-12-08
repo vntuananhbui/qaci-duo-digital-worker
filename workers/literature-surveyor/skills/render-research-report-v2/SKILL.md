@@ -564,7 +564,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v13
+# surveyor-script check v14
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -762,15 +762,29 @@ if _nums and _nums != list(range(1, len(_nums) + 1)):
     problems.append(f"reference numbers are not 1..{len(_nums)} in order (after {_nums[k - 1] if k else 0} comes {_nums[k]}): run `rs.py fix` to renumber")
 # a "no source does X" sentence in the summary, the recommendation or the owner's reply must have been checked against the evidence
 ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b")
+ABSENT2 = re.compile(ABSENT.pattern + r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b", re.I)  # fast.py v18 checks these too
 _ns = lambda t: " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
 _ck = rd("work/absence_checked.json")
 if _ck:  # fast.py v17+ records the sentences it checked; a report without that record is not held to it
-    try: _okset = {_ns(x) for x in json.loads(_ck or "[]")}
-    except ValueError: _okset = set()
-    _sum = md.split("\n## ", 1)[0] + "\n" + (re.search(r"(?ms)^## Tóm tắt\n.*?(?=^## )", md) or re.search(r"(?s)\A", md)).group(0) + "\n" + "\n".join(re.findall(r"(?m)^>\s*\*\*Khuyến nghị:.*$", md)) + "\n" + rd("work/reply.md")
+    try: _rec = json.loads(_ck or "[]")
+    except ValueError: _rec = []
+    _wide = isinstance(_rec, dict)  # v18: {"scope": "directions", "checked": [...]} also covers every research direction (QA run 5: "chưa nêu độ trễ đuôi")
+    _okset = {_ns(x) for x in (_rec.get("checked") if _wide else _rec) or [] if isinstance(x, str)}
+    _secs = r"Tóm tắt|Hướng làm mới" if _wide else r"Tóm tắt"
+    _sum = md.split("\n## ", 1)[0] + "\n" + "\n".join(m.group(0) for m in re.finditer(r"(?ms)^## (?:" + _secs + r")\n.*?(?=^## |\Z)", md)) + "\n" + "\n".join(re.findall(r"(?m)^>\s*\*\*Khuyến nghị:.*$", md)) + "\n" + rd("work/reply.md")
     for x in re.split(r"(?<=[.!?])\s+|\n", _sum):
-        if ABSENT.search(re.sub(r"\]\([^)]*\)", "]", x)) and _ns(x) not in _okset and not any(_ns(x) in c or c in _ns(x) for c in _okset if c):
+        if (ABSENT2 if _wide else ABSENT).search(re.sub(r"\]\([^)]*\)", "]", x)) and _ns(x) not in _okset and not any(_ns(x) in c or c in _ns(x) for c in _okset if c):
             problems.append(f"\"{_ns(x)[:90]}\" says no source does something but was not checked against the evidence: rerun fast.py or name the closest source"); break
+# the reply sent to the owner states only code distances the report states (QA run 5: reply "d=13 đến d=19", report "d=11–17")
+def _dists(t):
+    out = set()
+    for m in re.finditer(r"\bd\s*=\s*(\d+(?:\s*(?:[,/–-]|và|đến|tới|hoặc)\s*(?:d\s*=\s*)?\d+)*)", t):
+        n_ = [int(x) for x in re.findall(r"\d+", m.group(1))]; out |= set(n_)
+        for a_, b_ in zip(n_, n_[1:]):
+            if re.search(r"\b%d\s*(?:[–-]|đến|tới)\s*(?:d\s*=\s*)?%d\b" % (a_, b_), m.group(1)): out |= set(range(a_, b_ + 1, 2 if a_ % 2 else 1))
+    return out
+_rd = sorted(x for x in _dists(rd("work/reply.md")) - _dists(md) if not re.search(r"\bd\s*=\s*%d\b" % x, md))
+if _rd: problems.append(f"the reply to the owner names d={', '.join(map(str, _rd))}, which the report does not state: rerun fast.py's reply or correct work/reply.md from the report")
 # a bare arXiv number is a link; a numbered reference shares a word with the question
 for m in re.finditer(r"\[arXiv[:\s]\s*\d{4}\.\d{4,5}\](?!\()", md): print(f"REPORT_CHECK WARN {m.group(0)} has no link: write [arXiv NNNN.NNNNN](https://arxiv.org/abs/NNNN.NNNNN)"); break
 try: _plan = json.loads(rd("work/plan.json") or "{}")
