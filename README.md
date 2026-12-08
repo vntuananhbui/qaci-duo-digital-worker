@@ -44,13 +44,14 @@ Add a skill, improve one, or propose a new worker: start with [CONTRIBUTING.md](
 is in [FORMAT.md](FORMAT.md). Coding agents working in this repository should read [AGENTS.md](AGENTS.md). Have an
 idea but no time to write it? Open an **Idea** issue.
 
-Two branches hold the sources and two are generated from them by the `Publish library` workflow (never edit those
+Three branches hold the sources and three are generated from them by the `Publish library` workflow (never edit those
 by hand):
 
 | Source branch | Generated branch | Read by |
 |---|---|---|
 | `dev`: every pull request targets it | `library-dev` | the dev QACI Duo |
 | `main`: a code owner promotes `dev` into it | `library` | production QACI Duo |
+| `test`: workers being tried, each with `owners` | `library-test` | QACI Duo's **Test** tab, each worker shown only to its owners |
 
 A change reaches users only after review, a merge to `dev`, a benchmark on dev, and promotion to `main`.
 

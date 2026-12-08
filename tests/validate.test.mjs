@@ -530,3 +530,57 @@ test("files are refused when a path, a size or a count would not travel", () => 
   const big = Array.from({ length: 5 }, (_, index) => ({ path: `f${index}.md`, content: "x".repeat(250 * 1024) }));
   has(validateWorker(withFiles(big), "sample-worker", names), "larger than 1 MB in total");
 });
+
+// --- owners: workers under test on the `test` branch (library-test) ---
+import { libraryChannel } from "../scripts/lib.mjs";
+import { compareRelease, filesUnder, stripOwners } from "../scripts/promote.mjs";
+
+const withOwners = (owners) => worker.replace(/^---\n/, `---\nowners:\n${owners.map((email) => `  - ${email}`).join("\n")}\n`);
+
+test("owners: allowed on test and on a feature branch, refused on dev/main", () => {
+  const owned = withOwners(["a@fpt.com"]);
+  assert.deepEqual(validateWorker(owned, "sample-worker", names, { channel: "test" }), []);
+  assert.deepEqual(validateWorker(owned, "sample-worker", names), []);
+  has(validateWorker(owned, "sample-worker", names, { channel: "release" }), "owners is only for the `test` branch");
+  assert.deepEqual(validateWorker(worker, "sample-worker", names, { channel: "release" }), []);
+});
+
+test("owners: must be 1-20 email addresses", () => {
+  has(validateWorker(withOwners(["not-an-email"]), "sample-worker", names, { channel: "test" }), "owners needs");
+  has(validateWorker(worker.replace(/^---\n/, "---\nowners: []\n"), "sample-worker", names, { channel: "test" }), "owners needs");
+});
+
+test("owners: published lowercased in the catalog entry, never in the package", () => {
+  const owned = withOwners([" A@FPT.com "]);
+  const { entry, files } = workerLibraryFiles(owned, playbooks);
+  assert.deepEqual(entry.owners, ["a@fpt.com"]);
+  assert.ok(!files.find((file) => file.path.endsWith(".json") && file.path.startsWith("packages/")).content.includes("a@fpt.com"));
+  assert.equal(workerLibraryFiles(worker, playbooks).entry.owners, undefined);
+});
+
+test("libraryChannel: explicit, then the GitHub branch", () => {
+  assert.equal(libraryChannel({ LIBRARY_CHANNEL: "release", GITHUB_REF_NAME: "test" }), "release");
+  assert.equal(libraryChannel({ GITHUB_BASE_REF: "test" }), "test");
+  assert.equal(libraryChannel({ GITHUB_REF_NAME: "dev" }), "release");
+  assert.equal(libraryChannel({ GITHUB_REF_NAME: "main" }), "release");
+  assert.equal(libraryChannel({ GITHUB_REF_NAME: "feat/x" }), undefined);
+});
+
+test("promote: strips owners and keeps the rest", () => {
+  const yaml = "# keep me\nid: x\nowners:\n  - a@fpt.com\nrelease: 1.0.0\n";
+  const out = stripOwners(yaml);
+  assert.ok(!out.includes("owners") && out.includes("# keep me") && out.includes("release: 1.0.0"));
+  assert.equal(out, "# keep me\nid: x\nrelease: 1.0.0\n");
+  assert.equal(stripOwners("id: x\nowners: [a@fpt.com]\nname: y\n"), "id: x\nname: y\n");
+  assert.equal(stripOwners("id: x\nowners:\n- a@fpt.com\n- b@fpt.com\nname: y\n"), "id: x\nname: y\n");
+  assert.equal(stripOwners("id: x\n"), "id: x\n");
+});
+
+test("promote: compares releases and refuses unsafe files", () => {
+  assert.equal(compareRelease("1.2.0", "1.10.0"), -1);
+  assert.equal(compareRelease("2.0.0", "1.9.9"), 1);
+  assert.equal(compareRelease("1.0.0", "1.0.0"), 0);
+  assert.deepEqual(filesUnder("100644 blob abc\tworkers/x/worker.yaml\n", "workers/x/"), ["workers/x/worker.yaml"]);
+  assert.throws(() => filesUnder("120000 blob abc\tworkers/x/link\n", "workers/x/"), /plain files/);
+  assert.throws(() => filesUnder("100644 blob abc\tworkers/x/../y\n", "workers/x/"), /safe path/);
+});

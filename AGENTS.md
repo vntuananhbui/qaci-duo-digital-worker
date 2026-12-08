@@ -10,7 +10,7 @@ The source of the Digital Workers that the QACI Duo app installs. Content is Mar
 carries, `workers/<id>/skills/<name>/SKILL.md`), and `skills/<name>/SKILL.md` for a
 capability several workers share. A merge runs `.github/workflows/publish.yml`, which builds `dist/` and
 force-pushes it: `dev` to the `library-dev` branch (read by the dev QACI Duo), `main` to the `library` branch (read
-by production). The app reads only those branches (`catalog.json`, `packages/<id>.json`, `skills/<name>/SKILL.md`).
+by production), `test` to `library-test` (workers under test, each shown in QACI Duo only to its `owners`). The app reads only those branches (`catalog.json`, `packages/<id>.json`, `skills/<name>/SKILL.md`).
 Pull requests target `dev`; a code owner promotes `dev` to `main`. A change on `main` reaches every user within
 minutes: treat a merge to `main` as a release.
 

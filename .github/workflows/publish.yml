@@ -1,11 +1,12 @@
 # After a reviewed pull request is merged, publish the library QACI Duo reads:
 #   main -> `library`      (prod)
 #   dev  -> `library-dev`  (dev)
+#   test -> `library-test` (workers under test; QACI Duo shows each only to its `owners`)
 name: Publish library
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, test]
   workflow_dispatch:
 
 permissions:
@@ -30,7 +31,7 @@ jobs:
       - run: npm run build
       - name: Push dist/ to the library branch
         env:
-          TARGET: ${{ github.ref_name == 'main' && 'library' || 'library-dev' }}
+          TARGET: ${{ github.ref_name == 'main' && 'library' || github.ref_name == 'test' && 'library-test' || 'library-dev' }}
         run: |
           header="$(git config --get http.https://github.com/.extraheader)"
           cd dist

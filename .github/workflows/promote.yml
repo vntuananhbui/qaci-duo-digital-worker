@@ -1,0 +1,83 @@
+# Promote one Digital Worker that was tried on `test` into `dev`: run from the Actions tab with its id.
+# scripts/promote.mjs copies workers/<id>/ (and the shared skills it carries) from `test`, removes `owners`, and
+# refuses a release that did not go up; this job then checks it as dev would and opens a pull request into `dev`.
+# A person reviews and merges it as usual; the merge publishes it to `library-dev`.
+name: Promote to dev
+
+on:
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: "Worker id (the folder name under workers/)"
+        required: true
+        type: string
+      ref:
+        description: "Commit, tag or branch on test to take it from (a tag such as <id>-v1.2.0 is best)"
+        required: false
+        default: "test"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: promote-${{ inputs.worker }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the inputs
+        env:
+          WORKER: ${{ inputs.worker }}
+          REF: ${{ inputs.ref }}
+        run: |
+          [[ "$WORKER" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "worker must be a folder name such as surveyor-v2"; exit 1; }
+          [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ && "$REF" != -* ]] || { echo "ref is not a valid git ref"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Copy the worker from test
+        id: copy
+        env:
+          WORKER: ${{ inputs.worker }}
+          REF: ${{ inputs.ref }}
+        run: |
+          git fetch -q --tags origin test
+          if git rev-parse -q --verify "refs/tags/$REF" >/dev/null; then from="refs/tags/$REF"; else from="origin/$REF"; fi
+          summary="$(node scripts/promote.mjs "$WORKER" --from "$from")"
+          echo "$summary"
+          echo "summary=$summary" >> "$GITHUB_OUTPUT"
+      - name: Check it as dev would
+        env:
+          LIBRARY_CHANNEL: release
+        run: |
+          npm test
+          npm run build
+      - name: Open the pull request into dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKER: ${{ inputs.worker }}
+          SUMMARY: ${{ steps.copy.outputs.summary }}
+        run: |
+          release="$(node -e 'console.log(JSON.parse(process.env.SUMMARY).release)')"
+          sha="$(node -e 'console.log(JSON.parse(process.env.SUMMARY).sha)')"
+          owners="$(node -e 'console.log(JSON.parse(process.env.SUMMARY).owners || "-")')"
+          branch="promote/$WORKER-${sha:0:7}"
+          if [ -z "$(git status --porcelain)" ]; then echo "Nothing to promote: dev already has this content"; exit 1; fi
+          git switch -c "$branch"
+          git add -A workers skills
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Promote $WORKER $release from test" -m "From test at $sha."
+          git push -q origin "$branch"
+          body="$(printf 'Promotes **%s** release %s from `test` at %s.\n\nTried on `library-test` by: %s\n\n`owners` was removed; `npm test` and `npm run build` passed as `release`.\n\nFill in *Tried on* below before merging.' "$WORKER" "$release" "$sha" "$owners")"
+          gh pr create --base dev --head "$branch" --title "Promote $WORKER $release from test" --body "$body"
