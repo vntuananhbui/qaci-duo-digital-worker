@@ -12,6 +12,9 @@ The library of **Digital Workers** and **playbooks** that QACI Duo installs from
 workers/<id>/ (worker.yaml, BRIEF.md, souls/, skills/) ─┐
 skills/<name>/  (shared skills) ─────────────────────────┴─► PR into dev ─► CI (validate + benchmark) + code-owner review
    ─► dev (`library-dev`, QACI Duo dev) ─► benchmark on dev ─► PR dev → main ─► main (`library`, production)
+
+Optional, before dev: PR into test with `owners` ─► `library-test` (QACI Duo Templates → Test, only you)
+   ─► Actions → Promote to dev (removes `owners`, opens the PR into dev)
 ```
 
 ## Available today
@@ -36,7 +39,8 @@ published in the library's `catalog.json` so QACI Duo can offer an in-place upda
   [`library` branch](https://github.com/vntuananhbui/qaci-duo-digital-worker/tree/library/skills) (choose
   **Raw**), copy it, and paste it into **Settings → Skills → Import a skill** (Settings shows *Skills* in **Advanced
   mode**). An imported skill arrives switched off: read it, switch it on, then **Assign** it to the worker.
-- **Try a worker before it is merged:** see [CONTRIBUTING.md](CONTRIBUTING.md#3-try-it-in-qaci-duo).
+- **Try a worker before it is merged, visible only to you:** put it on the `test` branch with your email in
+  `owners` and add it from **Templates → Test**; see [CONTRIBUTING.md](CONTRIBUTING.md#try-a-worker-on-the-test-branch).
 
 ## Contribute
 
