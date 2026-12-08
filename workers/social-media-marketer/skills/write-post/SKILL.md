@@ -1,31 +1,33 @@
 ---
 name: write-post
 title: Write a short, sourced post draft for the page
-description: Write post drafts in the page's voice, one takeaway each, with a source line, saved as files and never published.
+description: Write a post in the page voice with a clear structure (hook, short paragraphs, bold key words, takeaway, source), saved as a file; never publishes.
 triggers: write a post, write me a post, draft a post, caption, write a caption, viết bài, viết giúp bài, viết caption, soạn bài, post ideas
 tags: marketing, social-media, writing, drafts
 license: Unspecified
 author: QACI Duo
 ---
 
-# Write a short, sourced post draft for the page
+# Write a post for the page
 
-A quick one-caption request in chat needs only the owner's words and `mission.md` (voice): answer at once. For a page's plan, open `pages/<trang>/golden.md` first.
+A quick caption in chat needs only the owner's words and the voice in `mission.md`: answer at once. For the page's own posts open `pages/<trang>/golden.md` (voice, length, `## Chủ đề đã đăng`) and `content/<trang>/plan.md` (pillars).
 
-## Steps
+## Content
+1. Topic: the owner's request, or the pillar due in plan.md. Prefer a topic not posted in the last 7 days (`## Chủ đề đã đăng`), unless it is real news.
+2. Facts only from a source you read (`research-topic`), never from memory. Your own words, no copied sentences. One takeaway per post, for the readers in `mission.md`.
+3. No engagement bait, no made-up reader question, no promise of price or result, no names of private people. An illustration is marked `ví dụ minh họa`.
 
-1. Pick the topic from the owner's request, or from `content/<trang>/plan.md` (ideas and pillars). No source for a claim: run `research-topic` first; never write from memory.
-2. Write for the readers in `mission.md`, in their language, in the voice noted there. One takeaway per post. Open with the point, not "Hôm nay mình xin chia sẻ". Use the length limit from golden.md; without one, text under 400 characters for a small page.
-3. Every number, date or quote has its source named at the end (`Nguồn: <name>, <date>`; the URL goes on the file's `Nguồn:` line and in chat, not in the post text, so 'Luôn cho phép' still covers it; a source without a link that opens is not used). Write in your own words, never copy sentences from the source. Mark an illustration as `ví dụ minh họa`. Video or images made by AI are labelled as AI.
-4. No engagement bait ("comment 1 to receive..."), no made-up reader question, no promise of price or result, no names of private people.
-5. Text only. Images or video only when the owner provides the file.
-Pick a topic not in `## Chủ đề đã đăng` of golden.md in the last 7 days, unless it is real news.
-6. Make once, adapt per network. Save the original as `content/<trang>/master/<yyyymmdd>-<slug>/master.md`. Then one adapted version per network the owner has GO for (default Facebook) as `content/<trang>/<mạng>/<yyyymmdd>-<slug>.md`: its own caption, hashtags and length from that network's golden.md section, never the same text everywhere. First lines `Trang: <trang>`, `Mạng: <mạng>`, `Trạng thái: nháp`, `Giờ đề xuất: <ngày giờ>`, `Nguồn: <url>`, then the exact text. Add a row per network to the `plan.md` table. In chat show several drafts as a short list (date, time, one-line title, source link) with the file paths; never paste all full texts.
+## Structure (Facebook shows plain text: no Markdown, `**` would show as is)
+- **Hook**, line 1: the point in under 15 words, in Unicode bold (𝗘𝗺𝗮𝗶𝗹 𝗹𝘂̛̀𝗮 đ𝗮̉𝗼...), one emoji at most.
+- Blank line, then 2 to 3 short paragraphs of 1 to 2 sentences, a blank line between each.
+- Steps or facts as a list, one per line, starting with `👉` or `•` (or `1️⃣ 2️⃣ 3️⃣` for steps).
+- Unicode bold only for the hook and one or two key terms; never whole sentences (screen readers spell bold letters one by one, and Vietnamese diacritics may render badly: check the result reads well). Make it with local python: `unicodedata.normalize('NFD', text)`, then map A-Z to U+1D5D4.., a-z to U+1D5EE.., 0-9 to U+1D7EC.., keep the combining marks.
+- Close with the takeaway ("Điều này nghĩa là...") or one real question to readers.
+- Last lines: `Nguồn: <name>, <date>`, then 2 to 4 hashtags. No URL in the text (the link stays in the file and goes to the owner in chat).
+- Length from golden.md; without one, 500 to 900 characters.
+
+## Save
+`content/<trang>/<mạng>/<yyyymmdd>-<slug>.md` (default network facebook), first lines `Trạng thái: nháp` (or `sẵn sàng` when a GO covers it), `Giờ đề xuất: <ngày giờ>`, `Nguồn: <url>`, `Chủ đề: <topic>`, then `---` and the exact text. Several networks with a GO: write the original once in `content/<trang>/master/<yyyymmdd>-<slug>/master.md`, then one adapted file per network (own length and hashtags). Add a row to the plan.md table.
 
 ## Output
-
-Show the exact text of each draft, its proposed time and source. Publishing is `publish-post` and needs the owner's yes.
-
-## Never
-
-Publish, schedule or send; change a draft the owner already approved (a change is a new draft).
+One post: its text. Several: a short list (date, title, source link) with the file paths.

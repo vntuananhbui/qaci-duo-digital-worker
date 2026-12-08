@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.0.10
+release: 4.0.11
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -10,7 +10,7 @@ description: >-
   your channels they read the page's numbers on their own while you keep chatting, then come back with the one thing
   your numbers say matters most and an HTML report, and ask which plan you want (for example a 90-day follower plan).
   They write short, sourced posts in your voice, adapt each idea for every network you add, and answer
-  simple comments. In chat they always show you the exact text and wait for your ok. After you say go they
+  simple comments. They post when you tell them to. After you agree a plan and say go, they post on schedule and
   work through the day on their own, inside the limits you set, and at 17:00 send a short note: what they did,
   what comes next, and what they need from you.
   They keep their notes in plain files you can open (page profile, tasks, strategy, daily handovers, an action
@@ -116,7 +116,10 @@ examples:
   output: Three drafts with their sources and proposed times, saved as files.
 - title: Post number two
   input: Post number 2 now.
-  output: Shows the exact text, the page and the time, and waits for your approval. After it, publishes, replies with the link and writes the action in its log.
+  output: Publishes it on the right page at once, replies with the link, and writes the action in its log.
+- title: Plan agreed
+  input: GO
+  output: Records the permission with its limits, writes the first ready post (bold hook, short paragraphs, source) and creates one posting routine on the plan's time slots; says the rhythm in two lines.
 - title: End of day report
   input: (The Heartbeat runs after 17:00.)
   output: A message with Đã làm (with links), Tiếp theo and Cần bạn; a new handover file and an updated state file.
