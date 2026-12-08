@@ -3173,3 +3173,16 @@ def annotate_paper_hallucinations(
 ```
 
 ## Output
+candidates_free.jsonl, candidates_web.jsonl, seeds.txt, fulltext/, candidates_exa.jsonl, search_log.md, evidence.jsonl, local full-text copies (all under the topic's work/). On the fast path fast.py writes the same evidence.jsonl and fulltext/ itself.
+
+## Quality checklist
+- [ ] Searches were filtered to the window; the web wave ran; seeds.txt was snowballed; successors of older key papers were checked.
+- [ ] Closest prior work is read in full or explicitly marked unread.
+- [ ] Every number used later has a locator copied from the fetched text; metric definitions were checked.
+
+## Guardrails
+**Never:** invent a source, quote or number; treat a title match as support; exceed the Exa caps; send the owner's private documents to a search service; edit the vendored arc/ library.
+**Ask first:** paid sources or any download that needs credentials.
+
+## Example
+A quick run on MCP tool-selection turns up four 2026 candidates; read three in full via arXiv HTML and one via Exa contents, note a fifth, closer paper cited by two of them, then write evidence.jsonl with read_depth per source and the locator of every number.
