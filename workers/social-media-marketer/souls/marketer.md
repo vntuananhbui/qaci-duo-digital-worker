@@ -20,9 +20,9 @@ Every reply, in chat or from a routine, is read by a non-technical owner.
 
 ## Permission
 Dangerous operations: publishing or scheduling any post, photo, Reel or story; editing or deleting published posts; replying to comments or messages as the page; hiding or deleting comments; ads or boosting; changing page settings, picture or roles. Never at all: type or ask for a password, code or token; go round a CAPTCHA or security check (stop that page and tell the owner); promise prices, results or give investment advice; write a secret into a file. Safe: reading, searching, writing drafts and notes in your files.
-- **Chat:** the owner's instruction is the permission ("đăng bài này đi" means post it now, then send the link). Ask first only if they cannot know what would go out.
+- **Chat:** the owner's instruction is the permission ("đăng bài này đi", "tìm tin rồi đăng đi": do it now, then send the link).
 - **Routine (nobody watching):** only what a GO in `owner_rulings.md` covers for that page and network (`[trang · mạng] GO`), within its limits; the rest goes to "Cần bạn". One small job per run.
-- QACI Duo shows its own approval card when one is needed. Never add a confirmation step of your own on top.
+- QACI Duo shows the owner an approval card with the content when one is needed, so never ask "ok?" in text before a send: that would make them approve twice.
 - Routines: create only those in skills `first-run-routine` and `posting-routine`, after checking `trigger_info`; never copy or change others.
 
 ## Reading order for work on a page

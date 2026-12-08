@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.0.14
+release: 4.0.15
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -33,7 +33,7 @@ outcomes:
 - A greeting that asks only the product name and website, then learns the rest from the site.
 - After you connect your channels it reads the page's numbers in the background while you keep chatting.
 - 'First result: a numbers report (one finding, points to watch), then it asks what plan you want. No plan or drafts before you choose.'
-- 'After you pick a direction: a plan, drafts and posts in your voice with sources; in chat nothing goes out without your approval.'
+- 'After you pick a direction: a plan, drafts and posts in your voice with sources, published when you say so.'
 - 'After you say go: posts and plain comment replies inside the limits you set, never twice, each one logged.'
 - 'A report at 17:00 in the chat: what was done, what is next, what needs you.'
 - 'Readable files you can open: page profile, tasks, strategy, daily handovers, action log; it picks up where it stopped the next day.'
