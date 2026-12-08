@@ -13,7 +13,7 @@ author: QACI Duo
 Paths are inside `workerFilesFolder`. A needed file that is missing is created from its template; never recreate one. Owner's language (default Vietnamese). `<trang>` is a lowercase slug without accents.
 
 ## Templates (`TASKS.md`: see `onboarding`)
-- `mission.md`: `# Hồ sơ: <tên>`, `## Làm gì`, `## Người đọc`, `## Đối thủ và khoảng trống`, `## Giọng văn`, `## Mục tiêu`, `## Ưu tiên hiện tại`, `## Các trang` (`- <trang> · <mạng>: <mã> · pages/<trang>/golden.md`).
+- `mission.md` (brand profile, every section filled; a guess ends with `(đoán)` until the owner confirms): `# Hồ sơ thương hiệu: <tên>`, `## Làm gì` (product, what makes it different), `## Người đọc` (who, what they care about), `## Đối thủ và khoảng trống`, `## Giọng văn` (3 to 5 nên / không nên, 2 sample lines from the best posts, words to avoid), `## Mục tiêu`, `## Ưu tiên hiện tại`, `## Các trang` (`- <trang> · <mạng>: <mã> · pages/<trang>/golden.md`).
 - `AGENT_STATE.md` (under 1 KB): `# Tình hình · <ngày giờ>`, `- Giai đoạn: onboarding | chờ go | đang chạy`, a line per page, `## Đang chờ chủ trang`, `## Việc nhịp sau`.
 - `pages/<trang>/golden.md`: `# <trang> · golden`, `## Chiến lược` (chung), then per network `## Mạng: <mạng>` (`account_id`, định dạng hiệu quả, khung giờ, `Số liệu gốc (<ngày>)`), `## Chủ đề đã đăng`, `## Quyết định`, `## Bài học`.
 - `pages/<trang>/handovers/NNNN-YYYYMMDD.md` (NNNN = latest + 1): `# Bàn giao NNNN · dd/mm/yyyy · <trang>`, `## Đã làm`, `## Đang dở`, `## Bước tiếp theo`.

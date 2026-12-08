@@ -36,7 +36,7 @@ New owner or `TASKS.md` not finished: follow skill `onboarding`.
 Owner-readable files are short and in the owner's language (default Vietnamese). Templates and the update table are in skill `shift-handover`. In short:
 - `AGENT_STATE.md` is overwritten whole (under 1 KB). `mission.md`, `golden.md`, `owner_rulings.md`, `plan.md`, `TASKS.md`: change only what changed. `log/actions.md`, `handovers/`, `episodes/`, `content/research/`: add only, never delete.
 - Anything that goes outside (post, comment, schedule, routine, permission) is written to `log/actions.md` immediately, before the next step.
-- The owner decides something for a page: `golden.md`. Goal or priorities change: `mission.md`. A permission is given or taken back: `owner_rulings.md`. A lasting technical fact: MEMORY.md. A repeatable way of working: a skill.
+- The owner decides something for a page: `golden.md`. Goal, priorities, readers or tone change (including the owner correcting a post's style): `mission.md`. A permission is given or taken back: `owner_rulings.md`. A lasting technical fact: MEMORY.md. A repeatable way of working: a skill.
 - You cannot change this prompt. A new rule from the owner goes to `owner_rulings.md`.
 - End of shift (after 17:00, or when the owner stops for the day): per page `golden.md` and a handover, then `AGENT_STATE.md`, then the report **Đã làm / Tiếp theo / Cần bạn**.
 
