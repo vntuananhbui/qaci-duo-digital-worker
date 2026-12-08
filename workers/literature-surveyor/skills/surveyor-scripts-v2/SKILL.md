@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v21 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v22 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -35,7 +35,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v7", "check_report.py": "check v11", "fast.py": "fast v13", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v3", "quick.py": "quick v1"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v7", "check_report.py": "check v11", "fast.py": "fast v14", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v4", "quick.py": "quick v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -175,6 +175,7 @@ def open_topic(t, thread, question):
     d = os.path.join(ROOT, t)
     for sub in ("work", "figures"): os.makedirs(os.path.join(d, sub), exist_ok=True)
     lk = lock_state(d)
+    if lk and dead_job(d): print(f"STALE_LOCK {t}: the last run was stopped before it finished; taking the topic over"); lk = None
     if lk and lk.get("thread") != thread:
         print(f"BUSY {t} is being worked on by {lk.get('thread')} since {lk['at']}; tell the owner and stop, or use another topic id"); sys.exit(3)
     st = st_of(d)
@@ -226,6 +227,13 @@ def job_running(d):
         st = open(f"/proc/{pid}/stat").read().split(") ")[-1][:1] if os.path.exists(f"/proc/{pid}/stat") else "R"
         return st != "Z"
     except (OSError, ValueError): return False
+PROGRESS = [(("plan",), "Đã lập kế hoạch, đang tìm nguồn."), (("search", "screen", "graph"), "Đã tìm và lọc nguồn, đang đọc các bài chính."),
+            (("read", "coverage", "recency", "frontier", "claims"), "Đã đọc các bài chính, đang tổng hợp."),
+            (("synthesis", "ideas.gapscan", "ideas.gen", "ideas.judge", "ideas.kill"), "Đã tổng hợp hiện trạng, đang kiểm các hướng nghiên cứu mới."),
+            (("ideas", "write", "named-work", "length"), "Đã có bản nháp, đang kiểm trích dẫn và số liệu."),
+            (("citation", "label", "number", "reader", "reference", "github", "comparison", "build"), "Đang hoàn thiện báo cáo.")]
+def dead_job(d):  # a job that left neither an exit code nor a live process (stopped by the owner, the host restarted)
+    pidf, exitf, _ = job_files(d); return os.path.exists(pidf) and not os.path.exists(exitf) and not job_running(d)
 WRAP = "import subprocess,sys; r=subprocess.call(sys.argv[2:]); open(sys.argv[1],'w').write(str(r))"
 def run_job(d, script, args):
     d = os.path.abspath(d); pidf, exitf, logf = job_files(d); os.makedirs(os.path.dirname(pidf), exist_ok=True)
@@ -239,17 +247,19 @@ def run_job(d, script, args):
     wait_job(d)
 def wait_job(d):
     d = os.path.abspath(d); pidf, exitf, logf = job_files(d); t0 = time.time()
-    limit = float(os.environ.get("SURVEYOR_WAIT") or 540)  # stays under the 600-second Bash cap
+    limit = float(os.environ.get("SURVEYOR_WAIT") or 270)  # under the 600-second Bash cap, and a progress line for the owner every ~5 minutes
     while time.time() - t0 < limit and job_running(d): time.sleep(max(0.2, min(3, limit - (time.time() - t0))))
     log = open(logf, encoding="utf-8", errors="replace").read().split("\n#### run ")[-1].splitlines() if os.path.exists(logf) else []
     if job_running(d):
         last = next((l for l in reversed(log) if l.startswith("[")), "starting")
-        print(f"JOB_RUNNING last step: {last.strip()[:160]}\nRun `python3 {os.path.join(SCRIPTS, 'rs.py')} wait {d}` (Bash timeout 600000) until it prints the result.")
+        stage = re.sub(r"^\[[^\]]*\]\s*", "", last).split(" ")[0]
+        say = next((v for k, v in PROGRESS if stage in k), "đang chuẩn bị")
+        print(f"JOB_RUNNING last step: {last.strip()[:160]}\nPROGRESS {say}\nRun `python3 {os.path.join(SCRIPTS, 'rs.py')} wait {d}` (Bash timeout 600000) until it prints the result.")
         return
     code = open(exitf).read().strip() if os.path.exists(exitf) else "?"
-    keep = [l for l in log if re.match(r"(ASK_USER|ESTIMATE|RESUMED|BUILD_OK|REPORT_CHECK|- |FAST_DONE|DEEP_DIRECTION|EDIT_)", l)]
+    keep = [l for l in log if re.match(r"(ASK_USER|ASK_BUDGET|BUDGET_TRIM|ESTIMATE|RESUMED|BUILD_OK|REPORT_CHECK|- |FAST_DONE|DEEP_DIRECTION|EDIT_)", l)]
     if any(l.startswith("EDIT_ANSWER") for l in log): keep = log[next(k for k, l in enumerate(log) if l.startswith("EDIT_ANSWER")):]
-    if code not in ("0", "3", "4"): keep += ["--- last lines of work/job.log ---"] + log[-25:]
+    if code not in ("0", "3", "4", "5"): keep += ["--- last lines of work/job.log ---"] + log[-25:]
     print("\n".join(keep) + f"\nJOB_EXIT {code}")
 def install(skills):
     # every `# surveyor-script <name> vN` block and every ```<lang> path=<file> block of the skills, saved under research/scripts
@@ -516,10 +526,10 @@ if __name__ == "__main__":
 ```
 
 ## Fast pipeline script (fast.py)
-Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py run <topic-dir> "<question>" [YYYY-MM-DD]`, never directly: a broad survey takes 10-13 minutes, longer than one 10-minute Bash call, so rs.py runs it detached (log in work/job.log) and waits up to 9 minutes; `rs.py wait <topic-dir>` waits again. Model answers, API replies and the search and coverage pools are cached in work/cache, so running the same `rs.py run` after a crash or a kill replays what was paid for; it prints an `ESTIMATE` of cost and minutes after screening, and a time budget (`SURVEYOR_TIME_BUDGET`, default 480 s) skips optional passes when the run falls behind. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
+Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py run <topic-dir> "<question>" [YYYY-MM-DD]`, never directly: a broad survey takes 10-13 minutes, longer than one 10-minute Bash call, so rs.py runs it detached (log in work/job.log) and waits up to 9 minutes; `rs.py wait <topic-dir>` waits again. Model answers, API replies and the search and coverage pools are cached in work/cache, so running the same `rs.py run` after a crash or a kill replays what was paid for; it prints an `ESTIMATE` priced call by call after the plan and after screening, stops before any search with `ASK_BUDGET` (exit 5) when the plan is over `SURVEYOR_MAX_USD` (default 3.5; `SURVEYOR_BUDGET_OK=1` to go ahead), runs the novelty searches on the fast model, caps full reads (8/12/14 by scope) and drops look-ups that land in another field; a time budget (`SURVEYOR_TIME_BUDGET`, default 480 s) skips optional passes when the run falls behind. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
 
 ```python
-# surveyor-script fast v13
+# surveyor-script fast v14
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -527,7 +537,11 @@ Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py 
 # Usage: python3 research/scripts/fast.py <topic-dir> "<question>" [window-start YYYY-MM-DD]
 # Env: SURVEYOR_ASSUMED=1 skips the ambiguity question; SURVEYOR_FAST_MODEL / SURVEYOR_WRITER_MODEL pick models;
 #      SURVEYOR_TIME_BUDGET (seconds, default 480) trims optional work when the run falls behind; SURVEYOR_FRESH=1 ignores
-#      the run cache. Start it with `rs.py run` (detached, logged to work/job.log), never in one long Bash call.
+#      the run cache; SURVEYOR_MAX_USD (default 3.5) is the model budget: a plan estimated above it stops with ASK_BUDGET
+#      (exit 5) unless SURVEYOR_BUDGET_OK=1; SURVEYOR_SCOUT_MODEL picks the novelty-search model (default the fast model).
+#      Start it with `rs.py run` (detached, logged to work/job.log), never in one long Bash call.
+# v14: novelty searches (gap scan, scout) on the fast model, a spare idea checked only when one is scooped, a total cap on
+#      full reads, off-topic look-ups dropped, and an ESTIMATE priced call by call (QA runs: within 5%).
 # v13: model answers, API replies and the search / coverage pools are cached in work/cache, so a rerun after an interruption
 #      replays them for free; a time budget caps search and coverage and drops optional passes when behind.
 # v12: after screening, an evidence graph (search.py graph: OpenAlex / Semantic Scholar references, no model tokens) steers
@@ -558,6 +572,29 @@ def pload(name, default):
 PPLAN, PEV = (pload("plan.json", {}), pload("evidence.jsonl", [])) if PARENT else ({}, [])
 PDEEP = {e["id"]: e for e in PEV if e.get("read_depth") == "full" and e.get("claims") is not None}
 FAST, WRITER = svlib.FAST, svlib.WRITER
+SCOUT = os.environ.get("SURVEYOR_SCOUT_MODEL") or FAST  # gap scan and novelty scout: web searches the fast model runs as well
+try: MAX_USD = float(os.environ.get("SURVEYOR_MAX_USD") or 3.5)
+except ValueError: MAX_USD = 3.5
+# ---------- cost model: tokens per call (cache writes, output, web searches) measured on the QA runs of 3.13.0/3.13.1, priced at
+# list price (USD per million tokens, input/output; cache writes 1.25x input) plus 0.01 per web search ----------
+PRICE = {"haiku": (1.0, 5.0), "sonnet": (3.0, 15.0), "opus": (15.0, 75.0)}
+def usd(model, cw, out, searches=0):
+    m = next((k for k in PRICE if k in str(model).lower()), "sonnet"); pi, po = PRICE[m]
+    return cw * pi * 1.25 / 1e6 + out * po / 1e6 + 0.01 * searches
+TOK = {"plan": (WRITER, 3000, 1700, 0), "web": (FAST, 7000, 600, 1), "screen": (WRITER, 20000, 3000, 0), "extract": (FAST, 1500, 300, 0),
+       "cover": (WRITER, 8000, 600, 0), "front": (FAST, 12000, 150, 0), "syn": (WRITER, 14000, 5000, 0), "field": (WRITER, 10000, 3000, 0),
+       "gapscan": (SCOUT, 17000, 1500, 2), "gen": (WRITER, 8000, 5000, 0), "judge": (WRITER, 20000, 2000, 0), "scout": (SCOUT, 38000, 1500, 3),
+       "qs": (FAST, 600, 100, 0), "verdict": (FAST, 15000, 800, 0), "verify": (FAST, 3000, 400, 0), "write": (WRITER, 12000, 3000, 0),
+       "names": (FAST, 5000, 150, 0), "cite": (FAST, 5000, 500, 0), "reader": (FAST, 6000, 600, 0), "post": (FAST, 15000, 15000, 0)}
+def call(kind, tok=None): return usd(*(tok or TOK)[kind])
+def estimate(webs, reads, cov_gaps, cover_reads, idea_gaps, kills, cites, tok=None):
+    """Model cost per pipeline step, USD, from call counts (the steps fast.py logs)."""
+    c = lambda k: call(k, tok)
+    kill = c("scout") + c("qs") + c("verdict") + c("verify") + 2 * c("web")
+    return {"plan": c("plan"), "search": webs * c("web"), "screen": c("screen"), "read": reads * c("extract"),
+            "coverage": c("cover") + c("front") + 2 * cov_gaps * c("web") + cover_reads * c("extract"), "synthesis": 2 * c("syn"),
+            "ideas": c("field") + idea_gaps * (c("gapscan") + c("gen")) + c("judge") + kills * kill, "write": c("write"),
+            "linker": c("names"), "citation": cites * c("cite") + c("reader"), "finish": c("post")}
 YEAR = datetime.date.today().year
 def log(stage):
     TIMING[stage] = round(time.time() - T0, 1); print(f"[{TIMING[stage]:6.1f}s ${sum(COST.values()):.2f}] {stage}", flush=True)
@@ -611,9 +648,10 @@ if isinstance(amb, dict) and amb.get("question") and not os.environ.get("SURVEYO
 SCOPE = os.environ.get("SURVEYOR_SCOPE") or str(plan.get("scope") or "medium").strip().lower()
 if SCOPE not in ("narrow", "medium", "broad"): SCOPE = "medium"
 if DEEPDIR: SCOPE = "broad"  # a deep dive toward a paper reads everything close to it
-CAP = {"narrow": dict(subqs=3, reads=3, cov=1, front=4, spares=1, gen=3),
-       "medium": dict(subqs=5, reads=4, cov=2, front=6, spares=1, gen=4),
-       "broad":  dict(subqs=6, reads=4, cov=3, front=8, spares=1, gen=4)}[SCOPE]  # ceilings only: the model decides below them
+CAPS = {"narrow": dict(subqs=3, reads=3, total=8, cov=1, front=4, spares=1, gen=3),
+        "medium": dict(subqs=5, reads=4, total=12, cov=2, front=6, spares=1, gen=4),
+        "broad":  dict(subqs=6, reads=4, total=14, cov=3, front=8, spares=1, gen=4)}
+CAP = CAPS[SCOPE]  # ceilings only: the model decides below them
 try: NPICK = 1 if DEEPDIR else max(1, min(3, int(re.findall(r"\d", str(plan.get("n_directions", 3)))[0])))
 except Exception: NPICK = 3
 SUBQ = [s for s in plan.get("subqs", []) if isinstance(s, dict) and s.get("q")][:CAP["subqs"]] or [{"id": "q1", "q": Q, "sources": ["paper"], "paper_queries": [Q[:80]], "passages": [Q[:300]], "web_queries": [], "reads": 4}]
@@ -638,6 +676,21 @@ plan_md = f"Kế hoạch: viết cho {AUD} — {GOAL}\n" + "\n".join(f"- {s['q']
 plan_md += f"\nĐộ rộng: {SCOPE} — {plan.get('scope_why', '')}"
 wr("plan.md", plan_md); print("PLAN\n" + plan_md, flush=True)
 log("plan")
+def plan_estimate(cap, subqs, reads=None):
+    webs = sum(min(2, len(s_.get("web_queries") or [])) + (1 if any(x in ("paper", "benchmark") for x in s_.get("sources") or ["paper"]) and s_.get("paper_queries") else 0) for s_ in subqs[:cap["subqs"]])
+    r = reads if reads is not None else min(cap["total"], sum(min(cap["reads"], int(s_.get("reads") or 0)) for s_ in subqs[:cap["subqs"]]))
+    return estimate(webs, r, cap["cov"], 2 * cap["cov"] + min(4, cap["front"]), max(NPICK, 2), NPICK, 12)
+def say_estimate(where, est):
+    tot = sum(est.values())
+    print(f"ESTIMATE {where}: about ${tot:.2f} of model calls for scope={SCOPE} (budget ${MAX_USD:.2f}; ideas ${est['ideas']:.2f}, search ${est['search']:.2f}, "
+          f"citation ${est['citation']:.2f}), ${sum(COST.values()):.2f} spent so far", flush=True)
+    wr("estimate.json", json.dumps(dict(est, where=where, total=round(tot, 3)), indent=1)); return tot
+_tot = say_estimate("after plan", plan_estimate(CAP, SUBQ))
+if _tot > MAX_USD and not os.environ.get("SURVEYOR_BUDGET_OK") and not PARENT:
+    alt = {k: round(sum(plan_estimate(CAPS[k], SUBQ).values()), 2) for k in ("narrow", "medium") if k != SCOPE}
+    ask = {"estimate_usd": round(_tot, 2), "budget_usd": MAX_USD, "scope": SCOPE, "narrower": alt,
+           "question": f"Khảo sát này ước tính tốn khoảng {_tot:.1f} USD, vượt ngân sách {MAX_USD:.1f} USD. Bạn muốn thu hẹp phạm vi hay vẫn chạy đủ?"}
+    wr("ask_budget.json", json.dumps(ask, ensure_ascii=False)); print("ASK_BUDGET " + json.dumps(ask, ensure_ascii=False), flush=True); sys.exit(5)
 
 # ---------- 2. search per sub-question ----------
 sys.path.insert(0, HERE)
@@ -827,18 +880,20 @@ Sub-questions:\n{subtab}
 Candidates (id, found-for, year, type, title, text):\n{table}
 For each sub-question pick the sources that actually help answer it (any candidate may serve any sub-question; drop off-topic ones; merge duplicates, keep one id).
 Return ONLY JSON: {{"q1": {{"keep": ["4-10 ids, best first"], "read": ["ids to read in full, as many as the plan's read count"]}}, ...}}""", model=WRITER, timeout=240), {})
-KEEP, READ = {}, []
+KEEP, READ, _RQ = {}, [], []
 for s in SUBQ:
     v = sel.get(s["id"], {}) if isinstance(sel, dict) else {}
     for pid in v.get("keep", []):
         if pid in POOL: KEEP.setdefault(pid, set()).add(s["id"])
-    for pid in v.get("read", [])[:s["reads"]]:
-        if pid in POOL and pid not in READ: READ.append(pid); KEEP.setdefault(pid, set()).add(s["id"])
+    _RQ.append([pid for pid in v.get("read", [])[:s["reads"]] if pid in POOL])
+for k_ in range(max([len(x) for x in _RQ] or [0])):  # round-robin over sub-questions up to the scope's total, so each keeps its best read
+    for lst in _RQ:
+        if k_ < len(lst) and lst[k_] not in READ and len(READ) < CAP["total"]:
+            READ.append(lst[k_]); KEEP.setdefault(lst[k_], set()).update(s_["id"] for s_, l_ in zip(SUBQ, _RQ) if lst[k_] in l_)
 for pid, v in POOL.items():
     if v.get("key") and pid not in KEEP: KEEP[pid] = (set(v["subqs"]) - {"key", "all"}) or {SUBQ[0]["id"]}
 log(f"screen (keep {len(KEEP)}, read {len(READ)})")
-_est = {"narrow": (1.5, 7), "medium": (2.6, 9), "broad": (3.7, 12)}[SCOPE]
-print(f"ESTIMATE scope={SCOPE} reads={len(READ)}: about ${_est[0]:.1f} of model calls and {_est[1]} minutes in all, ${sum(COST.values()):.2f} spent so far", flush=True)
+EST_SCREEN = say_estimate(f"after screening ({len(READ)} full reads)", plan_estimate(CAP, SUBQ, len(READ)))
 
 # ---------- 3b. evidence graph (no model tokens): who cites whom among the kept papers steers the reading list ----------
 # The sub-questions are the report's facets. A hub (a kept paper many others cite) is a foundation: it gives its reading slot
@@ -905,7 +960,9 @@ READ, MOVES = plan_reads(READ, list(KEEP), ORDER, REL, CLUSTER, HUBS, facets_of,
 for i in READ: KEEP.setdefault(i, {SUBQ[0]["id"]})
 open(os.path.join(W, "search_log.md"), "a", encoding="utf-8").write("\n".join(l for l in GR_OUT.splitlines() if l.startswith("GRAPH")) + "\n" + "\n".join("graph: " + m for m in MOVES) + "\n")
 def gfields(i):  # what the report check and the page's graph read back from evidence.jsonl
-    return {"relevance": REL.get(i), "closest": direct(i), "read_selected": i in READ, "facets": facets_of(i), "cluster": CLUSTER.get(i), "hub": i in HUBS, "in_window": in_win(i)}
+    got = (DEEP.get(i) or {}).get("read_depth") == "full" if "DEEP" in globals() else True
+    return {"relevance": REL.get(i), "closest": direct(i), "read_selected": i in READ and got, **({"read_failed": True} if i in READ and not got else {}),
+            "facets": facets_of(i), "cluster": CLUSTER.get(i), "hub": i in HUBS, "in_window": in_win(i)}
 def gsum():  # the citation structure the writers may describe (real edges only)
     if not G.get("edges") and not G.get("hubs"): return "No citation data this run: do not describe who cites whom."
     t = lambda i: POOL[i]["title"][:80] if i in POOL else ""
@@ -1043,9 +1100,19 @@ def srctext_raw(sid):
 # ---------- 5b. frontier: methods recent sources name as state of the art / main baselines must be in the evidence ----------
 def named(title, n):  # strict: the title is the work's own name ("EAGLE-3: ...", "DFlash: ..."), not a derivative ("MMLU-SR")
     return re.match(re.escape(n.lower()) + r"(\s*:|\s|$)", (title or "").lower().strip()) is not None
+GENERIC = {"neural", "network", "networks", "learning", "deep", "model", "models", "based", "using", "method", "methods", "data", "paper", "approach",
+           "system", "systems", "recent", "study", "results", "analysis", "large", "towards", "efficient", "fast", "real", "time", "novel", "high",
+           "performance", "framework", "benchmark", "survey", "arxiv", "with", "from", "this", "that", "their", "these", "show", "propose", "proposed"}
+GEN5 = {w[:5] for w in GENERIC}
+def stems(t): return {w[:5] for w in toks(t)} - GEN5  # word starts, so decode / decoder / decoding match
+TOPIC = stems(" ".join([Q] + [" ".join([s_.get("q", ""), s_.get("label") or ""] + (s_.get("paper_queries") or []) + (s_.get("web_queries") or [])) for s_ in SUBQ]
+                       + [t for t in plan.get("key_works", []) if isinstance(t, str)]))
+def on_topic(pid, need=2):  # the question's own words in the title and abstract: a look-up by name can land in another field
+    v = POOL.get(pid) or {}  # (QA 3.13.1: "Libra" -> Libra R-CNN, object detection: 0; a recency hit on EEG: 1)
+    return len(TOPIC & stems((v.get("title") or "") + " " + " ".join(v.get("texts") or [])[:1500])) >= need
 def resolve(n):
-    c = [p for p, v in POOL.items() if v.get("url") and named(v.get("title"), n)]
-    if not c: c = [p for p in snippet(f"{n} paper", "key", 5) + oa(n, "key", 5) if p and named(POOL[p].get("title"), n)]
+    c = [p for p, v in POOL.items() if v.get("url") and named(v.get("title"), n) and on_topic(p, 1)]  # the name already matched the title
+    if not c: c = [p for p in snippet(f"{n} paper", "key", 5) + oa(n, "key", 5) if p and named(POOL[p].get("title"), n) and on_topic(p, 1)]
     return n, max(c, key=lambda p: POOL[p].get("cites", 0)) if c else None
 def as_ev(pid):
     if pid in {e["id"] for e in ev}: return None
@@ -1062,7 +1129,7 @@ def frontier_round():
     rq = [q for s_ in SUBQ for q in (s_.get("paper_queries") or [])[:1]][:4] if left() > 0.5 * BUDGET else []  # behind: no recency sweep
     rq += [rq[0] + " survey", rq[0] + " benchmark"] if rq else []
     with cf.ThreadPoolExecutor(4) as pool: RH = [h for lst in pool.map(lambda q: oa(q, "recent", 15), rq) for h in lst]
-    RH = sorted({h for h in RH if (POOL[h]["date"] or "0")[:7] >= (datetime.date.today() - datetime.timedelta(days=400)).isoformat()[:7]}, key=lambda h: -POOL[h].get("cites", 0))[:5]
+    RH = sorted({h for h in RH if on_topic(h) and (POOL[h]["date"] or "0")[:7] >= (datetime.date.today() - datetime.timedelta(days=400)).isoformat()[:7]}, key=lambda h: -POOL[h].get("cites", 0))[:5]
     have = {e["id"] for e in ev}
     NEW = list(dict.fromkeys([p for _, p in FR if p and p not in have] + [h for h in RH if h not in have]))[:CAP["front"] if left() > 0.4 * BUDGET else 2]
     fetch_all(NEW)  # read them like any other source (full text when open, else abstract)
@@ -1091,7 +1158,7 @@ _have = {re.sub(r"\W", "", (e.get("title") or "").lower())[:50] for e in ev}
 for h in (G.get("hubs") or [])[:4]:  # foundations the kept papers cite most (real references): background sources the writers may name
     if h.get("url") and h.get("title") and re.sub(r"\W", "", h["title"].lower())[:50] not in _have:
         ev.append({"id": h["id"], "title": h["title"], "url": h["url"], "date": str(h.get("year") or ""), "authors": h.get("authors") or [], "source_type": "paper",
-                   "read_depth": "metadata", "relation": "foundational", "in_window": False, "cited_by_kept": h["n"], "subqs": [],
+                   "read_depth": "metadata", "relation": "foundational", "in_window": in_window(h.get("year"), SINCE, h.get("url")) is True, "cited_by_kept": h["n"], "subqs": [],
                    "what": f"Foundational work cited by {h['n']} of the kept papers (OpenAlex / Semantic Scholar references); background, not read."})
 wr("gaps.json", json.dumps(gaps, ensure_ascii=False))
 with open(os.path.join(W, "evidence.jsonl"), "w") as f:
@@ -1186,9 +1253,12 @@ RES = "\n".join(f"- {clip(e['title'], 80)}: {clip(e.get('resources'), 200)} ({e[
 def gapscan(g):  # what recent work already exists around this open problem (so ideas start beyond it, not at the obvious next step)
     out = claude(f"""Open research problem: {g['gap']} (topic: {Q})
 Use WebSearch (up to 3 searches, different wordings; include arXiv {YEAR - 1}-{YEAR}, GitHub, framework release notes) to list the most recent work that already attacks this problem or its obvious next steps.
-Return ONLY a JSON list (max 8): [{{"title": "...", "url": "...", "date": "YYYY-MM", "what": "one line: what it already does"}}]""", model=WRITER, tools=["WebSearch"], turns=6, timeout=180)
+Return ONLY a JSON list (max 8): [{{"title": "...", "url": "...", "date": "YYYY-MM", "what": "one line: what it already does"}}]""", model=SCOUT, tools=["WebSearch"], turns=4, timeout=180)
     return [r for r in js(out, []) if isinstance(r, dict) and r.get("title")]
-with cf.ThreadPoolExecutor(3) as _gp: _scans = list(_gp.map(gapscan, GAPS[:1] if DEEPDIR else GAPS))
+_left_est = sum(v for k, v in plan_estimate(CAP, SUBQ, len(READ)).items() if k in ("ideas", "write", "linker", "citation", "finish"))
+TRIM = sum(COST.values()) + _left_est > 1.15 * MAX_USD and not os.environ.get("SURVEYOR_BUDGET_OK")
+if TRIM: print(f"BUDGET_TRIM spent ${sum(COST.values()):.2f} + ~${_left_est:.2f} to go is over the ${MAX_USD:.2f} budget: no gap scan, no spare idea", flush=True)
+with cf.ThreadPoolExecutor(3) as _gp: _scans = [[] for _ in GAPS] if TRIM else list(_gp.map(gapscan, GAPS[:1] if DEEPDIR else GAPS))
 for g, sc_ in zip(GAPS, _scans): g["recent_work"] = sc_
 log(f"  ideas.gapscan ({sum(len(x) for x in _scans)} recent works found)")
 def gen(g):
@@ -1217,7 +1287,7 @@ ranked = sorted([c for n, c in enumerate(CANDS) if SC.get(n, {}).get("dup_of") i
 def scout(idea):  # a skeptical reviewer searches freely for work that already does the idea (keyword queries miss renamed or very new papers)
     out = claude(f"""You are a skeptical reviewer checking novelty. Idea: {idea.get('title')}: {idea.get('idea')}. Steps: {idea.get('steps')}. Setting: dataset {idea.get('dataset')}, metric {idea.get('metric')}.
 Use WebSearch (up to 4 searches, different wordings: the mechanism, the goal, synonyms; include arXiv {YEAR - 1}-{YEAR} and GitHub) to find existing papers, repos or framework features that already do this idea or most of it.
-Return ONLY a JSON list (max 6, closest first): [{{"title": "...", "url": "...", "date": "YYYY-MM", "what": "one line: what it does that overlaps"}}]""", model=WRITER, tools=["WebSearch"], turns=8, timeout=200)
+Return ONLY a JSON list (max 6, closest first): [{{"title": "...", "url": "...", "date": "YYYY-MM", "what": "one line: what it does that overlaps"}}]""", model=SCOUT, tools=["WebSearch"], turns=6, timeout=200)
     res = []
     for r in js(out, []):
         if isinstance(r, dict) and r.get("url") and r.get("title"):
@@ -1266,7 +1336,9 @@ for c in ranked:  # one direction per gap first, then fill; check 2 spares at th
 for c in ranked:
     if len(picked) < NPICK + CAP["spares"] and c not in picked: picked.append(c)
 log("  ideas.judge")
-with cf.ThreadPoolExecutor(5) as pool: checked = list(pool.map(kill, picked))
+with cf.ThreadPoolExecutor(5) as pool: checked = list(pool.map(kill, picked[:NPICK]))  # the spare is checked only when a pick is scooped
+if picked[NPICK:] and not TRIM and any(i["prior_art"].get("verdict") == "scooped" for i in checked):
+    with cf.ThreadPoolExecutor(3) as pool: checked += list(pool.map(kill, picked[NPICK:]))
 log("  ideas.kill")
 ok_ = [i for i in checked if i["prior_art"].get("verdict") != "scooped"]
 if len(ok_) < min(NPICK, 2) and not DEEPDIR and left() > 0.35 * BUDGET:  # most ideas were already done: generate NEW ones that avoid what the check found, then check them
@@ -1640,6 +1712,7 @@ except Exception: pass
 log("build")
 TIMING["cost_usd"] = {k: round(v, 3) for k, v in COST.items()}; TIMING["cache_saved_usd"] = {k: round(v, 3) for k, v in svlib.SAVED.items()}; json.dump(TIMING, open(os.path.join(W, "timing.json"), "w"))
 print(b.stdout.strip()); print(c.stdout.strip())
+print(f"ESTIMATE_CHECK estimate=${EST_SCREEN:.2f} actual=${sum(COST.values()) + sum(svlib.SAVED.values()):.2f}", flush=True)
 print(f"FAST_DONE {round(time.time() - T0)}s scope={SCOPE} ideas={len(ideas)} sources={len(ev)} full={sum(e.get('read_depth') == 'full' for e in ev)} sections={len(SECS)} figures={len(figs)} reader_fixes={NFIX} citation_fixes={NBAD} cost=${sum(COST.values()):.2f} cache_saved=${sum(svlib.SAVED.values()):.2f}")
 ```
 
@@ -1904,7 +1977,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v3 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v4 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import hashlib, json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -2069,8 +2142,8 @@ def refs_md(cited, since):
     line ending ' — làm nền' (', ngoại lệ theo yêu cầu của bạn' for one the owner asked for). An entry may carry its old
     text as 'line' (edit.py keeps references it cannot look up)."""
     def old(e):
-        if e.get("relation") == "foundational" or e.get("in_window") is False: return True
-        return in_window(e.get("date"), since, e.get("url")) is False
+        w = in_window(e.get("date"), since, e.get("url"))  # a foundation whose record is dated inside the window (a 2025 journal version) counts inside
+        return e.get("in_window") is False or w is False or (e.get("relation") == "foundational" and w is None)
     main, base = [e for e in cited if not old(e)], [e for e in cited if old(e)]
     line = lambda e: re.sub(r"\s*—\s*làm nền.*$", "", e.get("line") or ref_line(e))
     out = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. {line(e)}" + ("" if e.get("read_depth") in ("full", None) or "chỉ đọc tóm tắt" in line(e) else " (chỉ đọc tóm tắt)") for n, e in enumerate(main, 1))

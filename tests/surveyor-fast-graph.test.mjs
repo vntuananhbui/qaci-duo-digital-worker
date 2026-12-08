@@ -96,6 +96,10 @@ def urlopen(req, timeout=None, context=None, data=None):
     if "semanticscholar.org/mcp" in url or "asta-tools" in url:
         CALLS["asta"] += 1
         body = json.loads(req.data); name = body["params"]["name"]; args = body["params"]["arguments"]
+        if str(args.get("query") or "") == "Libra paper":  # a name that resolves to another field (QA 3.13.1: Libra R-CNN, object detection)
+            d = {"data": [{"paper": {"corpusId": "2099", "title": "Libra R-CNN: Towards Balanced Learning for Object Detection", "year": 2019, "authors": [{"name": "J. Pang"}],
+                                     "externalIds": {"ArXiv": "1904.02701", "CorpusId": "2099"}}, "snippet": {"text": "Balanced learning for object detection with IoU-balanced sampling."}, "score": 0.9}]}
+            return R("data: " + json.dumps({"result": {"content": [{"text": json.dumps(d)}]}}))
         if str(args.get("query") or "").endswith(" paper"):  # the named-work linker looks a name up: a paper the pool does not have yet
             d = {"data": [{"paper": {"corpusId": "2013", "title": "AlphaQubit: learning to decode surface codes", "year": 2024, "authors": [{"name": "J. Bausch"}, {"name": "A. Senior"}],
                                      "externalIds": {"ArXiv": "2310.05900", "CorpusId": "2013"}}, "snippet": {"text": "AlphaQubit decodes surface codes."}, "score": 0.9}]}
@@ -122,6 +126,7 @@ def run(cmd, *a, **k):
         os.makedirs(cmd[3], exist_ok=True)
         for l in open(cmd[2], encoding="utf-8"):
             r = json.loads(l)
+            if r["id"] == "s1007": continue  # no open full text for this one: it stays at abstract depth
             open(os.path.join(cmd[3], r["id"] + ".txt"), "w").write(f"## Abstract\n{r['title']}. Our decoder reaches 97.5% accuracy on distance-5 surface codes in our experiments.\n"
                                                                      "## Results\nTABLE [Table 2: accuracy on surface codes] Decoder | Accuracy ;; ours | 97.5\nLatency stays below one microsecond per round on the FPGA we used.\n")
         return subprocess.CompletedProcess(cmd, 0, "", "")
@@ -136,8 +141,8 @@ def run(cmd, *a, **k):
     if isinstance(cmd, list) and cmd and cmd[0] == "claude":  # the model: svlib.claude's own cache and cost accounting run for real
         model, tools = cmd[cmd.index("--model") + 1], cmd[cmd.index("--tools") + 1]
         out = claude(k.get("input") or "", model, [t for t in tools.split(",") if t])
-        cost = 0.06 if model == "sonnet" else 0.01
-        COSTS[model] = round(COSTS.get(model, 0) + cost, 2)
+        cost = price(model, k.get("input") or "", tools)
+        COSTS[model] = round(COSTS.get(model, 0) + cost, 4)
         return subprocess.CompletedProcess(cmd, 0, json.dumps({"result": out, "total_cost_usd": cost}), "")
     return _run(cmd, *a, **k)
 subprocess.run = run
@@ -147,8 +152,24 @@ SUBQ = [{"id": "q1", "q": "Bộ giải mã nơ-ron chính xác hơn bộ giải 
         {"id": "q2", "q": "Có chạy kịp thời gian thực trên phần cứng không?", "label": "Độ trễ phần cứng", "sources": ["paper"], "paper_queries": ["neural decoder FPGA latency"], "passages": [], "web_queries": [], "reads": 1},
         {"id": "q3", "q": "Có tổng quát sang mã khác và chip lớn không?", "label": "Tổng quát và chip lớn", "sources": ["paper"], "paper_queries": ["neural decoder qLDPC"], "passages": [], "web_queries": [], "reads": 1},
         {"id": "q4", "q": "Những ai đang triển khai trong sản phẩm?", "label": "Triển khai trong sản phẩm", "sources": ["product"], "paper_queries": [], "passages": [], "web_queries": [], "reads": 0}]
+if BROAD:  # the QA run's shape: every sub-question with two web queries and a paper query, four reads planned each
+    for s_ in SUBQ: s_.update(web_queries=["neural decoder " + s_["label"], "surface code " + s_["label"]], sources=["paper", "repo"], paper_queries=s_["paper_queries"] or ["neural decoder"], reads=4)
 SUBQ5 = [{"id": "q5", "q": "Chi phí phần cứng ASIC ra sao?", "label": "Chi phí phần cứng", "sources": ["paper"], "paper_queries": ["ASIC neural decoder"], "passages": ["An ASIC decoder needs"], "web_queries": ["neural decoder ASIC power"], "reads": 2},
-         {"id": "q6", "q": "Kiểm chứng trên chip lớn đến đâu?", "label": "Chip lớn", "sources": ["paper", "benchmark"], "paper_queries": ["decoder 100-qubit chip"], "passages": [], "web_queries": [], "reads": 1}]
+         {"id": "q6", "q": "Kiểm chứng trên chip lớn đến đâu?", "label": "Chip lớn", "sources": ["paper", "benchmark"], "paper_queries": ["decoder 100-qubit chip"], "passages": [], "web_queries": ["decoder chip", "QEC chip"], "reads": 4}]
+if BROAD: SUBQ5[0].update(web_queries=["neural decoder ASIC power", "ASIC decoder"], reads=4)
+# simulated cost: tokens of a real call of that kind (QA runs of 3.13.0/3.13.1: cache writes, output, web searches) at list price
+PRICES = {"haiku": (1.0, 5.0), "sonnet": (3.0, 15.0)}
+KINDS = [("You plan a research report", 3000, 1700), ("Use WebSearch for:", 7000, 600), ("For each sub-question pick", 20000, 3000),
+         ('"what": "what this source is', 1500, 300), ("Which sub-questions are still thin", 8000, 600), ("list up to 8 methods", 12000, 150),
+         ('"known"', 14000, 5000), ('"gaps": [{{', 14000, 5000), ("Write part of a short Vietnamese", 10000, 3000), ("Open research problem:", 17000, 1500),
+         ("DIFFERENT research directions", 8000, 5000), ("You judge research directions", 20000, 2000), ("You are a skeptical reviewer", 38000, 1500),
+         ("Write 3 short search queries", 600, 100), ("Compare facet by facet", 15000, 800), ("For each work: are the claimed", 3000, 400),
+         ("Write the remaining sections", 12000, 3000), ("Write a short Vietnamese research brief", 12000, 3000), ("List the names of specific", 5000, 150),
+         ("Sentences that cite this source", 5000, 500), ("You are the reader", 6000, 600)]
+def price(model, prompt, tools):
+    cw, out = next(((c, o) for key, c, o in KINDS if key in prompt), (4000, 800))  # small fix-up calls
+    pi, po = PRICES.get(model, PRICES["sonnet"]); searches = {"Use WebSearch for:": 1, "Open research problem:": 2, "You are a skeptical reviewer": 3}
+    return round(cw * pi * 1.25 / 1e6 + out * po / 1e6 + 0.01 * next((n for key, n in searches.items() if key in prompt and tools), 0), 5)
 KILL_AT = os.environ.get("HARNESS_KILL_AT")  # a prompt prefix: the run dies there, like a Bash call killed at its timeout
 def claude(prompt, model=None, tools=None, turns=1, timeout=300):
     if KILL_AT and prompt.startswith(KILL_AT): print("HARNESS_KILLED", flush=True); os._exit(143)
@@ -167,12 +188,14 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
         q = lambda qq: [ids[p[0]] for p in P if p[3] == qq and p[0] in ids]
         k1 = [ids[i] for i in ("p05", "p06", "p10", "p07", "p08", "p12")]  # best first; p10 is the hub, p12 the weak survey
         out = {"q1": {"keep": k1, "read": [ids["p10"], ids["p12"]]}, "q2": {"keep": q("q2"), "read": [ids["p03"]]}, "q3": {"keep": q("q3"), "read": [ids["p09"]]}, "q4": {"keep": [], "read": []}}
-        if BROAD: out.update(q5={"keep": [ids["p02"], ids["p04"]], "read": [ids["p02"], ids["p04"]]}, q6={"keep": [ids["p11"], ids["p07"]], "read": [ids["p11"]]})
+        if BROAD:
+            out.update(q5={"keep": [ids["p02"], ids["p04"]], "read": [ids["p02"], ids["p04"]]}, q6={"keep": [ids["p11"], ids["p07"]], "read": [ids["p11"], ids["p07"]]})
+            for k_, extra in (("q1", ["p05", "p06", "p07", "p08"]), ("q2", ["p01", "p02", "p03", "p04"]), ("q3", ["p09", "p11"])): out[k_]["read"] = [ids[x] for x in extra]
         return json.dumps(out)
     if "Which sub-questions are still thin" in prompt:
         return json.dumps([{"subq": "q2", "missing": "FPGA numbers", "kind": "paper", "queries": ["FPGA neural decoder latency", "ASIC decoder"]},
                            {"subq": "q3", "missing": "qLDPC", "kind": "paper", "queries": ["neural decoder qLDPC", "color code decoder"]}]) if BROAD else "[]"
-    if "list up to 8 methods/systems they name as current state of the art" in prompt: return '["AlphaQubit", "Tesseract"]' if BROAD else "[]"
+    if "list up to 8 methods/systems they name as current state of the art" in prompt: return '["AlphaQubit", "Tesseract", "Libra"]' if BROAD else "[]"
     if '"what": "what this source is and does in 2 sentences"' in prompt:
         t = re.search(r"Source: (.+)", prompt).group(1)
         return json.dumps({"what": f"{t} is a neural decoder study for surface codes with accuracy and latency results.", "setting": "surface code distance 5",
@@ -184,7 +207,7 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
         return json.dumps({"answer": "Bộ giải mã nơ-ron chính xác hơn nhưng khó chạy thời gian thực.", "known": [{"point": "Chính xác cao trên mã bề mặt nhỏ.", "cids": c[:1]}],
                            "methods": [{"name": "Transformer", "idea": "học từ hội chứng phần cứng", "examples": "", "best": "97.5%", "cids": c[:2]}], "actors": "", "actor_cids": [], "unused": []})
     if prompt.startswith("Question:") and '"gaps"' in prompt:
-        return json.dumps({"gaps": [{"gap": "Chưa thấy kiểm chứng trên chip lớn.", "status": "open", "covered_by": []}]})
+        return json.dumps({"gaps": [{"gap": g, "status": "open", "covered_by": []} for g in (["Chưa thấy kiểm chứng trên chip lớn.", "Chưa rõ độ trễ trên ASIC.", "Chưa rõ chi phí huấn luyện."] if BROAD else ["Chưa thấy kiểm chứng trên chip lớn."])]})
     if prompt.startswith("Write part of a short Vietnamese research brief"):
         assert "Citation structure of the kept papers" in prompt or "No citation data" in prompt, "graph summary missing from the field writer"
         links = re.findall(r'"title": "([^"]+)", "url": "([^"]+)"', prompt)
@@ -197,7 +220,7 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
                 "## Điều chưa chắc\n\n- Chưa rõ chi phí.\n")
     if "DIFFERENT research directions" in prompt:
         return json.dumps([{"title": "Bộ giải mã nhẹ trên FPGA", "problem": "Độ trễ.", "idea": "Lượng tử hoá.", "steps": ["huấn luyện", "đo"], "dataset": "Sycamore", "baseline": "MWPM",
-                            "metric": "latency", "artifact": "code", "resources": "", "assumptions": ["FPGA"], "closest": [], "value": "nhanh"}] * BROAD + [{"title": "Kiểm chứng trên chip lớn", "problem": "Chưa rõ trên chip lớn.", "idea": "Đo trên chip 100 qubit.", "steps": ["thu hội chứng", "so với MWPM"],
+                            "metric": "latency", "artifact": "code", "resources": "", "assumptions": ["FPGA"], "closest": [], "value": "nhanh"}] * (3 * BROAD) + [{"title": "Kiểm chứng trên chip lớn", "problem": "Chưa rõ trên chip lớn.", "idea": "Đo trên chip 100 qubit.", "steps": ["thu hội chứng", "so với MWPM"],
                             "dataset": "Google Sycamore syndromes", "baseline": "MWPM", "metric": "logical error rate", "artifact": "code", "resources": "", "assumptions": ["dữ liệu mở"], "closest": [], "value": "giúp chọn bộ giải mã"}])
     if prompt.startswith("You judge research directions"): return json.dumps([{"n": n, "value": 4, "novelty": 4 - n % 2, "feasibility": 4, "dup_of": None, "why": "rõ"} for n in range(12)])
     if "Compare facet by facet" in prompt: return '{"verdict": "clear", "closest": [], "narrowed": "đo trên chip lớn"}'
@@ -208,7 +231,7 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
 sys.argv = [os.path.join(S, "fast.py"), T, "Khảo sát bộ giải mã nơ-ron cho sửa lỗi lượng tử từ 2026: điểm mạnh và điểm yếu?" if BROAD else "Điểm mạnh và điểm yếu của bộ giải mã nơ-ron cho sửa lỗi lượng tử?"] + ([] if BROAD else ["2026-01-01"])
 os.environ["SURVEYOR_ASSUMED"] = "1"
 try: runpy.run_path(os.path.join(S, "fast.py"), run_name="__main__")
-finally: print("HARNESS_CALLS " + json.dumps(dict(CALLS, paid=COSTS)) + f"\nSIM_SECONDS {round((_time() - T00) / SCALE) if SCALE else 0}", flush=True)
+finally: print("HARNESS_CALLS " + json.dumps(dict(CALLS, paid=COSTS)) + f"\nSIM_COST {sum(COSTS.values()):.2f}" + f"\nSIM_SECONDS {round((_time() - T00) / SCALE) if SCALE else 0}", flush=True)
 `;
 
 function run(mode, { broad = false, env = {}, root = null } = {}) {
@@ -230,7 +253,7 @@ test("fast.py: the evidence graph steers the reading list, the page carries it a
     assert.equal(x.status, 0, x.out);
     assert.match(x.out, /graph \(ok, 12 edges, 3 foundations, \d reading changes\)/, x.out);
     assert.match(x.out, /named-work linker \(1 unlinked names/, "the linker looked a name up (the step that crashed 3.13.0)");
-    assert.match(x.out, /ESTIMATE scope=medium reads=\d+: about \$2\.6/);
+    assert.match(x.out, /ESTIMATE after plan: about \$\d\.\d\d of model calls for scope=medium/);
     assert.match(x.out, /BUILD_OK .*evidence_graph=yes/);
     assert.match(x.out, /REPORT_CHECK OK/, x.out);
     const calls = JSON.parse(x.out.match(/HARNESS_CALLS (.*)/)[1]);
@@ -278,10 +301,62 @@ test("fast.py K1 (broad, the owner names a start year): six sub-questions, cover
     assert.match(x.out, /FAST_DONE \d+s scope=broad/);
     assert.match(x.out, /REPORT_CHECK OK/, x.out);
     assert.match(x.out, /coverage \(2 gaps/);
-    assert.match(x.out, /frontier \(2 named/);
+    assert.match(x.out, /frontier \(3 named/);
     assert.equal(JSON.parse(x.read("work/plan.json")).since, "2026-01-01", "'từ 2026' in the question sets the window start");
     assert.equal(JSON.parse(x.read("work/facets.json")).length, 6);
+    // cost: the estimate after screening against the simulated bill (list prices x the tokens of each call kind in the QA runs)
+    const est = Number(x.out.match(/ESTIMATE_CHECK estimate=\$([\d.]+)/)[1]), sim = Number(x.out.match(/SIM_COST ([\d.]+)/)[1]);
+    assert.ok(Math.abs(est - sim) <= 0.2 * sim, `estimate ${est} vs simulated ${sim}`);
+    assert.ok(sim <= 3.0, `K1 broad costs ${sim} USD in simulation`);
+    assert.match(x.out, /ideas \(12 candidates -> 3/, "three gaps, four candidates each, three picked");
+    assert.match(x.out, /frontier \(3 named; added \['AlphaQubit'\]\)/, "Libra resolves to object detection and is dropped; AlphaQubit stays");
+    const ev = x.ev();
+    assert.ok(!Object.values(ev).some((e) => /Libra/.test(e.title)));
+    assert.ok(Object.values(ev).filter((e) => e.read_selected).length <= 14, "broad reads at most 14 papers in full");
+    assert.equal(ev.s1007.read_selected, false, "a paper whose full text could not be fetched is not marked read");
+    assert.equal(ev.s1007.read_failed, true);
   } finally { x.done(); }
+});
+
+test("fast.py stops before searching when the plan's estimate is over the budget, and says what a narrower scope costs", opts, () => {
+  const x = run("ok", { broad: true, env: { SURVEYOR_MAX_USD: "1.5" } });
+  try {
+    assert.equal(x.status, 5, x.out);
+    const ask = JSON.parse(x.out.match(/^ASK_BUDGET (.*)$/m)[1]);
+    assert.ok(ask.estimate_usd > 1.5 && ask.budget_usd === 1.5, JSON.stringify(ask));
+    assert.ok(ask.narrower.narrow < ask.estimate_usd && ask.narrower.medium < ask.estimate_usd, JSON.stringify(ask));
+    assert.match(ask.question, /vượt ngân sách 1\.5 USD/);
+    assert.doesNotMatch(x.out, /search \(/, "nothing paid beyond the plan");
+    const ok = run("ok", { broad: true, env: { SURVEYOR_MAX_USD: "1.5", SURVEYOR_BUDGET_OK: "1" }, root: x.root });
+    assert.match(ok.out, /REPORT_CHECK OK/, "the owner accepted the cost: the run goes ahead");
+  } finally { x.done(); }
+});
+
+test("the estimate's price model reproduces both QA runs within 20% and puts the new K1 broad under 3 USD", opts, () => {
+  const tmp = mkdtempSync(join(tmpdir(), "surveyor-est-"));
+  try {
+    const src = readFileSync(join(dir, "skills", "surveyor-scripts-v2", "SKILL.md"), "utf8").match(/`{3}python\n(# surveyor-script fast v\d+[\s\S]*?)\n`{3}/)[1];
+    writeFileSync(join(tmp, "fast.py"), src);
+    writeFileSync(join(tmp, "case.py"), `
+import ast, json
+ns = {"FAST": "haiku", "WRITER": "sonnet", "SCOUT": "haiku"}
+for n in ast.parse(open("fast.py", encoding="utf-8").read()).body:
+    if (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("PRICE", "TOK") for t in n.targets)) or (isinstance(n, ast.FunctionDef) and n.name in ("usd", "call", "estimate")):
+        exec(compile(ast.Module(body=[n], type_ignores=[]), "fast.py", "exec"), ns)
+# 3.13.0/3.13.1: gap scan (3 searches) and scout (4 searches) on sonnet, all four picked ideas checked
+old = dict(ns["TOK"], gapscan=("sonnet", 26000, 1500, 3), scout=("sonnet", 49000, 1500, 4))
+run2 = ns["estimate"](18, 18, 3, 9, 3, 4, 12, old); run1 = ns["estimate"](18, 12, 3, 9, 3, 4, 12, old); new = ns["estimate"](18, 14, 3, 9, 3, 3, 12)
+print(json.dumps({"run2_to_citation": sum(v for k, v in run2.items() if k != "finish"), "run2_steps": run2, "run1": sum(run1.values()), "new": sum(new.values()), "new_steps": new}))`);
+    const r = spawnSync("python3", ["case.py"], { cwd: tmp, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    const o = JSON.parse(r.stdout);
+    // QA 3.13.1 K1 (job.log): $3.71 at the citation check; QA 3.13.0 K1: $3.71 for the whole run
+    assert.ok(Math.abs(o.run2_to_citation - 3.71) <= 0.2 * 3.71, `run 2: ${o.run2_to_citation}`);
+    assert.ok(Math.abs(o.run1 - 3.71) <= 0.2 * 3.71, `run 1: ${o.run1}`);
+    // the step the QA run logged as $1.43 (ideas.judge -> ideas.kill) is most of the ideas step
+    assert.ok(Math.abs(o.run2_steps.ideas - 2.40) <= 0.2 * 2.40, `ideas step ${o.run2_steps.ideas} vs 2.40 logged`);
+    assert.ok(o.new <= 3.0 && o.new_steps.ideas < 0.6 * o.run2_steps.ideas, JSON.stringify(o.new_steps));
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
 test("fast.py rerun after the run was killed: the cached plan, search, reads and coverage are replayed, so it pays a fraction", opts, () => {
@@ -295,7 +370,7 @@ test("fast.py rerun after the run was killed: the cached plan, search, reads and
     assert.match(again.out, /RESUMED search from the interrupted run's cache/);
     assert.match(again.out, /RESUMED coverage from the interrupted run's cache/);
     assert.match(again.out, /REPORT_CHECK OK/, again.out);
-    assert.match(again.out, /cache_saved=\$0\.[1-9]/);
+    assert.match(again.out, /cache_saved=\$(0\.[1-9]|[1-9])/);
     assert.ok(again.paid() < 0.5 * fresh, `the rerun paid ${again.paid()} against ${fresh} for a fresh run`);
   } finally { killed.done(); }
 });

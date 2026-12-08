@@ -327,4 +327,10 @@ print(json.dumps(refs_md([{"title": "PyMatching", "url": "https://arxiv.org/abs/
                           {"title": "CryoZip", "url": "https://arxiv.org/abs/2606.30805", "date": None, "read_depth": "full"}], "2025-01-01")))`);
   assert.match(out, /^1\. \(06\/2026\)\. \[CryoZip\]/m);
   assert.match(out, /^- Higgott \(05\/2021\)\. \[PyMatching\]\(https:\/\/arxiv\.org\/abs\/2105\.13082\) — làm nền$/m, "a 2021 paper is background, not numbered");
+  const sb = withScript("svlib", ["date_of", "in_window", "ref_line", "refs_md"], {}, `
+import json
+print(json.dumps(refs_md([{"title": "Sparse Blossom", "url": "https://doi.org/10.22331/q-2025-01-20-1600", "date": "2025", "relation": "foundational", "in_window": True},
+                          {"title": "Stim", "url": "https://doi.org/10.22331/q-2021-07-06-497", "date": "2021", "relation": "foundational", "in_window": False}], "2025-01-01")))`);
+  assert.match(sb, /^1\. \(2025\)\. \[Sparse Blossom\]/m, "a foundation whose record is dated inside the window is numbered");
+  assert.match(sb, /^- \(2021\)\. \[Stim\].* — làm nền$/m);
 });

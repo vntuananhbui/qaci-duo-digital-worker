@@ -63,6 +63,7 @@ print("BUILD_OK x\\nREPORT_CHECK OK\\nFAST_DONE 3s cost=$0.01 window=" + (sys.ar
     const rs = (args, env = {}) => spawnSync("python3", ["research/scripts/rs.py", ...args], { cwd: root, encoding: "utf8", timeout: 30_000, env: { ...process.env, ...env } }).stdout;
     const first = rs(["run", d, "câu hỏi", "2025-01-01"], { SURVEYOR_WAIT: "1" });
     assert.match(first, /^JOB_RUNNING last step: \[   1\.0s \$0\.01\] plan/m, first);
+    assert.match(first, /^PROGRESS Đã lập kế hoạch, đang tìm nguồn\.$/m, "a plain progress line for the owner");
     assert.match(rs(["close", "demo-topic", "--thread", "t"]), /^BUSY demo-topic: a survey job is still running/m);
     const second = rs(["run", d, "câu hỏi", "2025-01-01"]);
     assert.match(second, /^JOB_ALREADY_RUNNING/m, "a second run never starts while one is going");
@@ -77,4 +78,21 @@ print("BUILD_OK x\\nREPORT_CHECK OK\\nFAST_DONE 3s cost=$0.01 window=" + (sys.ar
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a run stopped by the owner leaves a lock that the next open takes over instead of answering BUSY", { timeout: 30_000 }, () => {
+  const root = mkdtempSync(join(tmpdir(), "surveyor-stale-"));
+  try {
+    mkdirSync(join(root, "research", "scripts"), { recursive: true });
+    writeFileSync(join(root, "research", "scripts", "rs.py"), script("rs"));
+    const rs = (...args) => spawnSync("python3", ["research/scripts/rs.py", ...args], { cwd: root, encoding: "utf8" }).stdout;
+    assert.match(rs("open", "demo-topic", "--thread", "t1", "--question", "q"), /TOPIC_DIR/);
+    const w = join(root, "research", "demo-topic", "work");
+    writeFileSync(join(w, "job.pid"), "999999");  // the job was killed: no exit code, no live process
+    const out = rs("open", "demo-topic", "--thread", "t2", "--question", "q");
+    assert.match(out, /^STALE_LOCK demo-topic/m);
+    assert.match(out, /TOPIC_DIR/);
+    rmSync(join(w, "job.pid"));
+    assert.match(rs("open", "demo-topic", "--thread", "t3", "--question", "q"), /^BUSY demo-topic/m, "a live lock with no job still answers BUSY");
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
