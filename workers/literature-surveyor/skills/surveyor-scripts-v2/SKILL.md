@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v17 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v18 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -31,7 +31,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v7", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v5", "check_report.py": "check v8", "fast.py": "fast v10", "edit.py": "edit v2", "audit.py": "audit v1", "svlib.py": "svlib v1", "quick.py": "quick v1"}
+EXPECTED = {"search.py": "search v8", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v5", "check_report.py": "check v9", "fast.py": "fast v11", "edit.py": "edit v3", "audit.py": "audit v1", "svlib.py": "svlib v2", "quick.py": "quick v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -437,7 +437,7 @@ if __name__ == "__main__":
 Save as research/scripts/fast.py. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper with the vendored `arc.verify` library (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts (including `figdoc.txt` and `arc/`, see `find-evidence-v2`) next to it.
 
 ```python
-# surveyor-script fast v10
+# surveyor-script fast v11
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -449,7 +449,7 @@ import concurrent.futures as cf, datetime, json, math, os, re, subprocess, sys, 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import svlib
-from svlib import COST, COST_LOCK, RUN_ERR, note_err, claude, js, clip, toks, norm, rel, ctab, nums, canon, tidy
+from svlib import COST, COST_LOCK, RUN_ERR, note_err, claude, js, clip, toks, norm, rel, ctab, nums, canon, tidy, refs_md
 D = os.path.abspath(sys.argv[1]); Q = sys.argv[2]
 SINCE_ARG = sys.argv[3] if len(sys.argv) > 3 else None
 W = os.path.join(D, "work"); os.makedirs(os.path.join(W, "fulltext"), exist_ok=True); os.makedirs(os.path.join(D, "figures"), exist_ok=True); svlib.ERRLOG = os.path.join(W, "worker_errors.log")
@@ -551,7 +551,9 @@ def akey(title, url):
     m = re.search(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", url or "")
     return "ax:" + m.group(1) if m else "t:" + re.sub(r"[^a-z0-9]", "", (title or "").lower())[:80]
 POOL, PLOCK = {}, threading.Lock()  # id -> {"title","url","date","type","texts","score","hits","subqs","key"}
-def add(pid, title, url, date, typ, text, subq, score=0.0):
+def names(authors):  # the APIs give authors as [{"name": ...}] or as plain names; keep the first three
+    return [a.get("name", "") if isinstance(a, dict) else str(a) for a in (authors or []) if a][:3]
+def add(pid, title, url, date, typ, text, subq, score=0.0, authors=None):
     if not title or not url: return None
     url = clean_url(url); title = str(title).replace("[", "(").replace("]", ")")
     with PLOCK:
@@ -561,12 +563,13 @@ def add(pid, title, url, date, typ, text, subq, score=0.0):
         e = POOL.setdefault(pid, {"title": title, "url": url, "date": str(date or "")[:10], "type": typ, "texts": [], "score": 0.0, "hits": 0, "subqs": set()})
         e["hits"] += 1; e["score"] = max(e["score"], float(score or 0)); e["subqs"].add(subq)
         if text and text not in e["texts"] and len(e["texts"]) < 4: e["texts"].append(text[:1200])
+        if authors and not e.get("authors"): e["authors"] = names(authors)
     return pid
 S2LOCK, S2LAST = threading.Lock(), [0.0]
 def oa(q, subq, limit=15, sort="citationCount:desc"):  # Semantic Scholar bulk search, sorted by citations (no OpenAlex: shared quota); keeps on-topic hits only
     if failing("s2bulk"): return []
     yr = "" if subq == "key" else f"&year={(SINCE[:4] if sort.startswith('citation') else str(YEAR - 1))}-"
-    u = "https://api.semanticscholar.org/graph/v1/paper/search/bulk?" + urllib.parse.urlencode({"query": q, "fields": "title,year,citationCount,externalIds,abstract,url"}) + yr + "&sort=" + sort
+    u = "https://api.semanticscholar.org/graph/v1/paper/search/bulk?" + urllib.parse.urlencode({"query": q, "fields": "title,year,citationCount,externalIds,abstract,url,authors"}) + yr + "&sort=" + sort
     d = None
     for attempt in range(5):
         with S2LOCK:  # one bulk call at a time, >=1.5 s apart (shared public quota)
@@ -585,7 +588,7 @@ def oa(q, subq, limit=15, sort="citationCount:desc"):  # Semantic Scholar bulk s
         ext = p.get("externalIds") or {}
         url = f"https://arxiv.org/abs/{ext['ArXiv']}" if ext.get("ArXiv") else (f"https://doi.org/{ext['DOI']}" if ext.get("DOI") else p.get("url"))
         pid = add("s" + str(ext.get("CorpusId") or p.get("paperId")), p.get("title"), url, str(p.get("year") or ""), "paper", " ".join(str(p.get("abstract") or "").split())[:1200], subq,
-                  0.3 + min(0.4, math.log1p(p.get("citationCount") or 0) / 20))
+                  0.3 + min(0.4, math.log1p(p.get("citationCount") or 0) / 20), p.get("authors"))
         if pid: POOL[pid]["cites"] = max(POOL[pid].get("cites", 0), p.get("citationCount") or 0); out.append(pid)
         if len(out) >= limit: break
     return out
@@ -622,12 +625,12 @@ def snippet(q, subq, limit=30):
         y = str(pp.get("year") or pp.get("publicationDate") or "")
         if y[:4].isdigit() and y[:4] < SINCE[:4] and subq != "key": continue
         out.append(add("s" + cid, pp.get("title"), paper_url(pp, f"https://www.semanticscholar.org/p/{cid}"), y, "paper",
-                       " ".join(str((x.get("snippet") or {}).get("text", "")).split()), subq, x.get("score")))
+                       " ".join(str((x.get("snippet") or {}).get("text", "")).split()), subq, x.get("score"), pp.get("authors")))
     return [o for o in out if o]
 def relevance(q, subq):
-    d = mcp("search_papers_by_relevance", {"keyword": q, "limit": 20, "fields": "title,abstract,year,publicationDate,externalIds,url", "publication_date_range": SINCE + ":"}) or {}
+    d = mcp("search_papers_by_relevance", {"keyword": q, "limit": 20, "fields": "title,abstract,year,publicationDate,externalIds,url,authors", "publication_date_range": SINCE + ":"}) or {}
     return [add("s" + str(pp.get("corpusId") or pp.get("paperId")), pp.get("title"), paper_url(pp, pp.get("url") or ""), pp.get("publicationDate") or pp.get("year"), "paper",
-                " ".join(str(pp.get("abstract") or "").split())[:1000], subq, 0.4) for pp in d.get("data", [])]
+                " ".join(str(pp.get("abstract") or "").split())[:1000], subq, 0.4, pp.get("authors")) for pp in d.get("data", [])]
 def web(q, subq, kind):
     want = ("research papers (arXiv or venue pages)" if kind == "paper" else
             "practical sources: GitHub repos, official docs, engineering blogs, product pages, benchmarks or news; no academic papers")
@@ -658,7 +661,7 @@ def snowball(url, subq):  # papers citing / cited by a closest work (Semantic Sc
         for attempt in range(3):
             with S2LOCK:
                 time.sleep(max(0, S2LAST[0] + 1.5 - time.time()))
-                try: r = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.semanticscholar.org/graph/v1/paper/{key}/{rel_}?fields=title,year,externalIds,abstract,citationCount&limit=40", headers={"User-Agent": "research-surveyor/3"}), timeout=30).read())
+                try: r = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.semanticscholar.org/graph/v1/paper/{key}/{rel_}?fields=title,year,externalIds,abstract,citationCount,authors&limit=40", headers={"User-Agent": "research-surveyor/3"}), timeout=30).read())
                 except Exception: r = None
                 S2LAST[0] = time.time()
             if r is not None: break
@@ -668,7 +671,7 @@ def snowball(url, subq):  # papers citing / cited by a closest work (Semantic Sc
             if not p.get("title"): continue
             u = f"https://arxiv.org/abs/{ext['ArXiv']}" if ext.get("ArXiv") else (f"https://doi.org/{ext['DOI']}" if ext.get("DOI") else "")
             pid = add("s" + str(ext.get("CorpusId") or p.get("paperId")), p["title"], u, str(p.get("year") or ""), "paper", " ".join(str(p.get("abstract") or "").split())[:1200], subq,
-                      0.3 + min(0.4, math.log1p(p.get("citationCount") or 0) / 20))
+                      0.3 + min(0.4, math.log1p(p.get("citationCount") or 0) / 20), p.get("authors"))
             if pid: POOL[pid]["cites"] = max(POOL[pid].get("cites", 0), p.get("citationCount") or 0); out.append(pid)
     return out
 with cf.ThreadPoolExecutor(16) as pool:
@@ -747,6 +750,12 @@ def verify_claims(e, text):
                 if ms & {x.lower() for x in MODEL_RE.findall(w[cap:] if cap >= 0 else w)}: return True
         return False
     e["key_numbers"] = [k for k in e["key_numbers"] if near_model(k)]
+    flat = " ".join(text.split()).lower()
+    for k in e["key_numbers"]:  # a locator ("Table 3", "Section 4.2") the text does not show is blanked, never guessed
+        loc = str(k.get("locator") or "").strip(); m = re.match(r"(?i)(table|tab\.|figure|fig\.|section|sec\.|§)\s*(\d+(?:\.\d+)*)", loc)
+        if m: shown = re.search(r"(?i)\b" + m.group(1)[:3] + r"[a-z.]*\s*" + re.escape(m.group(2)) + r"\b", flat) or (m.group(1)[:1].lower() in "s§" and re.search(r"(?m)^## " + re.escape(m.group(2)) + r"\b", text))
+        else: shown = not loc or loc.lower() in flat
+        if not shown: k["locator"] = ""
     return e
 def s2_meta(i):
     # non-arXiv papers: ask Semantic Scholar for the open-access PDF and the abstract (keyless, ~1 request/second)
@@ -801,7 +810,7 @@ def build_ev():
     for pid, sq in KEEP.items():
         v = POOL[pid]; ax = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{2})(\d{2})\.", v["url"] or "")
         if not v["date"] and ax: v["date"] = f"20{ax.group(1)}-{ax.group(2)}"
-        e = {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "source_type": v["type"], "subqs": sorted(sq)}
+        e = {"id": pid, "title": v["title"], "url": v["url"], "date": v["date"], "authors": v.get("authors") or [], "source_type": v["type"], "subqs": sorted(sq)}
         if pid in DEEP: e.update(DEEP[pid])
         else: e.update(read_depth="snippet" if v["texts"] else "metadata", what=clip(" … ".join(v["texts"]), 400))
         out.append(e)
@@ -1116,9 +1125,12 @@ go / no-go thresholds, the main figure/table the paper would show, and the reali
 ## Điều chưa chắc
 3 bullets.
 """
+TWO_SIDED = re.search(r"(?i)điểm mạnh.{0,60}điểm yếu|ưu.{0,12}nhược điểm|ưu nhược|mặt mạnh.{0,40}mặt yếu|strengths?.{0,40}weakness|pros and cons|advantages?.{0,20}disadvantages?", Q)
+TOMTAT = "2-3 sentences: the answer, and which new direction to pursue first." + (
+    " Then a table | Khía cạnh | Điểm mạnh | Điểm yếu | (3-5 rows, each cell with its source link): the question asks for both sides." if TWO_SIDED else "")
 STRUCT = DEEP_STRUCT if DEEPDIR else f"""Exact structure, nothing else (no title line):
 ## Tóm tắt
-2-3 sentences: the answer, and which new direction to pursue first.
+{TOMTAT}
 ## Hiện trạng: 5 điều cần biết
 5 bullets, one plain sentence each, each ending with its source link(s). Then one bullet on who builds or deploys this (actors), with links.
 ## Các cách làm chính
@@ -1147,7 +1159,7 @@ The field part is already written (for context; do not repeat it):\n{_fld[:6000]
 Use ONLY this material (links included):\n{PACKJ}
 Exact structure, nothing else (no title line):
 ## Tóm tắt
-2-3 sentences: the answer, and which new direction to pursue first.
+{TOMTAT}
 ## Hướng làm mới
 """ + STRUCT.split("## Hướng làm mới\n", 1)[1] + f"""
 At most 650 words. {WRULES}""", model=WRITER, timeout=300)
@@ -1342,7 +1354,7 @@ POOLURL = {v["url"]: v for v in POOL.values() if v.get("url")}
 for txt_, u in re.findall(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", body):
     if canon(u) in seen: continue
     v = POOLURL.get(u) or {}
-    cited.append({"title": v.get("title") or txt_, "url": u, "date": v.get("date") or "", "source_type": v.get("type") or "web", "read_depth": "snippet"}); seen.add(canon(u))
+    cited.append({"title": v.get("title") or txt_, "url": u, "date": v.get("date") or "", "authors": v.get("authors") or [], "source_type": v.get("type") or "web", "read_depth": "snippet"}); seen.add(canon(u))
 usedu = {canon(e["url"]) for e in cited}
 other = [e for e in rel(Q + " " + body[:3000], [dict(c, _e=EVI.get(c["src"])) for c in CLAIMS], 200) if e.get("_e") and canon(e["_e"]["url"]) not in usedu]
 seen_o, OTHER = set(), []
@@ -1350,7 +1362,7 @@ for c in other:
     e = c["_e"]
     if canon(e["url"]) not in seen_o and len(OTHER) < 6: OTHER.append(e); seen_o.add(canon(e["url"]))
 refs_other = ("\n\n## Nguồn liên quan khác (đã thu thập, chưa dùng trong bài)\n\n" + "\n".join(f"- [{e['title']}]({e['url']}) ({(e.get('date') or 'n.d.')[:4]})" for e in OTHER)) if OTHER else ""
-refs = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. [{e['title']}]({e['url']}) ({e['date'][:4] or 'n.d.'}, {e['source_type']})" + ("" if e.get("read_depth") == "full" else " (chỉ đọc tóm tắt)") for n, e in enumerate(cited, 1))
+refs = refs_md(cited, SINCE)  # numbered: cited sources inside the window; older and foundational ones unnumbered, " — làm nền"
 body = re.sub(r"\[\[([^\]]+)\]\]\(", r"[\1](", body); body = re.sub(r"\[\[([^\]]+)\]\(", r"[\1](", body)
 def ghstate(u):
     m = re.match(r"https://github\.com/([^/]+/[^/]+)/(pull|issues)/(\d+)", u)
@@ -1425,7 +1437,7 @@ Save as research/scripts/edit.py. Changes an existing report from one plain owne
 Every changed line is checked against its cited source and against the evidence before saving; the old REPORT.md is copied to versions/ and CHANGELOG.md gets one entry. Prints `EDIT_DONE` (or `EDIT_RERUN` + exit 4) on its last line.
 
 ```python
-# surveyor-script edit v2
+# surveyor-script edit v3
 # Edit an existing report from one plain request, without re-running the whole survey.
 # Reuses work/ (evidence, claims, synthesis, ideas). Routes the request:
 #   style    -> rewrite only the named sections (no new sources)
@@ -1629,14 +1641,14 @@ stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 shutil.copy(os.path.join(D, "REPORT.md"), os.path.join(vd, f"REPORT-{stamp}.md"))
 body = re.split(r"(?m)^## (?:Nguồn chính đã đọc kỹ|Tài liệu tham khảo)", page)[0].rstrip()
 keep = "".join(s for s in secs if s.split("\n", 1)[0][3:].strip() == "Nguồn chính đã đọc kỹ")
-refs_old = re.findall(r"(?m)^\d+\. (.+)$", MD.split("## Tài liệu tham khảo")[-1]) if "## Tài liệu tham khảo" in MD else []
-have = set(re.findall(r"\((https?://[^)\s]+)\)", "\n".join(refs_old)))
-refs = list(refs_old)
+refs_sec = re.split(r"\n## ", MD.split("## Tài liệu tham khảo", 1)[1], 1)[0] if "## Tài liệu tham khảo" in MD else ""
+refs = [svlib.ref_entry(l) for l in refs_sec.splitlines() if re.match(r"\s*(?:\d+[.)]|[-*])\s+.*\]\(https?://", l)]  # numbered and background lines
+have = {e["url"] for e in refs}
 for t, u in re.findall(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", body):
     if u not in have:
-        e = URL2.get(u, {}); refs.append(f"[{e.get('title') or t}]({u}) ({(e.get('date') or 'n.d.')[:4]}, {e.get('source_type', 'web')})"); have.add(u)
+        e = URL2.get(u, {}); refs.append(dict(e, title=e.get("title") or t, url=u, source_type=e.get("source_type", "web"))); have.add(u)
 body = tidy(body)
-md = body + "\n\n" + keep.strip() + "\n\n## Tài liệu tham khảo\n\n" + "\n".join(f"{i}. {r}" for i, r in enumerate(refs, 1)) + "\n"
+md = body + "\n\n" + keep.strip() + "\n\n" + svlib.refs_md(refs, str(plan.get("since") or "")) + "\n"
 open(os.path.join(D, "REPORT.md"), "w", encoding="utf-8").write(md)
 with open(os.path.join(W, "evidence.jsonl"), "w") as f:
     for e in ev: f.write(json.dumps(e, ensure_ascii=False) + "\n")
@@ -1675,7 +1687,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v1 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v2 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR = {}, threading.Lock(), {}
@@ -1751,6 +1763,38 @@ def tidy(md):
     md = re.sub(r",\s*\|", " |", md); md = re.sub(r"\|\s*,\s*", "| ", md); md = re.sub(r",\s*,", ",", md)
     md = re.sub(r"\(\s*,\s*", "(", md); md = re.sub(r",\s*\)", ")", md)
     return md
+
+def ref_line(e):
+    """One reference: 'First-author et al. (MM/YYYY). [Title](link)', the type added for a non-paper source."""
+    a = [x for x in (e.get("authors") or []) if x]
+    who = (str(a[0]).split()[-1] + (" et al." if len(a) > 1 else "") + " ") if a else ""
+    d = str(e.get("date") or ""); when = f"{d[5:7]}/{d[:4]}" if re.match(r"\d{4}-\d{2}", d) else (d[:4] or "n.d.")
+    typ = e.get("source_type") or "paper"
+    return f"{who}({when}{'' if typ == 'paper' else ', ' + typ}). [{e.get('title')}]({e.get('url')})"
+
+def refs_md(cited, since):
+    """References: numbered, the cited sources inside the window; then the foundational and older ones, unnumbered, one per
+    line ending ' — làm nền' (', ngoại lệ theo yêu cầu của bạn' for one the owner asked for). An entry may carry its old
+    text as 'line' (edit.py keeps references it cannot look up)."""
+    def old(e):
+        if e.get("relation") == "foundational" or e.get("in_window") is False: return True
+        d = str(e.get("date") or "")
+        return bool(re.match(r"\d{4}", d)) and d[:7] < since[:len(d[:7])]
+    main, base = [e for e in cited if not old(e)], [e for e in cited if old(e)]
+    line = lambda e: re.sub(r"\s*—\s*làm nền.*$", "", e.get("line") or ref_line(e))
+    out = "## Tài liệu tham khảo\n\n" + "\n".join(f"{n}. {line(e)}" + ("" if e.get("read_depth") in ("full", None) or "chỉ đọc tóm tắt" in line(e) else " (chỉ đọc tóm tắt)") for n, e in enumerate(main, 1))
+    if base: out += "\n\n**Nền tảng (ngoài khoảng năm, không tính vào nguồn khảo sát):**\n\n" + "\n".join(
+        f"- {line(e)} — làm nền" + (", ngoại lệ theo yêu cầu của bạn" if e.get("requested_by_owner") else "") for e in base)
+    return out
+
+def ref_entry(text):
+    """An entry from an existing reference line (numbered or background), for edit.py: title, url and date parsed back."""
+    t = re.sub(r"^\s*(?:\d+[.)]|[-*])\s+", "", text).strip()
+    u, ti = re.search(r"\]\((https?://[^)\s]+)\)", t), re.search(r"\[([^\]]+)\]\(", t)
+    m = re.search(r"\((?:(\d{1,2})/)?((?:19|20)\d{2})", re.sub(r"\]\([^)]*\)", "]", t))
+    date = (m.group(2) + (f"-{int(m.group(1)):02d}" if m.group(1) else "")) if m else ""
+    return {"line": t, "url": u.group(1) if u else "", "title": ti.group(1) if ti else t, "date": date,
+            "in_window": False if "làm nền" in t else None, "requested_by_owner": "ngoại lệ" in t or None}
 ```
 
 ## Quick answer script (quick.py)

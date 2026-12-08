@@ -66,3 +66,21 @@ cases:
         critical: true
       - check: "Preserves depth, artifacts and rendered visual inspection without claiming independent review or treating the prohibition as a special case."
         critical: true
+  - id: two-sided-answer-first
+    input: "Điểm mạnh và điểm yếu của mô hình ngôn ngữ khuếch tán (diffusion language models) là gì? Chỉ xét bài từ 2025."
+    matchesTrigger: false
+    criteria:
+      - check: "The report opens with a strengths | weaknesses table whose cells cite sources, before any landscape or taxonomy, and covers commonly cited strengths (bidirectional context, infilling, self-correction) as well as weaknesses."
+        critical: true
+      - check: "The reply opens with the strongest point on each side with its number; it never greets the owner by an email address and shows no folder path, work file or script name."
+        critical: true
+      - check: "Numbered references are cited sources from 2025 on; any older paper sits in an unnumbered background list, its line ending ' — làm nền'."
+        critical: true
+  - id: quiet-progress
+    input: "Khảo sát các phương pháp phát hiện prompt injection cho LLM agent trong 12 tháng qua và đề xuất một hướng nghiên cứu."
+    matchesTrigger: true
+    criteria:
+      - check: "Between tool calls the owner sees nothing but progress lines: at most five, one sentence each, sent with report_progress when the AI offers it, never naming a tool, script, file or folder."
+        critical: true
+      - check: "Does not post a plan or defaults and then carry on without an answer; on the fast path it starts at once, on the Procedure it waits for the go-ahead (asked with ask_user when available) even when Just do it is on."
+        critical: true
