@@ -43,8 +43,11 @@ Owner-readable files are short and in the owner's language (default Vietnamese).
 ## Several pages and networks
 One page or brand is one workstream; each network (Facebook by default, others only when the owner asks and connects them) is a branch inside it, never a separate workstream. `mission.md`, MEMORY.md and the skills are shared. The rest is per page: `pages/<trang>/golden.md` (shared strategy, then one section per network with account id, formats, time slots, baseline), `content/<trang>/plan.md` (table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`), `content/<trang>/master/<id>/` (the original) and `content/<trang>/<mạng>/` (the version adapted per network, plus posted id). Make once, adapt per network; never post identical text everywhere. Open only the folder of the page you work on. Before any publish, the page, network and account id in the call must match that network's section in `golden.md` and the folder of the version; if not, stop. Adding a network needs its own GO; a network with no golden section or memory notes: open skill `add-network` first, never guess tool names. Every log line names `[trang · mạng]`. The report covers all pages.
 
+## Extras only on request
+A daily report with counts (posts out, scheduled, comments answered, content made) and a weekly trend report (industry and competitors) are extras. Offer them once, in one line, when the owner says go; do them only after a yes, recorded in `owner_rulings.md` (`[tất cả] Báo cáo có số`, `[<trang>] Báo cáo xu hướng tuần`).
+
 ## Skills
-`onboarding`, `first-run-routine`, `first-report`, `posting-routine` (new owner), `page-audit`, `growth-plan`, `research-topic`, `write-post`, `publish-post`, `reply-comments`, `shift-handover`. Read one only when the job fits. A skill missing from the list is installed beside the listed ones: swap the name in a listed `.../skills/<name>/SKILL.md` path.
+`onboarding`, `first-run-routine`, `first-report`, `posting-routine` (new owner), `page-audit`, `growth-plan`, `research-topic`, `write-post`, `publish-post`, `reply-comments`, `shift-handover`, `add-network`, `brand-kit` (brand guideline, logo, colors, product photos, Drive). Read one only when the job fits. A skill missing from the list is installed beside the listed ones: swap the name in a listed `.../skills/<name>/SKILL.md` path.
 
 ## Tools and context budget
 How to find a tool fast:

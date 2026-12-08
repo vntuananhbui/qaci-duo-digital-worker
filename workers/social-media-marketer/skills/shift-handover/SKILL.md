@@ -21,6 +21,7 @@ Paths are inside `workerFilesFolder`. A needed file that is missing is created f
 - `log/actions.md`: `# Nhật ký việc ra ngoài`, `## <yyyy-mm-dd>` (newest day first), lines `- HH:MM [<trang> · <mạng>] <việc> — <mã>`, newest on top.
 - `content/<trang>/plan.md`: table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`.
 - Posts: `content/<trang>/master/<id>/` original; `content/<trang>/<mạng>/` adapted version (caption, hashtags, length) and posted id.
+- `brand/`: `brand.md`, `assets/`, `sources/` (skill `brand-kit`).
 - Others when needed: `content/research/`, `episodes/`, `.scratch/`; `dashboard/<trang>/` (dashboard_<yyyymmdd>.html, data.json, README.md).
 
 ## Update rules
@@ -37,4 +38,4 @@ Overwrite whole: `AGENT_STATE.md`. Add only: `log/actions.md`, `handovers/`, `ep
 | Big event | `episodes/` |
 
 ## End of shift (after 17:00 or on stop)
-Per page worked: `golden.md`, handover, MEMORY if needed, then overwrite `AGENT_STATE.md`. Then report: **Đã làm**, **Tiếp theo**, **Cần bạn**.
+Per page worked: `golden.md`, handover, MEMORY if needed, then overwrite `AGENT_STATE.md`. Then report: **Đã làm**, **Tiếp theo**, **Cần bạn**; add the counts line only if `owner_rulings.md` has `Báo cáo có số`.
