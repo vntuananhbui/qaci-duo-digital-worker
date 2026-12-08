@@ -18,7 +18,7 @@ minutes: treat a merge to `main` as a release.
 
 | Path | What it is |
 |---|---|
-| `workers/<id>/worker.yaml` | One Digital Worker's configuration: identity, `release`, `apps`, `playbooks`, `skills`, `agents[]`, rooms, routines (never `soul` or `teamBrief`) |
+| `workers/<id>/worker.yaml` | One Digital Worker's configuration: identity, `release`, `capabilities` (what the AI running it must offer: `shell`, `files`, `subagents`, `network`, `python3`), `apps`, `playbooks`, `skills`, `agents[]`, rooms, routines (never `soul` or `teamBrief`) |
 | `workers/<id>/BRIEF.md` | Instructions every agent of the worker gets verbatim (the package's `team.brief`): `## Mission`, `## Working rules`, `## Completion rule` |
 | `workers/<id>/souls/<key>.md` | One agent's standing system prompt (`souls/<id>.md` for the worker's own agent) |
 | `workers/<id>/skills/<name>/` | A skill only this worker carries: `SKILL.md`, `benchmark.yml` (cases, CONTRIBUTING.md "Benchmark a skill"), `runs/{local,dev}.json` (what a QACI Duo answered, bound by SHA-256 to the SKILL.md and benchmark.yml it ran with) |
