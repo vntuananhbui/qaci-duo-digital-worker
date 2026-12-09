@@ -404,6 +404,32 @@ test("a 'no source does X' sentence in the summary, the recommendation or the re
     assert.match(run(), /"Vấn đề: Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi" says no source does something but was not checked/);
     writeFileSync(join(d, "work", "absence_checked.json"), JSON.stringify({ scope: "directions", checked: ["Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu.", "**Vấn đề:** Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi."] }));
     assert.match(run(), /REPORT_CHECK OK/, "checked by fast.py: it passes");
+    // QA 3.13.5 dev: "checked" only meant "sent to the model". The direction's closest work already does its core mechanism
+    // (ideas.json does_mechanism, Rapids reports the 99%/99.9% percentiles): a sentence denying it without naming it FAILs
+    const RAP = "https://arxiv.org/pdf/2611.26447";
+    const ideas = (dm) => writeFileSync(join(d, "work", "ideas.json"), JSON.stringify({ picked: [{ title: "Đo độ trễ đuôi", prior_art: { closest: [
+      { title: "Scaling classical hardware for accurate real-time quantum error correction (Rapids)", url: RAP, shares: "streaming decoder, backlog", differs: "reports median, 99% and 99.9% cost", does_mechanism: dm },
+      { title: "CUDA-Q QEC 0.6", url: "https://nvidia.github.io/cudaq-qec-0.6/", shares: "GPU per-round latency", differs: "average only" }] } }] }));
+    const rec = (...s) => writeFileSync(join(d, "work", "absence_checked.json"), JSON.stringify({ scope: "directions", checked: ["Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu.", ...s] }));
+    ideas(true);
+    assert.match(run(), /^- "Vấn đề: Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi" \(research direction 1\) says no source does something, but its closest work Scaling classical hardware for accurate real-time quantum er already does the core mechanism/m, "checked, yet it denies what the closest work does");
+    ideas("True");  // ideas.json written by an older fast.py keeps the flag as a string
+    assert.match(run(), /\(research direction 1\) says no source does something/);
+    ideas(false);
+    assert.match(run(), /REPORT_CHECK OK/, "no closest work does the mechanism: the model's answer stands");
+    ideas(true);
+    for (const ok of ["[Rapids](" + RAP + ") đã báo cáo phân vị 99% và 99,9%; còn thiếu tỉ lệ lỡ hạn của bộ giải mã nơ-ron.",
+                      "Rapids chỉ nêu phân vị cho Relay, chưa đo bộ giải mã nơ-ron trên GPU.",
+                      "[CUDA-Q QEC 0.6](https://nvidia.github.io/cudaq-qec-0.6/) chỉ nêu thời gian trung bình mỗi vòng."]) {
+      dir_(ok); rec(ok);
+      assert.match(run(), /REPORT_CHECK OK/, ok);
+    }
+    const bad = "[CUDA-Q QEC 0.6](https://nvidia.github.io/cudaq-qec-0.6/) chỉ nêu thời gian trung bình; chưa nguồn nào đo độ trễ đuôi.";
+    dir_(bad); rec(bad);
+    assert.match(run(), /\(research direction 1\) says no source does something, but its closest work/, "a linked source does not excuse 'no source does it'");
+    dir_("Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi.");
+    writeFileSync(join(d, "work", "absence_checked.json"), JSON.stringify(["Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu."]));
+    assert.match(run(), /REPORT_CHECK OK/, "a v17 record (topic written before 3.13.5) is not held to the gate");
   } finally { rmSync(root, { recursive: true, force: true }); }
   const out = withScript("svlib", ["VI", "LEAK", "ABSENT", "_norm_sent", "owner_reply", "tidy", "fix_tables", "SEP", "ncells"], {}, `
 import json

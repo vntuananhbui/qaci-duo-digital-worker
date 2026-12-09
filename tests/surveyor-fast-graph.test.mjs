@@ -271,27 +271,32 @@ def claude(prompt, model=None, tools=None, turns=1, timeout=300):
               "differs": "Không đưa ra giải pháp nhãn phụ dày." if not aux else "Đã dùng auxiliary loss dự đoán readout không nhiễu ở mỗi chu kỳ; khác ở nhãn chẵn lẻ theo lát cắt."}
         film = [{"title": "FiLM-conditioned neural decoder robust to drifting hardware noise", "src": "s1013", "url": "https://doi.org/10.5555/qec.p13",
                  "shares": "so bộ giải mã nơ-ron với MWPM khi nhiễu trôi, cùng thông tin hiệu chuẩn", "differs": "dùng dữ liệu hiệu chuẩn, mã lặp"}] if "(src s1013, abstract)" in prompt else []
-        return json.dumps({"verdict": "overlap" if aux else "clear", "closest": film + [{"title": "kimmmjh/end_time", "url": "https://github.com/kimmmjh/end_time", "shares": "nhãn phụ", "differs": "mã khác"}, aq],
+        # QA run 5 / 3.13.5 dev: like Rapids, a read source already streams the decoder and reports the 99%/99.9% latency percentiles (in its differs only)
+        rapids = [{"title": "Sub-microsecond streaming decoder with sliding windows", "src": "s1003", "url": "https://doi.org/10.5555/qec.p03", "shares": "Purpose and mechanism: a streaming decoder whose throughput must keep up with the syndrome rate, with the backlog analysed",
+                   "differs": "The text shows it analyses backlog and buffer time and reports median, 99% and 99.9% per-round latency percentiles for its decoder"}] if BROAD else []
+        return json.dumps({"verdict": "overlap" if aux else "clear", "closest": film + [{"title": "kimmmjh/end_time", "url": "https://github.com/kimmmjh/end_time", "shares": "nhãn phụ", "differs": "mã khác"}, aq] + rapids,
                            "narrowed": "nhãn chẵn lẻ theo lát cắt"})
     if "For each work: are the claimed" in prompt:
         ks = re.findall(r"### Work (\d+): ([^\n]+)\nText: ([^\n]*(?:\n(?!### Work|Claimed:)[^\n]*)*)\nClaimed: shares = [^\n]*; differs = ([^\n]*)", prompt)
         return json.dumps([{"k": int(k), "ok": not ("auxiliary loss" in txt and "Không" in dif), "correct_differs": "Có dùng auxiliary loss (nhãn phụ) ở mỗi chu kỳ." if "auxiliary loss" in txt else "",
-                            "covers_idea": False, "partial": "auxiliary loss" in txt} for k, t_, txt, dif in ks])
+                            "covers_idea": False, "partial": "auxiliary loss" in txt or "streaming decoder" in t_.lower()} for k, t_, txt, dif in ks])
     if "Write 3 short search queries" in prompt:
         return json.dumps({"paper": ["auxiliary loss neural decoder", "dense supervision surface code decoder"], "practice": ["stim auxiliary labels"],
                            "terms": ["auxiliary loss", "auxiliary labels", "intermediate labels", "multi-task", "calibration drift", "temporal variations"]})
     if prompt.startswith("Use WebSearch for: stim auxiliary labels"):  # the practice search finds a repo; its paper is on arXiv under the author's name
         return json.dumps([{"title": "DavidDentelski/GNN-confidence-score", "url": "https://github.com/DavidDentelski/GNN-confidence-score", "type": "repo", "what": "GNN confidence scores"}])
-    if prompt.startswith("Each Vietnamese sentence below says that no source does something"):
+    if "Each Vietnamese sentence below says that no source does something" in prompt:  # a retry starts with "(Retry …)"
         CALLS["absence_check"] = CALLS.get("absence_check", 0) + 1
         if "(from its full text)" in prompt: CALLS["absence_saw_fulltext"] = CALLS.get("absence_saw_fulltext", 0) + 1
+        if os.environ.get("HARNESS_ABSENCE") == "broken": return "Xin lỗi, tôi không chắc." if CALLS["absence_check"] == 1 else ""  # no JSON, then a timeout
         sents = re.findall(r"(?m)^(\d+)\. (.*)$", prompt.split("\n\nSentences:\n", 1)[1])
         out = []
         for i, x in sents:
             if "nhiễu trôi" in x and "FiLM-conditioned" in prompt:
                 out.append({"i": int(i), "contradicted": True, "new": "Trong các nguồn đã đọc, [FiLM-conditioned neural decoder robust to drifting hardware noise](https://doi.org/10.5555/qec.p13) "
                             "đã cho thấy bộ giải mã nơ-ron thắng MWPM khi nhiễu trôi; điều còn mở là ước lượng prior từ ít shot."})
-            elif "độ trễ đuôi" in x:  # QA run 5: Rapids reports 99%/99.9% percentiles
+            elif "độ trễ đuôi" in x and os.environ.get("HARNESS_ABSENCE") != "miss" and re.search(r"(?m)^- \[[^\]]*\]\(https://doi\.org/10\.5555/qec\.p03\) \(checked against its text; does_mechanism=True\):[^\n]*99\.9%", prompt):
+                # QA 3.13.5 dev: contradicted only when the refuting percentiles reach the prompt (they used to be cut inside a 120-character link text)
                 CALLS["absence_saw_direction"] = CALLS.get("absence_saw_direction", 0) + 1
                 out.append({"i": int(i), "contradicted": True, "new": "[Sub-microsecond streaming decoder with sliding windows](https://doi.org/10.5555/qec.p03) đã báo cáo phân vị 99% và 99,9% của độ trễ; điều còn mở là đuôi độ trễ của bộ giải mã nơ-ron quy ra tỉ lệ lỗi logic."})
             else: out.append({"i": int(i), "contradicted": False, "new": ""})
@@ -430,7 +435,7 @@ test("fast.py K1 (broad, the owner names a start year): six sub-questions, cover
     assert.match(md, /^- Người làm: NVIDIA \(\[CUDA-Q QEC\]\(https:\/\/github\.com\/NVIDIA\/cudaqx\/pull\/12\)[^\n]*đã đóng/m);
     assert.equal(md.split("## Hiện trạng: 5 điều cần biết")[1].split("\n## ")[0].match(/^- /gm).length, 3, "the list keeps its own bullets, nothing added");
     // QA run 5 (TB-new-7): the reply names the recommended direction's closest work as the report links it
-    assert.match(reply.join("\n"), /^Công trình gần nhất: Transformer decoder trained on hardware syndromes\.$/m);
+    assert.match(reply.join("\n"), /^Công trình gần nhất: Transformer decoder trained on hardware syndromes, Sub-microsecond streaming decoder with sliding windows\.$/m);
     assert.doesNotMatch(reply.join("\n"), /Chưa nguồn nào/);
     // TB-new-4: arXiv's own search (Duet) and a GitHub repo traced to its paper (2606.08758) reach the verdict
     assert.ok(calls.arxiv_search >= 2 && calls.verdict_saw_arxiv >= 1 && calls.verdict_saw_repo_paper >= 1, JSON.stringify(calls));
@@ -445,13 +450,38 @@ test("the reply says what the report says, and the check fails a direction's unc
     assert.match(x.out, /REPORT_CHECK OK/, x.out.slice(-3000));
     const reply = x.read("work/reply.md");
     assert.doesNotMatch(reply, /d=19|FPGA decoder/, "the draft named a distance and a work the report does not: it was rebuilt from the report");
-    assert.match(reply, /^Công trình gần nhất: Transformer decoder trained on hardware syndromes\.$/m);
+    assert.match(reply, /^Công trình gần nhất: Transformer decoder trained on hardware syndromes, Sub-microsecond streaming decoder with sliding windows\.$/m);
     const t = join(x.root, "research", "qec-neural-decoders"), check = () => spawnSync("python3", [join(x.root, "research", "scripts", "check_report.py"), t], { encoding: "utf8" }).stdout;
     writeFileSync(join(t, "REPORT.md"), x.read("REPORT.md").replace("### Kiểm chứng trên chip lớn\n", "### Kiểm chứng trên chip lớn\n\n**Phần còn mới:** Các bài chỉ nêu độ trễ trung bình.\n"));
     writeFileSync(join(t, "work", "reply.md"), "Nên đo ở d=13 đến d=19.\nBáo cáo đầy đủ ở tệp đính kèm.\n");
     const out = check();
     assert.match(out, /^- "Phần còn mới: Các bài chỉ nêu độ trễ trung bình" says no source does something but was not checked/m, out);
     assert.match(out, /^- the reply to the owner names d=13, 15, 17, 19, which the report does not state/m);
+  } finally { x.done(); }
+});
+
+test("the 'no source' check: a model that misses or answers nothing never counts as checked, and a direction cannot deny its closest work (QA 3.13.5 dev)", opts, () => {
+  const GATE = /^\*\*Vấn đề:\*\* \[Transformer decoder trained on hardware syndromes\]\(https:\/\/doi\.org\/10\.5555\/qec\.p05\) đã làm phần cốt lõi của hướng này; phần còn mới nêu ở mục Khác gì công trình gần nhất\.$/m;
+  // the model keeps every sentence: the direction's "only the mean, not the tail" claim is replaced by the gate; the summary's claim is contradicted by FiLM
+  let x = run("ok", { broad: true, env: { HARNESS_ABSENCE: "miss" } });
+  try {
+    assert.match(x.out, /absence check \(\d+ 'no source' sentences, 1 corrected, 0 without a valid answer, 1 replaced by the closest-work gate\)/, x.out.slice(-3000));
+    assert.match(x.out, /REPORT_CHECK OK/, x.out.slice(-3000));
+    const md = x.read("REPORT.md");
+    assert.doesNotMatch(md, /chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi/);
+    assert.match(md, GATE);
+  } finally { x.done(); }
+  // no valid answer (prose instead of JSON, then a timeout on the one retry): nothing is recorded as checked, the check FAILs the summary's claim
+  x = run("ok", { broad: true, env: { HARNESS_ABSENCE: "broken" } });
+  try {
+    assert.equal(JSON.parse(x.out.match(/HARNESS_CALLS (.*)/)[1]).absence_check, 2, "one retry");
+    assert.match(x.out, /absence check \((\d+) 'no source' sentences, 0 corrected, \1 without a valid answer, 1 replaced by the closest-work gate\)/, x.out.slice(-3000));
+    const rec = JSON.parse(x.read("work/absence_checked.json")).checked;
+    assert.ok(!rec.some((s) => /Chưa nguồn nào chỉ ra|chỉ nêu thời gian trung bình/.test(s)), JSON.stringify(rec));
+    assert.equal(rec.length, 1, "only the gate's own sentence");
+    assert.match(x.read("REPORT.md"), GATE);
+    assert.match(x.out, /REPORT_CHECK FAIL/);
+    assert.match(x.out, /"Chưa nguồn nào chỉ ra khi nào bộ giải mã nơ-ron còn thắng MWPM lúc nhiễu trôi" says no source does something but was not checked/);
   } finally { x.done(); }
 });
 
@@ -515,4 +545,81 @@ test("fast.py rerun after the run was killed: the cached plan, search, reads and
     assert.match(again.out, /cache_saved=\$(0\.[1-9]|[1-9])/);
     assert.ok(again.paid() < 0.5 * fresh, `the rerun paid ${again.paid()} against ${fresh} for a fresh run`);
   } finally { killed.done(); }
+});
+
+// QA 3.13.5 dev (TB-new-6), the exact run-5 case: direction 1 said "the reports give only the mean per round, not the tail latency";
+// its closest work Rapids (does_mechanism) reports median, 99% and 99.9% percentiles, but only in the novelty check's "differs", which
+// fast.py v18 cut inside a 120-character link text. fast.py's absence-check step runs verbatim on run 5's data; the stub model
+// contradicts the sentence only when the refuting percentiles are in its prompt.
+const ABSENCE = String.raw`
+import json, os, re, sys, time
+S = sys.argv[1]; sys.path.insert(0, S); import svlib
+FAST = open(os.path.join(S, "fast.py"), encoding="utf-8").read()
+i = FAST.index('page = re.sub(r"(?i)\\s*[^.\\n]*(đoạn nguồn'); j = FAST.index("\n", FAST.index('wr("absence_checked.json"', i)) + 1
+STEP = FAST[i:j]
+RAP = "https://arxiv.org/pdf/2611.26447"
+VAN_DE = "**Vấn đề:** Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi (các vòng chậm hiếm gặp) và hậu quả khi lỡ hạn."
+SUM = "Chưa nguồn nào so bộ giải mã nơ-ron với MWPM khi nhiễu trôi."
+PAGE = ("## Tóm tắt\n\nBộ giải mã nơ-ron chính xác hơn. " + SUM + "\n\n## Hướng làm mới\n### Benchmark độ trễ đuôi và tồn đọng cho giải mã nơ-ron vòng kín\n" + VAN_DE + "\n"
+        "**Ý tưởng:** Phát lại syndrome có đóng dấu thời gian để đo độ trễ ở các ca chậm nhất (p99–p99.99).\n\n**Khác gì công trình gần nhất:**\n"
+        "- [Rapids](" + RAP + ") phân tích thời gian đệm (buffer time) của Relay.\n- [Micro Blossom](https://arxiv.org/abs/2502.14787) đã tính LER hiệu dụng có độ trễ cho MWPM ở d=21.\n\n"
+        "> **Khuyến nghị:** Làm hướng 1 trước.\n\n## Điều chưa chắc\n\n- Chưa rõ chi phí.\n")
+CLOSEST = [{"title": "Scaling classical hardware for accurate real-time quantum error correction (Rapids)", "url": RAP, "corrected": True, "does_mechanism": True,
+            "shares": "Purpose and mechanism: a streaming neural decoder whose throughput must keep up with the syndrome rate, with the backlog and buffer-time cost analysed",
+            "differs": "The text shows Rapids analyses backlog and buffer time (buffer time scales inversely with throughput) and reports median, 99% and 99.9% cost for Relay (syndrome-dependent runtime); it does not replay neural-decoder latency tails into an effective LER"},
+           {"title": "Micro Blossom: Accelerated Minimum-Weight Perfect Matching Decoding for Quantum Error Correction", "url": "https://arxiv.org/abs/2502.14787", "does_mechanism": True,
+            "shares": "Metric: an effective logical error rate that includes decoding latency, for MWPM at d=21", "differs": "analytical or simulated, matching decoders only"}]
+IDEAS = [{"title": "Benchmark độ trễ đuôi và tồn đọng cho giải mã nơ-ron vòng kín", "terms": ["tail latency", "backlog"], "prior_art": {"verdict": "overlap", "closest": CLOSEST}}]
+EV = [{"id": "whttpsarxivorgpdf261126447", "title": CLOSEST[0]["title"], "url": RAP, "relevance": 0.9,
+       "what": "This is an arXiv paper introducing Rapids, a streaming neural decoder for quantum error correction that is co-designed with FPGA hardware and trained in integer arithmetic."}]
+def run(answer):
+    P = []
+    def claude(p, **kw): P.append(p); return answer(p, len(P))
+    ns = dict(re=re, json=json, time=time, svlib=svlib, page=PAGE, ideas=IDEAS, ev=EV, EVI={e["id"]: e for e in EV}, IDEA_TXT={}, abstract_hits=lambda *a: [],
+              claude=claude, js=svlib.js, clip=svlib.clip, put=svlib.put, WRITER="sonnet", LOG=[])
+    ns["log"] = ns["LOG"].append; ns["wr"] = lambda n, t: ns.__setitem__("REC", json.loads(t))
+    exec(STEP, ns)
+    return {"page": ns["page"], "checked": ns["REC"]["checked"], "log": ns["LOG"][-1], "calls": len(P), "prompt": P[0] if P else ""}
+def sents(p): return re.findall(r"(?m)^(\d+)\. (.*)$", p.split("\n\nSentences:\n", 1)[1])
+REWRITE = "[Rapids](" + RAP + ") đã báo cáo phân vị median, 99% và 99,9% chi phí runtime của Relay; còn thiếu phân phối p99–p99,99 của bộ giải mã nơ-ron trên GPU và tỉ lệ lỡ hạn."
+def evidence(p, n):  # contradicts only on the refuting numbers, read from Rapids' own line in the prompt
+    seen = re.search(r"(?m)^- \[[^\]]*\]\(" + re.escape(RAP) + r"\) \(checked against its text; does_mechanism=True\):[^\n]*99\.9%", p)
+    return json.dumps([{"i": int(i), "contradicted": bool(seen) and "độ trễ đuôi" in x, "new": REWRITE if seen and "độ trễ đuôi" in x else ""} for i, x in sents(p)])
+out = {"evidence": run(evidence),
+       "broken": run(lambda p, n: "Tôi không chắc, cần thêm nguồn." if n == 1 else ""),  # prose instead of JSON, then a timeout on the retry
+       "partial": run(lambda p, n: json.dumps([{"i": 0, "contradicted": False, "new": ""}]) if n == 1 else json.dumps([{"i": int(i), "contradicted": False, "new": ""} for i, x in sents(p)])),
+       "malformed": run(lambda p, n: json.dumps([{"i": int(i), "contradicted": "no"} for i, x in sents(p)]))}
+print(json.dumps(out, ensure_ascii=False))
+`;
+
+test("the absence check on QA run 5's case: Rapids' 99%/99.9% reach the model, no valid answer is never 'checked', the gate names Rapids", opts, () => {
+  const root = mkdtempSync(join(tmpdir(), "surveyor-absence-"));
+  try {
+    install(join(root, "scripts"));
+    writeFileSync(join(root, "absence.py"), ABSENCE);
+    const r = spawnSync("python3", ["-I", join(root, "absence.py"), join(root, "scripts")], { encoding: "utf8", timeout: 60_000 });
+    assert.equal(r.status, 0, r.stderr);
+    const o = JSON.parse(r.stdout);
+    const VAN_DE = "**Vấn đề:** Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi (các vòng chậm hiếm gặp) và hậu quả khi lỡ hạn.";
+    const GATE = "**Vấn đề:** [Rapids](https://arxiv.org/pdf/2611.26447) đã làm phần cốt lõi của hướng này; phần còn mới nêu ở mục Khác gì công trình gần nhất.";
+    // 1. the closest works' shares/differs/does_mechanism sit outside the link text, so the percentiles reach the prompt and the stub contradicts
+    assert.match(o.evidence.prompt, /^- \[Scaling classical hardware for accurate real-time quantum error correction \(Rapids\)\]\(https:\/\/arxiv\.org\/pdf\/2611\.26447\) \(checked against its text; does_mechanism=True\): does Purpose and mechanism: [^\n]*; differs: [^\n]*median, 99% and 99\.9% cost for Relay/m);
+    assert.ok(!o.evidence.page.includes(VAN_DE));
+    assert.match(o.evidence.page, /^\*\*Vấn đề:\*\* \[Rapids\]\(https:\/\/arxiv\.org\/pdf\/2611\.26447\) đã báo cáo phân vị median, 99% và 99,9%/m);
+    assert.match(o.evidence.log, /2 'no source' sentences, 1 corrected, 0 without a valid answer, 0 replaced by the closest-work gate/);
+    assert.equal(o.evidence.calls, 1);
+    // 3. no valid answer (prose, then a timeout): one retry, nothing recorded as checked; the direction's sentence is replaced by the gate
+    for (const k of ["broken", "malformed"]) {
+      assert.equal(o[k].calls, 2, k);
+      assert.match(o[k].log, /2 'no source' sentences, 0 corrected, 2 without a valid answer, 1 replaced by the closest-work gate/, k);
+      assert.deepEqual(o[k].checked, [GATE], k);
+      assert.ok(o[k].page.includes("Chưa nguồn nào so bộ giải mã nơ-ron với MWPM khi nhiễu trôi."), "left for check_report to FAIL");
+      assert.ok(o[k].page.includes(GATE) && !o[k].page.includes(VAN_DE), k);
+    }
+    // a sentence left out of the answer is asked again; the retry's valid answer counts. The model kept the direction's claim: the gate replaces it
+    assert.equal(o.partial.calls, 2);
+    assert.match(o.partial.log, /2 'no source' sentences, 0 corrected, 0 without a valid answer, 1 replaced by the closest-work gate/);
+    assert.ok(o.partial.checked.includes("Chưa nguồn nào so bộ giải mã nơ-ron với MWPM khi nhiễu trôi.") && o.partial.checked.includes(GATE), JSON.stringify(o.partial.checked));
+    assert.ok(o.partial.page.includes(GATE) && !o.partial.page.includes(VAN_DE));
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

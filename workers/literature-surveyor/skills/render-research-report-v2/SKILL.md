@@ -564,7 +564,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v14
+# surveyor-script check v15
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -775,6 +775,35 @@ if _ck:  # fast.py v17+ records the sentences it checked; a report without that 
     for x in re.split(r"(?<=[.!?])\s+|\n", _sum):
         if (ABSENT2 if _wide else ABSENT).search(re.sub(r"\]\([^)]*\)", "]", x)) and _ns(x) not in _okset and not any(_ns(x) in c or c in _ns(x) for c in _okset if c):
             problems.append(f"\"{_ns(x)[:90]}\" says no source does something but was not checked against the evidence: rerun fast.py or name the closest source"); break
+    # QA 3.13.5 dev (TB-new-6): "checked" only meant "sent to the model". A "no source does X" sentence in research direction k, while a closest
+    # work of direction k already does its core mechanism (ideas.json does_mechanism), must name that work, whatever the model answered
+    try: _ideas = (json.loads(rd("work/ideas.json") or "{}") or {}).get("picked") or [] if _wide else []
+    except (ValueError, AttributeError): _ideas = []
+    _dsec = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md)
+    for _k, (_h, _t) in enumerate(re.findall(r"(?ms)^### ([^\n]*)\n(.*?)(?=^### |\Z)", _dsec.group(1)) if _dsec and isinstance(_ideas, list) and _ideas else []):
+        _cl = lambda i: [c for c in ((i.get("prior_art") or {}).get("closest") or []) if isinstance(c, dict)] if isinstance(i, dict) else []
+        _sc = [sum(1 for c in _cl(i) if c.get("url") and c["url"] in _t) for i in _ideas]
+        _j = max(range(len(_ideas)), key=lambda x: _sc[x]) if max(_sc) else next((x for x, i in enumerate(_ideas) if isinstance(i, dict) and " ".join(str(i.get("title") or "").lower().split()) == " ".join(_h.lower().split())), _k if _k < len(_ideas) else None)
+        _dm = [c for c in _cl(_ideas[_j]) if c.get("url") and str(c.get("does_mechanism")).lower() == "true"] if _j is not None else []
+        if not _dm: continue
+        _names = set()
+        for c in _dm:
+            _names |= {c["url"].lower()} | {x.lower() for x in re.findall(r"\d{4}\.\d{4,5}", c["url"])}
+            _names |= {x.strip().lower() for x in re.findall(r"\[([^\]]{3,80})\]\(" + re.escape(c["url"]) + r"\)", md)}
+            _ti = str(c.get("title") or "")
+            _names |= {x.strip().lower() for x in [_ti, _ti.split(":")[0]] + re.findall(r"\(([^()]{3,40})\)", _ti) if len(x.strip()) >= 4}
+        _hit = None
+        for _line in _t.split("\n"):
+            if re.match(r"\s*(>|\||[-*]\s+\[)", _line): continue  # the closest-work list names its works; the recommendation line
+            for x in re.split(r"(?<=[.!?])\s+", _line):
+                _bare = re.sub(r"\]\([^)]*\)", "]", x)
+                if not x.strip() or not ABSENT2.search(_bare) or any(n in x.lower() for n in _names): continue
+                if re.search(r"\]\(https?://", x) and not ABSENT.search(_bare): continue  # "[X](url) chỉ nêu …" is about the source it links
+                _hit = x; break
+            if _hit: break
+        if _hit:
+            _nm = re.search(r"\[([^\]]{2,80})\]\(" + re.escape(_dm[0]["url"]) + r"\)", md)
+            problems.append(f"\"{_ns(_hit)[:90]}\" (research direction {_k + 1}) says no source does something, but its closest work {_nm.group(1) if _nm else str(_dm[0].get('title'))[:60]} already does the core mechanism: name that work and what it already shows, or rerun fast.py")
 # the reply sent to the owner states only code distances the report states (QA run 5: reply "d=13 đến d=19", report "d=11–17")
 def _dists(t):
     out = set()
