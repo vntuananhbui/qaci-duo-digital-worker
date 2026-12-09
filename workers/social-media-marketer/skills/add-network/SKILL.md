@@ -15,7 +15,7 @@ The owner gives a link to, or asks to use, a network that has no section in `wor
 **Not for:** Facebook (see `publish-post` and memory).
 
 ## Procedure
-1. **Find the tools.** `COMPOSIO_SEARCH_TOOLS` with the network name and the job (for example "threads create post", "threads list my posts"). Keep only tools of that network's toolkit. Read each tool's input schema; never guess a tool name or a parameter.
+1. **Find the tools.** Skill `networks` lists them for the common networks: use those. Not listed, or one fails: `COMPOSIO_SEARCH_TOOLS` with the network name and the job (for example "threads create post", "threads list my posts"). Keep only tools of that network's toolkit. Read each tool's input schema; never guess a tool name or a parameter.
    *Check:* no toolkit for the network, or the owner has not connected it: say so in one line, send the Connect card (`COMPOSIO_MANAGE_CONNECTIONS` on own_apps, `action: "add"` for that toolkit), and offer drafts the owner can post by hand. Stop.
 2. **Prove one read.** Call a read tool once (own profile or own latest posts, small limit). Take the account id from the result, not from the link the owner sent. Read failed: report the error and stop.
 3. **Write it down.**
