@@ -1797,7 +1797,8 @@ if _abs:
         if x not in page: continue
         _lab = re.match(r"\s*(?:[-*]\s+)?(\*\*[^*\n]{1,40}:\*\*\s*)", x)
         _nm = re.search(r"\[([^\]]{2,80})\]\(" + re.escape(dm_[0]["url"]) + r"\)", page)
-        new_ = (_lab.group(1) if _lab else "") + f"[{_nm.group(1) if _nm else str(dm_[0].get('title') or 'Công trình gần nhất')[:80]}]({dm_[0]['url']}) đã làm phần cốt lõi của hướng này; phần còn mới nêu ở mục Khác gì công trình gần nhất."
+        _left = svlib.dir_new(page, k_)  # QA 3.13.6 (M2): keep what the direction is about, from its own "Phần còn mới:" line
+        new_ = (_lab.group(1) if _lab else "") + f"[{_nm.group(1) if _nm else str(dm_[0].get('title') or 'Công trình gần nhất')[:80]}]({dm_[0]['url']}) đã làm phần cốt lõi của hướng này; " + (f"phần còn mới: {_left}." if _left else "phần còn mới nêu ở mục Khác gì công trình gần nhất.")
         page = put(page, x, new_); CHECKED.append(" ".join(new_.split())); _gate += 1
     log(f"absence check ({len(_abs)} 'no source' sentences, {sum(bool(r['contradicted']) for r in _fix.values())} corrected, {_bad} without a valid answer, {_gate} replaced by the closest-work gate)")
 wr("absence_checked.json", json.dumps({"scope": "directions", "checked": CHECKED}, ensure_ascii=False, indent=1))  # the summary, the recommendation and every research direction
@@ -2318,6 +2319,14 @@ ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trìn
                     r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b")  # QA run 5: "các báo cáo chỉ nêu thời gian trung bình, chưa nêu độ trễ đuôi"
 def _norm_sent(t): return " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
 ABSENT_GEN = re.compile(ABSENT.pattern.split("|\\b(chỉ|chưa) (nêu")[0], re.I)  # "no source / nobody does X", as opposed to "the reports give only the mean"
+# QA 3.13.6 (M1): "only/not yet reported" denies prior work only with a document as its subject ("Các báo cáo chỉ nêu …"); a plan, risk or data
+# sentence ("Chỉ đo ở d=11 trước", "chưa đo được ở d>7", "Dữ liệu Willow không nêu dấu thời gian") is not one. check_report.py has the same pattern
+ABSENT_DOC = re.compile(r"(?i)\b(báo cáo|bài( báo)?|công trình|nghiên cứu|nguồn|tài liệu|paper)\b[^.;:\n]{0,40}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")
+def dir_new(md, k):  # what remains new in research direction k (its "Phần còn mới:" line), "" when it has none
+    m = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md or "")
+    secs = re.findall(r"(?ms)^### [^\n]*\n(.*?)(?=^### |\Z)", m.group(1)) if m else []
+    n = re.search(r"(?m)^\s*(?:\*\*)?Phần còn mới:(?:\*\*)?\s*(.+)$", secs[k]) if k < len(secs) else None
+    return clip(n.group(1).strip().rstrip("."), 300) if n else ""
 def _dm(c): return isinstance(c, dict) and c.get("url") and str(c.get("does_mechanism")).lower() == "true"
 def dir_gate(md, ideas):
     """QA 3.13.5 dev (TB-new-6): a "no source does X" sentence in research direction k, while a closest work of direction k already does
@@ -2344,7 +2353,7 @@ def dir_gate(md, ideas):
             if re.match(r"\s*(>|\||[-*]\s+\[)", line): continue
             for x in re.split(r"(?<=[.!?])\s+", line):
                 bare = re.sub(r"\]\([^)]*\)", "]", x)
-                if not x.strip() or not ABSENT.search(bare) or any(n in x.lower() for n in names): continue
+                if not x.strip() or not (ABSENT_GEN.search(bare) or ABSENT_DOC.search(bare)) or any(n in x.lower() for n in names): continue
                 if re.search(r"\]\(https?://", x) and not ABSENT_GEN.search(bare): continue
                 out.append((x.strip(), k, dm))
     return out

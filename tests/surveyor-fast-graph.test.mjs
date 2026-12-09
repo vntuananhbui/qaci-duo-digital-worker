@@ -563,6 +563,7 @@ SUM = "Chưa nguồn nào so bộ giải mã nơ-ron với MWPM khi nhiễu trô
 PAGE = ("## Tóm tắt\n\nBộ giải mã nơ-ron chính xác hơn. " + SUM + "\n\n## Hướng làm mới\n### Benchmark độ trễ đuôi và tồn đọng cho giải mã nơ-ron vòng kín\n" + VAN_DE + "\n"
         "**Ý tưởng:** Phát lại syndrome có đóng dấu thời gian để đo độ trễ ở các ca chậm nhất (p99–p99.99).\n\n**Khác gì công trình gần nhất:**\n"
         "- [Rapids](" + RAP + ") phân tích thời gian đệm (buffer time) của Relay.\n- [Micro Blossom](https://arxiv.org/abs/2502.14787) đã tính LER hiệu dụng có độ trễ cho MWPM ở d=21.\n\n"
+        "Phần còn mới: khung phát lại chạy riêng cho từng bộ giải mã, đo độ trễ ở ca chậm nhất (p99–p99.99) và tỉ lệ trễ quá hạn trên dữ liệu Willow.\n\n"
         "> **Khuyến nghị:** Làm hướng 1 trước.\n\n## Điều chưa chắc\n\n- Chưa rõ chi phí.\n")
 CLOSEST = [{"title": "Scaling classical hardware for accurate real-time quantum error correction (Rapids)", "url": RAP, "corrected": True, "does_mechanism": True,
             "shares": "Purpose and mechanism: a streaming neural decoder whose throughput must keep up with the syndrome rate, with the backlog and buffer-time cost analysed",
@@ -601,7 +602,8 @@ test("the absence check on QA run 5's case: Rapids' 99%/99.9% reach the model, n
     assert.equal(r.status, 0, r.stderr);
     const o = JSON.parse(r.stdout);
     const VAN_DE = "**Vấn đề:** Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi (các vòng chậm hiếm gặp) và hậu quả khi lỡ hạn.";
-    const GATE = "**Vấn đề:** [Rapids](https://arxiv.org/pdf/2611.26447) đã làm phần cốt lõi của hướng này; phần còn mới nêu ở mục Khác gì công trình gần nhất.";
+    // QA 3.13.6 (M2): the gate's sentence keeps what the direction is about, from its own "Phần còn mới:" line
+    const GATE = "**Vấn đề:** [Rapids](https://arxiv.org/pdf/2611.26447) đã làm phần cốt lõi của hướng này; phần còn mới: khung phát lại chạy riêng cho từng bộ giải mã, đo độ trễ ở ca chậm nhất (p99–p99.99) và tỉ lệ trễ quá hạn trên dữ liệu Willow.";
     // 1. the closest works' shares/differs/does_mechanism sit outside the link text, so the percentiles reach the prompt and the stub contradicts
     assert.match(o.evidence.prompt, /^- \[Scaling classical hardware for accurate real-time quantum error correction \(Rapids\)\]\(https:\/\/arxiv\.org\/pdf\/2611\.26447\) \(checked against its text; does_mechanism=True\): does Purpose and mechanism: [^\n]*; differs: [^\n]*median, 99% and 99\.9% cost for Relay/m);
     assert.ok(!o.evidence.page.includes(VAN_DE));

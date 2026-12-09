@@ -763,6 +763,7 @@ if _nums and _nums != list(range(1, len(_nums) + 1)):
 # a "no source does X" sentence in the summary, the recommendation or the owner's reply must have been checked against the evidence
 ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b")
 ABSENT2 = re.compile(ABSENT.pattern + r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b", re.I)  # fast.py v18 checks these too
+ABSENT_DOC = re.compile(r"(?i)\b(báo cáo|bài( báo)?|công trình|nghiên cứu|nguồn|tài liệu|paper)\b[^.;:\n]{0,40}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")  # the closest-work gate: "only/not yet reported" with a document as its subject (svlib.ABSENT_DOC; QA 3.13.6 M1)
 _ns = lambda t: " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
 _ck = rd("work/absence_checked.json")
 if _ck:  # fast.py v17+ records the sentences it checked; a report without that record is not held to it
@@ -797,7 +798,7 @@ if _ck:  # fast.py v17+ records the sentences it checked; a report without that 
             if re.match(r"\s*(>|\||[-*]\s+\[)", _line): continue  # the closest-work list names its works; the recommendation line
             for x in re.split(r"(?<=[.!?])\s+", _line):
                 _bare = re.sub(r"\]\([^)]*\)", "]", x)
-                if not x.strip() or not ABSENT2.search(_bare) or any(n in x.lower() for n in _names): continue
+                if not x.strip() or not (ABSENT.search(_bare) or ABSENT_DOC.search(_bare)) or any(n in x.lower() for n in _names): continue
                 if re.search(r"\]\(https?://", x) and not ABSENT.search(_bare): continue  # "[X](url) chỉ nêu …" is about the source it links
                 _hit = x; break
             if _hit: break

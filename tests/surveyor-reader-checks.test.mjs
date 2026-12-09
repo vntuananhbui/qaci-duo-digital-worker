@@ -427,6 +427,20 @@ test("a 'no source does X' sentence in the summary, the recommendation or the re
     const bad = "[CUDA-Q QEC 0.6](https://nvidia.github.io/cudaq-qec-0.6/) chỉ nêu thời gian trung bình; chưa nguồn nào đo độ trễ đuôi.";
     dir_(bad); rec(bad);
     assert.match(run(), /\(research direction 1\) says no source does something, but its closest work/, "a linked source does not excuse 'no source does it'");
+    // QA 3.13.6 (M1): plan, risk and data sentences use the same words but deny nothing about prior work; the gate leaves them alone
+    for (const plan of ["Độ trễ đuôi quan trọng.\n- Chỉ đo ở d=11 trước, rồi mở rộng lên d=13 và 17.",
+                        "Độ trễ đuôi quan trọng. **Rủi ro:** Bản chạy trên phần cứng thật chưa đo được ở d>7.",
+                        "Dữ liệu Willow công bố không nêu dấu thời gian từng vòng, nên phải dựng lại.",
+                        "Độ trễ đuôi quan trọng.\n**Thí nghiệm đầu tiên:** Bước đầu chỉ báo cáo p99 và p99,9."]) {
+      dir_(plan); rec(...plan.split("\n").map((l) => l.replace(/^- /, "")), "Chỉ đo ở d=11 trước, rồi mở rộng lên d=13 và 17.", "Bản chạy trên phần cứng thật chưa đo được ở d>7.", "Bước đầu chỉ báo cáo p99 và p99,9.");
+      assert.doesNotMatch(run(), /already does the core mechanism/, plan);
+    }
+    // the document-subject sentences of QA runs 3 and 5 are still caught
+    for (const doc of ["Các bài báo chỉ nêu độ trễ trung bình hoặc số phép tính (FLOP), nên chưa biết lỗi logic thật khi thời gian giải mã lúc nhanh lúc chậm.",
+                       "Các bài báo chỉ báo cáo trên từng họ mạch cố định, nên trong các nguồn đã đọc, chưa thấy nghiên cứu nào đo được mức suy giảm khi gặp phép toán mới."]) {
+      dir_(doc); rec(doc);
+      assert.match(run(), /\(research direction 1\) says no source does something, but its closest work/, doc);
+    }
     dir_("Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi.");
     writeFileSync(join(d, "work", "absence_checked.json"), JSON.stringify(["Mô hình khuếch tán sinh song song; chưa nguồn nào đo nó trên mã nguồn, nhưng vẫn chậm hơn khi cần nhiều bước khử nhiễu."]));
     assert.match(run(), /REPORT_CHECK OK/, "a v17 record (topic written before 3.13.5) is not held to the gate");
