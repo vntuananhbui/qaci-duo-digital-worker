@@ -10,7 +10,7 @@ author: QACI Duo
 
 # Read a Facebook page and write its numbers report
 
-One page, one network (default Facebook). Open only `pages/<trang>/golden.md` (`account_id`) and `mission.md`.
+One page, one network (default Facebook). Open only `workstreams/<trang>/golden.md` (`account_id`) and `mission.md`.
 
 ## Tools
 Slugs and arguments in MEMORY.md, run on `own_apps` with `COMPOSIO_MULTI_EXECUTE_TOOL`; raw results to `.scratch/`, compute with local `python3` or `node`. Facebook not connected: send the Connect card, then stop.

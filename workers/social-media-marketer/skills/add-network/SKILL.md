@@ -11,7 +11,7 @@ author: QACI Duo
 # Add a social network that has no ready instructions
 
 ## When to use
-The owner asks to use a network that has no section in `pages/<trang>/golden.md` and no tool notes in memory.
+The owner asks to use a network that has no section in `workstreams/<trang>/golden.md` and no tool notes in memory.
 **Not for:** Facebook (see `publish-post` and memory).
 
 ## Procedure
@@ -19,7 +19,7 @@ The owner asks to use a network that has no section in `pages/<trang>/golden.md`
    *Check:* no toolkit for the network, or the owner has not connected it: say so in one line, send the Connect card (`COMPOSIO_MANAGE_CONNECTIONS` on own_apps, `action: "add"` for that toolkit), and offer drafts the owner can post by hand. Stop.
 2. **Prove one read.** Call a read tool once (own profile or own latest posts, small limit). Take the account id from the result, not from the link the owner sent. Read failed: report the error and stop.
 3. **Write it down.**
-   - `pages/<trang>/golden.md`: add `## Mạng: <mạng>` with account_id, formats that fit (length, hashtags, video or text), time slots to test, baseline from the read.
+   - `workstreams/<trang>/golden.md`: add `## Mạng: <mạng>` with account_id, formats that fit (length, hashtags, video or text), time slots to test, baseline from the read.
    - Memory (`memory_update`): one short fact per tool that worked, with the parameters that mattered and any error you met. Facts only, no rules.
    - `log/actions.md`: `- HH:MM [<trang> · <mạng>] Thêm mạng — <account_id>`.
 4. **First post in chat, on the owner's word.** Write one version into `content/<trang>/<mạng>/` (skill `write-post`); when the owner says to post it, publish with the tool from step 1 and log it (skill `publish-post`).

@@ -18,7 +18,7 @@ author: QACI Duo
 | Short brand rules: voice, words to avoid, main colors, tagline, one rule each | team memory: `propose_team_memory` (`kind: term` for voice, words, colors; `kind: decision` for a rule), stable `key` like `brand:<tên>:avoid-words`, `detail` under 600 characters | every bot of the team, every turn |
 | Logo, photos, the guideline file | `teamShareFolder` (path in your instructions) under `brand/<tên>/`; no team folder: own `brand/` | every bot of the team, when needed |
 | Long brand brief (product story, full rules) | draft it in `brand/brand.md`, then ask the owner to paste it into the team's Shared context (bots cannot write there) | every bot, every turn, once a person applies it |
-| Page numbers, plans, drafts | own files (`pages/`, `content/`) | you |
+| Page numbers, plans, drafts | own files (`workstreams/`, `content/`) | you |
 
 Team memory is small (about 6 KB shared by the whole team): at most 5 brand entries, correct an entry by reusing its `key`, never paste the brand book. The answer says applied or waiting for approval; waiting: tell the owner it waits for their (or an admin's) Remember, never say it is saved. Not from a routine: only in chat. A 403 (private conversation): keep it in your own files and tell the owner an admin can add it.
 

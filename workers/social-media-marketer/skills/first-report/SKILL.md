@@ -10,7 +10,7 @@ author: QACI Duo
 
 # Tell the owner the page numbers
 
-Read `TASKS.md`, `pages/<trang>/golden.md` and `dashboard/<trang>/data.json` first. Every number comes from the page reading, with its date range; never round up or invent. Owner's language, plain, under 200 words.
+Read `TASKS.md`, `workstreams/<trang>/golden.md` and `dashboard/<trang>/data.json` first. Every number comes from the page reading, with its date range; never round up or invent. Owner's language, plain, under 200 words.
 
 ## Message
 
