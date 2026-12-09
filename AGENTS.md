@@ -24,7 +24,9 @@ minutes: treat a merge to `main` as a release.
 | `workers/<id>/skills/<name>/` | A skill only this worker carries: `SKILL.md`, `benchmark.yml` (cases, CONTRIBUTING.md "Benchmark a skill"), `runs/{local,dev}.json` (what a QACI Duo answered, bound by SHA-256 to the SKILL.md and benchmark.yml it ran with) |
 | `skills/<name>/` | The same files for a skill two or more workers carry (or none yet). Move a skill here when a second worker needs it; names are unique across both places |
 | `REVIEW_CHECKLIST.md` | The standard every pull request is reviewed against |
+| `workers/<id>/landing.html` | The worker's landing page (`landing.en.html` optional), from `templates/worker/landing.html`; required when `featured: true` |
 | `templates/` | The starting files for contributors; they must stay valid (CI checks them) |
+| `STANDARD.md` | What every Digital Worker has before release: workspace, shift, permissions, landing page, checklist |
 | `scripts/lib.mjs` | **Source of truth** for every rule: validators, package builder, catalog, allowed files, secret scan |
 | `scripts/validate.mjs`, `scripts/build.mjs` | `npm test` and `npm run build` entry points |
 | `scripts/benchmark.mjs`, `scripts/benchmark-lib.mjs` | Benchmark `init` / `check` / `judge` (LLM judge). The CI workflow that runs them is not switched on yet |

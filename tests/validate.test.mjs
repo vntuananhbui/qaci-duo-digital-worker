@@ -10,7 +10,7 @@ import { assembleWorker, splitWorker } from "../scripts/worker-files.mjs";
 import { test } from "node:test";
 import {
   buildCatalog, disallowedFiles, readPlaybook, scanSecrets, splitPackage, validatePackage, validatePlaybook, validateWorker,
-  workerLibraryFiles, workerPackage, workerRealPackage,
+  workerLibraryFiles, workerPackage, workerRealPackage, landingProblems, WORKER_LANDING,
 } from "../scripts/lib.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -620,3 +620,17 @@ test("a greeting form without a submit, with a password field or a repeated name
   has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x, inputType: password}, {type: Button, label: S, submit: true}]}]}"), "greetingForm must not ask for a password");
   has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x}, {type: Input, name: x}, {type: Button, label: S, submit: true}]}]}"), 'greetingForm repeats the field name "x"');
 });
+
+test("a landing page keeps the standard sections and no placeholders", () => {
+  const sections = '<div id="tinh-nang"></div><div id="cai-dat"></div><div id="an-toan"></div><div id="faq"></div>';
+  assert.deepEqual(landingProblems(`<!DOCTYPE html>${sections}`), []);
+  assert.deepEqual(landingProblems(`<!DOCTYPE html>${sections}{{WORKER_NAME}}`, { template: true }), []);
+  assert.match(landingProblems(`<!DOCTYPE html>${sections}{{WORKER_NAME}}`).join(), /placeholders/);
+  assert.match(landingProblems(`<!DOCTYPE html><div id="faq"></div>`).join(), /tinh-nang/);
+  assert.match(landingProblems(`<!DOCTYPE html>${sections}<script src="https://x.example/a.js"></script>`).join(), /script src/);
+  assert.match(landingProblems(`<html>${sections}`).join(), /DOCTYPE/);
+  assert.ok(WORKER_LANDING.test("workers/a-b/landing.html") && WORKER_LANDING.test("workers/a-b/landing.en.html"));
+  assert.ok(!WORKER_LANDING.test("workers/a-b/skills/x/landing.html"));
+  assert.deepEqual(disallowedFiles(["workers/a-b/landing.html", "templates/worker/landing.html", "STANDARD.md"]), []);
+});
+
