@@ -23,6 +23,28 @@ outcomes:
   - The first result the user gets
   - The second result the user gets
 setupMinutes: 5
+# The first message the owner sees: on install and in every new thread (at most 2,000 characters). Write it like a
+# new colleague introducing themselves, in the owner's language: a short hello, then ask only for what you need to
+# start (one or two things). Do not list features or promise what the bot will do. With several agents, put it on
+# the chiefOfStaff agent (agents[].greeting); a top-level greeting covers this worker's own agent only.
+greeting: |-
+  Chào bạn, mình là <vai trò> mới của team. Rất vui được làm việc cùng bạn!
+
+  Bạn cho mình xin <thứ cần để bắt đầu> nhé.
+# Optional: boxes the owner fills in under the greeting (agents[].greetingForm on an agent). Keep the greeting
+# working alone: older QACI Duo versions ignore the form.
+# greetingForm:
+#   type: Card
+#   children:
+#   - type: Form
+#     onSubmitAction: {type: onboarding.start}
+#     children:
+#     - {type: Input, name: product, label: Tên sản phẩm, required: true}
+#     - {type: Input, name: website, label: Website, inputType: url}
+#     - {type: Button, label: Gửi, submit: true, style: primary}
+# Optional: what the AI running this worker must offer (any of shell, files, subagents, network, python3).
+# QACI Duo stops a turn on an AI that lacks one and offers a suitable AI instead. List only what it cannot do without.
+# capabilities: [shell, files, python3]
 # Optional: Composio apps the worker uses. `slug` must be the exact Composio toolkit slug (lowercase), e.g. exa,
 # github, gmail, deepwiki_mcp, cve_now_mcp, semanticscholar. Check it before you commit; see AGENTS.md, "Declaring
 # apps and MCP connections". Never put a key or token here: the owner connects the app in the bot's Settings → Apps.
@@ -55,7 +77,12 @@ playbooks:
 #     playbooks: [your-playbook] # subset of playbooks: above; defaults to all of them
 #     skills: [your-skill] # subset of skills: above; defaults to all of them
 #     connections: [your-connection] # subset of connections: above; defaults to NONE (never handed out unless listed)
+#     greeting: This agent's own first message (at most 2,000 characters); falls back to QACI Duo's default, not to the top-level greeting.
 # chiefOfStaff: your-worker # one of: this worker's own id, or an agents[].key; defaults to this worker's id
+# memory: # starter notes for the lead agent's memory, loaded on every install and into every turn; short durable facts only, never rules
+#   - path: MEMORY.md
+#     content: |
+#       - A fact the bot should always know (for example a tool quirk)
 # teamBrief: Shared instructions for the whole team, under 24,000 bytes (becomes the package's team.brief).
 # examples: # up to 12 suggested questions, shown on the worker's page
 #   - title: A short name for this example (at most 120 characters)
@@ -76,3 +103,17 @@ playbooks:
 #     durationMinutes: 15
 #     enabledAfterInstall: false # always false; the user turns it on
 #     schedule: { type: daily, time: "09:00", weekdays: [1, 2, 3, 4, 5] } # or { type: cron, expression: "0 8 * * 1-5", timeZone: Asia/Ho_Chi_Minh } or { type: once, at: <epoch ms> }
+
+# The standard (STANDARD.md): also carry the shared skill employee-workspace, add a landing.html from
+# templates/worker/landing.html, and a Heartbeat that only wakes the employee; the steps live in shift.md.
+# skills:
+#   - employee-workspace
+# routines:
+#   - key: heartbeat
+#     name: Heartbeat
+#     prompt: |-
+#       Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md and TASKS.md, then follow shift.md (missing: create it from your shift skill). Nothing to do: the whole reply is NOTHING NEW and you write nothing. A run that did work ends with a short plain note in the owner's language: what you did, the main result, what you need from them; on failure one plain line on what went wrong and what the owner can do.
+#     runOn: duo
+#     durationMinutes: 15
+#     enabledAfterInstall: true
+#     schedule: {type: cron, expression: "0 8-18 * * *"}

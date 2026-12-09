@@ -7,16 +7,22 @@ environment to production.
 ## Where a change goes
 
 ```
-your branch ──PR──► dev ──Publish library──► library-dev ──► QACI Duo dev   (qaci-duo-dev.fpt-qaci.com)
-                     │
-                     └──PR (code owner)──► main ──Publish library──► library ──► QACI Duo production
+(optional) your branch ──PR──► test ──Publish library──► library-test ──► QACI Duo, Templates → Test (owners only)
+                                 │
+                                 └──Actions → Promote to dev──┐
+                                                              ▼
+your branch ─────────────────PR─────────────────────────────► dev ──Publish library──► library-dev ──► QACI Duo dev   (qaci-duo-dev.fpt-qaci.com)
+                                                               │
+                                                               └──PR (code owner)──► main ──Publish library──► library ──► QACI Duo production
 ```
 
-- **Always open your pull request against `dev`.** Never against `main`.
+- **Want to try a whole worker in QACI Duo first, without anyone else seeing it?** Put it on `test`; see
+  [Try a worker on the test branch](#try-a-worker-on-the-test-branch).
+- **Always open your pull request against `dev`** (or `test`, for a worker under test). Never against `main`.
 - A merge to `dev` reaches the **dev** QACI Duo within about a minute. A merge to `main` reaches **every production
   user** within about a minute, so a code owner promotes `dev` to `main` only after the change has been benchmarked
   on dev.
-- Never edit `library` or `library-dev` by hand; the `Publish library` workflow rebuilds them.
+- Never edit `library`, `library-dev` or `library-test` by hand; the `Publish library` workflow rebuilds them.
 
 ## What do you want to do?
 
@@ -56,7 +62,13 @@ each matters when you write it:
 1. Create a branch from `dev` (or fork the repository if you have no write access).
 2. Write your files following [FORMAT.md](FORMAT.md) and [AGENTS.md](AGENTS.md#writing-a-good-skill). A skill's
    folder and its `name` must match; a worker's file name and its `id` must match.
-3. Before you go further, read [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md): it is exactly what your pull request
+3. Write the worker's `greeting` (see the template): the owner's first message from the bot, in every new thread.
+   If it asks for a few facts, add a `greetingForm` so the owner fills in boxes (see the template).
+   Make it sound like a new colleague introducing themselves, not an AI: a short hello in the owner's language, then
+   ask only for what the bot needs to start. No feature list, no "I will…" promises. With several agents, put it on
+   the `chiefOfStaff` agent (`agents[].greeting`). Short durable facts the bot must always know go in `memory:`,
+   never rules (those belong in `BRIEF.md`, a soul or a skill).
+4. Before you go further, read [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md): it is exactly what your pull request
    will be judged against, item by item.
 
 ### 2. Check the format
@@ -73,14 +85,9 @@ npm run build     # writes the generated library to dist/
 
 - **One skill:** paste the whole `SKILL.md` into QACI Duo under **Settings → Skills → Import a skill** (turn on
   **Advanced mode** to see *Skills*), switch it on, **Assign** it to a worker, and give the worker a real task.
-- **A whole worker, on the `test` branch (recommended):**
-  1. Put the worker in `workers/<id>/` on a branch made from `test` and add your email to `worker.yaml`:
-     `owners: [you@fpt.com]`. Open a pull request into `test`; once it is merged, `library-test` is published.
-  2. In QACI Duo open **Templates → Test**. Only the people in `owners` see the worker there; add it and try it.
-     Your copy is visible to you alone. Push a fix to `test` with a higher `release` to try again.
-  3. When it works, tag the commit (`<id>-v<release>`) and ask a maintainer to run **Actions → Promote to dev**
-     with the worker id and the tag. It copies the worker into a pull request against `dev` without `owners`,
-     after `npm test` passes as dev would. Continue at step 4 below.
+- **A whole worker (recommended):** put it on the `test` branch with your email in `owners`, then add it from
+  **Templates → Test** in QACI Duo. Only you see it. Full steps:
+  [Try a worker on the test branch](#try-a-worker-on-the-test-branch).
 - **A whole worker, from a file (admins only):** after `npm run build`, import `dist/packages/<worker>.json` from
   QACI Duo's Templates screen. QACI Duo shows a preview before anything is added. Turn on the apps the worker
   declares in the bot's **Settings → Apps**.
@@ -129,6 +136,61 @@ A code owner opens a pull request from `dev` into `main`. `Benchmark skills` the
 differs between `dev` and `main`, a passing **dev** run of the exact `SKILL.md` being promoted. After the merge,
 `Publish library` rebuilds `library` and production users see the change; existing installs are offered an update
 when the worker's `release` is higher.
+
+## Try a worker on the test branch
+
+`test` is a source branch like `dev`, published to `library-test`. QACI Duo's **Templates → Test** tab lists only
+the workers whose `owners` include the signed-in person's email, and a worker added from there is visible to that
+person alone (the team's admins excepted, as for every bot). Nobody else can add it, even knowing its id.
+
+**1. Put the worker on `test`.**
+
+```sh
+git fetch origin
+git switch -c try/<id> origin/test   # not test/<id>: Git refuses it next to the test branch
+# create or copy workers/<id>/ (and any shared skills/<name>/ it carries)
+```
+
+Add `owners` to `workers/<id>/worker.yaml` — the email you sign in to QACI Duo with (several people may share it):
+
+```yaml
+id: my-worker
+owners:
+  - you@fpt.com
+release: 0.1.0
+```
+
+Then `npm test`, push, and open a pull request **into `test`**. Once merged, `library-test` is rebuilt within a
+minute. Only workers with `owners` are published there.
+
+**2. Try it in QACI Duo.** Open **Templates → Test**, click **Load**, then add it. Skills and routines arrive off,
+as for any file import; turn on what you need and the apps it declares (**Settings → Apps**). A copy from Test is
+marked *Under test*: it never takes updates from the team library and never stops you adding the official copy.
+
+**3. Change and try again.** Fix it on a branch from `test`, **raise `release`**, and merge into `test` again.
+Add the new release from the Test tab (the old copy stays until you archive it).
+
+**4. Promote it to `dev` when it works.** Tag the commit on `test` you tried:
+
+```sh
+git tag <id>-v<release> origin/test && git push origin <id>-v<release>
+```
+
+Ask a maintainer to run **Actions → Promote to dev** with the worker id and that tag (anyone with write access can).
+The workflow:
+
+- copies `workers/<id>/` and the shared skills it carries from the tag, replacing what `dev` has;
+- removes `owners` (only that, every other line of `worker.yaml` stays as it is);
+- refuses to run unless `release` is higher than the copy already on `dev`;
+- runs `npm test` and `npm run build` as `dev` would, and opens a pull request against `dev`.
+
+From there it is an ordinary pull request: fill in *Tried on* (what you tried on Test), benchmark, review, merge
+([steps 4–7](#4-benchmark-every-skill-you-changed)). The same can be done locally:
+`node scripts/promote.mjs <id> --from <id>-v<release>` on a branch from `dev`.
+
+**Rules.** `owners` is allowed only on `test` and on your own branches; `npm test` on `dev` and `main` rejects it.
+`test` is public like the rest of the repository: owners decide who *sees the worker in QACI Duo*, not who can read
+its files. Never put anything secret in a worker.
 
 ## Benchmark a skill
 
