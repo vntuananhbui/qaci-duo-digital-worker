@@ -19,7 +19,7 @@ Allowed by the owner's instruction in chat, or in a routine by a `[trang · mạ
    *Check:* right after, read the post back (Facebook: `FACEBOOK_GET_POST`, fields message) and compare its first line with the file. Different: tell the owner with the link.
 4. Right after: log `- HH:MM [<trang> · <mạng>] Đăng <file> — <post id>`; in the file `Trạng thái: đã đăng <ngày giờ> · <post id>`; plan.md row `đã đăng`; golden.md `## Chủ đề đã đăng` line for its topic (count, lần cuối).
 5. Failure: log the exact error, check the page's latest posts, retry once at most, then tell the owner. Held for approval in a routine: do not retry, put it in "Cần bạn".
-6. A file with a `Video:` line: do not post it yourself; give the owner the download link and the caption (skill `make-video`). When they send the post link, do step 4 with it.
+6. A file with a `Video:` line: `video_public_url` with its job id first, then the network's video tool with that link (skill `make-video`); it cannot: the owner posts by hand from the download link, then step 4 with their post link.
 7. An image fails, or the network cannot take one by link: stop and report, never go text-only unless the owner says so. CAPTCHA, security check or lost sign-in: stop and tell the owner.
 
 ## Output

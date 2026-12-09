@@ -26,8 +26,9 @@ Follow `generate-video` from "Pick the template" to "Check, then deliver": live 
 ## 3. Keep it with the post
 In the post file's header: `Video: <job_id> · <durationSec> s`. Add `Video minh họa tạo bằng AI` to the post text.
 
-## 4. Posting
-The video's links (`viewPath`, `downloadPath`) open only for the owner inside QACI Duo; there is no public link a network can fetch yet. So: give the owner the download link and the ready caption, and they post it by hand. Mark the post file `Trạng thái: chờ đăng tay`, and when the owner sends the post link, record it like any published post (skill `publish-post`, step 4).
+## 4. Posting (skill `publish-post`)
+Right before the send, call `video_public_url` with the job id and pass its `url` to the network's video tool (skill `networks`). The link lasts about 30 minutes and works only in the conversation that made the video: in a routine, make the video in the same run, or post it by hand. Never show or save the link.
+No `video_public_url` tool, or the network's video tool fails: give the owner the download link and the caption to post by hand, mark the file `Trạng thái: chờ đăng tay`, and when they send the post link do `publish-post` step 4 with it.
 
 ## Never
 Render without the owner's yes; invent a fact, number, customer or testimonial; delete or cancel a video job unless asked; send the video to another bot.

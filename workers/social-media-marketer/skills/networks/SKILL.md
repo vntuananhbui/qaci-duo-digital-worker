@@ -22,5 +22,5 @@ Other networks (LinkedIn, X, TikTok, YouTube) are not supported yet: write the p
 
 Notes:
 - Instagram needs a Business or Creator account linked to the Facebook page; Threads uses the Instagram account's profile. An Instagram container expires in about 24 hours: publish it in the same run.
-- Video (skill `make-video`): no network can fetch our video link yet, so the owner posts it by hand from the download link.
+- Video (skill `make-video`, link from `video_public_url`), from Composio's docs, prove it once: Facebook `FACEBOOK_CREATE_VIDEO_POST` page_id, file_url, description; Instagram `INSTAGRAM_POST_IG_USER_MEDIA` media_type `REELS`, video_url, caption, wait until the container is `FINISHED` (`INSTAGRAM_GET_IG_MEDIA` fields status_code), then `INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH`; Threads `THREADS_CREATE_POST` media_type `VIDEO`, video_url, text. Missing tool: the owner posts by hand.
 - Writing per network: Instagram a short caption, the image carries the post, hashtags at the end (up to 5); Threads short and conversational, under 500 characters, no hashtag wall.
