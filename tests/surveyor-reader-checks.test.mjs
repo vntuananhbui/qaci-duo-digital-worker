@@ -453,3 +453,52 @@ print(json.dumps({"reply": owner_reply("Chưa nguồn nào làm X.\\nBáo cáo �
   assert.doesNotMatch(out.reply, /Chưa nguồn nào/, "an unchecked absence sentence in the reply is replaced");
   assert.equal(out.tidy, "Xem [arXiv 2604.08358](https://arxiv.org/abs/2604.08358) và [arXiv 2610.03869](https://arxiv.org/abs/2610.03869) cùng [arXiv 2601.16123](https://arxiv.org/abs/2601.16123).");
 });
+
+// QA 3.13.6 (L2): fast.py rewrites the report with svlib.dir_gate, check_report.py FAILs it with its own copy of the gate.
+// Both must read "only / not yet reported" the same way, and fast's half must leave plan, risk and data sentences alone.
+test("the closest-work gate: one ABSENT_DOC in every copy, and svlib.dir_gate replaces only document claims (QA 3.13.6 M1/L1/L2)", opts, () => {
+  const line = (t, what) => { const m = t.match(/^ *ABSENT_DOC = re\.compile\((r"[^\n]*")\)/m); assert.ok(m, `no ABSENT_DOC in ${what}`); return m[1]; };
+  const yaml = readFileSync(join(dir, "worker.yaml"), "utf8");
+  const seeded = (p) => yaml.split(`  - path: research/scripts/${p}\n`)[1].split("\n  - path: ")[0];
+  const copies = { "svlib (skill)": line(script("svlib"), "svlib"), "check (skill)": line(script("check"), "check"),
+                   "svlib (worker.yaml)": line(seeded("svlib.py"), "worker.yaml svlib"), "check (worker.yaml)": line(seeded("check_report.py"), "worker.yaml check") };
+  for (const [k, v] of Object.entries(copies)) assert.equal(v, copies["svlib (skill)"], `${k} differs from svlib's ABSENT_DOC`);
+  const tmp = mkdtempSync(join(tmpdir(), "surveyor-gate-"));
+  try {
+    writeFileSync(join(tmp, "svlib.py"), script("svlib"));
+    writeFileSync(join(tmp, "check_report.py"), script("check"));
+    writeFileSync(join(tmp, "case.py"), String.raw`
+import json, re, sys
+sys.path.insert(0, "."); import svlib
+chk = open("check_report.py", encoding="utf-8").read()
+pat = lambda n: re.search(r"(?m)^" + n + r" = re\.compile\((r\"[^\n]*\")\)", chk).group(1)
+same = {"ABSENT_GEN": eval(pat("ABSENT")) == svlib.ABSENT_GEN.pattern, "ABSENT_DOC": eval(pat("ABSENT_DOC")) == svlib.ABSENT_DOC.pattern}
+RAP = "https://arxiv.org/pdf/2611.26447"
+IDEAS = [{"title": "Đo độ trễ đuôi", "prior_art": {"closest": [{"title": "Scaling classical hardware for accurate real-time quantum error correction (Rapids)", "url": RAP, "does_mechanism": True}]}}]
+def hit(s): return [x for x, k, dm in svlib.dir_gate("## Hướng làm mới\n\n### Đo độ trễ đuôi\n\n**Vấn đề:** Độ trễ đuôi quan trọng.\n" + s + "\n\n## Điều chưa chắc\n", IDEAS)]
+CASES = {
+ "P1": "**Rủi ro:** Các báo cáo chỉ nêu thời gian trung bình mỗi vòng, chưa nêu độ trễ đuôi (các vòng chậm hiếm gặp) và hậu quả khi lỡ hạn.",
+ "R3a": "**Rủi ro:** Các bài báo chỉ nêu độ trễ trung bình hoặc số phép tính (FLOP), nên chưa biết lỗi logic thật.",
+ "R3b": "**Rủi ro:** Các bài báo chỉ báo cáo trên từng họ mạch cố định, nên còn thiếu phép toán mới.",
+ "E1": "**Rủi ro:** Các bài báo về giải mã nơ-ron thời gian thực trên GPU và FPGA gần đây chỉ nêu thời gian trung bình.",
+ "E2": "**Rủi ro:** Các nghiên cứu hiện có chưa đo độ trễ đuôi.",
+ "E9": "**Rủi ro:** Tài liệu công bố không nêu độ trễ đuôi.",
+ "F1": "- Chỉ đo ở d=11 trước, rồi mở rộng lên d=13 và 17.",
+ "F2": "**Rủi ro:** Bản chạy trên phần cứng thật chưa đo được ở d>7.",
+ "F3": "**Rủi ro:** Dữ liệu Willow công bố không nêu dấu thời gian từng vòng, nên phải dựng lại.",
+ "F4": "**Thí nghiệm đầu tiên:** Bước đầu chỉ báo cáo p99 và p99,9.",
+ "E4": "**Rủi ro:** Bài toán này chưa đo được trên phần cứng thật, nên bước đầu dùng mô phỏng.",
+ "E5": "**Rủi ro:** Nghiên cứu này chỉ đo ở d=11 trước để giới hạn chi phí.",
+ "E6": "**Rủi ro:** Nguồn nhiễu tương quan chưa đo được trên chip thật.",
+ "E6b": "**Rủi ro:** Các nguồn nhiễu tương quan chưa đo được trên chip thật.",
+ "E7": "**Thí nghiệm đầu tiên:** Báo cáo kết quả theo từng d, bước đầu chỉ đo d=11."}
+print(json.dumps({"same": same, "hits": {k: len(hit(v)) for k, v in CASES.items()}}))
+`);
+    const r = python(["case.py"], tmp);
+    assert.equal(r.status, 0, r.stderr);
+    const o = JSON.parse(r.stdout.trim().split("\n").pop());
+    assert.deepEqual(o.same, { ABSENT_GEN: true, ABSENT_DOC: true }, "check_report.py's gate patterns are svlib's");
+    for (const k of ["P1", "R3a", "R3b", "E1", "E2", "E9"]) assert.equal(o.hits[k], 1, `${k}: a claim about the literature is replaced`);
+    for (const k of ["F1", "F2", "F3", "F4", "E4", "E5", "E6", "E6b", "E7"]) assert.equal(o.hits[k], 0, `${k}: a plan, risk or data sentence is left alone`);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+});

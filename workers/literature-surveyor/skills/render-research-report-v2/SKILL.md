@@ -564,7 +564,7 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v15
+# surveyor-script check v16
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 md = open(os.path.join(d, "REPORT.md")).read()
@@ -763,7 +763,7 @@ if _nums and _nums != list(range(1, len(_nums) + 1)):
 # a "no source does X" sentence in the summary, the recommendation or the owner's reply must have been checked against the evidence
 ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b")
 ABSENT2 = re.compile(ABSENT.pattern + r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b", re.I)  # fast.py v18 checks these too
-ABSENT_DOC = re.compile(r"(?i)\b(báo cáo|bài( báo)?|công trình|nghiên cứu|nguồn|tài liệu|paper)\b[^.;:\n]{0,40}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")  # the closest-work gate: "only/not yet reported" with a document as its subject (svlib.ABSENT_DOC; QA 3.13.6 M1)
+ABSENT_DOC = re.compile(r"(?i)(?:\b(?:các|những)\s+(?:báo cáo|bài báo|bài(?!\s+toán)|công trình|nghiên cứu|nguồn(?!\s+(?:nhiễu|lỗi))|tài liệu|paper)|\b(?:báo cáo|bài báo|công trình|nghiên cứu|tài liệu|nguồn|paper)\s+(?:hiện có|đã có|đã công bố|công bố|đã đọc|trước đây)|\b(?:tài liệu|bài báo)\b(?!\s+(?:này|của tôi))|\bprior (?:work|papers?)\b)[^.;:\n]{0,60}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")  # the closest-work gate: "only/not yet reported" with a document as its subject (svlib.ABSENT_DOC; QA 3.13.6 M1)
 _ns = lambda t: " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
 _ck = rd("work/absence_checked.json")
 if _ck:  # fast.py v17+ records the sentences it checked; a report without that record is not held to it

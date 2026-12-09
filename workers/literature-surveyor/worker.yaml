@@ -1062,7 +1062,7 @@ files:
       open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap}[spec["type"]](spec)))
   - path: research/scripts/check_report.py
     content: |
-      # surveyor-script check v15
+      # surveyor-script check v16
       import json, os, re, sys
       d = sys.argv[1] if len(sys.argv) > 1 else "."
       md = open(os.path.join(d, "REPORT.md")).read()
@@ -1261,7 +1261,7 @@ files:
       # a "no source does X" sentence in the summary, the recommendation or the owner's reply must have been checked against the evidence
       ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b")
       ABSENT2 = re.compile(ABSENT.pattern + r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b", re.I)  # fast.py v18 checks these too
-      ABSENT_DOC = re.compile(r"(?i)\b(báo cáo|bài( báo)?|công trình|nghiên cứu|nguồn|tài liệu|paper)\b[^.;:\n]{0,40}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")  # the closest-work gate: "only/not yet reported" with a document as its subject (svlib.ABSENT_DOC; QA 3.13.6 M1)
+      ABSENT_DOC = re.compile(r"(?i)(?:\b(?:các|những)\s+(?:báo cáo|bài báo|bài(?!\s+toán)|công trình|nghiên cứu|nguồn(?!\s+(?:nhiễu|lỗi))|tài liệu|paper)|\b(?:báo cáo|bài báo|công trình|nghiên cứu|tài liệu|nguồn|paper)\s+(?:hiện có|đã có|đã công bố|công bố|đã đọc|trước đây)|\b(?:tài liệu|bài báo)\b(?!\s+(?:này|của tôi))|\bprior (?:work|papers?)\b)[^.;:\n]{0,60}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")  # the closest-work gate: "only/not yet reported" with a document as its subject (svlib.ABSENT_DOC; QA 3.13.6 M1)
       _ns = lambda t: " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
       _ck = rd("work/absence_checked.json")
       if _ck:  # fast.py v17+ records the sentences it checked; a report without that record is not held to it
@@ -1835,7 +1835,7 @@ files:
           print("QA_SHOT none (no headless Chrome); inspect figures only")
   - path: research/scripts/rs.py
     content: |
-      # surveyor-script rs v26 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+      # surveyor-script rs v27 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
       # Root = the research/ folder this script lives under. Commands:
       #   doctor                                  which shared scripts are missing or outdated
       #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -1859,7 +1859,7 @@ files:
       import datetime as dt, json, os, re, shutil, subprocess, sys, time
       ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
       SCRIPTS = os.path.join(ROOT, "scripts")
-      EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v9", "check_report.py": "check v15", "fast.py": "fast v19", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v9", "quick.py": "quick v1"}
+      EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v9", "check_report.py": "check v16", "fast.py": "fast v20", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v10", "quick.py": "quick v1"}
       STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
       LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
       KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -2367,7 +2367,7 @@ files:
           else: index(); print("INDEX OK")
   - path: research/scripts/fast.py
     content: |
-      # surveyor-script fast v19
+      # surveyor-script fast v20
       # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
       # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
       # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -3616,6 +3616,7 @@ files:
               _lab = re.match(r"\s*(?:[-*]\s+)?(\*\*[^*\n]{1,40}:\*\*\s*)", x)
               _nm = re.search(r"\[([^\]]{2,80})\]\(" + re.escape(dm_[0]["url"]) + r"\)", page)
               _left = svlib.dir_new(page, k_)  # QA 3.13.6 (M2): keep what the direction is about, from its own "Phần còn mới:" line
+              if svlib.ABSENT.search(re.sub(r"\]\([^)]*\)", "]", _left)): _left = ""  # (L3) never copy a "no source" claim back in
               new_ = (_lab.group(1) if _lab else "") + f"[{_nm.group(1) if _nm else str(dm_[0].get('title') or 'Công trình gần nhất')[:80]}]({dm_[0]['url']}) đã làm phần cốt lõi của hướng này; " + (f"phần còn mới: {_left}." if _left else "phần còn mới nêu ở mục Khác gì công trình gần nhất.")
               page = put(page, x, new_); CHECKED.append(" ".join(new_.split())); _gate += 1
           log(f"absence check ({len(_abs)} 'no source' sentences, {sum(bool(r['contradicted']) for r in _fix.values())} corrected, {_bad} without a valid answer, {_gate} replaced by the closest-work gate)")
@@ -4134,7 +4135,7 @@ files:
       for m in material: print("MATERIAL " + m)
   - path: research/scripts/svlib.py
     content: |
-      # surveyor-script svlib v9 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+      # surveyor-script svlib v10 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
       import hashlib, json, os, re, subprocess, threading
 
       COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -4241,7 +4242,7 @@ files:
       ABSENT_GEN = re.compile(ABSENT.pattern.split("|\\b(chỉ|chưa) (nêu")[0], re.I)  # "no source / nobody does X", as opposed to "the reports give only the mean"
       # QA 3.13.6 (M1): "only/not yet reported" denies prior work only with a document as its subject ("Các báo cáo chỉ nêu …"); a plan, risk or data
       # sentence ("Chỉ đo ở d=11 trước", "chưa đo được ở d>7", "Dữ liệu Willow không nêu dấu thời gian") is not one. check_report.py has the same pattern
-      ABSENT_DOC = re.compile(r"(?i)\b(báo cáo|bài( báo)?|công trình|nghiên cứu|nguồn|tài liệu|paper)\b[^.;:\n]{0,40}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")
+      ABSENT_DOC = re.compile(r"(?i)(?:\b(?:các|những)\s+(?:báo cáo|bài báo|bài(?!\s+toán)|công trình|nghiên cứu|nguồn(?!\s+(?:nhiễu|lỗi))|tài liệu|paper)|\b(?:báo cáo|bài báo|công trình|nghiên cứu|tài liệu|nguồn|paper)\s+(?:hiện có|đã có|đã công bố|công bố|đã đọc|trước đây)|\b(?:tài liệu|bài báo)\b(?!\s+(?:này|của tôi))|\bprior (?:work|papers?)\b)[^.;:\n]{0,60}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")
       def dir_new(md, k):  # what remains new in research direction k (its "Phần còn mới:" line), "" when it has none
           m = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md or "")
           secs = re.findall(r"(?ms)^### [^\n]*\n(.*?)(?=^### |\Z)", m.group(1)) if m else []
