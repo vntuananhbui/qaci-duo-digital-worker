@@ -30,6 +30,7 @@ The Heartbeat only wakes you; `shift.md` in `workerFilesFolder` says how you wor
 - Làm một việc nhỏ trong GO: trả lời bình luận đơn giản (reply-comments), làm mới số liệu (page-audit), việc tới hạn, hoặc báo cáo xu hướng nếu employee.md có "Báo cáo xu hướng tuần" và tuần này chưa gửi (research-topic).
 - Bài đăng do routine "Đăng bài" của trang lo. Có GO mà chưa có routine đó: ghi vào Cần bạn.
 - Việc ngoài GO: Cần bạn.
+- Bài đã đăng được 3 ngày mà chưa đo: đọc số liệu của bài (skill networks), ghi một dòng vào golden.md "## Bài học" (chủ đề, dạng bài, giờ, lượt xem so với trung bình) và cập nhật "## Chủ đề đã đăng". Bài viết sau ưu tiên chủ đề và dạng bài đang chạy tốt.
 
 ## Cuối ca
 - Từ 17:00, hôm nay log/actions.md chưa có "Báo cáo cuối ca": làm theo skill shift-handover, rồi ghi "- HH:MM [tất cả] Báo cáo cuối ca".

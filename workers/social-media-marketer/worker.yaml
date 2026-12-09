@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.1.0
+release: 4.2.3
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -59,6 +59,8 @@ skills: &id001
 - reply-comments
 - shift-handover
 - work-shift
+- networks
+- make-image
 - add-network
 - brand-kit
 agents:
@@ -120,7 +122,8 @@ memory:
     - FACEBOOK_CREATE_POST: page_id, message. FACEBOOK_GET_COMMENTS: object_id <pageId>_<postId>, limit, fields. FACEBOOK_CREATE_COMMENT: object_id the full <pageId>_<postId>_<commentId> (the short form fails with "Page not found", an id error, not a permission one).
     - The link an owner sends (facebook.com/profile.php?id=...) holds a profile-mode id; the Graph page_id comes from FACEBOOK_LIST_MANAGED_PAGES.
     - status_type: added_video is a video, mobile_status_update is a text post.
-    - FACEBOOK_CREATE_PHOTO_POST refuses a local file path in `photo`.
+    - FACEBOOK_CREATE_PHOTO_POST: page_id, url (a public image link from image_public_url), message. It refuses a local file path in `photo`.
+    - FACEBOOK_GET_POST_INSIGHTS: post_id <pageId>_<postId>, metrics post_media_view (post_impressions no longer works).
 
     # Exa (composio server)
     - EXA_SEARCH: query, category news, numResults 5, startPublishedDate. EXA_GET_CONTENTS_ACTION: urls, text.maxCharacters 3000 (text: true returns about 32k characters).

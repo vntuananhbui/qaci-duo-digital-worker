@@ -15,10 +15,11 @@ Allowed by the owner's instruction in chat, or in a routine by a `[trang · mạ
 ## Steps
 1. The page, network and account id of the call match that network's section in `workstreams/<trang>/golden.md` and the file's folder. Mismatch: stop and report.
 2. Duplicates: `log/actions.md` (today's count against the GO limit, and this file's name). Already posted: do not post; say where it is.
-3. `COMPOSIO_MULTI_EXECUTE_TOOL` on `own_apps` with the slug from MEMORY.md (Facebook text: `FACEBOOK_CREATE_POST`, page_id, message): the text after `---`, unchanged.
+3. `COMPOSIO_MULTI_EXECUTE_TOOL` on `own_apps` with that network's tool (skill `networks`; Facebook text: `FACEBOOK_CREATE_POST`, page_id, message): the text after `---`, copied from the file, never retyped. A file with an `Ảnh:` line: `image_public_url` with its imageId first, then the network's image tool with that link (skill `make-image`).
+   *Check:* right after, read the post back (Facebook: `FACEBOOK_GET_POST`, fields message) and compare its first line with the file. Different: tell the owner with the link.
 4. Right after: log `- HH:MM [<trang> · <mạng>] Đăng <file> — <post id>`; in the file `Trạng thái: đã đăng <ngày giờ> · <post id>`; plan.md row `đã đăng`; golden.md `## Chủ đề đã đăng` line for its topic (count, lần cuối).
 5. Failure: log the exact error, check the page's latest posts, retry once at most, then tell the owner. Held for approval in a routine: do not retry, put it in "Cần bạn".
-6. Images only when the owner gave them; one fails: stop and report, never go text-only. CAPTCHA, security check or lost sign-in: stop and tell the owner.
+6. An image fails, or the network cannot take one by link: stop and report, never go text-only unless the owner says so. CAPTCHA, security check or lost sign-in: stop and tell the owner.
 
 ## Output
 The post link, page, network and time.

@@ -23,7 +23,7 @@ author: QACI Duo
 Team memory is small (about 6 KB shared by the whole team): at most 5 brand entries, correct an entry by reusing its `key`, never paste the brand book. The answer says applied or waiting for approval; waiting: tell the owner it waits for their (or an admin's) Remember, never say it is saved. Not from a routine: only in chat. A 403 (private conversation): keep it in your own files and tell the owner an admin can add it.
 
 Own copy, always:
-- `brand/brand.md`: `# Bộ nhận diện: <tên>`, `## Câu chuyện sản phẩm` (origin, what it solves, proof points with source), `## Màu` (name + hex, which is main), `## Chữ` (fonts), `## Logo` (files, how to use, what not to do), `## Tagline và câu chữ chuẩn`, `## Từ cần tránh`, `## Tài nguyên` (one line per file: path, what it is, where it came from, date).
+- `brand/brand.md`: `# Bộ nhận diện: <tên>`, `## Câu chuyện sản phẩm` (origin, what it solves, proof points with source), `## Màu` (name + hex, which is main), `## Chữ` (fonts), `## Logo` (files, how to use, what not to do), `## Tagline và câu chữ chuẩn`, `## Từ cần tránh`, `## Phong cách ảnh` (one or two English sentences every AI image starts with: skill `make-image`), `## Tài nguyên` (one line per file: path, what it is, where it came from, date).
 - `brand/assets/`: logo, product photos, templates the owner gave, original names kept.
 - `brand/sources/`: the guideline document itself (or its text) and notes from links.
 

@@ -28,7 +28,7 @@ Needs: plan.md `đã chốt`, a `[<trang> · <mạng>] GO: ... limits` in `emplo
 Work in workerFilesFolder; page_id <id>, folder workstreams/<trang>.
 1. Read only your files: employee.md, log/actions.md, golden.md, and the oldest file with Trạng thái sẵn sàng in content/<trang>/<mạng>/. No GO or limit reached: publish nothing and say why in one line. No ready file: go to 3.
 2. Publish it with skill publish-post as your first Composio call.
-3. Write the next ready post with skills research-topic and write-post.
+3. Write the next ready post with skills research-topic and write-post (an image only if the GO allows images: skill make-image in this same run, since its link works only here).
 Tools: slugs in MEMORY.md, sync_response_to_workbench false; never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE. Reply to the owner in two short Vietnamese lines: the post's link and source link (or why nothing went out), and the next post's topic."
 
 ## Never
