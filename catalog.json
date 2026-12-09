@@ -1,0 +1,90 @@
+{
+  "format": "qaci-duo.catalog",
+  "version": 1,
+  "teams": [
+    {
+      "slug": "social-media-marketer",
+      "name": "Social Media Marketer",
+      "release": "4.2.3",
+      "summary": "Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.",
+      "category": "Marketing",
+      "setupMinutes": 10,
+      "featured": true,
+      "package": "packages/social-media-marketer.json",
+      "manifest": "teams/social-media-marketer/team.mausteam.json",
+      "readme": "teams/social-media-marketer/README.md",
+      "members": 1,
+      "skills": [
+        "teams/social-media-marketer/skills/onboarding/SKILL.md",
+        "teams/social-media-marketer/skills/first-run-routine/SKILL.md",
+        "teams/social-media-marketer/skills/posting-routine/SKILL.md",
+        "teams/social-media-marketer/skills/first-report/SKILL.md",
+        "teams/social-media-marketer/skills/page-audit/SKILL.md",
+        "teams/social-media-marketer/skills/growth-plan/SKILL.md",
+        "teams/social-media-marketer/skills/research-topic/SKILL.md",
+        "teams/social-media-marketer/skills/write-post/SKILL.md",
+        "teams/social-media-marketer/skills/publish-post/SKILL.md",
+        "teams/social-media-marketer/skills/reply-comments/SKILL.md",
+        "teams/social-media-marketer/skills/shift-handover/SKILL.md",
+        "teams/social-media-marketer/skills/work-shift/SKILL.md",
+        "teams/social-media-marketer/skills/networks/SKILL.md",
+        "teams/social-media-marketer/skills/make-image/SKILL.md",
+        "teams/social-media-marketer/skills/add-network/SKILL.md",
+        "teams/social-media-marketer/skills/brand-kit/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Facebook",
+          "Exa"
+        ]
+      }
+    },
+    {
+      "slug": "literature-surveyor",
+      "name": "Surveyor",
+      "release": "3.13.6",
+      "summary": "Turn verified literature into defensible research ideas, visual proposals and evolving research reports.",
+      "category": "Research",
+      "setupMinutes": 3,
+      "package": "packages/literature-surveyor.json",
+      "manifest": "teams/literature-surveyor/team.mausteam.json",
+      "readme": "teams/literature-surveyor/README.md",
+      "members": 1,
+      "skills": [
+        "teams/literature-surveyor/skills/research-surveyor-v2/SKILL.md",
+        "teams/literature-surveyor/skills/research-procedure-v2/SKILL.md",
+        "teams/literature-surveyor/skills/find-evidence-v2/SKILL.md",
+        "teams/literature-surveyor/skills/render-research-report-v2/SKILL.md",
+        "teams/literature-surveyor/skills/review-research-v2/SKILL.md",
+        "teams/literature-surveyor/skills/watch-research-v2/SKILL.md",
+        "teams/literature-surveyor/skills/surveyor-scripts-v2/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Exa"
+        ]
+      }
+    },
+    {
+      "slug": "video-maker",
+      "name": "Video Maker",
+      "release": "1.4.0",
+      "summary": "From a product, an idea or an article to angles, a sourced script and a 30–120 second narrated video — never rendered without your yes.",
+      "category": "Marketing",
+      "setupMinutes": 5,
+      "package": "packages/video-maker.json",
+      "manifest": "teams/video-maker/team.mausteam.json",
+      "readme": "teams/video-maker/README.md",
+      "members": 1,
+      "skills": [
+        "teams/video-maker/skills/plan-video/SKILL.md",
+        "teams/video-maker/skills/generate-video/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Exa"
+        ]
+      }
+    }
+  ]
+}
