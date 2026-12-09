@@ -11,7 +11,7 @@ author: QACI Duo
 # Add a social network that has no ready instructions
 
 ## When to use
-The owner asks to use a network that has no section in `workstreams/<trang>/golden.md` and no tool notes in memory.
+The owner gives a link to, or asks to use, a network that has no section in `workstreams/<trang>/golden.md` and no tool notes in memory.
 **Not for:** Facebook (see `publish-post` and memory).
 
 ## Procedure

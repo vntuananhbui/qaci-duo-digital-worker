@@ -15,7 +15,7 @@ Allowed by the owner's instruction in chat, or in a routine by a `[trang · mạ
 ## Steps
 1. The page, network and account id of the call match that network's section in `workstreams/<trang>/golden.md` and the file's folder. Mismatch: stop and report.
 2. Duplicates: `log/actions.md` (today's count against the GO limit, and this file's name). Already posted: do not post; say where it is.
-3. `COMPOSIO_MULTI_EXECUTE_TOOL` on `own_apps` with the slug from MEMORY.md (Facebook text: `FACEBOOK_CREATE_POST`, page_id, message): the text after `---`, unchanged.
+3. `COMPOSIO_MULTI_EXECUTE_TOOL` on `own_apps` with that network's slug from memory (Facebook text: `FACEBOOK_CREATE_POST`, page_id, message): the text after `---`, unchanged.
 4. Right after: log `- HH:MM [<trang> · <mạng>] Đăng <file> — <post id>`; in the file `Trạng thái: đã đăng <ngày giờ> · <post id>`; plan.md row `đã đăng`; golden.md `## Chủ đề đã đăng` line for its topic (count, lần cuối).
 5. Failure: log the exact error, check the page's latest posts, retry once at most, then tell the owner. Held for approval in a routine: do not retry, put it in "Cần bạn".
 6. Images only when the owner gave them; one fails: stop and report, never go text-only. CAPTCHA, security check or lost sign-in: stop and tell the owner.

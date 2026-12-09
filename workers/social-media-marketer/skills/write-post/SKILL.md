@@ -17,7 +17,8 @@ A quick caption in chat needs only the owner's words and the voice in `mission.m
 2. Facts only from a source you read (`research-topic`), never from memory. Your own words, no copied sentences. One takeaway per post, for the readers in `mission.md`.
 3. No engagement bait, no made-up reader question, no promise of price or result, no names of private people. An illustration is marked `ví dụ minh họa`.
 
-## Structure (Facebook shows plain text: no Markdown, `**` would show as is)
+## Structure (social networks show plain text: no Markdown, `**` would show as is)
+The network's section in golden.md wins on length, hashtags, links and whether an image is required (e.g. X is short, LinkedIn takes a link, Instagram needs an image). Facebook by default:
 - **Hook**, line 1: the point in under 15 words, in Unicode bold (𝗘𝗺𝗮𝗶𝗹 𝗹𝘂̛̀𝗮 đ𝗮̉𝗼...), one emoji at most.
 - Blank line, then 2 to 3 short paragraphs of 1 to 2 sentences, a blank line between each.
 - Steps or facts as a list, one per line, starting with `👉` or `•` (or `1️⃣ 2️⃣ 3️⃣` for steps).
