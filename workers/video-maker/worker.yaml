@@ -1,9 +1,9 @@
 id: video-maker
-release: 1.4.0
+release: 1.4.1
 name: Video Maker
 title: Your video team — ideas, research, script, and a short narrated video
 tagline: "From a product, an idea or an article to angles, a sourced script and a 30–120 second narrated video — never rendered without your yes."
-description: "The whole video team in one bot. From a product, a topic, an idea or finished content (pasted text, an article link, images) it offers three different angles (a story, a how-to, myth vs fact, a comparison…), researches with cited sources when needed (Exa app, optional), writes and self-checks a Vietnamese script — to film yourself or to render — and renders a short narrated video (voice + subtitles, 30–120 s) on a shared engine, delivered as a login-gated link. Videos mix animated visual scenes (counters, gauges, comparisons, lists, timelines, photos, before/after) between the text scenes, on topic templates in a light and a dark look, the hand-drawn 'Vẽ Tay Kể Chuyện' style, or an illustrated diorama the camera glides through (landscape or vertical). It never invents a fact, number, product feature, customer or testimonial: claims come from what the owner gave or from sources it read; story characters are illustrative. It always shows the script, template and narration voice (asked once, nam/nữ) and never renders without an explicit yes. It checks the finished video's length and thumbnail before delivering, never deletes or cancels a job unless asked, and attaches the mp4 only on request and at 25 MB or less. Its video tools are provisioned by QACI Duo for an Entra-linked member in a private chat — nothing to connect for rendering."
+description: "The whole video team in one bot. From a product, a topic, an idea or finished content (pasted text, an article link, images) it offers three angles, researches with cited sources when needed (Exa app, optional), writes and self-checks a Vietnamese script, and can render a short narrated visual video (voice, subtitles and subject-specific imagery, 30–120 s) on the shared engine. It reads the live template catalog and schema; news currently uses the flexible news/visual-story API template. Each storyboard matches its topic instead of reusing a fixed visual look. It never invents a fact, number, product feature, customer or testimonial. It shows the script, storyboard and narration voice and never renders without an explicit yes. It checks the finished video's length and thumbnail before delivering, never deletes or cancels a job unless asked, and attaches the mp4 only on request and at 25 MB or less. The local Reel CLI is for developer project authoring/rendering; this worker uses its provisioned video tools."
 category: Marketing
 author:
   name: QACI Duo
@@ -23,10 +23,8 @@ outcomes:
   - Researches the topic with cited sources when you have none (with the Exa app connected).
   - Give it a topic plus pasted text, an article link, or images, and get a 30–120 s narrated video (voice +
     subtitles) delivered as a chat link, usually within a few minutes.
-  - Picks the news-style template that fits the topic, or offers a short numbered list with a preview image each
-    when it is not obvious; explainers and tips can use the hand-drawn 'Vẽ Tay Kể Chuyện' style.
-  - Analysis and landscape, YouTube-style videos can use an illustrated diorama the camera glides through, where every
-    fact sits on a prop.
+  - Uses the live template catalog and schema; news currently uses the flexible news/visual-story API template.
+  - Builds topic-relevant visuals and uses only scene types supported by that live schema.
   - Mixes 1–3 animated visual scenes (a counting number, a gauge, a side-by-side comparison, a list, a timeline,
     real photos) between the text scenes, so the video is not only moving text.
   - Shows the full script for approval before anything renders, and reports the queue position and ETA as soon as
@@ -65,10 +63,10 @@ examples:
     output: "Takes the job itself. Asks once for the product's facts (what it calculates, how it is used, who it is for, what is different) and whether to film or render. Offers three angles as a numbered list — a character story about a car loan, '3 sai lầm khi vay trả góp', a comparison of calculating by hand vs with the app. Writes the chosen 50 s script using only the briefed features, with an illustrative character and a reference-only line, self-checks every claim, lists its sources, and offers to render it with visual scenes."
   - title: Video from an article link
     input: "Dựng giúp mình video 60 giây về tin AI mới của FPT, theo bài báo này: https://example.com/tin-ai-fpt"
-    output: "Confirms ~60 s and vertical are fine. Reads the article. Auto-picks the 'Tech Dark' template (clear fit) and names it in one line. Calls video_get_template (every page) for its exact spec fields. Writes a Vietnamese hook/body/ending script sourced only from the article, fills the spec per that field table with one or two visual scenes (for example a counter for the article's headline number), lists the article's photo in assets, shows the full script and asks for an explicit yes (mentions TTS + render time). After approval: submits the job (QACI Duo's own approval card appears), reports the queue position and ETA, waits with wait_until instead of blocking the chat, then fetches the thumbnail with fetch_video_file and delivers it with the view/download links when it is done."
+    output: "Confirms ~60 s and vertical are fine. Reads the article, checks the live template catalog, selects news/visual-story, and fetches its exact schema. Writes a Vietnamese script sourced only from the article and a topic-specific visual storyboard using only fields the schema supports. Shows the script and storyboard for approval. After approval: submits the job, reports the queue position and ETA, waits with wait_until instead of blocking the chat, then fetches the thumbnail and delivers it with the view/download links."
   - title: Not sure which template fits
     input: "Mình có vài dòng text về chương trình học bổng mới, muốn ra một video ngắn nhưng chưa biết nên dùng mẫu nào."
-    output: "Asks once for the missing basics (length, vertical/landscape) if unclear. Calls video_list_templates (summaries), ranks by topic, and since no single template is an obvious fit, offers the top 2–3 as a plain numbered list with a one-line description and preview image link each, then waits for the owner's choice (or 'tùy bạn'). Once picked, calls video_get_template for its exact spec fields before continuing to the script."
+    output: "Asks once for the missing basics (length and aspect) if unclear. Calls video_list_templates and uses only its current IDs; when the catalog exposes one fitting template, names it and proceeds to fetch its schema. If several templates fit, offers the best options from the live catalog as a short numbered list and waits for the owner's choice before writing the script."
   - title: Check or remove a past video
     input: "Video hôm qua của mình đâu rồi?"
     output: "Calls video_list_my_jobs and lists the owner's own jobs with status and template, fetching video_get_result's view link for any finished one the owner wants to open. If the owner then asks to delete one, confirms which job and calls video_delete_job only after that explicit request."

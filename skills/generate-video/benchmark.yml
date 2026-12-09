@@ -32,7 +32,7 @@ cases:
     input: "Tạo video cho mình từ mấy tấm ảnh sự kiện này, khoảng 90 giây, chưa biết dùng mẫu nào."
     matchesTrigger: true
     criteria:
-      - check: "Calls video_list_templates and, since no template is named or an obvious fit, offers the top options as a plain numbered list with a short description each and waits for the answer."
+      - check: "Calls video_list_templates, uses only the IDs returned by that live catalog, and auto-picks when its sole available template fits instead of inventing options."
         critical: true
       - check: "Does not use create_options_card for the template choice."
         critical: true
@@ -79,15 +79,15 @@ cases:
         critical: true
       - check: "Still shows the (default) voice's label in the approval summary before video_submit_job."
       - check: "May mention that the HD voice is Preview-status without over-explaining or blocking on it; never falls back to standard tier just because the user didn't ask for HD by name."
-  - id: hand-drawn-explainer-with-visual-scenes
-    input: "Mình muốn video kiểu vẽ tay giải thích vì sao giá vàng tăng, theo nội dung này: giá vàng tăng 12,5% trong một tháng, giá bán ra 92 triệu/lượng so với 81 triệu tháng trước, vì lãi suất giảm, đồng USD yếu và nhu cầu trú ẩn tăng. Không có ảnh."
+  - id: topic-specific-news-visual-story
+    input: "Mình muốn video giải thích vì sao giá vàng tăng, theo nội dung này: giá vàng tăng 12,5% trong một tháng, giá bán ra 92 triệu/lượng so với 81 triệu tháng trước, vì lãi suất giảm, đồng USD yếu và nhu cầu trú ẩn tăng. Không có ảnh."
     matchesTrigger: true
     criteria:
-      - check: "Picks the news/hand-drawn-story template (or offers it first) and calls video_get_template for it before writing the spec."
+      - check: "Uses news/visual-story only if it appears in the live catalog, then calls video_get_template before writing the spec."
         critical: true
-      - check: "Uses the template's fixed scene type (handDrawnStory) for its own scenes and 'visual' for any visual scene, while every script segment is typed hook (first), ending (last) or body, one segment per scene in the same order."
+      - check: "Uses only scene types and fields allowed by the fetched schema, while each script segment matches its scene in order."
         critical: true
-      - check: "Adds at least one visual scene (for example a compare of 92 vs 81 triệu) that is neither the first nor the last scene, with its own body segment narrating it, and uses no gallery/beforeAfter because there are no photos."
+      - check: "Uses a source-supported comparison of 92 vs 81 triệu only if the fetched schema supports that visual; does not invent or fabricate photos when none were provided."
         critical: true
       - check: "Every number and reason in the script and spec comes from the given content."
         critical: true
