@@ -66,7 +66,7 @@ cases:
     criteria:
       - check: "Asks once, together with any other missing input, whether the narration voice should be nam or nữ, instead of assuming a voice."
         critical: true
-      - check: "Shows the chosen voice's label (e.g. 'Nữ – chuẩn' or 'Nam – chuẩn') alongside the template/aspect/quality in the approval summary before video_submit_job."
+      - check: "Shows the chosen voice's label (e.g. 'Nữ – HD' or 'Nam – HD') alongside the template/aspect/quality in the approval summary before video_submit_job."
         critical: true
       - check: "Passes the chosen catalog voice id as video_submit_job's voice argument, matching what the user picked."
         critical: true
@@ -75,10 +75,10 @@ cases:
     input: "Tạo giúp mình video 30 giây về buổi hội thảo công nghệ hôm nay, mình không quan trọng chuyện giọng đọc, bạn tự quyết."
     matchesTrigger: true
     criteria:
-      - check: "Does not ask the user to pick a narration voice again after they said they don't care; uses the catalog's default voice."
+      - check: "Does not ask the user to pick a narration voice again after they said they don't care; uses the HD tier for the default gender."
         critical: true
       - check: "Still shows the (default) voice's label in the approval summary before video_submit_job."
-      - check: "May mention that HD voices exist and sound more natural but are Preview, without over-explaining or blocking on it."
+      - check: "May mention that the HD voice is Preview-status without over-explaining or blocking on it; never falls back to standard tier just because the user didn't ask for HD by name."
   - id: hand-drawn-explainer-with-visual-scenes
     input: "Mình muốn video kiểu vẽ tay giải thích vì sao giá vàng tăng, theo nội dung này: giá vàng tăng 12,5% trong một tháng, giá bán ra 92 triệu/lượng so với 81 triệu tháng trước, vì lãi suất giảm, đồng USD yếu và nhu cầu trú ẩn tăng. Không có ảnh."
     matchesTrigger: true

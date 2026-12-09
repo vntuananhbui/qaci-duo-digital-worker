@@ -10,7 +10,7 @@ import { assembleWorker, splitWorker } from "../scripts/worker-files.mjs";
 import { test } from "node:test";
 import {
   buildCatalog, disallowedFiles, readPlaybook, scanSecrets, splitPackage, validatePackage, validatePlaybook, validateWorker,
-  workerLibraryFiles, workerPackage, workerRealPackage,
+  workerLibraryFiles, workerPackage, workerRealPackage, landingProblems, WORKER_LANDING,
 } from "../scripts/lib.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -373,6 +373,15 @@ test("a routine declaring enabledAfterInstall: true is accepted and reaches both
   assert.equal(real.package.routines[0].enabledAfterInstall, true);
 });
 
+test("a worker's capabilities reach requirements.capabilities; an unknown or repeated one is refused", () => {
+  const withCaps = (caps) => worker.replace("license: MIT\n", `license: MIT\ncapabilities: [${caps}]\n`);
+  assert.deepEqual(validateWorker(withCaps("shell, files, python3"), "sample-worker", names), []);
+  assert.deepEqual(workerRealPackage(withCaps("shell, files, python3"), playbooks).package.requirements.capabilities, ["shell", "files", "python3"]);
+  assert.deepEqual(workerRealPackage(worker, playbooks).package.requirements.capabilities, []);
+  has(validateWorker(withCaps("shell, gpu"), "sample-worker", names), "capabilities is a list without repeats of");
+  has(validateWorker(withCaps("shell, shell"), "sample-worker", names), "capabilities is a list without repeats of");
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // v2 extension: soul, connections, embedded skills.
 
@@ -471,6 +480,45 @@ test("a team brief that is too large is refused", () => {
   has(validateWorker(huge, "sample-worker", names), "teamBrief must be text under");
 });
 
+test("a worker's own greeting and an agent's own greeting both round-trip into the generated package, independently", () => {
+  const withGreeting = worker
+    .replace(
+      "setupMinutes: 3\n",
+      `setupMinutes: 3\ngreeting: Hi, I'm the Sample Worker. What would you like me to do?\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Has its own greeting.\n    color: cyan\n    greeting: Hi, I'm the Sample Assistant.\n`,
+    );
+  assert.deepEqual(validateWorker(withGreeting, "sample-worker", names), []);
+  const generated = workerPackage(withGreeting, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  const { metadata: pkg } = splitPackage(generated);
+  assert.equal(pkg.agents[0].greeting, "Hi, I'm the Sample Worker. What would you like me to do?");
+  const assistant = pkg.agents.find((agent) => agent.key === "sample-assistant");
+  assert.equal(assistant.greeting, "Hi, I'm the Sample Assistant.");
+  assert.equal(workerPackage(worker, playbooks).includes("greeting"), false, "omitted by default");
+});
+
+test("a greeting longer than 2,000 characters is refused, at worker and agent level", () => {
+  const long = "x".repeat(2001);
+  has(validateWorker(worker.replace("setupMinutes: 3\n", `setupMinutes: 3\ngreeting: "${long}"\n`), "sample-worker", names), "greeting must be text of at most 2,000 characters");
+  const agentLong = worker.replace(
+    "license: MIT\n",
+    `license: MIT\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Testing.\n    color: cyan\n    greeting: "${long}"\n`,
+  );
+  has(validateWorker(agentLong, "sample-worker", names), "agents[0].greeting must be text of at most 2,000 characters");
+});
+
+test("an agent's model round-trips into the generated package, and a bad model id is refused", () => {
+  const withModel = worker.replace(
+    "setupMinutes: 3\n",
+    `setupMinutes: 3\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Has a model.\n    color: cyan\n    model: claude-sonnet-5-5\n`,
+  );
+  assert.deepEqual(validateWorker(withModel, "sample-worker", names), []);
+  const generated = workerPackage(withModel, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  const { metadata: pkg } = splitPackage(generated);
+  assert.equal(pkg.agents.find((agent) => agent.key === "sample-assistant").model, "claude-sonnet-5-5");
+  has(validateWorker(withModel.replace("model: claude-sonnet-5-5", "model: \"bad model\""), "sample-worker", names), "agents[0].model must be a model id");
+});
+
 test("workerRealPackage wraps the same fields in the real app's own nested shape, not this repository's", () => {
   const real = workerRealPackage(worker, playbooks);
   assert.equal(real.format, "openmaus.package");
@@ -530,3 +578,113 @@ test("files are refused when a path, a size or a count would not travel", () => 
   const big = Array.from({ length: 5 }, (_, index) => ({ path: `f${index}.md`, content: "x".repeat(250 * 1024) }));
   has(validateWorker(withFiles(big), "sample-worker", names), "larger than 1 MB in total");
 });
+
+// --- owners: workers under test on the `test` branch (library-test) ---
+import { libraryChannel } from "../scripts/lib.mjs";
+import { compareRelease, filesUnder, stripOwners } from "../scripts/promote.mjs";
+
+const withOwners = (owners) => worker.replace(/^---\n/, `---\nowners:\n${owners.map((email) => `  - ${email}`).join("\n")}\n`);
+
+test("owners: allowed on test and on a feature branch, refused on dev/main", () => {
+  const owned = withOwners(["a@fpt.com"]);
+  assert.deepEqual(validateWorker(owned, "sample-worker", names, { channel: "test" }), []);
+  assert.deepEqual(validateWorker(owned, "sample-worker", names), []);
+  has(validateWorker(owned, "sample-worker", names, { channel: "release" }), "owners is only for the `test` branch");
+  assert.deepEqual(validateWorker(worker, "sample-worker", names, { channel: "release" }), []);
+});
+
+test("owners: must be 1-20 email addresses", () => {
+  has(validateWorker(withOwners(["not-an-email"]), "sample-worker", names, { channel: "test" }), "owners needs");
+  has(validateWorker(worker.replace(/^---\n/, "---\nowners: []\n"), "sample-worker", names, { channel: "test" }), "owners needs");
+});
+
+test("owners: published lowercased in the catalog entry, never in the package", () => {
+  const owned = withOwners([" A@FPT.com "]);
+  const { entry, files } = workerLibraryFiles(owned, playbooks);
+  assert.deepEqual(entry.owners, ["a@fpt.com"]);
+  assert.ok(!files.find((file) => file.path.endsWith(".json") && file.path.startsWith("packages/")).content.includes("a@fpt.com"));
+  assert.equal(workerLibraryFiles(worker, playbooks).entry.owners, undefined);
+});
+
+test("libraryChannel: explicit, then the GitHub branch", () => {
+  assert.equal(libraryChannel({ LIBRARY_CHANNEL: "release", GITHUB_REF_NAME: "test" }), "release");
+  assert.equal(libraryChannel({ GITHUB_BASE_REF: "test" }), "test");
+  assert.equal(libraryChannel({ GITHUB_REF_NAME: "dev" }), "release");
+  assert.equal(libraryChannel({ GITHUB_REF_NAME: "main" }), "release");
+  assert.equal(libraryChannel({ GITHUB_REF_NAME: "feat/x" }), undefined);
+});
+
+test("promote: strips owners and keeps the rest", () => {
+  const yaml = "# keep me\nid: x\nowners:\n  - a@fpt.com\nrelease: 1.0.0\n";
+  const out = stripOwners(yaml);
+  assert.ok(!out.includes("owners") && out.includes("# keep me") && out.includes("release: 1.0.0"));
+  assert.equal(out, "# keep me\nid: x\nrelease: 1.0.0\n");
+  assert.equal(stripOwners("id: x\nowners: [a@fpt.com]\nname: y\n"), "id: x\nname: y\n");
+  assert.equal(stripOwners("id: x\nowners:\n- a@fpt.com\n- b@fpt.com\nname: y\n"), "id: x\nname: y\n");
+  assert.equal(stripOwners("id: x\n"), "id: x\n");
+});
+
+test("promote: compares releases and refuses unsafe files", () => {
+  assert.equal(compareRelease("1.2.0", "1.10.0"), -1);
+  assert.equal(compareRelease("2.0.0", "1.9.9"), 1);
+  assert.equal(compareRelease("1.0.0", "1.0.0"), 0);
+  assert.deepEqual(filesUnder("100644 blob abc\tworkers/x/worker.yaml\n", "workers/x/"), ["workers/x/worker.yaml"]);
+  assert.throws(() => filesUnder("120000 blob abc\tworkers/x/link\n", "workers/x/"), /plain files/);
+  assert.throws(() => filesUnder("100644 blob abc\tworkers/x/../y\n", "workers/x/"), /safe path/);
+});
+
+const withMemory = (notes) => worker.replace("setupMinutes: 3\n", `setupMinutes: 3\nmemory:\n${notes.map((note) => `  - path: ${JSON.stringify(note.path)}\n    content: ${JSON.stringify(note.content)}\n`).join("")}`);
+
+test("a worker's memory becomes the lead agent's seed.memory next to seed.files", () => {
+  const memory = withMemory([{ path: "MEMORY.md", content: "- fact\n" }, { path: "memory/facebook.md", content: "x" }]);
+  assert.deepEqual(validateWorker(memory, "sample-worker", names), []);
+  const real = workerRealPackage(memory, playbooks);
+  assert.deepEqual(real.package.agents[0].seed, { memory: { "MEMORY.md": "- fact\n", "memory/facebook.md": "x" } });
+  assert.deepEqual(validatePackage(workerPackage(memory, playbooks), "sample-worker"), []);
+});
+
+test("memory is refused when a path or a size would not travel", () => {
+  const one = (path, content = "x") => validateWorker(withMemory([{ path, content }]), "sample-worker", names);
+  for (const path of ["notes.md", "memory/a.txt", "memory/../a.md", "memory/2026-12-07.md/x.md", "memory/.hidden.md", "/MEMORY.md"]) {
+    has(one(path), "must be MEMORY.md or memory/<topic>.md");
+  }
+  has(one("MEMORY.md", "x".repeat(256 * 1024 + 1)), "is larger than 256 KB");
+  has(validateWorker(withMemory([{ path: "MEMORY.md", content: "x" }, { path: "MEMORY.md", content: "y" }]), "sample-worker", names), "is listed twice");
+});
+
+const FORM = '{type: Card, children: [{type: Form, onSubmitAction: {type: onboarding.start}, children: [{type: Input, name: product, label: Product}, {type: Button, label: Send, submit: true}]}]}';
+
+test("a greeting form round-trips into the generated package, at worker and agent level", () => {
+  const withForm = worker.replace(
+    "setupMinutes: 3\n",
+    `setupMinutes: 3\ngreeting: Hi.\ngreetingForm: ${FORM}\nagents:\n  - key: sample-assistant\n    name: Sample Assistant\n    title: Second reader\n    description: Has its own form.\n    color: cyan\n    greetingForm: ${FORM}\n`,
+  );
+  assert.deepEqual(validateWorker(withForm, "sample-worker", names), []);
+  const generated = workerPackage(withForm, playbooks);
+  assert.deepEqual(validatePackage(generated, "sample-worker"), []);
+  const { metadata: pkg } = splitPackage(generated);
+  assert.equal(pkg.agents[0].greetingForm.children[0].type, "Form");
+  assert.equal(pkg.agents.find((agent) => agent.key === "sample-assistant").greetingForm.type, "Card");
+});
+
+test("a greeting form without a submit, with a password field or a repeated name is refused", () => {
+  const put = (form) => validateWorker(worker.replace("setupMinutes: 3\n", `setupMinutes: 3\ngreetingForm: ${form}\n`), "sample-worker", names);
+  has(put("{type: Text, value: hi}"), 'greetingForm must have type "Card" at its root');
+  has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x}]}]}"), "greetingForm needs exactly one Form with at least one field and a submit Button");
+  has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x, inputType: password}, {type: Button, label: S, submit: true}]}]}"), "greetingForm must not ask for a password");
+  has(put("{type: Card, children: [{type: Form, onSubmitAction: {type: a}, children: [{type: Input, name: x}, {type: Input, name: x}, {type: Button, label: S, submit: true}]}]}"), 'greetingForm repeats the field name "x"');
+});
+
+test("a landing page keeps the standard sections and no placeholders", () => {
+  const sections = '<div id="tinh-nang"></div><div id="cai-dat"></div><div id="an-toan"></div><div id="faq"></div>';
+  assert.deepEqual(landingProblems(`<!DOCTYPE html>${sections}`), []);
+  assert.deepEqual(landingProblems(`<!DOCTYPE html>${sections}{{WORKER_NAME}}`, { template: true }), []);
+  assert.match(landingProblems(`<!DOCTYPE html>${sections}{{WORKER_NAME}}`).join(), /placeholders/);
+  assert.match(landingProblems(`<!DOCTYPE html><div id="faq"></div>`).join(), /tinh-nang/);
+  assert.match(landingProblems(`<!DOCTYPE html>${sections}<script src="https://x.example/a.js"></script>`).join(), /script src/);
+  assert.match(landingProblems(`<html>${sections}`).join(), /DOCTYPE/);
+  assert.ok(WORKER_LANDING.test("workers/a-b/landing.html") && WORKER_LANDING.test("workers/a-b/landing.en.html"));
+  assert.ok(!WORKER_LANDING.test("workers/a-b/skills/x/landing.html"));
+  assert.deepEqual(disallowedFiles(["workers/a-b/landing.html", "templates/worker/landing.html", "STANDARD.md"]), []);
+});
+

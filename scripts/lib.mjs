@@ -417,14 +417,23 @@ function skillEntry(playbook, source) {
 export const WORKER_SECTIONS = ["Mission", "Working rules", "Completion rule"];
 const WORKER_FIELDS = new Set([
   "id", "release", "name", "title", "tagline", "description", "category", "author", "license", "tags", "color",
-  "featured", "outcomes", "setupMinutes", "apps", "playbooks",
+  "featured", "outcomes", "setupMinutes", "apps", "capabilities", "playbooks",
+  // The people a worker under test belongs to (the `test` branch only): QACI Duo shows it to them alone.
+  "owners",
   // Optional multi-agent extension (backward compatible: a worker with none of these behaves exactly as before).
   "agents", "chiefOfStaff", "rooms", "routines",
   // Optional v2 extension: a full standing soul per agent, declared MCP connection slots, and whole embedded skills
   // (as opposed to the lightweight `playbooks` mechanism). All additive; see FORMAT.md.
   "soul", "connections", "skills", "teamBrief", "examples",
+  // Optional: this worker's own agent's first-thread message (replaces QACI Duo's default greeting). An extra
+  // agent's own greeting is declared per-agent, inside its agents[] entry instead.
+  "greeting",
+  // Optional: a form card QACI Duo shows right under the greeting (a show_widget tree); agents[].greetingForm per agent.
+  "greetingForm",
   // Starter files copied into each member's working files folder (package agents[chiefOfStaff].seed.files).
   "files",
+  // Starter notes for the lead agent's memory (package agents[chiefOfStaff].seed.memory): MEMORY.md and memory/<topic>.md.
+  "memory",
   // Tool+account pairs the owner is taken to have pre-approved to send without a card, but only when the member
   // installs the worker for themselves (assignTo "me", no admin assignment) — an admin/team install ignores this
   // field entirely. Mirrors the real app's shared/package-format.ts (standingOutboundRequestSchema).
@@ -439,7 +448,12 @@ export const isSeedFilePath = (path) => {
   return path.length <= 400 && parts.length <= 8 && parts[0].toLowerCase() !== "from-threads"
     && parts.every((part) => /^[\w][\w .-]{0,99}$/.test(part) && !part.endsWith("."));
 };
+// Mirrors QACI Duo's shared/package-format.ts isSeedPath: starter notes travel as MEMORY.md plus topic files.
+export const isSeedMemoryPath = (path) => path === "MEMORY.md" || (path.startsWith("memory/") && /^[\w][\w .-]{0,199}\.md$/.test(path.slice(7)));
 export const MAX_EXAMPLES = 12;
+/** What a worker needs from the AI that runs it: the closed vocabulary QACI Duo's capability gate checks each turn
+ * (shell commands, local files, sub-agents, outbound network, Python 3). Published as requirements.capabilities. */
+export const WORKER_CAPABILITIES = ["shell", "files", "subagents", "network", "python3"];
 
 /** The text under one `## heading` of a Markdown body. */
 export function section(body, heading) {
@@ -452,7 +466,30 @@ export function section(body, heading) {
 
 /** Every reason a Digital Worker file would not install; `playbookNames` are the playbooks in the repository
  * (shared pool: a name may be used as a lightweight playbook, a fully embedded skill, or both). */
-export function validateWorker(markdown, slug, playbookNames) {
+const OWNER_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_OWNERS = 20;
+
+/**
+ * Which library this checkout publishes: "test" (the `test` branch, published to `library-test`, where every worker
+ * may name its `owners`), "release" (`dev`/`main`, where `owners` must be gone), or undefined (anything else, e.g. a
+ * feature branch on a laptop: `owners` is checked for shape only). LIBRARY_CHANNEL wins; otherwise the branch GitHub
+ * Actions names (the pull request's base, or the pushed branch).
+ */
+export function libraryChannel(env = process.env) {
+  const explicit = env.LIBRARY_CHANNEL?.trim();
+  if (explicit === "test" || explicit === "release") return explicit;
+  const ref = env.GITHUB_BASE_REF || env.GITHUB_REF_NAME;
+  if (ref === "test") return "test";
+  if (ref === "dev" || ref === "main") return "release";
+  return undefined;
+}
+
+/** The owners' emails, trimmed and lowercased, as QACI Duo compares them; [] when the worker names none. */
+export function workerOwners(worker) {
+  return Array.isArray(worker.owners) ? worker.owners.map((email) => String(email).trim().toLowerCase()) : [];
+}
+
+export function validateWorker(markdown, slug, playbookNames, { channel } = {}) {
   const errors = [];
   const fail = (message) => errors.push(message);
   if (!SLUG.test(slug)) fail(`the folder name "workers/${slug}/" must use lowercase letters, digits and hyphens`);
@@ -468,6 +505,13 @@ export function validateWorker(markdown, slug, playbookNames) {
   for (const heading of WORKER_SECTIONS) if (!section(body, heading)) fail(`the body is missing a non-empty \`## ${heading}\` section`);
 
   if (worker.id !== slug) fail(`id must match the file name: \`id: ${slug}\``);
+  if (worker.owners !== undefined) {
+    if (channel === "release") {
+      fail("owners is only for the `test` branch; promote the worker with scripts/promote.mjs, which removes it");
+    } else if (!list(worker.owners, MAX_OWNERS) || worker.owners.length === 0 || worker.owners.some((email) => typeof email !== "string" || !OWNER_EMAIL.test(email.trim()))) {
+      fail(`owners needs 1-${MAX_OWNERS} email addresses`);
+    }
+  }
   if (!/^\d+\.\d+\.\d+$/.test(String(worker.release ?? ""))) fail("release must be a semantic version such as 1.0.0");
   if (!text(worker.name, 100)) fail("name is required (at most 100 characters)");
   if (!text(worker.title, 200)) fail("title is required (the role, at most 200 characters)");
@@ -484,6 +528,12 @@ export function validateWorker(markdown, slug, playbookNames) {
   }
   if (worker.setupMinutes !== undefined && (!Number.isInteger(worker.setupMinutes) || worker.setupMinutes < 1 || worker.setupMinutes > 240)) {
     fail("setupMinutes must be a whole number of minutes from 1 to 240");
+  }
+  if (worker.capabilities !== undefined) {
+    const caps = worker.capabilities;
+    if (!list(caps, WORKER_CAPABILITIES.length) || caps.some((cap) => !WORKER_CAPABILITIES.includes(cap)) || new Set(caps).size !== caps.length) {
+      fail(`capabilities is a list without repeats of: ${WORKER_CAPABILITIES.join(", ")}`);
+    }
   }
   if (worker.apps !== undefined && !list(worker.apps, 30)) fail("apps allows at most 30 entries");
   for (const [index, app] of (Array.isArray(worker.apps) ? worker.apps : []).entries()) {
@@ -522,6 +572,32 @@ export function validateWorker(markdown, slug, playbookNames) {
     }
   }
 
+  if (worker.memory !== undefined) {
+    if (!Array.isArray(worker.memory)) fail("memory must be a list of {path, content}");
+    else {
+      if (worker.memory.length > SEED_FILES_MAX) fail(`memory has more than ${SEED_FILES_MAX} files`);
+      const seen = new Set();
+      let total = 0;
+      for (const [index, note] of worker.memory.entries()) {
+        const at = `memory[${index}]`;
+        if (!note || typeof note !== "object" || typeof note.path !== "string" || typeof note.content !== "string") {
+          fail(`${at} needs a text path and content`);
+          continue;
+        }
+        if (!isSeedMemoryPath(note.path)) {
+          fail(`${at}.path "${note.path}" must be MEMORY.md or memory/<topic>.md`);
+          continue;
+        }
+        if (seen.has(note.path)) fail(`${at}.path is listed twice: ${note.path}`);
+        seen.add(note.path);
+        const bytes = Buffer.byteLength(note.content);
+        total += bytes;
+        if (bytes > SEED_FILE_MAX_BYTES) fail(`${at} (${note.path}) is larger than 256 KB`);
+      }
+      if (total > SEED_FILES_MAX_BYTES) fail("memory is larger than 1 MB in total");
+    }
+  }
+
   if (worker.playbooks !== undefined && (!list(worker.playbooks, 30) || worker.playbooks.length === 0)) fail("playbooks, when present, needs 1-30 entries");
   if (worker.skills !== undefined && (!list(worker.skills, 30) || worker.skills.length === 0)) fail("skills, when present, needs 1-30 entries");
   if ((worker.playbooks?.length ?? 0) + (worker.skills?.length ?? 0) === 0) fail("a worker needs at least one playbook or skill (playbooks: or skills:)");
@@ -554,6 +630,9 @@ export function validateWorker(markdown, slug, playbookNames) {
   if (worker.teamBrief !== undefined && (typeof worker.teamBrief !== "string" || Buffer.byteLength(worker.teamBrief) > TEAM_BRIEF_MAX_BYTES)) {
     fail(`teamBrief must be text under ${TEAM_BRIEF_MAX_BYTES} bytes`);
   }
+  if (worker.greeting !== undefined && !text(worker.greeting, 2000)) fail("greeting must be text of at most 2,000 characters");
+  const formProblem = greetingFormProblem(worker.greetingForm);
+  if (formProblem) fail(`greetingForm ${formProblem}`);
   if (worker.examples !== undefined) {
     if (!list(worker.examples, MAX_EXAMPLES)) fail(`examples allows at most ${MAX_EXAMPLES} entries`);
     for (const [index, example] of (Array.isArray(worker.examples) ? worker.examples : []).entries()) {
@@ -591,6 +670,10 @@ export function validateWorker(markdown, slug, playbookNames) {
       if (agent?.connections !== undefined && (!list(agent.connections, MAX_CONNECTIONS) || agent.connections.some((key) => !connectionKeys.has(key)))) {
         fail(`${at}.connections must name a key declared in this worker's own connections`);
       }
+      if (agent?.greeting !== undefined && !text(agent.greeting, 2000)) fail(`${at}.greeting must be text of at most 2,000 characters`);
+      const agentFormProblem = greetingFormProblem(agent?.greetingForm);
+      if (agentFormProblem) fail(`${at}.greetingForm ${agentFormProblem}`);
+      if (agent?.model !== undefined && (!text(agent.model, 200) || !/^[A-Za-z0-9][A-Za-z0-9._:\/-]*$/.test(agent.model))) fail(`${at}.model must be a model id of at most 200 characters, e.g. claude-sonnet-5-5`);
     }
   }
   if (worker.chiefOfStaff !== undefined && !agentKeys.has(worker.chiefOfStaff)) fail(`chiefOfStaff "${worker.chiefOfStaff}" is not an agent key`);
@@ -680,6 +763,9 @@ function packageFields(worker, playbooksByName) {
     ...(skillsFor(extra) ? { skills: skillsFor(extra) } : {}),
     ...(extra?.soul ? { soul: extra.soul } : {}),
     ...(connectionKeys?.length ? { connections: connectionKeys } : {}),
+    ...(extra?.greeting ? { greeting: extra.greeting } : {}),
+    ...(extra?.greetingForm ? { greetingForm: extra.greetingForm } : {}),
+    ...(extra?.model ? { model: extra.model } : {}),
   });
   // A worker whose own top-level fields are not the team's lead — it names a real teammate as chiefOfStaff
   // instead — doesn't need a bot of its own: id/name/title/description/color stay package metadata only (the
@@ -693,9 +779,12 @@ function packageFields(worker, playbooksByName) {
     ...extraAgents.map((extra) => agent(extra.key, extra.name, extra.title, extra.description, extra.color, extra, extra.connections)),
   ];
   const chiefOfStaff = worker.chiefOfStaff ?? worker.id;
-  if (worker.files?.length) {
+  if (worker.files?.length || worker.memory?.length) {
     const chief = agents.find((entry) => entry.key === chiefOfStaff);
-    chief.seed = { files: Object.fromEntries(worker.files.map((file) => [file.path, file.content])) };
+    chief.seed = {
+      ...(worker.memory?.length ? { memory: Object.fromEntries(worker.memory.map((note) => [note.path, note.content])) } : {}),
+      ...(worker.files?.length ? { files: Object.fromEntries(worker.files.map((file) => [file.path, file.content])) } : {}),
+    };
   }
   const rooms = (worker.rooms ?? []).map((room) => ({
     key: room.key, name: room.name, members: room.members, bulletin: room.bulletin, defaultResponder: room.defaultResponder,
@@ -717,7 +806,7 @@ function packageFields(worker, playbooksByName) {
     ...(worker.tags ? { tags: worker.tags } : {}),
     outcomes: worker.outcomes,
     setupMinutes: worker.setupMinutes ?? 5,
-    requirements: { apps, capabilities: [], platforms: ["any"] },
+    requirements: { apps, capabilities: [...(worker.capabilities ?? [])], platforms: ["any"] },
     team: { name: worker.name.slice(0, 60).trim(), leader: chiefOfStaff, ...(worker.teamBrief ? { brief: worker.teamBrief } : {}) },
     agents,
     ...(rooms.length ? { rooms } : {}),
@@ -894,6 +983,8 @@ export function workerLibraryFiles(markdown, playbooksByName) {
     members: members.length,
     skills: skills.map((skill) => skill.path),
     requires: { apps: (worker.apps ?? []).map((app) => app.label) },
+    // Only on `library-test`: who may see and add this worker under test (QACI Duo filters on it server-side).
+    ...(workerOwners(worker).length ? { owners: workerOwners(worker) } : {}),
   };
   return {
     entry,
@@ -925,6 +1016,25 @@ export const WORKER_FILE = new RegExp(`^workers\\/(${LAYOUT_ID})\\/worker\\.yaml
 export const WORKER_BRIEF = new RegExp(`^workers\\/(${LAYOUT_ID})\\/BRIEF\\.md$`);
 export const WORKER_SOUL = new RegExp(`^workers\\/(${LAYOUT_ID})\\/souls\\/([a-z0-9][a-z0-9_-]*)\\.md$`);
 export const SKILL_FILE = new RegExp(`^${SKILL_DIR}\\/SKILL\\.md$`);
+/** A worker's landing page (STANDARD.md, "Landing page"): landing.html in the owner's default language, landing.en.html optional. */
+export const WORKER_LANDING = new RegExp(`^workers\\/(${LAYOUT_ID})\\/landing(?:\\.en)?\\.html$`);
+/** Section ids every landing page keeps from templates/worker/landing.html. */
+export const LANDING_SECTIONS = ["tinh-nang", "cai-dat", "an-toan", "faq"];
+export const MAX_LANDING_BYTES = 300 * 1024;
+
+/** Problems with a landing page; `template` allows the {{PLACEHOLDERS}} only templates/worker/landing.html may keep. */
+export function landingProblems(html, { template = false } = {}) {
+  const problems = [];
+  if (Buffer.byteLength(html, "utf8") > MAX_LANDING_BYTES) problems.push(`is larger than ${MAX_LANDING_BYTES / 1024} KB; host videos and images elsewhere and link them`);
+  if (!/^\s*(?:<!--[\s\S]*?-->\s*)?<!doctype html>/i.test(html)) problems.push("must start with <!DOCTYPE html>");
+  if (/<script[^>]*\ssrc=/i.test(html)) problems.push("must not load scripts from elsewhere (<script src>); keep the page self-contained");
+  for (const id of LANDING_SECTIONS) if (!new RegExp(`id=["']${id}["']`).test(html)) problems.push(`is missing the section id="${id}" from templates/worker/landing.html`);
+  if (!template) {
+    const left = [...new Set(html.match(/\{\{[A-Z0-9_]+\}\}/g) ?? [])];
+    if (left.length) problems.push(`still has template placeholders: ${left.slice(0, 5).join(", ")}${left.length > 5 ? ", ..." : ""}`);
+  }
+  return problems;
+}
 
 /** Where a repository path sits in the layout: the skill it belongs to (`owner` is null for a shared skill), or null. */
 export function skillOf(path) {
@@ -939,16 +1049,17 @@ const ALLOWED_FILES = [
   WORKER_BRIEF,
   WORKER_SOUL,
   SKILL_FILE,
+  WORKER_LANDING,
   // A skill's benchmark cases, and what a QACI Duo answered on them (scripts/benchmark-lib.mjs).
   new RegExp(`^${SKILL_DIR}\\/benchmark\\.yml$`),
   new RegExp(`^${SKILL_DIR}\\/runs\\/(?:local|dev)\\.json$`),
-  /^templates\/(?:worker\/(?:worker\.yaml|BRIEF\.md|souls\/[a-z0-9][a-z0-9_-]*\.md)|skill\/(?:SKILL\.md|benchmark\.yml))$/,
+  /^templates\/(?:worker\/(?:worker\.yaml|BRIEF\.md|landing\.html|souls\/[a-z0-9][a-z0-9_-]*\.md)|skill\/(?:SKILL\.md|benchmark\.yml))$/,
   /^scripts\/[a-z0-9-]+\.mjs$/,
   /^tests\/[a-z0-9.-]+\.mjs$/,
   // Declarative JSON Schema documenting the hand-written validators above.
   /^schema\/[a-z0-9.-]+\.schema\.json$/,
   /^\.github\/(?:CODEOWNERS|PULL_REQUEST_TEMPLATE\.md|workflows\/[a-z0-9-]+\.yml|ISSUE_TEMPLATE\/[a-z0-9-]+\.yml)$/,
-  /^(?:README|CONTRIBUTING|FORMAT|SECURITY|AGENTS|CLAUDE|REVIEW_CHECKLIST)\.md$/,
+  /^(?:README|CONTRIBUTING|FORMAT|SECURITY|AGENTS|CLAUDE|REVIEW_CHECKLIST|STANDARD)\.md$/,
   /^(?:LICENSE|package\.json|package-lock\.json|\.gitignore|next\.config\.ts|tsconfig\.json|next-env\.d\.ts)$/,
   // The public browsing website (Next.js App Router).
   /^app\/(?:[a-z0-9_.[\]-]+\/)*[a-z0-9_.[\]-]+\.(?:tsx|ts|css|svg)$/,
@@ -959,4 +1070,37 @@ const ALLOWED_FILES = [
 /** Files a pull request may not add: anything outside the known layout (binaries, scripts beside a playbook, …). */
 export function disallowedFiles(paths) {
   return paths.filter((path) => !ALLOWED_FILES.some((pattern) => pattern.test(path)));
+}
+
+export const GREETING_FORM_MAX_BYTES = 8000;
+
+/** A light check of a greeting form (QACI Duo validates the full widget tree on import): a Card with a Form whose
+ * onSubmitAction is set and a submit Button, field names unique, no password field. Returns the problem or null. */
+export function greetingFormProblem(form) {
+  if (form === undefined) return null;
+  if (!form || typeof form !== "object" || Array.isArray(form)) return "must be a widget object";
+  if (form.type !== "Card") return 'must have type "Card" at its root';
+  if (Buffer.byteLength(JSON.stringify(form)) > GREETING_FORM_MAX_BYTES) return `must be under ${GREETING_FORM_MAX_BYTES} bytes`;
+  const names = new Set();
+  let forms = 0, submits = 0, problem = null;
+  const walk = (node, inForm) => {
+    if (problem || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) { node.forEach((child) => walk(child, inForm)); return; }
+    if (node.type === "Form") {
+      forms += 1;
+      if (!node.onSubmitAction || typeof node.onSubmitAction.type !== "string") problem = "Form needs onSubmitAction: {type}";
+      inForm = true;
+    }
+    if (node.type === "Button" && node.submit === true) { if (!inForm) problem = "submit Button must sit inside a Form"; submits += 1; }
+    if (typeof node.name === "string" && ["Input", "Textarea", "Select", "RadioGroup", "Checkbox"].includes(node.type)) {
+      if (names.has(node.name)) problem = `repeats the field name "${node.name}"`;
+      names.add(node.name);
+    }
+    if (node.inputType === "password") problem = "must not ask for a password";
+    for (const [key, value] of Object.entries(node)) if (key !== "onSubmitAction" && typeof value === "object") walk(value, inForm);
+  };
+  walk(form, false);
+  if (problem) return problem;
+  if (forms !== 1 || submits < 1 || names.size === 0) return "needs exactly one Form with at least one field and a submit Button";
+  return null;
 }

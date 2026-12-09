@@ -44,7 +44,7 @@ Ask once, all together, only for what you cannot infer; keep it short.
 | Aspect: vertical or landscape | no | vertical (`9:16`); offer only aspects the chosen template lists in `aspects` |
 | Length | no | ~60 s, anywhere in the engine's allowed range (confirm against `video_list_templates`'s limits, not a fixed number) |
 | Quality (`profile`) | no | the engine's default profile (720p); ask before using a higher one — it costs more render time |
-| Narration voice (nam/nữ) | no | the catalog's default voice (nữ – giọng chuẩn / female standard) |
+| Narration voice (nam/nữ) | no | HD tier (nữ – HD / female-hd) — standard pronounces an English name or term inside a Vietnamese sentence badly; ask only nam/nữ, never standard/HD |
 
 *Check:* if the user gave only a bare topic with no text/link/images at all, run `plan-video` first (it researches
 with sources, or asks for them) — never invent the content of a video from general knowledge.
@@ -76,12 +76,17 @@ it becomes the spoken narration. Switch language only if the owner writes to you
 
 1. **Clarify the brief.** Ask once for the *Inputs* above that are missing. If the user names a specific template or
    says "tùy bạn" ("up to you"), skip straight to step 2's auto-pick.
-   - **Narration voice.** Ask once, in the same message as the other missing inputs: "Giọng đọc nam hay nữ?" You may
-     mention that HD voices sound more natural but are still Preview (may change later) if the user wants to know the
-     options — don't over-explain unless asked. If the user says they don't care, or doesn't answer this part at
-     all, use the catalog's default voice (nữ – giọng chuẩn) and never ask again this conversation. The actual catalog
-     (ids, labels, gender, tier, whether a voice is Preview) comes from `video_list_templates`'s `voices` list in step
-     2 — check it rather than assuming fixed ids, the same as templates.
+   - **Narration voice.** Ask once, in the same message as the other missing inputs: "Giọng đọc nam hay nữ?" — only
+     gender, never tier. Use the **HD tier** (`female-hd`/`male-hd`) for the matching gender by default, standard
+     tier only if the user asks for it by name ("giọng chuẩn", "giọng thường") or explicitly declines HD; mention in
+     passing that HD is still Azure Preview (may change later) only if the user asks about tiers — don't over-explain
+     unless asked. If the user says they don't care about gender, or doesn't answer this part at all, use `female-hd`
+     and never ask again this conversation. **Why HD, not standard:** the standard tier reads a Vietnamese sentence
+     with an English name or term in it (a person, a company, a product — "Anthropic", "OpenAI") badly enough that
+     even the surrounding Vietnamese words come out wrong; HD gets both right. The actual catalog (ids, labels,
+     gender, tier, whether a voice is Preview) comes from `video_list_templates`'s `voices` list in step 2 — check it
+     rather than assuming fixed ids, the same as templates. If the catalog has no `-hd` entry for the chosen gender
+     (a future catalog change), fall back to that gender's standard entry instead.
 
 2. **Pick the template, then get its schema.**
    - Call `video_list_templates` (read-only; call it fresh each time — the set of templates and its limits are
@@ -155,9 +160,9 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      approved.
 
 4. **Submit the job.** Call `video_submit_job(template, aspect, script, spec, profile, voice, assets)` — `voice` is
-   the catalog id from step 1/2 (omit it only if the user never named one and you're using the catalog default; the
-   engine then applies that default itself); `assets` is `[{url}, …]` for every image URL the spec uses (omit it when
-   the spec has none). This tool is `requires_human_approval`: QACI Duo shows its own approval
+   the catalog id from step 1/2, always the HD id for the chosen (or default) gender unless the user asked for
+   standard tier by name; `assets` is `[{url}, …]` for every image URL the spec uses (omit it when the spec has
+   none). This tool is `requires_human_approval`: QACI Duo shows its own approval
    card for the call automatically — you do not need a second card for the submission itself, only make sure the
    script was already shown and agreed in chat (step 3) so the card is not the owner's first look at it.
    - **`400 invalid_voice`:** the voice id used is no longer in the catalog (it changed between step 2 and now). Call
@@ -274,15 +279,16 @@ Mẫu: <template> · Khổ: <vertical|landscape> · Độ dài: <n> s · Chất 
 
 **Request:** "Dựng giúp mình video 60 giây về tin AI mới của FPT, theo bài báo này: <link>."
 
-**Response outline:** Asks only for aspect and narration voice if unclear (default vertical, default nữ – giọng
-chuẩn) and confirms ~60 s is fine. Reads the article at the link. Calls `video_list_templates`; "Tech Dark" fits the
-topic clearly, so it is auto-picked and named in one line; owner answers "giọng nam" to the voice question, which
-matches catalog id `male`. Calls `video_get_template("news/tech-dark")` and every `nextPart` page for its field table
-and example. Writes a Vietnamese script sourced only from the article (hook, body, body, body, ending) and fills
-`spec` per that field table: `hook`, a `body` with the article's photo in its image field, a `visual` `counter` scene
-for the article's "+40% hiệu năng AI" (its segment says that number), another `body`, `ending`; the photo URL also
-goes into `assets`. Shows the full script plus "Giọng đọc: Nam – chuẩn · Cảnh 3: số đếm +40%" and asks "Mình render
-bản này nhé? Mất khoảng TTS + vài phút render." Owner says yes → `video_submit_job(..., voice: "male", assets:
+**Response outline:** Asks only for aspect and narration voice if unclear (default vertical, default HD tier) and
+confirms ~60 s is fine. Reads the article at the link. Calls `video_list_templates`; "Tech Dark" fits the topic
+clearly, so it is auto-picked and named in one line; owner answers "giọng nam" to the voice question (gender only),
+which maps to catalog id `male-hd` (HD tier by default). Calls `video_get_template("news/tech-dark")` and every
+`nextPart` page for its field table and example. Writes a Vietnamese script sourced only from the article (hook,
+body, body, body, ending) — it covers "Anthropic" and "OpenAI" by name, which HD reads correctly — and fills `spec`
+per that field table: `hook`, a `body` with the article's photo in its image field, a `visual` `counter` scene for
+the article's "+40% hiệu năng AI" (its segment says that number), another `body`, `ending`; the photo URL also goes
+into `assets`. Shows the full script plus "Giọng đọc: Nam – HD · Cảnh 3: số đếm +40%" and asks "Mình render bản này
+nhé? Mất khoảng TTS + vài phút render." Owner says yes → `video_submit_job(..., voice: "male-hd", assets:
 [{url: <photo>}])` → QACI Duo's own approval card appears and is approved → "Đã xếp hàng, vị trí 1, dự kiến xong
 khoảng 2 phút." → `wait_until` on the status URL, turn ends. When it fires: `video_get_job` shows
 `done` → `video_get_result` → `fetch_video_file(job_id, kind: "thumb")`, thumbnail attached, temp file deleted →

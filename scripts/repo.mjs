@@ -6,13 +6,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assembleWorker } from "./worker-files.mjs";
-import { SKILL_FILE, WORKER_BRIEF, WORKER_FILE, WORKER_SOUL, readPlaybook, splitPackage, validatePackage, validatePlaybook, validateWorker, workerPackage } from "./lib.mjs";
+import { SKILL_FILE, WORKER_BRIEF, WORKER_FILE, WORKER_SOUL, libraryChannel, readPlaybook, splitPackage, validatePackage, validatePlaybook, validateWorker, workerPackage } from "./lib.mjs";
 
 /**
  * Valid skills by name (`playbooks`, the name the package builder knows them by), where each lives (`skillDirs`),
  * valid workers, and every problem found, from the given repository-relative paths.
  */
-export function loadRepository(root, paths) {
+export function loadRepository(root, paths, { channel = libraryChannel() } = {}) {
   const errors = [];
   const playbooks = new Map();
   const owners = new Map(); // skill name -> owning worker id, or null for skills/<name>/
@@ -49,7 +49,7 @@ export function loadRepository(root, paths) {
       continue;
     }
     const markdown = assembled.markdown;
-    const problems = validateWorker(markdown, id, new Set(owners.keys()));
+    const problems = validateWorker(markdown, id, new Set(owners.keys()), { channel });
     let carried = [];
     if (!problems.length) {
       const { metadata } = splitPackage(markdown);

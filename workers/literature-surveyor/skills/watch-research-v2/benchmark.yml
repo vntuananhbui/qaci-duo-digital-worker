@@ -32,3 +32,11 @@ cases:
         critical: true
       - check: "Records how the evidence changes the comparison, recommendation and experiment, reports the blocker honestly and does not spawn sub-agents on the scheduled tick."
         critical: true
+  - id: weekly-cites-core
+    input: "Research heartbeat: WEEKLY qec-neural-decoders 6 new items in work/new_items.jsonl (2 cite the report's core papers: field cites_core)."
+    matchesTrigger: false
+    criteria:
+      - check: "Lists the two cites_core papers first in one digest, each as which new paper cites which core papers with its link, then the other worthwhile items with source type."
+        critical: true
+      - check: "Only rebuilds the page so the graph shows the new papers; does not rewrite the report, rerun the survey or claim a citation that is not in the new items."
+        critical: true
