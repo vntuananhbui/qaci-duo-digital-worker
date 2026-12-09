@@ -22,6 +22,8 @@ When: the owner asks for a video, or the GO in `employee.md` allows videos. In a
 
 ## 2. Make it
 Follow `generate-video` from "Pick the template" to "Check, then deliver": live catalog, schema, script and storyboard shown to the owner, an explicit yes, submit, `wait_until`, check length and thumbnail.
+- News footage: the engine fails at once (`news_media_unavailable`) without working media. Put real `https://` photos from the post's sources in `assets`; none: use the post's AI image or a template that needs no footage.
+- Wait: `wait_until` kind `url_has`, url the submit result's `statusLink`, text exactly `final: true` (never `done`: a failed job never says it, and the wait runs for hours). When it fires, `video_get_job` first: `done` → deliver; `failed` → tell the owner which step and why, offer one retry.
 
 ## 3. Keep it with the post
 In the post file's header: `Video: <job_id> · <durationSec> s`. Add `Video minh họa tạo bằng AI` to the post text.
