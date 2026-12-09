@@ -10,7 +10,7 @@ author: QACI Duo
 
 # Write a post for the page
 
-A quick caption in chat needs only the owner's words and the voice in `mission.md`: answer at once. For the page's own posts open `pages/<trang>/golden.md` (voice, length, `## Chủ đề đã đăng`) and `content/<trang>/plan.md` (pillars).
+A quick caption in chat needs only the owner's words and the voice in `mission.md`: answer at once. For the page's own posts open `workstreams/<trang>/golden.md` (voice, length, `## Chủ đề đã đăng`) and `content/<trang>/plan.md` (pillars).
 
 ## Content
 1. Topic: the owner's request, or the pillar due in plan.md. Prefer a topic not posted in the last 7 days (`## Chủ đề đã đăng`), unless it is real news.

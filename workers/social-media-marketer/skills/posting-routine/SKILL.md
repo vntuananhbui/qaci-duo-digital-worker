@@ -10,7 +10,7 @@ author: QACI Duo
 
 # Posting routine after "go"
 
-Needs: plan.md `đã chốt`, a `[<trang> · <mạng>] GO: ... limits` in `owner_rulings.md`, the page id in golden.md.
+Needs: plan.md `đã chốt`, a `[<trang> · <mạng>] GO: ... limits` in `employee.md`, the page id in golden.md.
 
 **Rule: one ready post ahead.** Each page and network with a GO always has at least one file with `Trạng thái: sẵn sàng` in `content/<trang>/<mạng>/`. Whenever a post goes out (routine or chat), write the next one (`write-post`).
 
@@ -25,8 +25,8 @@ Needs: plan.md `đã chốt`, a `[<trang> · <mạng>] GO: ... limits` in `owner
 
 ## Routine instructions (the run cannot see the chat)
 "Đăng bài theo lịch cho trang <name> trên <mạng>.
-Work in workerFilesFolder; page_id <id>, folder pages/<trang>.
-1. Read only your files: owner_rulings.md, log/actions.md, golden.md, and the oldest file with Trạng thái sẵn sàng in content/<trang>/<mạng>/. No GO or limit reached: publish nothing and say why in one line. No ready file: go to 3.
+Work in workerFilesFolder; page_id <id>, folder workstreams/<trang>.
+1. Read only your files: employee.md, log/actions.md, golden.md, and the oldest file with Trạng thái sẵn sàng in content/<trang>/<mạng>/. No GO or limit reached: publish nothing and say why in one line. No ready file: go to 3.
 2. Publish it with skill publish-post as your first Composio call.
 3. Write the next ready post with skills research-topic and write-post.
 Tools: slugs in MEMORY.md, sync_response_to_workbench false; never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE. Reply to the owner in two short Vietnamese lines: the post's link and source link (or why nothing went out), and the next post's topic."

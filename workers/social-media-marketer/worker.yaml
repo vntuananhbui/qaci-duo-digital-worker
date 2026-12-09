@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.0.19
+release: 4.1.0
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -58,6 +58,7 @@ skills: &id001
 - publish-post
 - reply-comments
 - shift-handover
+- work-shift
 - add-network
 - brand-kit
 agents:
@@ -165,13 +166,7 @@ routines:
   name: Heartbeat
   agent: marketer
   prompt: |-
-    Ca làm việc (Heartbeat). This is a routine run: nobody is watching, so act only inside a GO in owner_rulings.md; one small job per run. Work in workerFilesFolder. Never create, copy or change a routine.
-    1. Start of shift: read AGENT_STATE.md and TASKS.md (a missing file is created from its template in skill shift-handover). No mission.md and no TASKS.md means nobody has started yet: reply NOTHING NEW.
-    2. Onboarding (T1 to T3) not finished, or no GO in owner_rulings.md: do not publish, comment, reply or schedule anything. T3 Done and log/actions.md has no 'Kết quả đầu tiên đã gửi' line (the T3 run failed to send it): send the message from skill first-report, then log that line. T3 Doing for over 30 minutes: check trigger_info and write what is stuck in AGENT_STATE.md.
-    3. With a GO: pick the one page with a job due (a TASKS.md row whose Hạn is today or past, new comments, numbers older than 7 days). Posts are published by the page's own 'Đăng bài' routine, not here (a GO but no such routine: put it under Cần bạn). Do one small job inside the GO: answer the simple comments it covers (skill reply-comments), refresh the page numbers (skill page-audit), the due TASKS.md row, or, only if owner_rulings.md has 'Báo cáo xu hướng tuần' and none went out this week, a short trend report (skill research-topic). Outside the GO: Cần bạn. Log every outward action at once in log/actions.md.
-    4. End of shift: 17:00 or later and no 'Báo cáo cuối ca' line today in log/actions.md: do the end of shift in skill shift-handover (golden.md and a handover per page worked, AGENT_STATE.md), reply with Đã làm (with links), Tiếp theo, Cần bạn (one message, a heading per page), then log '- HH:MM [tất cả] Báo cáo cuối ca'.
-    5. Nothing due and no report due: the whole reply is NOTHING NEW and you write nothing (if QACI Duo shows that word to the owner, it is the only case; any other reply is for the owner).
-    6. The reply is read by the owner in chat and they are not technical: finish every run that did work with a short plain note in the owner's language (Vietnamese) saying what you did, the main result and what you need from them. Never end with DONE or an error code; on failure one plain line: what went wrong and what the owner can do.
+    Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md and TASKS.md, then follow shift.md (missing: create it from skill work-shift). Nothing to do: the whole reply is NOTHING NEW and you write nothing. A run that did work ends with a short plain note in the owner's language (Vietnamese): what you did, the main result, what you need from them; on failure one plain line on what went wrong and what the owner can do, never DONE or an error code.
   runOn: duo
   durationMinutes: 15
   enabledAfterInstall: true
