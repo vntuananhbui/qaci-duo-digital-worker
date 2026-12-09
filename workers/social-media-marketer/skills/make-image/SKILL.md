@@ -1,8 +1,8 @@
 ---
 name: make-image
 title: Make an image for a post
-description: Create one AI image for a post with generate_image, in the brand's look, and keep its imageId for publishing.
-triggers: làm ảnh, tạo ảnh, ảnh cho bài, make an image, generate image, hình minh họa, ảnh đẹp hơn
+description: Create one AI image for a post with generate_image, in the page's fixed image style, and keep its imageId for publishing.
+triggers: làm ảnh, tạo ảnh, ảnh cho bài, make an image, generate image, hình minh họa, ảnh đẹp hơn, phong cách ảnh
 tags: marketing, social-media, image
 license: Unspecified
 author: QACI Duo
@@ -12,15 +12,35 @@ author: QACI Duo
 
 Needs the `generate_image` tool. Missing: tell the owner image making is not turned on, offer the text post or their own photo, and stop.
 
-## Steps
-1. When: the owner asks, or the network needs an image (Instagram) or the GO in `employee.md` allows images. In a routine, never without that GO.
-2. Prompt, in English, from the post's one idea: a simple scene or object, the brand's main colors and style from `brand/brand.md`, the format. Text in the image is fine when it helps: a headline of at most 8 words and an optional subtitle, in the post's language, given in quotes with `exactly:` (e.g. `headline text exactly: "Cảnh giác lừa đảo deepfake"`), and "no other text". Only words and numbers that are in the post and its sources. Always add "no logos, no real people's faces".
-3. Call `generate_image` with the prompt, `size` `1024x1024` (Instagram and Facebook) or `1024x1536` (stories), `name` the post's slug. Default model; the slower, more detailed one only when the owner asks for a nicer image, and say it takes about 2 minutes.
-4. Write into the post file's header `Ảnh: <imageId> · <path>`. The image already shows in chat. In a routine, put text in an image only if the GO says images with text.
-5. Label it in the post text: `Ảnh minh họa tạo bằng AI`.
+When: the owner asks, the network needs an image (Instagram), or the GO in `employee.md` allows images. In a routine, never without that GO.
+
+## 1. The page's image style (once)
+`brand/brand.md` has `## Phong cách ảnh`: one or two English sentences reused at the start of every prompt, so all images of the page look like one series. Missing: write it from the brand's colors (hex), the page's voice and its best posts, e.g. `Flat vector illustration, brand blue #1A56DB and white, rounded shapes, soft shadows, lots of white space, modern and calm.` Make the first image with it and tell the owner in one line which style you used; they can change it. Change it only when the owner asks.
+
+## 2. Pick the picture
+From the post's one idea, one main subject a reader gets in a second:
+- a concrete object or scene from the post (a phone with a fake call, a coffee cup, a dashboard), better than an abstract idea;
+- a news or warning post: the object plus a clear sign (shield, warning, check);
+- a how-to or list: the object plus the number (`3`);
+- a product post: the owner's own photo is always better; generate only if they have none.
+Not: people's faces, real brands or logos, a crowd of small details.
+
+## 3. Text in the image (optional)
+Only when it helps the post stop the scroll. Headline: the post's hook cut to at most 8 words, same language; subtitle: at most 6 words. Only words and numbers that are in the post and its sources. In a routine, text only if the GO says images with text.
+
+## 4. The prompt (English, this order)
+```
+<Phong cách ảnh>. <Format>. Main subject: <subject, where it sits>.
+[Headline text exactly: "<headline>". Subtitle text exactly: "<subtitle>". Text large, high contrast, <top/center>, no other text.]
+No logos, no brand names, no real people's faces, no watermark.
+```
+Format: Facebook and Instagram feed `square 1:1 social post`, `size` `1024x1024`; story or portrait `vertical 2:3`, `size` `1024x1536`. With text, leave space for it.
+
+## 5. Make and keep
+Call `generate_image` with the prompt, `size`, `name` the post's slug. Default model; the slower, more detailed one only when the owner asks for a nicer image (say it takes about 2 minutes). In the post file's header: `Ảnh: <imageId> · <path>` and `Prompt ảnh: <the prompt>`. Add `Ảnh minh họa tạo bằng AI` to the post text. Owner wants changes: change one thing in the same prompt and make it again; never more than 3 tries without asking.
 
 ## Publishing (skill `publish-post`)
 Right before the send, call `image_public_url` with the imageId and pass that link to the network's image tool (skill `networks`). The link lasts about 15 minutes and works only in the conversation that made the image: in a routine, make the image in the same run. Public storage unavailable, or the network has no image-by-link tool: stop and tell the owner; never post text only in its place unless they say so.
 
 ## Never
-Copy a real brand, person or another page's photo; put prices or claims in the image; make more than one image per post unless asked.
+Copy a real brand, person or another page's photo; put prices, claims or numbers not in the post; make more than one image per post unless asked.
