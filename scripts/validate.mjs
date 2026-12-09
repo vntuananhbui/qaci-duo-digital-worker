@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MAX_CATALOG_BYTES, buildCatalog, skillOf, disallowedFiles, readPlaybook, scanSecrets, splitPackage, validatePackage, validatePlaybook, validateWorker, workerLibraryFiles, workerPackage } from "./lib.mjs";
+import { MAX_CATALOG_BYTES, WORKER_FILE, WORKER_LANDING, buildCatalog, landingProblems, skillOf, disallowedFiles, readPlaybook, scanSecrets, splitPackage, validatePackage, validatePlaybook, validateWorker, workerLibraryFiles, workerPackage } from "./lib.mjs";
 import { loadRepository } from "./repo.mjs";
 import { parseBenchmark } from "./benchmark-lib.mjs";
 import { assembleWorker } from "./worker-files.mjs";
@@ -83,6 +83,19 @@ for (const problem of templateProblems) errors.push(`templates/worker/: ${proble
 if (templateProblems.length === 0 && errors.every((error) => !error.startsWith("templates/skill"))) {
   const generated = workerPackage(templateWorker, new Map([["your-playbook", readPlaybook(templatePlaybook)]]));
   for (const problem of validatePackage(generated, "your-worker")) errors.push(`templates/worker/: the generated package is invalid: ${problem}`);
+}
+
+// Landing pages (STANDARD.md): the template keeps its placeholders, a worker's page has none left; a featured worker must have one.
+for (const path of files.filter((file) => WORKER_LANDING.test(file) || file === "templates/worker/landing.html")) {
+  const template = path.startsWith("templates/");
+  for (const problem of landingProblems(readFileSync(join(root, path), "utf8"), { template })) errors.push(`${path}: ${problem}`);
+}
+if (!files.includes("templates/worker/landing.html")) errors.push("templates/worker/landing.html is missing: every landing page starts from it");
+for (const path of files.filter((file) => WORKER_FILE.test(file))) {
+  const id = WORKER_FILE.exec(path)[1];
+  if (/^featured:\s*true\s*$/m.test(readFileSync(join(root, path), "utf8")) && !files.includes(`workers/${id}/landing.html`)) {
+    errors.push(`workers/${id}/: a featured worker needs workers/${id}/landing.html (copy templates/worker/landing.html; see STANDARD.md)`);
+  }
 }
 
 const catalog = JSON.stringify(buildCatalog(workers.map((worker) => workerLibraryFiles(worker.markdown, playbooks).entry)));

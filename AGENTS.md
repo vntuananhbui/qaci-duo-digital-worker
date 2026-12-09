@@ -18,13 +18,15 @@ minutes: treat a merge to `main` as a release.
 
 | Path | What it is |
 |---|---|
-| `workers/<id>/worker.yaml` | One Digital Worker's configuration: identity, `release`, `apps`, `playbooks`, `skills`, `agents[]`, rooms, routines (never `soul` or `teamBrief`) |
+| `workers/<id>/worker.yaml` | One Digital Worker's configuration: identity, `release`, `capabilities` (what the AI running it must offer: `shell`, `files`, `subagents`, `network`, `python3`), `apps`, `playbooks`, `skills`, `agents[]`, rooms, routines (never `soul` or `teamBrief`) |
 | `workers/<id>/BRIEF.md` | Instructions every agent of the worker gets verbatim (the package's `team.brief`): `## Mission`, `## Working rules`, `## Completion rule` |
 | `workers/<id>/souls/<key>.md` | One agent's standing system prompt (`souls/<id>.md` for the worker's own agent) |
 | `workers/<id>/skills/<name>/` | A skill only this worker carries: `SKILL.md`, `benchmark.yml` (cases, CONTRIBUTING.md "Benchmark a skill"), `runs/{local,dev}.json` (what a QACI Duo answered, bound by SHA-256 to the SKILL.md and benchmark.yml it ran with) |
 | `skills/<name>/` | The same files for a skill two or more workers carry (or none yet). Move a skill here when a second worker needs it; names are unique across both places |
 | `REVIEW_CHECKLIST.md` | The standard every pull request is reviewed against |
+| `workers/<id>/landing.html` | The worker's landing page (`landing.en.html` optional), from `templates/worker/landing.html`; required when `featured: true` |
 | `templates/` | The starting files for contributors; they must stay valid (CI checks them) |
+| `STANDARD.md` | What every Digital Worker has before release: workspace, shift, permissions, landing page, checklist |
 | `scripts/lib.mjs` | **Source of truth** for every rule: validators, package builder, catalog, allowed files, secret scan |
 | `scripts/validate.mjs`, `scripts/build.mjs` | `npm test` and `npm run build` entry points |
 | `scripts/benchmark.mjs`, `scripts/benchmark-lib.mjs` | Benchmark `init` / `check` / `judge` (LLM judge). The CI workflow that runs them is not switched on yet |
@@ -84,10 +86,18 @@ Knowing this decides how to write a skill. The relevant app code is `server/inst
 - **Apps start off.** A bot installed from a package has app access switched off. A skill that needs an app must say
   what to do when its tools are absent (tell the owner how to turn them on, then stop) and must name exact tools.
   Composio apps are loaded with `COMPOSIO_SEARCH_TOOLS` and run through `COMPOSIO_MULTI_EXECUTE_TOOL`.
-- **`attach_file` refuses `.html`.** Deliver Markdown (or another accepted type) and give the HTML's path in chat.
+- **`attach_file` accepts `.html`.** It is previewed in a sandboxed frame without scripts (and downloadable), so an attached report must be self-contained plain HTML/inline SVG, not JS-rendered.
 - **Background tasks replace the answer.** A shell command that outlives its timeout is moved to the background,
   and when it finishes it wakes the bot and can overwrite the final reply. Helpers must have a hard deadline, and the
   skill must say to run them in the foreground and wait for anything that went to the background.
+- **`greetingForm` (optional) puts fill-in boxes under the greeting**: a Card with one Form, its fields and a submit
+  Button; the values reach the bot as the owner's first message. The greeting must still make sense without it.
+- **`greeting` is the first message.** QACI Duo posts it on install and at the top of every new thread. It goes
+  on the agent the owner talks to (`chiefOfStaff`); a top-level `greeting` covers only the worker's own agent.
+  Write it like a colleague introducing themselves and asking for what they need to start; the soul or main skill
+  must handle the answer it asks for.
+- **`memory:` is always in context.** It becomes the lead agent's `seed.memory`; `MEMORY.md` is loaded into every
+  turn (200 lines / 24 KB). Keep it to short durable facts (tool quirks, ids); rules go in `BRIEF.md`, a soul or a skill.
 - **`release` drives updates.** It is published in `catalog.json`; installed copies are offered an update when it
   is higher. Bump it for every change to the worker or to any playbook or skill it carries.
 

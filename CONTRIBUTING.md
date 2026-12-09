@@ -62,7 +62,13 @@ each matters when you write it:
 1. Create a branch from `dev` (or fork the repository if you have no write access).
 2. Write your files following [FORMAT.md](FORMAT.md) and [AGENTS.md](AGENTS.md#writing-a-good-skill). A skill's
    folder and its `name` must match; a worker's file name and its `id` must match.
-3. Before you go further, read [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md): it is exactly what your pull request
+3. Write the worker's `greeting` (see the template): the owner's first message from the bot, in every new thread.
+   If it asks for a few facts, add a `greetingForm` so the owner fills in boxes (see the template).
+   Make it sound like a new colleague introducing themselves, not an AI: a short hello in the owner's language, then
+   ask only for what the bot needs to start. No feature list, no "I will…" promises. With several agents, put it on
+   the `chiefOfStaff` agent (`agents[].greeting`). Short durable facts the bot must always know go in `memory:`,
+   never rules (those belong in `BRIEF.md`, a soul or a skill).
+4. Before you go further, read [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md): it is exactly what your pull request
    will be judged against, item by item.
 
 ### 2. Check the format
