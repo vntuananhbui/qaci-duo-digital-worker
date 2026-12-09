@@ -1,7 +1,7 @@
 ---
 name: add-network
 title: Add a social network that has no ready instructions
-description: When the owner wants a network other than Facebook (Threads, Instagram, TikTok, LinkedIn, X, YouTube...), find its tools, prove one read works, note what works, and post there only after a first approved post.
+description: When the owner wants a network other than Facebook (Instagram, Threads; others get drafts only), find its tools, prove one read works, note what works, and post there only after a first approved post.
 triggers: threads, instagram, tiktok, linkedin, twitter, youtube, zalo, thêm mạng, mạng khác, đăng lên threads, đăng lên instagram, đăng lên tiktok, add network
 tags: marketing, social-media, networks
 license: Unspecified

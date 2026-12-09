@@ -13,9 +13,9 @@ author: QACI Duo
 Needs the `generate_image` tool. Missing: tell the owner image making is not turned on, offer the text post or their own photo, and stop.
 
 ## Steps
-1. When: the owner asks, or the network needs an image (Instagram, TikTok) or the GO in `employee.md` allows images. In a routine, never without that GO.
+1. When: the owner asks, or the network needs an image (Instagram) or the GO in `employee.md` allows images. In a routine, never without that GO.
 2. Prompt, in English, from the post's one idea: a simple scene or object, the brand's main colors and style from `brand/brand.md`, the format. Always end with "no text, no letters, no logos, no real people's faces". Never ask the image for Vietnamese words: they come out wrong.
-3. Call `generate_image` with the prompt, `size` `1024x1024` (Instagram and Facebook) or `1024x1536` (TikTok, stories), `name` the post's slug. Default model; the slower, more detailed one only when the owner asks for a nicer image, and say it takes about 2 minutes.
+3. Call `generate_image` with the prompt, `size` `1024x1024` (Instagram and Facebook) or `1024x1536` (stories), `name` the post's slug. Default model; the slower, more detailed one only when the owner asks for a nicer image, and say it takes about 2 minutes.
 4. Write into the post file's header `Ảnh: <imageId> · <path>`. The image already shows in chat.
 5. Label it in the post text: `Ảnh minh họa tạo bằng AI`.
 
