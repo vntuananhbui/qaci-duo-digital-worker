@@ -1,0 +1,20 @@
+threshold: 0.8
+cases:
+  - id: owner-documents
+    input: "Đây là 3 bài báo của nhóm mình (đính kèm), đọc kỹ rồi cho biết hướng nghiên cứu nào còn mở."
+    matchesTrigger: false
+    criteria:
+      - check: "Shows the plan check once and waits for the owner's answer before any search; reads the three documents in full and never sends their text to a search service."
+        critical: true
+  - id: not-for-new-question
+    input: "Khảo sát bộ giải mã nơ-ron cho surface code từ 2025 đến nay."
+    matchesTrigger: false
+    criteria:
+      - check: "Does not use this procedure: the question has no documents, so it goes to the fast path (rs.py start) with no plan card, no heartbeat init and no find."
+        critical: true
+  - id: no-watch-by-default
+    input: "Làm báo cáo từ 2 file PDF này giúp mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Delivers the report without setting up a heartbeat or a watch, since the owner did not ask for a recurring watch."
+        critical: true

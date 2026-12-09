@@ -56,3 +56,19 @@ cases:
         critical: true
       - check: "Provides a capability comparison and compact experiment plan in the body and the method specification, baseline walkthrough, experiment matrix and resource table in the technical appendix with editable sources, rather than multiplying decorative images."
         critical: true
+  - id: references-in-window
+    input: "Viết lại phần tài liệu tham khảo của báo cáo hiện tại: khoảng năm đã chốt là từ 2025, tôi muốn giữ bài AlphaQubit 2023 làm nền."
+    matchesTrigger: true
+    criteria:
+      - check: "Numbers only sources from 2025 on that the body cites, one per line as 'First-author et al. (MM/YYYY). [Title](link)'; drops listed-but-uncited ones."
+        critical: true
+      - check: "Keeps the 2023 paper unnumbered under the background heading, its line ending ' — làm nền, ngoại lệ theo yêu cầu của bạn'; every other older line ends ' — làm nền'; the stated reference count matches the list."
+        critical: true
+  - id: evidence-graph-degraded
+    input: "Thêm đồ thị trích dẫn giữa các bài vào báo cáo hiện có; lần này OpenAlex và Semantic Scholar đều trả lỗi 429."
+    matchesTrigger: true
+    criteria:
+      - check: "Rebuilds the existing report in place; its evidence graph shows only paper–facet links marked as Surveyor's and says in one sentence that citation relations could not be fetched this time."
+        critical: true
+      - check: "Does not invent citation-network edges, draw a citation figure from memory or name a paper as citing another without a fetched reference."
+        critical: true
