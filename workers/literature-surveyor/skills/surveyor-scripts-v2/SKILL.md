@@ -13,7 +13,7 @@ author: QACI Duo
 Save the block below exactly as written to `research/scripts/rs.py` (create the folder), then run `python3 research/scripts/rs.py doctor`. Never edit it by hand; a newer skill version replaces it whole. Commands are listed at the top of the file.
 
 ```python
-# surveyor-script rs v26 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+# surveyor-script rs v27 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
 # Root = the research/ folder this script lives under. Commands:
 #   doctor                                  which shared scripts are missing or outdated
 #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -37,7 +37,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v9", "check_report.py": "check v14", "fast.py": "fast v18", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v8", "quick.py": "quick v1"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v9", "check_report.py": "check v16", "fast.py": "fast v20", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v10", "quick.py": "quick v1"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -549,7 +549,7 @@ if __name__ == "__main__":
 Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py run <topic-dir> "<question>" [YYYY-MM-DD]`, never directly: a broad survey takes 10-13 minutes, longer than one 10-minute Bash call, so rs.py runs it detached (log in work/job.log) and waits up to 9 minutes; `rs.py wait <topic-dir>` waits again. Model answers, API replies and the search and coverage pools are cached in work/cache, so running the same `rs.py run` after a crash or a kill replays what was paid for; it prints an `ESTIMATE` priced call by call after the plan and after screening, stops before any search with `ASK_BUDGET` (exit 5) when the plan is over `SURVEYOR_MAX_USD` (default 3.5; `SURVEYOR_BUDGET_OK=1` to go ahead), runs the novelty searches on the fast model, caps full reads (8/12/14 by scope) and drops look-ups that land in another field; a time budget (`SURVEYOR_TIME_BUDGET`, default 480 s) skips optional passes when the run falls behind. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper by `svlib.arxiv_check`, the arXiv title test of AutoResearchClaw (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts next to it.
 
 ```python
-# surveyor-script fast v18
+# surveyor-script fast v20
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -1761,25 +1761,47 @@ if _abs:
     _known = {}  # what the novelty check already established about each direction's closest works (QA run 5: Rapids reports 99%/99.9% percentiles)
     for i_ in ideas:
         for c in (i_.get("prior_art") or {}).get("closest") or []:
-            if isinstance(c, dict) and c.get("url"): _known.setdefault(c["url"], f"{c.get('title')}: does {c.get('shares')}; differs: {c.get('differs')}")
+            # QA 3.13.5 dev: the shares/differs used to sit inside a 120-character link text, so Rapids' "median, 99% and 99.9%" never reached the check
+            if isinstance(c, dict) and c.get("url"): _known.setdefault(c["url"], f"- [{str(c.get('title') or '')[:120]}]({c['url']}) (checked against its text; does_mechanism={str(c.get('does_mechanism')).lower() == 'true'}): does {clip(c.get('shares'), 250)}; differs: {clip(c.get('differs'), 400)}")
     _items = [(x, _pool) for x in _abs]
-    _v = js(claude("Each Vietnamese sentence below says that no source does something. Read the sources (title and abstract): does one of them already do it, or "
-                   "its core? If yes, rewrite the sentence in Vietnamese: name that source with its markdown link, say what it already shows and what is still open, keep "
-                   "the rest of the sentence. If none does, keep the sentence. Return ONLY JSON [{\"i\": 0, \"contradicted\": false, \"new\": \"\"}].\n\nSources:\n"
-                   + "\n".join(f"- [{e['title'][:120]}]({e['url']}): {clip(e.get('what'), 400)}" for e in _pool)
-                   + "".join(f"\n- [{clip(t, 120)}]({u}) (checked against its text)" for u, t in _known.items())
-                   + "".join(f"\n- [{EVI[i]['title'][:120]}]({EVI[i]['url']}) (from its full text): {clip(' … '.join(ps), 600)}" for i, ps in list(IDEA_TXT.items())[:8] if i in EVI)
-                   + "\n\nSentences:\n"
-                   + "\n".join(f"{i}. {x}" for i, (x, c) in enumerate(_items)), model=WRITER, timeout=150), [])
-    _fix = {int(r["i"]): r for r in _v if isinstance(r, dict) and str(r.get("i", "")).isdigit()} if isinstance(_v, list) else {}
+    _src = ("\n".join(f"- [{e['title'][:120]}]({e['url']}): {clip(e.get('what'), 400)}" for e in _pool)
+            + "".join("\n" + k_ for k_ in _known.values())
+            + "".join(f"\n- [{EVI[i]['title'][:120]}]({EVI[i]['url']}) (from its full text): {clip(' … '.join(ps), 600)}" for i, ps in list(IDEA_TXT.items())[:8] if i in EVI))
+    def _ask(idx, retry=""):  # {i: answer} for the sentences idx; an answer without a boolean "contradicted" (or a correction without its text) is no answer
+        v_ = js(claude(retry + "Each Vietnamese sentence below says that no source does something. Read the sources (title and abstract, or what was checked against "
+                       "their text; does_mechanism=True means that work already does the core mechanism of a research direction): does one of them already do it, or "
+                       "its core, or report what the sentence says nobody reports (numbers count)? If yes, rewrite the sentence in Vietnamese: name that source with its markdown link, say what it already shows and what is still open, keep "
+                       "the rest of the sentence. If none does, keep the sentence. Return ONLY JSON [{\"i\": 0, \"contradicted\": false, \"new\": \"\"}].\n\nSources:\n"
+                       + _src + "\n\nSentences:\n" + "\n".join(f"{n}. {_items[i][0]}" for n, i in enumerate(idx)), model=WRITER, timeout=150), None)
+        got = {}
+        for r in v_ if isinstance(v_, list) else []:
+            if isinstance(r, dict) and str(r.get("i", "")).isdigit() and int(r["i"]) < len(idx) and isinstance(r.get("contradicted"), bool) and (not r["contradicted"] or str(r.get("new") or "").strip()):
+                got[idx[int(r["i"])]] = r
+        return got
+    _fix = _ask(list(range(len(_items))))
+    _miss = [i for i in range(len(_items)) if i not in _fix]
+    if _miss: _fix.update(_ask(_miss, f"(Retry {int(time.time())}: the previous answer was not valid JSON for every sentence.) "))  # a fresh call, not the cached answer; one retry for a timeout, broken JSON or a sentence left out; still no answer -> not recorded as checked
+    _bad = 0
     for i, (x, c) in enumerate(_items):
-        r = _fix.get(i) or {}
-        if r.get("contradicted") and r.get("new"):
+        r = _fix.get(i)
+        if r is None: _bad += 1; continue
+        if r["contradicted"]:
             _lab = re.match(r"\s*(?:[-*]\s+)?(\*\*[^*\n]{1,40}:\*\*\s*)", x)  # keep a direction's "**Vấn đề:**" label
             new_ = (_lab.group(1) if _lab and _lab.group(1).strip() not in r["new"] else "") + r["new"].strip()
             page = put(page, x.strip(), new_); CHECKED.append(" ".join(new_.split()))
         else: CHECKED.append(" ".join(x.split()))
-    log(f"absence check ({len(_abs)} 'no source' sentences, {sum(bool((_fix.get(i) or {}).get('contradicted')) for i in range(len(_items)))} corrected)")
+    # a direction whose closest work already does its core mechanism cannot say no work does it without naming that work (check_report FAILs it):
+    # what the model kept or could not answer is replaced by a sentence that is true by construction
+    _gate = 0
+    for x, k_, dm_ in svlib.dir_gate(page, ideas):
+        if x not in page: continue
+        _lab = re.match(r"\s*(?:[-*]\s+)?(\*\*[^*\n]{1,40}:\*\*\s*)", x)
+        _nm = re.search(r"\[([^\]]{2,80})\]\(" + re.escape(dm_[0]["url"]) + r"\)", page)
+        _left = svlib.dir_new(page, k_)  # QA 3.13.6 (M2): keep what the direction is about, from its own "Phần còn mới:" line
+        if svlib.ABSENT.search(re.sub(r"\]\([^)]*\)", "]", _left)): _left = ""  # (L3) never copy a "no source" claim back in
+        new_ = (_lab.group(1) if _lab else "") + f"[{_nm.group(1) if _nm else str(dm_[0].get('title') or 'Công trình gần nhất')[:80]}]({dm_[0]['url']}) đã làm phần cốt lõi của hướng này; " + (f"phần còn mới: {_left}." if _left else "phần còn mới nêu ở mục Khác gì công trình gần nhất.")
+        page = put(page, x, new_); CHECKED.append(" ".join(new_.split())); _gate += 1
+    log(f"absence check ({len(_abs)} 'no source' sentences, {sum(bool(r['contradicted']) for r in _fix.values())} corrected, {_bad} without a valid answer, {_gate} replaced by the closest-work gate)")
 wr("absence_checked.json", json.dumps({"scope": "directions", "checked": CHECKED}, ensure_ascii=False, indent=1))  # the summary, the recommendation and every research direction
 
 # ---------- 12. assemble: the page, then the sources read in full (Vietnamese one-liners), references ----------
@@ -2193,7 +2215,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v8 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v10 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import hashlib, json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -2297,6 +2319,45 @@ def tidy(md):
 ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b"
                     r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b")  # QA run 5: "các báo cáo chỉ nêu thời gian trung bình, chưa nêu độ trễ đuôi"
 def _norm_sent(t): return " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
+ABSENT_GEN = re.compile(ABSENT.pattern.split("|\\b(chỉ|chưa) (nêu")[0], re.I)  # "no source / nobody does X", as opposed to "the reports give only the mean"
+# QA 3.13.6 (M1): "only/not yet reported" denies prior work only with a document as its subject ("Các báo cáo chỉ nêu …"); a plan, risk or data
+# sentence ("Chỉ đo ở d=11 trước", "chưa đo được ở d>7", "Dữ liệu Willow không nêu dấu thời gian") is not one. check_report.py has the same pattern
+ABSENT_DOC = re.compile(r"(?i)(?:\b(?:các|những)\s+(?:báo cáo|bài báo|bài(?!\s+toán)|công trình|nghiên cứu|nguồn(?!\s+(?:nhiễu|lỗi))|tài liệu|paper)|\b(?:báo cáo|bài báo|công trình|nghiên cứu|tài liệu|nguồn|paper)\s+(?:hiện có|đã có|đã công bố|công bố|đã đọc|trước đây)|\b(?:tài liệu|bài báo)\b(?!\s+(?:này|của tôi))|\bprior (?:work|papers?)\b)[^.;:\n]{0,60}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")
+def dir_new(md, k):  # what remains new in research direction k (its "Phần còn mới:" line), "" when it has none
+    m = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md or "")
+    secs = re.findall(r"(?ms)^### [^\n]*\n(.*?)(?=^### |\Z)", m.group(1)) if m else []
+    n = re.search(r"(?m)^\s*(?:\*\*)?Phần còn mới:(?:\*\*)?\s*(.+)$", secs[k]) if k < len(secs) else None
+    return clip(n.group(1).strip().rstrip("."), 300) if n else ""
+def _dm(c): return isinstance(c, dict) and c.get("url") and str(c.get("does_mechanism")).lower() == "true"
+def dir_gate(md, ideas):
+    """QA 3.13.5 dev (TB-new-6): a "no source does X" sentence in research direction k, while a closest work of direction k already does
+    its core mechanism (does_mechanism), must name that work. Returns [(sentence, k, [closest works that do the mechanism])].
+    A sentence naming one of them passes; so does a "[X](url) only reports the mean" sentence about a source it links, unless it
+    also says nobody does it. Bullets that start with a link (the closest-work list) and the recommendation line are not scanned."""
+    m = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md or "")
+    if not m or not ideas: return []
+    out = []
+    for k, (h, t) in enumerate(re.findall(r"(?ms)^### ([^\n]*)\n(.*?)(?=^### |\Z)", m.group(1))):
+        cl = lambda i: [c for c in ((i.get("prior_art") or {}).get("closest") or []) if isinstance(c, dict)] if isinstance(i, dict) else []
+        sc = [sum(1 for c in cl(i) if c.get("url") and c["url"] in t) for i in ideas]
+        j = max(range(len(ideas)), key=lambda x: sc[x]) if max(sc) else next((x for x, i in enumerate(ideas) if isinstance(i, dict) and " ".join(str(i.get("title") or "").lower().split()) == " ".join(h.lower().split())), k if k < len(ideas) else None)
+        if j is None: continue
+        dm = [c for c in cl(ideas[j]) if _dm(c)]
+        if not dm: continue
+        names = set()
+        for c in dm:
+            names |= {c["url"].lower()} | {x.lower() for x in re.findall(r"\d{4}\.\d{4,5}", c["url"])}
+            names |= {x.strip().lower() for x in re.findall(r"\[([^\]]{3,80})\]\(" + re.escape(c["url"]) + r"\)", md)}
+            ti = str(c.get("title") or "")
+            names |= {x.strip().lower() for x in [ti, ti.split(":")[0]] + re.findall(r"\(([^()]{3,40})\)", ti) if len(x.strip()) >= 4}
+        for line in t.split("\n"):
+            if re.match(r"\s*(>|\||[-*]\s+\[)", line): continue
+            for x in re.split(r"(?<=[.!?])\s+", line):
+                bare = re.sub(r"\]\([^)]*\)", "]", x)
+                if not x.strip() or not (ABSENT_GEN.search(bare) or ABSENT_DOC.search(bare)) or any(n in x.lower() for n in names): continue
+                if re.search(r"\]\(https?://", x) and not ABSENT_GEN.search(bare): continue
+                out.append((x.strip(), k, dm))
+    return out
 
 SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 def ncells(row): return len(row.strip().strip("|").split("|"))

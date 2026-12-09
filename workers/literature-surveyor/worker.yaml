@@ -1,5 +1,5 @@
 id: literature-surveyor
-release: 3.13.5
+release: 3.13.6
 name: Surveyor
 title: Surveyor
 tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
@@ -1062,7 +1062,7 @@ files:
       open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap}[spec["type"]](spec)))
   - path: research/scripts/check_report.py
     content: |
-      # surveyor-script check v14
+      # surveyor-script check v16
       import json, os, re, sys
       d = sys.argv[1] if len(sys.argv) > 1 else "."
       md = open(os.path.join(d, "REPORT.md")).read()
@@ -1261,6 +1261,7 @@ files:
       # a "no source does X" sentence in the summary, the recommendation or the owner's reply must have been checked against the evidence
       ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b")
       ABSENT2 = re.compile(ABSENT.pattern + r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b", re.I)  # fast.py v18 checks these too
+      ABSENT_DOC = re.compile(r"(?i)(?:\b(?:các|những)\s+(?:báo cáo|bài báo|bài(?!\s+toán)|công trình|nghiên cứu|nguồn(?!\s+(?:nhiễu|lỗi))|tài liệu|paper)|\b(?:báo cáo|bài báo|công trình|nghiên cứu|tài liệu|nguồn|paper)\s+(?:hiện có|đã có|đã công bố|công bố|đã đọc|trước đây)|\b(?:tài liệu|bài báo)\b(?!\s+(?:này|của tôi))|\bprior (?:work|papers?)\b)[^.;:\n]{0,60}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")  # the closest-work gate: "only/not yet reported" with a document as its subject (svlib.ABSENT_DOC; QA 3.13.6 M1)
       _ns = lambda t: " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
       _ck = rd("work/absence_checked.json")
       if _ck:  # fast.py v17+ records the sentences it checked; a report without that record is not held to it
@@ -1273,6 +1274,35 @@ files:
           for x in re.split(r"(?<=[.!?])\s+|\n", _sum):
               if (ABSENT2 if _wide else ABSENT).search(re.sub(r"\]\([^)]*\)", "]", x)) and _ns(x) not in _okset and not any(_ns(x) in c or c in _ns(x) for c in _okset if c):
                   problems.append(f"\"{_ns(x)[:90]}\" says no source does something but was not checked against the evidence: rerun fast.py or name the closest source"); break
+          # QA 3.13.5 dev (TB-new-6): "checked" only meant "sent to the model". A "no source does X" sentence in research direction k, while a closest
+          # work of direction k already does its core mechanism (ideas.json does_mechanism), must name that work, whatever the model answered
+          try: _ideas = (json.loads(rd("work/ideas.json") or "{}") or {}).get("picked") or [] if _wide else []
+          except (ValueError, AttributeError): _ideas = []
+          _dsec = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md)
+          for _k, (_h, _t) in enumerate(re.findall(r"(?ms)^### ([^\n]*)\n(.*?)(?=^### |\Z)", _dsec.group(1)) if _dsec and isinstance(_ideas, list) and _ideas else []):
+              _cl = lambda i: [c for c in ((i.get("prior_art") or {}).get("closest") or []) if isinstance(c, dict)] if isinstance(i, dict) else []
+              _sc = [sum(1 for c in _cl(i) if c.get("url") and c["url"] in _t) for i in _ideas]
+              _j = max(range(len(_ideas)), key=lambda x: _sc[x]) if max(_sc) else next((x for x, i in enumerate(_ideas) if isinstance(i, dict) and " ".join(str(i.get("title") or "").lower().split()) == " ".join(_h.lower().split())), _k if _k < len(_ideas) else None)
+              _dm = [c for c in _cl(_ideas[_j]) if c.get("url") and str(c.get("does_mechanism")).lower() == "true"] if _j is not None else []
+              if not _dm: continue
+              _names = set()
+              for c in _dm:
+                  _names |= {c["url"].lower()} | {x.lower() for x in re.findall(r"\d{4}\.\d{4,5}", c["url"])}
+                  _names |= {x.strip().lower() for x in re.findall(r"\[([^\]]{3,80})\]\(" + re.escape(c["url"]) + r"\)", md)}
+                  _ti = str(c.get("title") or "")
+                  _names |= {x.strip().lower() for x in [_ti, _ti.split(":")[0]] + re.findall(r"\(([^()]{3,40})\)", _ti) if len(x.strip()) >= 4}
+              _hit = None
+              for _line in _t.split("\n"):
+                  if re.match(r"\s*(>|\||[-*]\s+\[)", _line): continue  # the closest-work list names its works; the recommendation line
+                  for x in re.split(r"(?<=[.!?])\s+", _line):
+                      _bare = re.sub(r"\]\([^)]*\)", "]", x)
+                      if not x.strip() or not (ABSENT.search(_bare) or ABSENT_DOC.search(_bare)) or any(n in x.lower() for n in _names): continue
+                      if re.search(r"\]\(https?://", x) and not ABSENT.search(_bare): continue  # "[X](url) chỉ nêu …" is about the source it links
+                      _hit = x; break
+                  if _hit: break
+              if _hit:
+                  _nm = re.search(r"\[([^\]]{2,80})\]\(" + re.escape(_dm[0]["url"]) + r"\)", md)
+                  problems.append(f"\"{_ns(_hit)[:90]}\" (research direction {_k + 1}) says no source does something, but its closest work {_nm.group(1) if _nm else str(_dm[0].get('title'))[:60]} already does the core mechanism: name that work and what it already shows, or rerun fast.py")
       # the reply sent to the owner states only code distances the report states (QA run 5: reply "d=13 đến d=19", report "d=11–17")
       def _dists(t):
           out = set()
@@ -1805,7 +1835,7 @@ files:
           print("QA_SHOT none (no headless Chrome); inspect figures only")
   - path: research/scripts/rs.py
     content: |
-      # surveyor-script rs v26 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
+      # surveyor-script rs v27 — folder manager and proactive heartbeat for research/ (settings: research/heartbeat.md).
       # Root = the research/ folder this script lives under. Commands:
       #   doctor                                  which shared scripts are missing or outdated
       #   find "<words>"                          existing topics that match (reuse one instead of a new id)
@@ -1829,7 +1859,7 @@ files:
       import datetime as dt, json, os, re, shutil, subprocess, sys, time
       ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
       SCRIPTS = os.path.join(ROOT, "scripts")
-      EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v9", "check_report.py": "check v14", "fast.py": "fast v18", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v8", "quick.py": "quick v1"}
+      EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v9", "check_report.py": "check v16", "fast.py": "fast v20", "edit.py": "edit v4", "audit.py": "audit v1", "svlib.py": "svlib v10", "quick.py": "quick v1"}
       STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
       LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
       KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -2337,7 +2367,7 @@ files:
           else: index(); print("INDEX OK")
   - path: research/scripts/fast.py
     content: |
-      # surveyor-script fast v18
+      # surveyor-script fast v20
       # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
       # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
       # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -3549,25 +3579,47 @@ files:
           _known = {}  # what the novelty check already established about each direction's closest works (QA run 5: Rapids reports 99%/99.9% percentiles)
           for i_ in ideas:
               for c in (i_.get("prior_art") or {}).get("closest") or []:
-                  if isinstance(c, dict) and c.get("url"): _known.setdefault(c["url"], f"{c.get('title')}: does {c.get('shares')}; differs: {c.get('differs')}")
+                  # QA 3.13.5 dev: the shares/differs used to sit inside a 120-character link text, so Rapids' "median, 99% and 99.9%" never reached the check
+                  if isinstance(c, dict) and c.get("url"): _known.setdefault(c["url"], f"- [{str(c.get('title') or '')[:120]}]({c['url']}) (checked against its text; does_mechanism={str(c.get('does_mechanism')).lower() == 'true'}): does {clip(c.get('shares'), 250)}; differs: {clip(c.get('differs'), 400)}")
           _items = [(x, _pool) for x in _abs]
-          _v = js(claude("Each Vietnamese sentence below says that no source does something. Read the sources (title and abstract): does one of them already do it, or "
-                         "its core? If yes, rewrite the sentence in Vietnamese: name that source with its markdown link, say what it already shows and what is still open, keep "
-                         "the rest of the sentence. If none does, keep the sentence. Return ONLY JSON [{\"i\": 0, \"contradicted\": false, \"new\": \"\"}].\n\nSources:\n"
-                         + "\n".join(f"- [{e['title'][:120]}]({e['url']}): {clip(e.get('what'), 400)}" for e in _pool)
-                         + "".join(f"\n- [{clip(t, 120)}]({u}) (checked against its text)" for u, t in _known.items())
-                         + "".join(f"\n- [{EVI[i]['title'][:120]}]({EVI[i]['url']}) (from its full text): {clip(' … '.join(ps), 600)}" for i, ps in list(IDEA_TXT.items())[:8] if i in EVI)
-                         + "\n\nSentences:\n"
-                         + "\n".join(f"{i}. {x}" for i, (x, c) in enumerate(_items)), model=WRITER, timeout=150), [])
-          _fix = {int(r["i"]): r for r in _v if isinstance(r, dict) and str(r.get("i", "")).isdigit()} if isinstance(_v, list) else {}
+          _src = ("\n".join(f"- [{e['title'][:120]}]({e['url']}): {clip(e.get('what'), 400)}" for e in _pool)
+                  + "".join("\n" + k_ for k_ in _known.values())
+                  + "".join(f"\n- [{EVI[i]['title'][:120]}]({EVI[i]['url']}) (from its full text): {clip(' … '.join(ps), 600)}" for i, ps in list(IDEA_TXT.items())[:8] if i in EVI))
+          def _ask(idx, retry=""):  # {i: answer} for the sentences idx; an answer without a boolean "contradicted" (or a correction without its text) is no answer
+              v_ = js(claude(retry + "Each Vietnamese sentence below says that no source does something. Read the sources (title and abstract, or what was checked against "
+                             "their text; does_mechanism=True means that work already does the core mechanism of a research direction): does one of them already do it, or "
+                             "its core, or report what the sentence says nobody reports (numbers count)? If yes, rewrite the sentence in Vietnamese: name that source with its markdown link, say what it already shows and what is still open, keep "
+                             "the rest of the sentence. If none does, keep the sentence. Return ONLY JSON [{\"i\": 0, \"contradicted\": false, \"new\": \"\"}].\n\nSources:\n"
+                             + _src + "\n\nSentences:\n" + "\n".join(f"{n}. {_items[i][0]}" for n, i in enumerate(idx)), model=WRITER, timeout=150), None)
+              got = {}
+              for r in v_ if isinstance(v_, list) else []:
+                  if isinstance(r, dict) and str(r.get("i", "")).isdigit() and int(r["i"]) < len(idx) and isinstance(r.get("contradicted"), bool) and (not r["contradicted"] or str(r.get("new") or "").strip()):
+                      got[idx[int(r["i"])]] = r
+              return got
+          _fix = _ask(list(range(len(_items))))
+          _miss = [i for i in range(len(_items)) if i not in _fix]
+          if _miss: _fix.update(_ask(_miss, f"(Retry {int(time.time())}: the previous answer was not valid JSON for every sentence.) "))  # a fresh call, not the cached answer; one retry for a timeout, broken JSON or a sentence left out; still no answer -> not recorded as checked
+          _bad = 0
           for i, (x, c) in enumerate(_items):
-              r = _fix.get(i) or {}
-              if r.get("contradicted") and r.get("new"):
+              r = _fix.get(i)
+              if r is None: _bad += 1; continue
+              if r["contradicted"]:
                   _lab = re.match(r"\s*(?:[-*]\s+)?(\*\*[^*\n]{1,40}:\*\*\s*)", x)  # keep a direction's "**Vấn đề:**" label
                   new_ = (_lab.group(1) if _lab and _lab.group(1).strip() not in r["new"] else "") + r["new"].strip()
                   page = put(page, x.strip(), new_); CHECKED.append(" ".join(new_.split()))
               else: CHECKED.append(" ".join(x.split()))
-          log(f"absence check ({len(_abs)} 'no source' sentences, {sum(bool((_fix.get(i) or {}).get('contradicted')) for i in range(len(_items)))} corrected)")
+          # a direction whose closest work already does its core mechanism cannot say no work does it without naming that work (check_report FAILs it):
+          # what the model kept or could not answer is replaced by a sentence that is true by construction
+          _gate = 0
+          for x, k_, dm_ in svlib.dir_gate(page, ideas):
+              if x not in page: continue
+              _lab = re.match(r"\s*(?:[-*]\s+)?(\*\*[^*\n]{1,40}:\*\*\s*)", x)
+              _nm = re.search(r"\[([^\]]{2,80})\]\(" + re.escape(dm_[0]["url"]) + r"\)", page)
+              _left = svlib.dir_new(page, k_)  # QA 3.13.6 (M2): keep what the direction is about, from its own "Phần còn mới:" line
+              if svlib.ABSENT.search(re.sub(r"\]\([^)]*\)", "]", _left)): _left = ""  # (L3) never copy a "no source" claim back in
+              new_ = (_lab.group(1) if _lab else "") + f"[{_nm.group(1) if _nm else str(dm_[0].get('title') or 'Công trình gần nhất')[:80]}]({dm_[0]['url']}) đã làm phần cốt lõi của hướng này; " + (f"phần còn mới: {_left}." if _left else "phần còn mới nêu ở mục Khác gì công trình gần nhất.")
+              page = put(page, x, new_); CHECKED.append(" ".join(new_.split())); _gate += 1
+          log(f"absence check ({len(_abs)} 'no source' sentences, {sum(bool(r['contradicted']) for r in _fix.values())} corrected, {_bad} without a valid answer, {_gate} replaced by the closest-work gate)")
       wr("absence_checked.json", json.dumps({"scope": "directions", "checked": CHECKED}, ensure_ascii=False, indent=1))  # the summary, the recommendation and every research direction
 
       # ---------- 12. assemble: the page, then the sources read in full (Vietnamese one-liners), references ----------
@@ -4083,7 +4135,7 @@ files:
       for m in material: print("MATERIAL " + m)
   - path: research/scripts/svlib.py
     content: |
-      # surveyor-script svlib v8 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+      # surveyor-script svlib v10 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
       import hashlib, json, os, re, subprocess, threading
 
       COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -4187,6 +4239,45 @@ files:
       ABSENT = re.compile(r"(?i)\b(chưa|không)\b[^.;:\n]{0,30}\b(nguồn|công trình|bài|nghiên cứu|ai|paper|tác giả)\b[^.;:\n]{0,15}\bnào\b|\bchưa thấy\b|\bchưa (ai|từng)\b|\bno (prior )?(work|source|paper|study)\b"
                           r"|\b(chỉ|chưa) (nêu|báo cáo|đo)\b|\bkhông (nêu|báo cáo)\b")  # QA run 5: "các báo cáo chỉ nêu thời gian trung bình, chưa nêu độ trễ đuôi"
       def _norm_sent(t): return " ".join(re.sub(r"\]\([^)]*\)", "]", re.sub(r"[*_>`]", "", t)).replace("[", "").replace("]", "").split()).strip(" .")
+      ABSENT_GEN = re.compile(ABSENT.pattern.split("|\\b(chỉ|chưa) (nêu")[0], re.I)  # "no source / nobody does X", as opposed to "the reports give only the mean"
+      # QA 3.13.6 (M1): "only/not yet reported" denies prior work only with a document as its subject ("Các báo cáo chỉ nêu …"); a plan, risk or data
+      # sentence ("Chỉ đo ở d=11 trước", "chưa đo được ở d>7", "Dữ liệu Willow không nêu dấu thời gian") is not one. check_report.py has the same pattern
+      ABSENT_DOC = re.compile(r"(?i)(?:\b(?:các|những)\s+(?:báo cáo|bài báo|bài(?!\s+toán)|công trình|nghiên cứu|nguồn(?!\s+(?:nhiễu|lỗi))|tài liệu|paper)|\b(?:báo cáo|bài báo|công trình|nghiên cứu|tài liệu|nguồn|paper)\s+(?:hiện có|đã có|đã công bố|công bố|đã đọc|trước đây)|\b(?:tài liệu|bài báo)\b(?!\s+(?:này|của tôi))|\bprior (?:work|papers?)\b)[^.;:\n]{0,60}\b(chỉ|chưa|không) (nêu|báo cáo|đo)\b")
+      def dir_new(md, k):  # what remains new in research direction k (its "Phần còn mới:" line), "" when it has none
+          m = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md or "")
+          secs = re.findall(r"(?ms)^### [^\n]*\n(.*?)(?=^### |\Z)", m.group(1)) if m else []
+          n = re.search(r"(?m)^\s*(?:\*\*)?Phần còn mới:(?:\*\*)?\s*(.+)$", secs[k]) if k < len(secs) else None
+          return clip(n.group(1).strip().rstrip("."), 300) if n else ""
+      def _dm(c): return isinstance(c, dict) and c.get("url") and str(c.get("does_mechanism")).lower() == "true"
+      def dir_gate(md, ideas):
+          """QA 3.13.5 dev (TB-new-6): a "no source does X" sentence in research direction k, while a closest work of direction k already does
+          its core mechanism (does_mechanism), must name that work. Returns [(sentence, k, [closest works that do the mechanism])].
+          A sentence naming one of them passes; so does a "[X](url) only reports the mean" sentence about a source it links, unless it
+          also says nobody does it. Bullets that start with a link (the closest-work list) and the recommendation line are not scanned."""
+          m = re.search(r"(?ms)^## Hướng làm mới\n(.*?)(?=^## |\Z)", md or "")
+          if not m or not ideas: return []
+          out = []
+          for k, (h, t) in enumerate(re.findall(r"(?ms)^### ([^\n]*)\n(.*?)(?=^### |\Z)", m.group(1))):
+              cl = lambda i: [c for c in ((i.get("prior_art") or {}).get("closest") or []) if isinstance(c, dict)] if isinstance(i, dict) else []
+              sc = [sum(1 for c in cl(i) if c.get("url") and c["url"] in t) for i in ideas]
+              j = max(range(len(ideas)), key=lambda x: sc[x]) if max(sc) else next((x for x, i in enumerate(ideas) if isinstance(i, dict) and " ".join(str(i.get("title") or "").lower().split()) == " ".join(h.lower().split())), k if k < len(ideas) else None)
+              if j is None: continue
+              dm = [c for c in cl(ideas[j]) if _dm(c)]
+              if not dm: continue
+              names = set()
+              for c in dm:
+                  names |= {c["url"].lower()} | {x.lower() for x in re.findall(r"\d{4}\.\d{4,5}", c["url"])}
+                  names |= {x.strip().lower() for x in re.findall(r"\[([^\]]{3,80})\]\(" + re.escape(c["url"]) + r"\)", md)}
+                  ti = str(c.get("title") or "")
+                  names |= {x.strip().lower() for x in [ti, ti.split(":")[0]] + re.findall(r"\(([^()]{3,40})\)", ti) if len(x.strip()) >= 4}
+              for line in t.split("\n"):
+                  if re.match(r"\s*(>|\||[-*]\s+\[)", line): continue
+                  for x in re.split(r"(?<=[.!?])\s+", line):
+                      bare = re.sub(r"\]\([^)]*\)", "]", x)
+                      if not x.strip() or not (ABSENT_GEN.search(bare) or ABSENT_DOC.search(bare)) or any(n in x.lower() for n in names): continue
+                      if re.search(r"\]\(https?://", x) and not ABSENT_GEN.search(bare): continue
+                      out.append((x.strip(), k, dm))
+          return out
 
       SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
       def ncells(row): return len(row.strip().strip("|").split("|"))
