@@ -1,7 +1,7 @@
 ---
 name: generate-video
 title: Generate a short narrated video from text, an article or images
-description: Pick a news-style video template, write and get approval on a short Vietnamese script, submit the render job, wait for it without blocking the chat, then deliver a login-gated view/download link and a thumbnail.
+description: Turn a topic and source material into a visual short video, get approval on its script and storyboard, submit the render job, then deliver a login-gated link and thumbnail.
 triggers: tạo video, làm video, dựng video, video ngắn, video từ bài báo, video từ bài viết, video từ tin tức, make a video, generate a video, create a video, turn this into a video, render a video, video cho tiktok, video quảng cáo ngắn, news video, video tin tức, video 60 giây, video 30 giây, làm clip ngắn, dựng clip, video có giọng đọc, narrated video, video có phụ đề, video của tôi đâu, xoá video, video vẽ tay, video minh hoạ, video infographic
 tags: video, tts, render, news, short-video
 license: Unspecified
@@ -11,9 +11,10 @@ author: QACI Duo
 # Generate a short narrated video from text, an article or images
 
 Turns whatever the user gives you — a topic, pasted text, an article link, or images — into a short Vietnamese
-narrated video (voice + subtitles), rendered on the shared video engine and delivered as a chat link. You are the
-"brain": understand the content, choose the template, write the script, fill its spec. The engine is the "machine":
-text-to-speech, alignment, rendering. You never render anything the user has not seen and approved first.
+narrated visual video (voice + subtitles + topic-relevant imagery), rendered on the shared video engine and delivered
+as a chat link. You are the "brain": understand the content, choose visual treatments for each shot, write the script
+and storyboard, and fill its spec. The engine is the "machine": media preparation, text-to-speech, alignment and
+rendering. You never render anything the user has not seen and approved first.
 
 A finished video can only be viewed or downloaded by a logged-in QACI Duo user who can read the conversation it was
 made in — there is no public link anyone with the URL can open. You deliver the video by sending QACI Duo's own
@@ -28,9 +29,7 @@ made in — there is no public link anyone with the URL can open. You deliver th
 - Content that still has to be found or shaped first — a product story, an idea to brainstorm, a bare topic to
   research, a script to film yourself — starts with the `plan-video` skill, which hands back here to render.
 - **Not for:** publishing a finished video to a social channel (`publish-social-post`/`social-media-marketer`) — this playbook
-  only produces the video file and its link; posting it elsewhere is a separate step the user does. Not for anything
-  beyond the fixed `news/*` templates (which include the hand-drawn explainer style `news/hand-drawn-story`) —
-  creative/custom templates are not available yet (say so plainly if the topic truly needs one).
+  only produces the video file and its link; posting it elsewhere is a separate step the user does.
 
 ## Inputs
 
@@ -96,21 +95,16 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      "standard"/"hd", `preview`, `default`). It does **not** include the template's spec schema — that would be too
      large to return for every template on every turn.
    - **Auto-pick** when the user named a template, said "tùy bạn", or exactly one template clearly fits the topic —
-     say in one line which one and why. Most `news/*` templates are per topic (technology, current affairs, business,
-     health, sports, travel, …) in a light and a dark look; `news/hand-drawn-story` ("Vẽ Tay Kể Chuyện": notebook
-     paper, handwriting that writes itself, numbers circled in red ink, self-ticking checklists) fits explainers,
-     education, tips and "why did X happen" stories — not breaking or tragic news, where its playful tone is wrong.
-     `news/diorama-explainer` (an illustrated set the camera glides through; every fact sits on a prop — split-flap
-     board, brass plaque, plinths with filling tubes, sticky notes, a velvet reveal, a phone, a stamped document)
-     fits technology, business, analysis and comparisons, and is the template to pick for a landscape, YouTube-style
-     video.
+     say in one line which one and why. Use only IDs and capabilities returned by the live catalog. The current API
+     catalog consolidates news into `news/visual-story`; treat it as a flexible visual-story format and pick
+     topic-relevant media and shot treatments instead of expecting separate fixed templates per subject.
    - **Otherwise, ask.** Rank by fit to the topic and offer the top 2–3 as a plain numbered list with a one-line
      description each (and the preview image link, if the tool returned one). **Never** use `create_options_card` —
      it only exists for the Watcher bot. Example:
      ```
      Mình thấy vài mẫu hợp với chủ đề này, bạn chọn giúp mình (trả lời số thứ tự), hoặc nói "tùy bạn":
-     1. Breaking News — dọc 9:16, nhịp nhanh, hợp tin nóng. Xem trước: <previewUrl>
-     2. Tech Dark — dọc 9:16, tông công nghệ, hợp bài phân tích. Xem trước: <previewUrl>
+     1. <Tên mẫu từ catalog> — <mô tả ngắn dựa trên catalog>. Xem trước: <previewUrl>
+     2. <Tên mẫu từ catalog> — <mô tả ngắn dựa trên catalog>. Xem trước: <previewUrl>
      ```
      Wait for the answer before continuing.
    - Once a template is settled (auto-picked or chosen by the user), call `video_get_template(template)` to get its
@@ -121,7 +115,7 @@ it becomes the spoken narration. Switch language only if the owner writes to you
    - Reading the field rows: a path segment like `scenes[]<type=hook>` or `visual<kind=counter>` is one alternative
      shape — the fields under it apply only when that field has that value (`type: "hook"`, `kind: "counter"`), and
      the value itself must be set. A plain `scenes[].…` path is the template's single scene shape. The
-     `scenes[]<type=visual>` rows (animated visual scenes) come last and work in every `news/*` template.
+     `scenes[]<type=visual>` rows (animated visual scenes) come last; include them only when the live schema permits.
 
 3. **Write the script and fill the spec, then get approval.**
    - Segments: `hook` (first line, earns the next 2 seconds), `body` (the substance), `ending` (a closing line/CTA).
@@ -131,6 +125,11 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      brief the user gave you in this conversation, or from `plan-video`'s `video/<slug>/research.md` (read sources
      with URL and date) — never from general knowledge. A story may have illustrative characters, never invented
      facts, customers or testimonials. If the source does not cover something, ask the user or leave it out.
+   - For `news/visual-story`, make shots specific to the subject. Keep on-screen headlines concise; narration carries
+     the explanation. Do not reuse a generic/cosmic visual for unrelated topics or replace relevant imagery with title
+     cards and paragraphs. Prefer images from the source. If an approved image-generation tool is available and used,
+     label the result `Minh họa AI`; never imply it documents a real person or event. The local Reel image helper is
+     not available to this chat worker.
    - Fill `spec` strictly per `video_get_template`'s field table from step 2 — only its fields, nothing invented. Ask
      the user only for a value the schema requires that the source truly does not contain.
    - *Check:* `spec.scenes` must match `script.segments` one-to-one — same count, same order. Each scene's `type` is
@@ -139,21 +138,20 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      one fixed value (for example `handDrawnStory`) otherwise, and `visual` for a visual scene (its segment is
      `body`). The engine times each scene from its segment's narration; a mismatch is rejected. Do not set scene
      timings yourself.
-   - **Make it visual, not only moving text.** Add 1–3 `type: "visual"` scenes between the content scenes (each with
+   - **Make it visual, not only moving text.** When the selected schema allows it, add 1–3 `type: "visual"` scenes between the content scenes (each with
      its own `body` segment whose narration says what the visual shows), choosing the `kind` from what the source
      actually has: one headline number → `counter`; a score or level on a scale → `gauge`; two sides on a few
      criteria → `compare`; 2–6 tips or facts → `list`; dated events → `timeline`; 1–3 percentages → `rings`; real
      article photos → `gallery`, or `beforeAfter` for a then/now pair; a person, place, thing or situation in the
      story → `scene` (1–5 objects by plain English name such as `man`, `house`, `money bag`; `layout: flow` for
-     A → B → C; in `news/hand-drawn-story` prefer its `doodle` body); nothing else fits → `icon`. Prefer `scene` over
+     A → B → C); nothing else fits → `icon`. Prefer `scene` over
      text: a story video should show its people and things, not only words. Never the first or last scene, never two visual scenes in a row, at most about a
      third of all scenes. Every number, date, label and photo in a visual comes from the source, like the script.
-   - **Images.** Any image a spec uses (`gallery`, `beforeAfter`, a template's own image fields, the hand-drawn
-     `image` body) must be a real `https://` photo URL from the source article — and every such URL also goes, once,
+   - **Images.** Any image a spec uses (`gallery`, `beforeAfter`, or a template's own image fields) must be a real
+     `https://` photo URL from the source article — and every such URL also goes, once,
      into `video_submit_job`'s `assets` list; the engine downloads only those and drops any image it was not given.
      No source photos → leave image fields out and use a non-image visual.
-   - Offer an aspect only if the chosen template lists it in `aspects` (today only `news/diorama-explainer` also does
-     landscape; the others are vertical only).
+   - Offer an aspect only if the chosen template lists it in `aspects`.
    - **Show the full script and the key spec choices (template, aspect, profile, length, narration voice label, and
      a one-line note per visual scene, e.g. "Cảnh 3: số đếm +42,5%") to the user and get an explicit yes before step 4** — rendering costs TTS and render time, so say that plainly:
      "Mình có thể render bản này không? Mất khoảng TTS + vài phút render." Treat anything short of a clear yes as not
@@ -249,6 +247,8 @@ Mẫu: <template> · Khổ: <vertical|landscape> · Độ dài: <n> s · Chất 
 ## Guardrails
 
 **Never**
+- Invoke or claim access to the local Reel CLI or image-generation helper in a chat. The worker can only use its
+  provisioned `video_*` tools; local Reel projects are authored/rendered in the developer workspace.
 - Call `video_submit_job` before the user has seen and approved the exact script and spec.
 - Invent a fact, name, number, quote, customer or testimonial that is not in what the user gave you or in `research.md`.
 - Use `create_options_card` for template choice — it is Watcher-only; use a numbered list.
@@ -280,15 +280,13 @@ Mẫu: <template> · Khổ: <vertical|landscape> · Độ dài: <n> s · Chất 
 **Request:** "Dựng giúp mình video 60 giây về tin AI mới của FPT, theo bài báo này: <link>."
 
 **Response outline:** Asks only for aspect and narration voice if unclear (default vertical, default HD tier) and
-confirms ~60 s is fine. Reads the article at the link. Calls `video_list_templates`; "Tech Dark" fits the topic
-clearly, so it is auto-picked and named in one line; owner answers "giọng nam" to the voice question (gender only),
-which maps to catalog id `male-hd` (HD tier by default). Calls `video_get_template("news/tech-dark")` and every
-`nextPart` page for its field table and example. Writes a Vietnamese script sourced only from the article (hook,
-body, body, body, ending) — it covers "Anthropic" and "OpenAI" by name, which HD reads correctly — and fills `spec`
-per that field table: `hook`, a `body` with the article's photo in its image field, a `visual` `counter` scene for
-the article's "+40% hiệu năng AI" (its segment says that number), another `body`, `ending`; the photo URL also goes
-into `assets`. Shows the full script plus "Giọng đọc: Nam – HD · Cảnh 3: số đếm +40%" and asks "Mình render bản này
-nhé? Mất khoảng TTS + vài phút render." Owner says yes → `video_submit_job(..., voice: "male-hd", assets:
+confirms ~60 s is fine. Reads the article at the link. Calls `video_list_templates`, selects
+`news/visual-story` from the live catalog, and names it. Calls `video_get_template("news/visual-story")` and every
+`nextPart` page for its field table and example. Writes a Vietnamese script sourced only from the article and a
+storyboard of concise headlines over relevant article imagery; adds only visual scene types allowed by the schema.
+Every claim and image credit comes from the source, and any AI illustration is labelled `Minh họa AI`. Shows the
+script, storyboard and voice for approval, then submits the job only after the owner's yes →
+`video_submit_job(..., voice: "<current catalog id>", assets:
 [{url: <photo>}])` → QACI Duo's own approval card appears and is approved → "Đã xếp hàng, vị trí 1, dự kiến xong
 khoảng 2 phút." → `wait_until` on the status URL, turn ends. When it fires: `video_get_job` shows
 `done` → `video_get_result` → `fetch_video_file(job_id, kind: "thumb")`, thumbnail attached, temp file deleted →
