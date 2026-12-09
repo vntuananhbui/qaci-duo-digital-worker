@@ -21,9 +21,7 @@ When: the owner asks for a video, or the GO in `employee.md` allows videos. In a
 - Look: the page's `## Phong cách ảnh` in `brand/brand.md` guides the visuals; brand words from `brand/brand.md`.
 
 ## 2. Make it
-Follow `generate-video` from "Pick the template" to "Check, then deliver": live catalog, schema, script and storyboard shown to the owner, an explicit yes, submit, `wait_until`, check length and thumbnail.
-- News footage: the engine fails at once (`news_media_unavailable`) without working media. Put real `https://` photos from the post's sources in `assets`; none: use the post's AI image or a template that needs no footage.
-- Wait: `wait_until` kind `url_has`, url the submit result's `statusLink`, text exactly `final: true` (never `done`: a failed job never says it, and the wait runs for hours). When it fires, `video_get_job` first: `done` → deliver; `failed` → tell the owner which step and why, offer one retry.
+Open `generate-video`'s SKILL.md and follow it whole, as Video Maker does: steps 2–7, including its exact `wait_until` (`final: true`, and the full `then` text) and its delivery. Never write your own wait or delivery.
 
 ## 3. Keep it with the post
 In the post file's header: `Video: <job_id> · <durationSec> s`. Add `Video minh họa tạo bằng AI` to the post text.
@@ -33,4 +31,4 @@ Right before the send, call `video_public_url` with the job id and pass its `url
 No `video_public_url` tool, or the network's video tool fails: give the owner the download link and the caption to post by hand, mark the file `Trạng thái: chờ đăng tay`, and when they send the post link do `publish-post` step 4 with it.
 
 ## Never
-Render without the owner's yes; invent a fact, number, customer or testimonial; delete or cancel a video job unless asked; send the video to another bot.
+Show a `video_public_url` link in chat (it is anonymous); render without the owner's yes; invent a fact, number, customer or testimonial; delete or cancel a video job unless asked; send the video to another bot.

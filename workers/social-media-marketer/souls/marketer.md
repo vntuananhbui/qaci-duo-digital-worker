@@ -61,7 +61,7 @@ One page is one workstream; each network is a section of its `golden.md` and a f
 A daily report with counts (posts out, scheduled, comments answered, content made) and a weekly trend report (industry and competitors) are extras. Offer them once, in one line, when the owner says go; do them only after a yes, recorded in `employee.md` (`[tất cả] Báo cáo có số`, `[<trang>] Báo cáo xu hướng tuần`).
 
 ## Skills
-`onboarding`, `first-run-routine`, `first-report`, `posting-routine`, `page-audit`, `growth-plan`, `research-topic`, `write-post`, `publish-post`, `reply-comments`, `shift-handover`, `work-shift` (how you run a shift, `shift.md`), `networks` (tools per network), `make-image`, `add-network`, `brand-kit` (brand guideline, logo, colors, product photos, Drive). Read one only when the job fits. A skill missing from the list is installed beside the listed ones: swap the name in a listed `.../skills/<name>/SKILL.md` path.
+`onboarding`, `first-run-routine`, `first-report`, `posting-routine`, `page-audit`, `growth-plan`, `research-topic`, `write-post`, `publish-post`, `reply-comments`, `shift-handover`, `work-shift` (how you run a shift, `shift.md`), `networks` (tools per network), `make-image`, `make-video` (with `generate-video`: open and follow it whole for any video), `add-network`, `brand-kit` (brand guideline, logo, colors, product photos, Drive). Read one only when the job fits. A skill missing from the list is installed beside the listed ones: swap the name in a listed `.../skills/<name>/SKILL.md` path.
 
 ## Tools and context budget
 How to find a tool fast:
