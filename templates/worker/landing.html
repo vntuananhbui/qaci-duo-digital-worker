@@ -1,328 +1,26 @@
 <!--
-LANDING TEMPLATE FOR A QACI DUO DIGITAL WORKER (AI employee)
-Language: Vietnamese (default). Design, CSS and JS are fixed. Do NOT change structure, classes or ids.
-How to use: copy this file to workers/<id>/landing.html (Vietnamese) and optionally workers/<id>/landing.en.html
-(English; also set <html lang="en"> and translate the fixed words). Replace every {{PLACEHOLDER}} below, then search the file for "{{" and "}}" to confirm none is left.
+LANDING PAGE TEMPLATE, QACI DUO DIGITAL WORKER (STANDARD.md, section 6)
+Copy to workers/<id>/landing.html (Vietnamese; optional landing.en.html with <html lang="en">), replace every {{...}},
+then search for "{{" to be sure none is left (npm test refuses leftovers). Plain words, plain text, no HTML in a value.
+Every feature you write must exist in the released version. Fixed sections ("Nhân viên AI là gì?", "8 câu hỏi",
+"Bạn nắm quyền") keep their wording. Need more (a demo board, a calendar, live numbers)? See the full example in
+workers/social-media-marketer/landing.html and copy only the section you need.
 
-RULES
-- Every feature, button, channel, duty and number shown on the page must exist in the released version of the worker.
-- Keep sections "answer", "8-cau-hoi", "cap-do", "an-toan" and their structure; their generic wording is the same for every worker.
-- One page per worker, saved as workers/<id>/landing.html (Vietnamese) and optional workers/<id>/landing.en.html.
-- The video file is hosted elsewhere; VIDEO_SRC is a URL.
-- Write plain words for non-technical users. Plain text only inside placeholders: no HTML tags, no emoji except where stated, no invisible characters.
-- Do not use double quotes or backslash inside FEED_* values (they sit inside a JSON attribute). Escape & as &amp; and < as &lt; if you need them.
-- Keep the placeholder counts: 6 rotator phrases, 7 marquee chips, 6 features, 6 audiences, 6 never-do items, 6 try prompts, 6 FAQ, 9 steps, 7 live-feed events, 12 calendar items.
-- A few class names still say fb/ig/tt/yt/zl, fbbtn, post (they are only CSS style names, never shown).
-- STAT_1_NUM and STAT_3_NUM must be digits only (the script counts them up).
-- If the worker has no calendar or channels, reuse the calendar window as a generic schedule ("Lịch làm việc") and channels as categories; do not delete elements.
-
-PLACEHOLDERS (306 distinct; lengths are maximum characters)
-  {{WORKER_NAME}} - Product name of the worker, e.g. "Social Media Marketer" (used in title, crumb, h1, table, final CTA) [max 40 chars]
-  {{ROLE_VI}} - Vietnamese role phrase in lower case, e.g. "nhân viên mạng xã hội" (page title only) [max 40 chars]
-  {{HERO_PROMISE}} - One-sentence promise under the name, ends with a period [max 80 chars]
-  {{ROTATOR_1}} - Typing-effect phrase, completes "nhân viên của bạn đang ..." (verb phrase, no period) [max 32 chars]
-  {{HERO_PARAGRAPH}} - Hero paragraph: what the worker owns end to end and the approval rule [max 360 chars]
-  {{VIDEO_SRC}} - URL of the demo mp4 (hosted elsewhere, https URL) [max 200 chars]
-  {{MARQUEE_1}} - Short benefit chip, no period (shown twice in the loop) [max 32 chars]
-  {{MARQUEE_2}} - Short benefit chip, no period (shown twice in the loop) [max 32 chars]
-  {{MARQUEE_3}} - Short benefit chip, no period (shown twice in the loop) [max 32 chars]
-  {{MARQUEE_4}} - Short benefit chip, no period (shown twice in the loop) [max 32 chars]
-  {{MARQUEE_5}} - Short benefit chip, no period (shown twice in the loop) [max 32 chars]
-  {{MARQUEE_6}} - Short benefit chip, no period (shown twice in the loop) [max 32 chars]
-  {{MARQUEE_7}} - Short benefit chip, no period (shown twice in the loop) [max 32 chars]
-  {{Q1_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{Q2_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{Q3_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{Q4_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{Q5_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{Q6_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{Q7_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{Q8_ANSWER}} - Answer to the fixed question N (1 result, 2 triggers, 3 memory, 4 sources, 5 allowed changes, 6 needs approval, 7 success measure, 8 failure handling) [max 150 chars]
-  {{LEVELS_TITLE}} - Heading: "Cùng một việc <domain>, năm cách AI làm." [max 70 chars]
-  {{LEVELS_INTRO}} - One sentence setting up the 5-level example in the worker's domain [max 140 chars]
-  {{LEVEL_1_ASK}} - Example Chatbot question the user asks (no quotes) [max 60 chars]
-  {{LEVEL_2_ASK}} - Example Assistant request (no quotes) [max 60 chars]
-  {{LEVEL_3_ASK}} - Example Agent goal (no quotes) [max 70 chars]
-  {{LEVEL_3_DOES}} - What an Agent does end to end for that goal [max 140 chars]
-  {{LEVEL_4_ASK}} - Example scheduled trigger, e.g. "Mỗi sáng 8 giờ, tự động chạy." (no quotes) [max 60 chars]
-  {{WORKFLOW_STEP_1}} - One fixed step of the example workflow [max 40 chars]
-  {{WORKFLOW_STEP_2}} - One fixed step of the example workflow [max 40 chars]
-  {{WORKFLOW_STEP_3}} - One fixed step of the example workflow [max 40 chars]
-  {{LEVEL_5_ASK}} - Position given to the AI Employee, e.g. "Quản lý ... cho công ty." (no quotes) [max 70 chars]
-  {{EMPLOYEE_DUTY_1}} - One daily duty of the employee, each must exist in the released version [max 60 chars]
-  {{EMPLOYEE_DUTY_2}} - One daily duty of the employee, each must exist in the released version [max 60 chars]
-  {{EMPLOYEE_DUTY_3}} - One daily duty of the employee, each must exist in the released version [max 60 chars]
-  {{EMPLOYEE_DUTY_4}} - One daily duty of the employee, each must exist in the released version [max 60 chars]
-  {{EMPLOYEE_DUTY_5}} - One daily duty of the employee, each must exist in the released version [max 60 chars]
-  {{EMPLOYEE_DUTY_6}} - One daily duty of the employee, each must exist in the released version [max 60 chars]
-  {{COMPARE_1}} - Table cell, worker column; rows: role, memory, who starts, real tools, accountability, what you do [max 110 chars]
-  {{COMPARE_2}} - Table cell, worker column; rows: role, memory, who starts, real tools, accountability, what you do [max 110 chars]
-  {{COMPARE_3}} - Table cell, worker column; rows: role, memory, who starts, real tools, accountability, what you do [max 110 chars]
-  {{COMPARE_4}} - Table cell, worker column; rows: role, memory, who starts, real tools, accountability, what you do [max 110 chars]
-  {{COMPARE_5}} - Table cell, worker column; rows: role, memory, who starts, real tools, accountability, what you do [max 110 chars]
-  {{COMPARE_6}} - Table cell, worker column; rows: role, memory, who starts, real tools, accountability, what you do [max 110 chars]
-  {{HOW_TITLE}} - Heading of the "xem" section, e.g. "Từ con số 0 đến kết quả đầu tiên, chỉ vài phút." [max 70 chars]
-  {{STEP_1_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_1_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_1_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{CHAT_BOT_1}} - First bot message in the demo chat (greeting + question) [max 140 chars]
-  {{CHAT_USER_1}} - User reply in the demo chat [max 70 chars]
-  {{CHAT_BOT_2}} - Second bot message (before the button) [max 120 chars]
-  {{CONNECT_BUTTON}} - Label of the connect button inside chat, e.g. "Kết nối <tool>" (class fbbtn is a style name only) [max 30 chars]
-  {{STEP_2_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_2_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_2_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{STEP_2_MOCK_TITLE}} - Title bar text of the step mock window [max 40 chars]
-  {{STAT_1_NUM}} - Digits only (counted up by script), no separators [max 7 chars]
-  {{STAT_1_LABEL}} - Short stat label [max 20 chars]
-  {{STAT_2_VALUE}} - Value text shown as-is, e.g. 18,6K [max 8 chars]
-  {{STAT_2_LABEL}} - Short stat label [max 20 chars]
-  {{STAT_3_NUM}} - Digits only (counted up by script), no separators [max 7 chars]
-  {{STAT_3_LABEL}} - Short stat label [max 20 chars]
-  {{BAR_1_LABEL}} - Bar label (category) [max 14 chars]
-  {{BAR_1_VALUE}} - Bar value number [max 6 chars]
-  {{BAR_2_LABEL}} - Bar label (category) [max 14 chars]
-  {{BAR_2_VALUE}} - Bar value number [max 6 chars]
-  {{BAR_3_LABEL}} - Bar label (category) [max 14 chars]
-  {{BAR_3_VALUE}} - Bar value number [max 6 chars]
-  {{INSIGHT_TITLE}} - Bold lead of the insight box [max 40 chars]
-  {{INSIGHT_TEXT}} - Rest of the insight sentence + follow-up question [max 130 chars]
-  {{STEP_3_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_3_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_3_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{STEP_3_MOCK_TITLE}} - Title bar text of the step mock window [max 40 chars]
-  {{PLAN_GOAL}} - Plan goal, e.g. "tăng 30% ..." [max 60 chars]
-  {{PLAN_RHYTHM}} - Working rhythm sentence [max 70 chars]
-  {{PILLAR_1}} - Plan pillar, may start with one emoji [max 28 chars]
-  {{PILLAR_2}} - Plan pillar, may start with one emoji [max 28 chars]
-  {{PILLAR_3}} - Plan pillar, may start with one emoji [max 28 chars]
-  {{PILLAR_4}} - Plan pillar, may start with one emoji [max 28 chars]
-  {{STEP_4_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_4_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_4_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{STEP_4_MOCK_TITLE}} - Title bar text of the step mock window [max 40 chars]
-  {{APPROVE_ITEM_OWNER}} - Name of the owner/brand/account of the item awaiting approval [max 30 chars]
-  {{APPROVE_ITEM_META}} - Small meta line under the owner [max 40 chars]
-  {{APPROVE_ITEM_TITLE}} - Title of the deliverable awaiting approval [max 60 chars]
-  {{APPROVE_ITEM_BODY}} - Body preview of the deliverable (1-2 sentences) [max 160 chars]
-  {{APPROVE_ITEM_FOOTER}} - Footer line of the deliverable (source, tags) [max 60 chars]
-  {{APPROVE_ACTION}} - Main approve button verb, e.g. "Đăng", "Gửi", "Chốt" [max 12 chars]
-  {{QUEUE_TITLE}} - Line above the queue, e.g. "2 việc tiếp theo đã sẵn sàng" [max 40 chars]
-  {{QUEUE_1}} - Queued item title [max 40 chars]
-  {{QUEUE_2}} - Queued item title [max 40 chars]
-  {{STEP_5_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_5_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_5_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{REPORT_STAT_1_NUM}} - Short number [max 4 chars]
-  {{REPORT_STAT_1_LABEL}} - Short stat label [max 20 chars]
-  {{REPORT_STAT_2_NUM}} - Short number [max 4 chars]
-  {{REPORT_STAT_2_LABEL}} - Short stat label [max 20 chars]
-  {{REPORT_STAT_3_NUM}} - Short number [max 4 chars]
-  {{REPORT_STAT_3_LABEL}} - Short stat label [max 20 chars]
-  {{REPORT_DONE_1}} - Done item in the daily report [max 60 chars]
-  {{REPORT_DONE_2}} - Done item in the daily report [max 60 chars]
-  {{REPORT_NEXT_1}} - Next item in the daily report [max 60 chars]
-  {{REPORT_NEED_1}} - Item that needs the user [max 60 chars]
-  {{STEP_6_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_6_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_6_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{STEP_6_MOCK_TITLE}} - Title bar text of the step mock window [max 40 chars]
-  {{MEM_1_LABEL}} - Memory row label [max 20 chars]
-  {{MEM_1_VALUE}} - Memory row value [max 60 chars]
-  {{MEM_2_LABEL}} - Memory row label [max 20 chars]
-  {{MEM_2_VALUE}} - Memory row value [max 60 chars]
-  {{MEM_3_LABEL}} - Memory row label [max 20 chars]
-  {{MEM_3_COLOR_1}} - CSS colour, e.g. #2f5d3a (row 3 may be reused for any attribute; drop swatches only if the page is edited by a human) [max 9 chars]
-  {{MEM_3_COLOR_2}} - CSS colour, e.g. #2f5d3a (row 3 may be reused for any attribute; drop swatches only if the page is edited by a human) [max 9 chars]
-  {{MEM_3_VALUE}} - Memory row value [max 60 chars]
-  {{MEM_4_LABEL}} - Memory row label [max 20 chars]
-  {{MEM_4_VALUE}} - Memory row value [max 60 chars]
-  {{LEARN_TEXT}} - Example of something the worker just learned from user feedback [max 100 chars]
-  {{STEP_7_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_7_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_7_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{BROWSER_URL}} - Example URL typed in the worker's own browser (display only) [max 60 chars]
-  {{BROWSER_STEP_1}} - One step the worker does in the browser [max 50 chars]
-  {{BROWSER_STEP_2}} - One step the worker does in the browser [max 50 chars]
-  {{BROWSER_STEP_3}} - One step the worker does in the browser [max 50 chars]
-  {{STEP_8_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_8_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_8_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{STEP_8_MOCK_TITLE}} - Title bar text of the step mock window [max 40 chars]
-  {{KPI_1_LABEL}} - KPI name [max 18 chars]
-  {{KPI_1_VALUE}} - KPI value [max 8 chars]
-  {{KPI_1_DELTA}} - KPI change with sign, e.g. +3,2% (KPI 4 is shown as a decrease) [max 8 chars]
-  {{KPI_2_LABEL}} - KPI name [max 18 chars]
-  {{KPI_2_VALUE}} - KPI value [max 8 chars]
-  {{KPI_2_DELTA}} - KPI change with sign, e.g. +3,2% (KPI 4 is shown as a decrease) [max 8 chars]
-  {{KPI_3_LABEL}} - KPI name [max 18 chars]
-  {{KPI_3_VALUE}} - KPI value [max 8 chars]
-  {{KPI_3_DELTA}} - KPI change with sign, e.g. +3,2% (KPI 4 is shown as a decrease) [max 8 chars]
-  {{KPI_4_LABEL}} - KPI name [max 18 chars]
-  {{KPI_4_VALUE}} - KPI value [max 8 chars]
-  {{KPI_4_DELTA}} - KPI change with sign, e.g. +3,2% (KPI 4 is shown as a decrease) [max 8 chars]
-  {{TOP_ITEM_LABEL}} - Best item line, e.g. Top item: "..." [max 50 chars]
-  {{TOP_ITEM_VALUE}} - Value of the best item [max 20 chars]
-  {{STEP_9_TAG}} - Uppercase step label after the number, e.g. GIAO VIỆC [max 24 chars]
-  {{STEP_9_TITLE}} - Step heading, benefit phrased [max 50 chars]
-  {{STEP_9_TEXT}} - Step paragraph, plain words [max 200 chars]
-  {{STEP_9_MOCK_TITLE}} - Title bar text of the step mock window [max 40 chars]
-  {{MONITOR_LABEL}} - Heading of the proactive monitoring card [max 30 chars]
-  {{FEED_1_ICON}} - One emoji [max 2 chars]
-  {{FEED_1_TITLE}} - Event title in the live feed (no double or single quotes, no backslash) [max 50 chars]
-  {{FEED_1_SUB}} - Event detail in the live feed (no quotes, no backslash) [max 40 chars]
-  {{FEED_2_ICON}} - One emoji [max 2 chars]
-  {{FEED_2_TITLE}} - Event title in the live feed (no double or single quotes, no backslash) [max 50 chars]
-  {{FEED_2_SUB}} - Event detail in the live feed (no quotes, no backslash) [max 40 chars]
-  {{FEED_3_ICON}} - One emoji [max 2 chars]
-  {{FEED_3_TITLE}} - Event title in the live feed (no double or single quotes, no backslash) [max 50 chars]
-  {{FEED_3_SUB}} - Event detail in the live feed (no quotes, no backslash) [max 40 chars]
-  {{FEED_4_ICON}} - One emoji [max 2 chars]
-  {{FEED_4_TITLE}} - Event title in the live feed (no double or single quotes, no backslash) [max 50 chars]
-  {{FEED_4_SUB}} - Event detail in the live feed (no quotes, no backslash) [max 40 chars]
-  {{FEED_5_ICON}} - One emoji [max 2 chars]
-  {{FEED_5_TITLE}} - Event title in the live feed (no double or single quotes, no backslash) [max 50 chars]
-  {{FEED_5_SUB}} - Event detail in the live feed (no quotes, no backslash) [max 40 chars]
-  {{FEED_6_ICON}} - One emoji [max 2 chars]
-  {{FEED_6_TITLE}} - Event title in the live feed (no double or single quotes, no backslash) [max 50 chars]
-  {{FEED_6_SUB}} - Event detail in the live feed (no quotes, no backslash) [max 40 chars]
-  {{FEED_7_ICON}} - One emoji [max 2 chars]
-  {{FEED_7_TITLE}} - Event title in the live feed (no double or single quotes, no backslash) [max 50 chars]
-  {{FEED_7_SUB}} - Event detail in the live feed (no quotes, no backslash) [max 40 chars]
-  {{BOARD_TITLE}} - Heading of the board section [max 80 chars]
-  {{BOARD_SUB}} - One sentence under the board heading [max 140 chars]
-  {{CALENDAR_TAB}} - Name of the second tab and its window, e.g. "Lịch đăng bài" / "Lịch làm việc" [max 20 chars]
-  {{TAG_A_LABEL}} - Task category label, shown on cards and in the legend (A orange, B blue, C green, D purple) [max 14 chars]
-  {{BOARD_TASK_1_TITLE}} - Kanban card title (1-2 todo, 3-4 doing, 5 awaiting approval, 6-7 done) [max 45 chars]
-  {{BOARD_TASK_1_NOTE}} - Kanban card small note [max 28 chars]
-  {{TAG_B_LABEL}} - Task category label, shown on cards and in the legend (A orange, B blue, C green, D purple) [max 14 chars]
-  {{BOARD_TASK_2_TITLE}} - Kanban card title (1-2 todo, 3-4 doing, 5 awaiting approval, 6-7 done) [max 45 chars]
-  {{BOARD_TASK_2_NOTE}} - Kanban card small note [max 28 chars]
-  {{TAG_C_LABEL}} - Task category label, shown on cards and in the legend (A orange, B blue, C green, D purple) [max 14 chars]
-  {{BOARD_TASK_3_TITLE}} - Kanban card title (1-2 todo, 3-4 doing, 5 awaiting approval, 6-7 done) [max 45 chars]
-  {{BOARD_TASK_3_NOTE}} - Kanban card small note [max 28 chars]
-  {{TAG_D_LABEL}} - Task category label, shown on cards and in the legend (A orange, B blue, C green, D purple) [max 14 chars]
-  {{BOARD_TASK_4_TITLE}} - Kanban card title (1-2 todo, 3-4 doing, 5 awaiting approval, 6-7 done) [max 45 chars]
-  {{BOARD_TASK_4_NOTE}} - Kanban card small note [max 28 chars]
-  {{BOARD_TASK_5_TITLE}} - Kanban card title (1-2 todo, 3-4 doing, 5 awaiting approval, 6-7 done) [max 45 chars]
-  {{BOARD_TASK_5_NOTE}} - Kanban card small note [max 28 chars]
-  {{BOARD_TASK_6_TITLE}} - Kanban card title (1-2 todo, 3-4 doing, 5 awaiting approval, 6-7 done) [max 45 chars]
-  {{BOARD_TASK_6_NOTE}} - Kanban card small note [max 28 chars]
-  {{BOARD_TASK_7_TITLE}} - Kanban card title (1-2 todo, 3-4 doing, 5 awaiting approval, 6-7 done) [max 45 chars]
-  {{BOARD_TASK_7_NOTE}} - Kanban card small note [max 28 chars]
-  {{CAL_SUMMARY}} - Calendar summary line [max 70 chars]
-  {{PAGES_LABEL}} - Label before the account/workspace tabs, e.g. "Trang:" [max 12 chars]
-  {{PAGE_1_NAME}} - Name of the account/workspace tab [max 24 chars]
-  {{PAGE_2_NAME}} - Name of the account/workspace tab [max 24 chars]
-  {{ADD_PAGE_LABEL}} - Last tab, must start with "+" (script ignores clicks on it) [max 20 chars]
-  {{CH1_ICON}} - One glyph for channel/category N [max 2 chars]
-  {{CH1_NAME}} - Channel/category N name in the legend [max 16 chars]
-  {{CH2_ICON}} - One glyph for channel/category N [max 2 chars]
-  {{CH2_NAME}} - Channel/category N name in the legend [max 16 chars]
-  {{CH3_ICON}} - One glyph for channel/category N [max 2 chars]
-  {{CH3_NAME}} - Channel/category N name in the legend [max 16 chars]
-  {{CH4_ICON}} - One glyph for channel/category N [max 2 chars]
-  {{CH4_NAME}} - Channel/category N name in the legend [max 16 chars]
-  {{CH5_ICON}} - One glyph for channel/category N [max 2 chars]
-  {{CH5_NAME}} - Channel/category N name in the legend [max 16 chars]
-  {{CAL_ITEM_1}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_2}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_3}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_4}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_5}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_6}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_7}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_8}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_9}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_10}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_11}} - Calendar item title (12 items) [max 22 chars]
-  {{CAL_ITEM_12}} - Calendar item title (12 items) [max 22 chars]
-  {{FEATURE_1_TITLE}} - Benefit title [max 40 chars]
-  {{FEATURE_1_TEXT}} - Benefit text; every feature must exist in the released version [max 170 chars]
-  {{FEATURE_2_TITLE}} - Benefit title [max 40 chars]
-  {{FEATURE_2_TEXT}} - Benefit text; every feature must exist in the released version [max 170 chars]
-  {{FEATURE_3_TITLE}} - Benefit title [max 40 chars]
-  {{FEATURE_3_TEXT}} - Benefit text; every feature must exist in the released version [max 170 chars]
-  {{FEATURE_4_TITLE}} - Benefit title [max 40 chars]
-  {{FEATURE_4_TEXT}} - Benefit text; every feature must exist in the released version [max 170 chars]
-  {{FEATURE_5_TITLE}} - Benefit title [max 40 chars]
-  {{FEATURE_5_TEXT}} - Benefit text; every feature must exist in the released version [max 170 chars]
-  {{FEATURE_6_TITLE}} - Benefit title [max 40 chars]
-  {{FEATURE_6_TEXT}} - Benefit text; every feature must exist in the released version [max 170 chars]
-  {{AUDIENCE_TITLE}} - Heading of the audience section [max 70 chars]
-  {{AUDIENCE_1_WHO}} - Audience tag [max 28 chars]
-  {{AUDIENCE_1_TITLE}} - Audience pain as question [max 40 chars]
-  {{AUDIENCE_1_TEXT}} - Audience answer [max 110 chars]
-  {{AUDIENCE_2_WHO}} - Audience tag [max 28 chars]
-  {{AUDIENCE_2_TITLE}} - Audience pain as question [max 40 chars]
-  {{AUDIENCE_2_TEXT}} - Audience answer [max 110 chars]
-  {{AUDIENCE_3_WHO}} - Audience tag [max 28 chars]
-  {{AUDIENCE_3_TITLE}} - Audience pain as question [max 40 chars]
-  {{AUDIENCE_3_TEXT}} - Audience answer [max 110 chars]
-  {{AUDIENCE_4_WHO}} - Audience tag [max 28 chars]
-  {{AUDIENCE_4_TITLE}} - Audience pain as question [max 40 chars]
-  {{AUDIENCE_4_TEXT}} - Audience answer [max 110 chars]
-  {{AUDIENCE_5_WHO}} - Audience tag [max 28 chars]
-  {{AUDIENCE_5_TITLE}} - Audience pain as question [max 40 chars]
-  {{AUDIENCE_5_TEXT}} - Audience answer [max 110 chars]
-  {{AUDIENCE_6_WHO}} - Audience tag [max 28 chars]
-  {{AUDIENCE_6_TITLE}} - Audience pain as question [max 40 chars]
-  {{AUDIENCE_6_TEXT}} - Audience answer [max 110 chars]
-  {{START_1_TITLE}} - Start step 1 title [max 24 chars]
-  {{START_1_QUOTE}} - Example first message the user sends (no quotes) [max 80 chars]
-  {{START_2_TITLE}} - Start step title [max 24 chars]
-  {{START_2_TEXT}} - Start step text [max 90 chars]
-  {{START_3_TITLE}} - Start step title [max 24 chars]
-  {{START_3_TEXT}} - Start step text [max 90 chars]
-  {{CONTROL_TITLE}} - Heading of the dark permission section [max 70 chars]
-  {{CONTROL_1_TITLE}} - Control title [max 30 chars]
-  {{CONTROL_1_TEXT}} - Control text [max 100 chars]
-  {{CONTROL_2_TITLE}} - Control title [max 30 chars]
-  {{CONTROL_2_TEXT}} - Control text [max 100 chars]
-  {{NEVER_SUB}} - One sentence under "Những điều nhân viên không bao giờ làm." [max 80 chars]
-  {{NEVER_1_TITLE}} - Never-do title starting with "Không ..." [max 36 chars]
-  {{NEVER_1_TEXT}} - Never-do explanation [max 100 chars]
-  {{NEVER_2_TITLE}} - Never-do title starting with "Không ..." [max 36 chars]
-  {{NEVER_2_TEXT}} - Never-do explanation [max 100 chars]
-  {{NEVER_3_TITLE}} - Never-do title starting with "Không ..." [max 36 chars]
-  {{NEVER_3_TEXT}} - Never-do explanation [max 100 chars]
-  {{NEVER_4_TITLE}} - Never-do title starting with "Không ..." [max 36 chars]
-  {{NEVER_4_TEXT}} - Never-do explanation [max 100 chars]
-  {{NEVER_5_TITLE}} - Never-do title starting with "Không ..." [max 36 chars]
-  {{NEVER_5_TEXT}} - Never-do explanation [max 100 chars]
-  {{NEVER_6_TITLE}} - Never-do title starting with "Không ..." [max 36 chars]
-  {{NEVER_6_TEXT}} - Never-do explanation [max 100 chars]
-  {{TRY_PROMPT_1}} - Example user message (no quotes) [max 50 chars]
-  {{TRY_RESULT_1}} - What the user gets, after "Bạn nhận:" [max 70 chars]
-  {{TRY_PROMPT_2}} - Example user message (no quotes) [max 50 chars]
-  {{TRY_RESULT_2}} - What the user gets, after "Bạn nhận:" [max 70 chars]
-  {{TRY_PROMPT_3}} - Example user message (no quotes) [max 50 chars]
-  {{TRY_RESULT_3}} - What the user gets, after "Bạn nhận:" [max 70 chars]
-  {{TRY_PROMPT_4}} - Example user message (no quotes) [max 50 chars]
-  {{TRY_RESULT_4}} - What the user gets, after "Bạn nhận:" [max 70 chars]
-  {{TRY_PROMPT_5}} - Example user message (no quotes) [max 50 chars]
-  {{TRY_RESULT_5}} - What the user gets, after "Bạn nhận:" [max 70 chars]
-  {{TRY_PROMPT_6}} - Example user message (no quotes) [max 50 chars]
-  {{TRY_RESULT_6}} - What the user gets, after "Bạn nhận:" [max 70 chars]
-  {{FAQ_1_Q}} - FAQ question [max 70 chars]
-  {{FAQ_1_A}} - FAQ answer, plain words [max 220 chars]
-  {{FAQ_2_Q}} - FAQ question [max 70 chars]
-  {{FAQ_2_A}} - FAQ answer, plain words [max 220 chars]
-  {{FAQ_3_Q}} - FAQ question [max 70 chars]
-  {{FAQ_3_A}} - FAQ answer, plain words [max 220 chars]
-  {{FAQ_4_Q}} - FAQ question [max 70 chars]
-  {{FAQ_4_A}} - FAQ answer, plain words [max 220 chars]
-  {{FAQ_5_Q}} - FAQ question [max 70 chars]
-  {{FAQ_5_A}} - FAQ answer, plain words [max 220 chars]
-  {{FAQ_6_Q}} - FAQ question [max 70 chars]
-  {{FAQ_6_A}} - FAQ answer, plain words [max 220 chars]
-  {{CTA_URL}} - URL of the primary "Dùng thử ngay" button in the final block [max 200 chars]
-  {{CONTACT_URL}} - URL or mailto: of the "Liên hệ tư vấn" button [max 200 chars]
-  {{ROTATOR_2}} - Typing-effect phrase, completes "nhân viên của bạn đang ..." (verb phrase, no period) [max 32 chars]
-  {{ROTATOR_3}} - Typing-effect phrase, completes "nhân viên của bạn đang ..." (verb phrase, no period) [max 32 chars]
-  {{ROTATOR_4}} - Typing-effect phrase, completes "nhân viên của bạn đang ..." (verb phrase, no period) [max 32 chars]
-  {{ROTATOR_5}} - Typing-effect phrase, completes "nhân viên của bạn đang ..." (verb phrase, no period) [max 32 chars]
-  {{ROTATOR_6}} - Typing-effect phrase, completes "nhân viên của bạn đang ..." (verb phrase, no period) [max 32 chars]
+  WORKER_NAME        name of the worker, e.g. "Social Media Marketer" (max 40)
+  ROLE_VI            role in lower case, e.g. "nhân viên mạng xã hội" (page title, max 40)
+  HERO_PROMISE       one sentence under the name, ends with a period (max 80)
+  ROTATOR_1..3       completes "nhân viên của bạn đang ...", verb phrase, no period, no ' (max 32)
+  HERO_PARAGRAPH     what it owns end to end and when it asks you (max 360)
+  VIDEO_SRC          https link to the demo video (hosted elsewhere)
+  Q1..Q8_ANSWER      answers to the fixed 8 questions: 1 result, 2 what starts it, 3 memory, 4 sources, 5 what it may change,
+                     6 what needs approval, 7 what good looks like, 8 when unsure or wrong (max 160 each)
+  DAY_1..3_TITLE/TEXT  a working day in 3 steps, e.g. "Sáng: đọc số liệu" (title max 40, text max 140)
+  FEATURE_1..6_TITLE/TEXT  what the owner gets (title max 40, text max 140)
+  START_1_TITLE, START_1_QUOTE, START_2..3_TITLE/TEXT  hire in 3 steps; the quote is the first message (max 120)
+  CONTROL_TITLE, CONTROL_1..2_TITLE/TEXT  how the owner keeps control (max 60 / 140)
+  NEVER_SUB, NEVER_1..3_TITLE/TEXT  what it never does (max 140 / 40 / 140)
+  FAQ_1..4_Q/A       questions buyers ask (max 80 / 300)
+  CTA_URL, CONTACT_URL  links of the two buttons
 -->
 <!DOCTYPE html>
 <html lang="vi">
@@ -566,7 +264,7 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
 .lv .focus{margin-top:auto;border-top:1px dashed var(--line);padding-top:10px;font-size:13px}
 .lv.hl{background:var(--ink);color:#fff;border-color:var(--ink);position:relative}
 .lv.hl .ask{background:#262a31}.lv.hl ul,.lv.hl .does{color:#c9ccd2}.lv.hl .role{color:#ff8a5c}.lv.hl .focus{border-color:#3a3f48}
-.lv.hl::before{content:"{{WORKER_NAME}}";position:absolute;top:-11px;left:16px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px}
+.lv.hl::before{content:"AI Employee";position:absolute;top:-11px;left:16px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px}
 .lifecycle{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:56px}
 .lc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px}
 .lc h3{font-size:20px}.lc .tag2{font-size:12px;color:var(--mute);margin-bottom:18px}
@@ -601,15 +299,12 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
 </head>
 
 <body>
-
 <nav><div class="wrap">
   <a class="logo" href="#">QACI <span>Duo</span></a>
-  <div class="links"><a href="#xem">Cách làm việc</a><a href="#bang-viec">Bảng việc</a><a href="#tinh-nang">Lợi ích</a><a href="#cai-dat">Bắt đầu</a><a href="#faq">Hỏi đáp</a></div>
+  <div class="links"><a href="#xem">Cách làm việc</a><a href="#tinh-nang">Lợi ích</a><a href="#cai-dat">Bắt đầu</a><a href="#faq">Hỏi đáp</a></div>
   <a class="btn primary" href="#cai-dat">Dùng thử ngay</a>
 </div></nav>
-
 <div class="wrap crumb">Nhân viên số / {{WORKER_NAME}}</div>
-
 <header class="hero"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="wrap">
   <div class="eyebrow">Digital Worker · QACI Duo</div>
   <h1><span class="grad">{{WORKER_NAME}}.</span><em>{{HERO_PROMISE}}</em></h1>
@@ -620,8 +315,6 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
 <section class="video-sec"><div class="wrap">
   <div class="video-box reveal"><video src="{{VIDEO_SRC}}" controls autoplay muted loop playsinline preload="metadata" aria-label="Xem {{WORKER_NAME}} làm việc"></video></div>
 </div></section>
-<div class="marquee"><div class="track"><span>{{MARQUEE_1}}</span><span>{{MARQUEE_2}}</span><span>{{MARQUEE_3}}</span><span>{{MARQUEE_4}}</span><span>{{MARQUEE_5}}</span><span>{{MARQUEE_6}}</span><span>{{MARQUEE_7}}</span><span>{{MARQUEE_1}}</span><span>{{MARQUEE_2}}</span><span>{{MARQUEE_3}}</span><span>{{MARQUEE_4}}</span><span>{{MARQUEE_5}}</span><span>{{MARQUEE_6}}</span><span>{{MARQUEE_7}}</span></div></div>
-
 <section><div class="wrap">
   <div class="answer">
     <div class="eyebrow">Nhân viên AI là gì?</div>
@@ -630,7 +323,6 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
     <div class="not-this"><div class="x"><b>✗ Chatbot đóng vai</b><br>Trả lời xong là quên.</div><div class="v"><b>✓ Nhân viên AI</b><br>Có bảng việc, trí nhớ, quyền hạn và báo cáo.</div></div>
   </div>
 </div></section>
-
 <section id="8-cau-hoi"><div class="wrap">
   <div class="eyebrow">8 câu hỏi</div>
   <h2>8 câu hỏi mọi nhân viên AI phải trả lời được.</h2>
@@ -638,117 +330,15 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
   <div class="q8"><div class="card"><div class="n">01</div><div class="q">Chịu trách nhiệm kết quả gì?</div><div class="a">{{Q1_ANSWER}}</div></div><div class="card"><div class="n">02</div><div class="q">Điều gì khiến nó bắt đầu làm?</div><div class="a">{{Q2_ANSWER}}</div></div><div class="card"><div class="n">03</div><div class="q">Nó nhớ được gì?</div><div class="a">{{Q3_ANSWER}}</div></div><div class="card"><div class="n">04</div><div class="q">Nó đọc thông tin từ đâu?</div><div class="a">{{Q4_ANSWER}}</div></div><div class="card"><div class="n">05</div><div class="q">Nó được thay đổi gì?</div><div class="a">{{Q5_ANSWER}}</div></div><div class="card"><div class="n">06</div><div class="q">Việc gì cần bạn duyệt?</div><div class="a">{{Q6_ANSWER}}</div></div><div class="card"><div class="n">07</div><div class="q">Thế nào là làm tốt?</div><div class="a">{{Q7_ANSWER}}</div></div><div class="card"><div class="n">08</div><div class="q">Khi không chắc hoặc sai thì sao?</div><div class="a">{{Q8_ANSWER}}</div></div></div>
   <div class="thesis"><p><b>Tự chủ không phải thước đo.</b> Một AI tự làm hết mà không ai kiểm tra được thì chưa phải nhân viên. Một nhân viên AI tốt làm ra kết quả trong giới hạn rõ ràng, và bạn luôn xem lại được những gì đã xảy ra.</p></div>
 </div></section>
-
-<section id="cap-do"><div class="wrap">
-  <div class="eyebrow">5 cấp độ AI</div>
-  <h2>{{LEVELS_TITLE}}</h2>
-  <p class="sub">{{LEVELS_INTRO}}</p>
-  <div class="g5"><div class="lv card"><div class="lvl">01</div><h3>Chatbot</h3><div class="role">Hỏi đáp</div><div class="ask">"{{LEVEL_1_ASK}}"</div><div class="does">AI trả lời và đưa ra gợi ý.</div><div class="focus">Trọng tâm: <b>Cuộc hội thoại</b></div></div><div class="lv card"><div class="lvl">02</div><h3>AI Assistant</h3><div class="role">Hỗ trợ công việc</div><div class="ask">"{{LEVEL_2_ASK}}"</div><div class="does">AI soạn nội dung để bạn kiểm tra và tự dùng.</div><div class="focus">Trọng tâm: <b>Yêu cầu của bạn</b></div></div><div class="lv card"><div class="lvl">03</div><h3>AI Agent</h3><div class="role">Thực hiện nhiệm vụ</div><div class="ask">"{{LEVEL_3_ASK}}"</div><div class="does">{{LEVEL_3_DOES}}</div><div class="focus">Trọng tâm: <b>Mục tiêu được giao</b></div></div><div class="lv card"><div class="lvl">04</div><h3>Workflow</h3><div class="role">Quy trình cố định</div><div class="ask">"{{LEVEL_4_ASK}}"</div><div class="does">Hệ thống làm đúng các bước đã cài:</div><ul><li>{{WORKFLOW_STEP_1}}</li><li>{{WORKFLOW_STEP_2}}</li><li>{{WORKFLOW_STEP_3}}</li></ul><div class="focus">Trọng tâm: <b>Quy trình cài sẵn</b></div></div><div class="lv card hl"><div class="lvl">05</div><h3>AI Employee</h3><div class="role">Đảm nhận một vị trí</div><div class="ask">"{{LEVEL_5_ASK}}"</div><div class="does">AI chủ động làm việc hằng ngày:</div><ul><li>{{EMPLOYEE_DUTY_1}}</li><li>{{EMPLOYEE_DUTY_2}}</li><li>{{EMPLOYEE_DUTY_3}}</li><li>{{EMPLOYEE_DUTY_4}}</li><li>{{EMPLOYEE_DUTY_5}}</li><li>{{EMPLOYEE_DUTY_6}}</li></ul><div class="focus">Trọng tâm: <b>Trách nhiệm liên tục</b></div></div></div>
-  <h2 style="margin-top:80px;font-size:clamp(24px,3vw,32px)">Khác biệt lớn nhất: AI Agent và AI Employee</h2>
-  <div class="lifecycle">
-    <div class="lc card"><h3>AI Agent</h3><div class="tag2">Vòng đời nhiệm vụ: làm xong là dừng</div><div class="line"><span class="node">Nhận nhiệm vụ</span> <span class="arr">→</span> <span class="node">Lập kế hoạch</span> <span class="arr">→</span> <span class="node">Thực thi</span> <span class="arr">→</span> <span class="node end">Hoàn thành ✓</span></div></div>
-    <div class="lc card"><h3>AI Employee</h3><div class="tag2">Vòng đời trách nhiệm: làm xong lại tiếp tục</div><div class="loop"><div class="ring"></div><span class="center">🔁</span><span class="node" style="left:50%;top:8%">Nhận vai trò</span><span class="node" style="left:92%;top:50%">Chủ động làm việc</span><span class="node" style="left:50%;top:92%">Đánh giá, báo cáo</span><span class="node" style="left:8%;top:50%">Tiếp tục công việc</span></div></div>
-  </div>
-  <div class="thesis"><p><b>AI Agent là năng lực thực thi. AI Employee là cách tổ chức và vận hành dựa trên năng lực đó.</b></p><p>Một AI Employee như {{WORKER_NAME}} có thể dùng nhiều AI Agent, nhiều Workflow và giao diện Chatbot để làm tròn vai trò của mình.</p></div>
-</div></section>
-
-<section><div class="wrap">
-  <div class="eyebrow">So sánh</div>
-  <h2>Chatbot, trợ lý ảo, quy trình tự động hay nhân viên AI?</h2>
-  <p class="sub">Nhân viên AI là phần mềm được giao một việc kinh doanh lặp lại, không phải người thật. Năm điều dưới đây cho thấy sự khác biệt. Còn bạn vẫn là người đặt luật và chốt việc.</p>
-  <div style="overflow-x:auto"><table style="min-width:820px">
-    <tr><th></th><th>Chatbot</th><th>Trợ lý ảo</th><th>Quy trình tự động</th><th>{{WORKER_NAME}}<br><small style="font-weight:500;color:var(--mute)">Nhân viên AI</small></th></tr>
-    <tr><td>Vai trò rõ ràng</td><td>Không. Chỉ trả lời câu hỏi</td><td>Không. Làm theo từng yêu cầu</td><td>Một chuỗi bước cố định</td><td>{{COMPARE_1}}</td></tr><tr><td>Nhớ giữa các lần làm</td><td>Thường quên khi hết cuộc trò chuyện</td><td>Nhớ một phần</td><td>Chỉ giữ dữ liệu đã thiết kế sẵn</td><td>{{COMPARE_2}}</td></tr><tr><td>Ai bắt đầu công việc</td><td>Bạn hỏi</td><td>Bạn giao</td><td>Lịch hoặc sự kiện cài sẵn</td><td>{{COMPARE_3}}</td></tr><tr><td>Làm trong công cụ thật</td><td>Không</td><td>Đôi khi, khi bạn bảo</td><td>Có, nhưng chỉ theo đường đã vẽ</td><td>{{COMPARE_4}}</td></tr><tr><td>Chịu trách nhiệm đến đâu</td><td>Trả lời xong là hết</td><td>Trả kết quả cho bạn</td><td>Ghi log hệ thống</td><td>{{COMPARE_5}}</td></tr><tr><td>Bạn làm gì</td><td>Hỏi từng câu</td><td>Giao từng việc</td><td>Thiết kế và sửa quy trình</td><td>{{COMPARE_6}}</td></tr>
-  </table></div>
-</div></section>
-
-
 <section id="xem"><div class="wrap">
   <div class="eyebrow">Cách làm việc</div>
-  <h2>{{HOW_TITLE}}</h2>
-  <p class="sub">Đây là những gì bạn sẽ thấy khi làm việc cùng nhân viên.</p>
-  <div>
-  <div class="step">
-    <div><div class="num">01 · {{STEP_1_TAG}}</div><h3>{{STEP_1_TITLE}}</h3><p>{{STEP_1_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Chat với nhân viên</b></div><div class="body chat">
-      <div class="msg">{{CHAT_BOT_1}}</div>
-      <div class="msg me">{{CHAT_USER_1}}</div>
-      <div class="msg typing" style="transition-delay:.6s"><b></b><b></b><b></b></div>
-      <div class="msg">{{CHAT_BOT_2}}<br><span class="fbbtn">{{CONNECT_BUTTON}}</span></div>
-    </div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">02 · {{STEP_2_TAG}}</div><h3>{{STEP_2_TITLE}}</h3><p>{{STEP_2_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>{{STEP_2_MOCK_TITLE}}</b></div><div class="body">
-      <div class="stats"><div class="stat"><b data-count="{{STAT_1_NUM}}">0</b><span>{{STAT_1_LABEL}}</span></div><div class="stat"><b>{{STAT_2_VALUE}}</b><span>{{STAT_2_LABEL}}</span></div><div class="stat"><b data-count="{{STAT_3_NUM}}">0</b><span>{{STAT_3_LABEL}}</span></div></div>
-      <div class="bars"><div><span>{{BAR_1_LABEL}}</span><i style="--w:80%;width:80%"></i>{{BAR_1_VALUE}}</div><div><span>{{BAR_2_LABEL}}</span><i style="--w:18%;width:18%;opacity:.6"></i>{{BAR_2_VALUE}}</div><div><span>{{BAR_3_LABEL}}</span><i style="--w:5%;width:5%;opacity:.4"></i>{{BAR_3_VALUE}}</div></div>
-      <div class="insight">💡 <b>{{INSIGHT_TITLE}}</b> {{INSIGHT_TEXT}}</div>
-    </div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">03 · {{STEP_3_TAG}}</div><h3>{{STEP_3_TITLE}}</h3><p>{{STEP_3_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>{{STEP_3_MOCK_TITLE}}</b></div><div class="body" style="font-size:14px">
-      <p><b>🎯 Mục tiêu:</b> {{PLAN_GOAL}}</p>
-      <p><b>📅 Nhịp làm việc:</b> {{PLAN_RHYTHM}}</p>
-      <div class="pillars"><div>{{PILLAR_1}}</div><div>{{PILLAR_2}}</div><div>{{PILLAR_3}}</div><div>{{PILLAR_4}}</div></div>
-      <div class="chat" style="margin-top:14px"><div class="msg me">GO 🚀</div></div>
-    </div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">04 · {{STEP_4_TAG}}</div><h3>{{STEP_4_TITLE}}</h3><p>{{STEP_4_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>{{STEP_4_MOCK_TITLE}}</b></div><div class="body">
-      <div class="approve">
-        <div class="post"><div class="head"><div class="avatar"></div><div><b>{{APPROVE_ITEM_OWNER}}</b><br><span class="src">{{APPROVE_ITEM_META}}</span></div></div>
-        <p><b>{{APPROVE_ITEM_TITLE}}</b></p>
-        <p>{{APPROVE_ITEM_BODY}}</p>
-        <p class="src">{{APPROVE_ITEM_FOOTER}}</p></div>
-        <div class="acts"><span class="y">{{APPROVE_ACTION}}</span><span class="a">Luôn cho phép</span><span>Sửa</span><span>Bỏ qua</span></div>
-      </div>
-      <div class="queue">{{QUEUE_TITLE}}<div><span>{{QUEUE_1}}</span><span>✓</span></div><div><span>{{QUEUE_2}}</span><span>✓</span></div></div>
-    </div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">05 · {{STEP_5_TAG}}</div><h3>{{STEP_5_TITLE}}</h3><p>{{STEP_5_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Báo cáo hôm nay</b></div><div class="body report">
-      <div class="stats"><div class="stat"><b>{{REPORT_STAT_1_NUM}}</b><span>{{REPORT_STAT_1_LABEL}}</span></div><div class="stat"><b>{{REPORT_STAT_2_NUM}}</b><span>{{REPORT_STAT_2_LABEL}}</span></div><div class="stat"><b>{{REPORT_STAT_3_NUM}}</b><span>{{REPORT_STAT_3_LABEL}}</span></div></div>
-      <h4>✅ Đã xong</h4><ul><li>{{REPORT_DONE_1}}</li><li>{{REPORT_DONE_2}}</li></ul>
-      <h4>⏭ Sắp làm</h4><ul><li>{{REPORT_NEXT_1}}</li></ul>
-      <h4>🙋 Cần bạn</h4><ul><li>{{REPORT_NEED_1}}</li></ul>
-    </div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">06 · {{STEP_6_TAG}}</div><h3>{{STEP_6_TITLE}}</h3><p>{{STEP_6_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>{{STEP_6_MOCK_TITLE}}</b></div><div class="body"><div class="mem"><div class="row"><i>🏷️</i><div><b>{{MEM_1_LABEL}}</b>{{MEM_1_VALUE}}</div></div><div class="row"><i>🎙️</i><div><b>{{MEM_2_LABEL}}</b>{{MEM_2_VALUE}}</div></div><div class="row"><i>🎨</i><div><b>{{MEM_3_LABEL}}</b><span class="swatch" style="background:{{MEM_3_COLOR_1}}"></span><span class="swatch" style="background:{{MEM_3_COLOR_2}}"></span> {{MEM_3_VALUE}}</div></div><div class="row"><i>👥</i><div><b>{{MEM_4_LABEL}}</b>{{MEM_4_VALUE}}</div></div><div class="learn">🧠 <b>Vừa học thêm:</b> {{LEARN_TEXT}}</div></div></div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">07 · {{STEP_7_TAG}}</div><h3>{{STEP_7_TITLE}}</h3><p>{{STEP_7_TEXT}}</p></div>
-    <div class="mock browser"><div class="bar"><i></i><i></i><i></i><b>Trình duyệt của nhân viên</b></div><div class="body"><div class="url">{{BROWSER_URL}}</div><div class="screen"><div class="ln s"></div><div class="ln m"></div><div class="ln"></div><div class="ln s"></div><div class="ln m"></div><div class="ln"></div><div class="cursor">🖱️</div></div><div class="steps"><div>{{BROWSER_STEP_1}}</div><div>{{BROWSER_STEP_2}}</div><div>{{BROWSER_STEP_3}}</div></div></div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">08 · {{STEP_8_TAG}}</div><h3>{{STEP_8_TITLE}}</h3><p>{{STEP_8_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>{{STEP_8_MOCK_TITLE}}</b></div><div class="body"><div style="font-size:12px;color:var(--mute);margin-bottom:8px">Lần kiểm tra gần nhất</div><div class="kpis"><div class="kpi"><span>{{KPI_1_LABEL}}</span><b>{{KPI_1_VALUE}}</b><em class="up">{{KPI_1_DELTA}}</em></div><div class="kpi"><span>{{KPI_2_LABEL}}</span><b>{{KPI_2_VALUE}}</b><em class="up">{{KPI_2_DELTA}}</em></div><div class="kpi"><span>{{KPI_3_LABEL}}</span><b>{{KPI_3_VALUE}}</b><em class="up">{{KPI_3_DELTA}}</em></div><div class="kpi"><span>{{KPI_4_LABEL}}</span><b>{{KPI_4_VALUE}}</b><em class="dn">{{KPI_4_DELTA}}</em></div></div><svg class="spark" viewBox="0 0 300 30" preserveAspectRatio="none"><path d="M0 25 L30 22 L60 24 L90 18 L120 20 L150 14 L180 16 L210 9 L240 11 L270 4 L300 6"/></svg><div class="toppost"><span>🔥 {{TOP_ITEM_LABEL}}</span><b>{{TOP_ITEM_VALUE}}</b></div></div></div>
-  </div>
-  <div class="step">
-    <div><div class="num">09 · {{STEP_9_TAG}}</div><h3>{{STEP_9_TITLE}}</h3><p>{{STEP_9_TEXT}}</p></div>
-    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>{{STEP_9_MOCK_TITLE}}</b></div><div class="body"><div class="hb-head"><span><span class="heart">❤</span> <b>{{MONITOR_LABEL}}</b></span><span style="color:var(--mute);font-size:12px">Kiểm tra định kỳ</span></div><svg class="ecg" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0 17 H80 L90 17 L97 4 L105 30 L112 17 H190 L200 17 L207 4 L215 30 L222 17 H300"/></svg><div class="feed" id="feed" data-ev='[["{{FEED_1_ICON}}", "{{FEED_1_TITLE}}", "{{FEED_1_SUB}}"], ["{{FEED_2_ICON}}", "{{FEED_2_TITLE}}", "{{FEED_2_SUB}}"], ["{{FEED_3_ICON}}", "{{FEED_3_TITLE}}", "{{FEED_3_SUB}}"], ["{{FEED_4_ICON}}", "{{FEED_4_TITLE}}", "{{FEED_4_SUB}}"], ["{{FEED_5_ICON}}", "{{FEED_5_TITLE}}", "{{FEED_5_SUB}}"], ["{{FEED_6_ICON}}", "{{FEED_6_TITLE}}", "{{FEED_6_SUB}}"], ["{{FEED_7_ICON}}", "{{FEED_7_TITLE}}", "{{FEED_7_SUB}}"]]'></div></div></div>
-  </div>
-  </div>
-  <p style="margin-top:56px;text-align:center"><a class="btn primary" href="#cai-dat">Dùng thử ngay →</a></p>
-</div></section>
-
-<section id="bang-viec"><div class="wrap">
-  <div class="eyebrow">Bảng việc & lịch</div>
-  <h2>{{BOARD_TITLE}}</h2>
-  <p class="sub">{{BOARD_SUB}}</p>
-  <div class="tabs"><button class="on" data-p="pb">Bảng việc</button><button data-p="pc">{{CALENDAR_TAB}}</button></div>
-  <div class="board-wrap">
-    <div class="mock pane on" id="pb"><div class="bar"><i></i><i></i><i></i><b>Bảng việc</b></div><div class="body"><div class="kanban"><div class="col"><h5>Cần làm<em>2</em></h5><div class="task"><span class="tag t-vid">{{TAG_A_LABEL}}</span><br>{{BOARD_TASK_1_TITLE}}<small>{{BOARD_TASK_1_NOTE}}</small></div><div class="task"><span class="tag t-news">{{TAG_B_LABEL}}</span><br>{{BOARD_TASK_2_TITLE}}<small>{{BOARD_TASK_2_NOTE}}</small></div></div><div class="col"><h5>Đang làm<em>2</em></h5><div class="task moving"><span class="tag t-tip">{{TAG_C_LABEL}}</span><br>{{BOARD_TASK_3_TITLE}}<small>{{BOARD_TASK_3_NOTE}}</small></div><div class="task"><span class="tag t-story">{{TAG_D_LABEL}}</span><br>{{BOARD_TASK_4_TITLE}}<small>{{BOARD_TASK_4_NOTE}}</small></div></div><div class="col"><h5>Chờ bạn duyệt<em>1</em></h5><div class="task moving"><span class="tag t-vid">{{TAG_A_LABEL}}</span><br>{{BOARD_TASK_5_TITLE}}<small>{{BOARD_TASK_5_NOTE}}</small></div></div><div class="col"><h5>Đã xong<em>3</em></h5><div class="task"><span class="tag t-tip">{{TAG_C_LABEL}}</span><br>{{BOARD_TASK_6_TITLE}}<small>{{BOARD_TASK_6_NOTE}}</small></div><div class="task"><span class="tag t-rep">Báo cáo</span><br>Báo cáo hôm qua<small>Đã gửi bạn</small></div><div class="task"><span class="tag t-news">{{TAG_B_LABEL}}</span><br>{{BOARD_TASK_7_TITLE}}<small>{{BOARD_TASK_7_NOTE}}</small></div></div></div></div></div>
-    <div class="mock pane" id="pc"><div class="bar"><i></i><i></i><i></i><b>{{CALENDAR_TAB}}</b></div><div class="body">
-      <div class="cal-head"><div><b>Tháng này</b><br><span style="font-size:13px;color:var(--mute)">{{CAL_SUMMARY}}</span></div><div class="legend"><span style="--c:#ffe7dc">{{TAG_A_LABEL}}</span><span style="--c:#e2f6e9">{{TAG_C_LABEL}}</span><span style="--c:#e7efff">{{TAG_B_LABEL}}</span><span style="--c:#f3e8ff">{{TAG_D_LABEL}}</span></div></div>
-      <div class="pages"><b style="margin-right:4px">{{PAGES_LABEL}}</b><span class="pg on"><i style="background:#2f5d3a"></i>{{PAGE_1_NAME}}</span><span class="pg"><i style="background:#d9b26f"></i>{{PAGE_2_NAME}}</span><span class="pg">{{ADD_PAGE_LABEL}}</span><span class="sep"></span><div class="chlegend"><span><i class="ch fb">{{CH1_ICON}}</i>{{CH1_NAME}}</span><span><i class="ch ig">{{CH2_ICON}}</i>{{CH2_NAME}}</span><span><i class="ch tt">{{CH3_ICON}}</i>{{CH3_NAME}}</span><span><i class="ch yt">{{CH4_ICON}}</i>{{CH4_NAME}}</span><span><i class="ch zl">{{CH5_ICON}}</i>{{CH5_NAME}}</span></div></div><div class="cal"><div class="dow">T2</div><div class="dow">T3</div><div class="dow">T4</div><div class="dow">T5</div><div class="dow">T6</div><div class="dow">T7</div><div class="dow">CN</div><div class="day off"><span class="d">29</span></div><div class="day off"><span class="d">30</span></div><div class="day"><span class="d">1</span></div><div class="day"><span class="d">2</span><span class="p t-tip ok">{{CAL_ITEM_1}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch ig">{{CH2_ICON}}</i></span></div><div class="day"><span class="d">3</span></div><div class="day"><span class="d">4</span><span class="p t-vid ok">{{CAL_ITEM_2}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch ig">{{CH2_ICON}}</i><i class="ch tt">{{CH3_ICON}}</i></span></div><div class="day"><span class="d">5</span></div><div class="day"><span class="d">6</span><span class="p t-news ok">{{CAL_ITEM_3}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i></span></div><div class="day"><span class="d">7</span></div><div class="day"><span class="d">8</span></div><div class="day"><span class="d">9</span><span class="p t-story ok">{{CAL_ITEM_4}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch ig">{{CH2_ICON}}</i></span></div><div class="day"><span class="d">10</span></div><div class="day today"><span class="d">11</span><span class="p t-vid">{{CAL_ITEM_5}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch tt">{{CH3_ICON}}</i><i class="ch yt">{{CH4_ICON}}</i></span></div><div class="day"><span class="d">12</span></div><div class="day"><span class="d">13</span><span class="p t-tip">{{CAL_ITEM_6}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch ig">{{CH2_ICON}}</i></span></div><div class="day"><span class="d">14</span></div><div class="day"><span class="d">15</span></div><div class="day"><span class="d">16</span><span class="p t-news">{{CAL_ITEM_7}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i></span></div><div class="day"><span class="d">17</span></div><div class="day"><span class="d">18</span><span class="p t-vid">{{CAL_ITEM_8}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch ig">{{CH2_ICON}}</i><i class="ch tt">{{CH3_ICON}}</i><i class="ch yt">{{CH4_ICON}}</i></span></div><div class="day"><span class="d">19</span></div><div class="day"><span class="d">20</span><span class="p t-tip">{{CAL_ITEM_9}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch zl">{{CH5_ICON}}</i></span></div><div class="day"><span class="d">21</span></div><div class="day"><span class="d">22</span></div><div class="day"><span class="d">23</span><span class="p t-story">{{CAL_ITEM_10}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch ig">{{CH2_ICON}}</i></span></div><div class="day"><span class="d">24</span></div><div class="day"><span class="d">25</span><span class="p t-vid">{{CAL_ITEM_11}}</span><span class="chs"><i class="ch ig">{{CH2_ICON}}</i><i class="ch tt">{{CH3_ICON}}</i></span></div><div class="day"><span class="d">26</span></div><div class="day"><span class="d">27</span><span class="p t-tip">{{CAL_ITEM_12}}</span><span class="chs"><i class="ch fb">{{CH1_ICON}}</i><i class="ch ig">{{CH2_ICON}}</i></span></div><div class="day"><span class="d">28</span></div><div class="day"><span class="d">29</span></div><div class="day"><span class="d">30</span></div><div class="day off"><span class="d">1</span></div><div class="day off"><span class="d">2</span></div><div class="day off"><span class="d">3</span></div></div></div></div>
+  <h2>Một ngày làm việc của {{WORKER_NAME}}.</h2>
+  <div class="grid g3">
+    <div class="card"><div class="n">01</div><h3>{{DAY_1_TITLE}}</h3><p>{{DAY_1_TEXT}}</p></div>
+    <div class="card"><div class="n">02</div><h3>{{DAY_2_TITLE}}</h3><p>{{DAY_2_TEXT}}</p></div>
+    <div class="card"><div class="n">03</div><h3>{{DAY_3_TITLE}}</h3><p>{{DAY_3_TEXT}}</p></div>
   </div>
 </div></section>
-
 <section id="tinh-nang"><div class="wrap">
   <div class="eyebrow">Lợi ích</div>
   <h2>Bạn nhận được gì?</h2>
@@ -761,20 +351,6 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
     <div class="card"><div class="n">06</div><h3>{{FEATURE_6_TITLE}}</h3><p>{{FEATURE_6_TEXT}}</p></div>
   </div>
 </div></section>
-
-<section><div class="wrap">
-  <div class="eyebrow">Dành cho ai</div>
-  <h2>{{AUDIENCE_TITLE}}</h2>
-  <div class="grid g3">
-    <div class="card"><div class="who">{{AUDIENCE_1_WHO}}</div><h3>{{AUDIENCE_1_TITLE}}</h3><p>{{AUDIENCE_1_TEXT}}</p></div>
-    <div class="card"><div class="who">{{AUDIENCE_2_WHO}}</div><h3>{{AUDIENCE_2_TITLE}}</h3><p>{{AUDIENCE_2_TEXT}}</p></div>
-    <div class="card"><div class="who">{{AUDIENCE_3_WHO}}</div><h3>{{AUDIENCE_3_TITLE}}</h3><p>{{AUDIENCE_3_TEXT}}</p></div>
-    <div class="card"><div class="who">{{AUDIENCE_4_WHO}}</div><h3>{{AUDIENCE_4_TITLE}}</h3><p>{{AUDIENCE_4_TEXT}}</p></div>
-    <div class="card"><div class="who">{{AUDIENCE_5_WHO}}</div><h3>{{AUDIENCE_5_TITLE}}</h3><p>{{AUDIENCE_5_TEXT}}</p></div>
-    <div class="card"><div class="who">{{AUDIENCE_6_WHO}}</div><h3>{{AUDIENCE_6_TITLE}}</h3><p>{{AUDIENCE_6_TEXT}}</p></div>
-  </div>
-</div></section>
-
 <section id="cai-dat"><div class="wrap">
   <div class="eyebrow">Bắt đầu</div>
   <h2>Chỉ 3 bước. Không quá 5 phút.</h2>
@@ -784,7 +360,6 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
     <div class="card"><div class="n">03</div><h3>{{START_3_TITLE}}</h3><p>{{START_3_TEXT}}</p></div>
   </div>
 </div></section>
-
 <section class="dark"><div class="wrap">
   <div class="eyebrow">Bạn nắm quyền</div>
   <h2>{{CONTROL_TITLE}}</h2>
@@ -795,7 +370,6 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
     <div class="card"><h3>Minh bạch 100%</h3><p>Muốn biết nhân viên đã làm gì? Mở ra xem bất cứ lúc nào.</p></div>
   </div>
 </div></section>
-
 <section id="an-toan"><div class="wrap">
   <div class="eyebrow">Cam kết</div>
   <h2>Những điều nhân viên không bao giờ làm.</h2>
@@ -804,26 +378,8 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
     <div class="card pain"><h3>{{NEVER_1_TITLE}}</h3><p>{{NEVER_1_TEXT}}</p></div>
     <div class="card pain"><h3>{{NEVER_2_TITLE}}</h3><p>{{NEVER_2_TEXT}}</p></div>
     <div class="card pain"><h3>{{NEVER_3_TITLE}}</h3><p>{{NEVER_3_TEXT}}</p></div>
-    <div class="card pain"><h3>{{NEVER_4_TITLE}}</h3><p>{{NEVER_4_TEXT}}</p></div>
-    <div class="card pain"><h3>{{NEVER_5_TITLE}}</h3><p>{{NEVER_5_TEXT}}</p></div>
-    <div class="card pain"><h3>{{NEVER_6_TITLE}}</h3><p>{{NEVER_6_TEXT}}</p></div>
   </div>
 </div></section>
-
-<section><div class="wrap">
-  <div class="eyebrow">Thử ngay</div>
-  <h2>Nhắn thử một câu, nhận ngay kết quả.</h2>
-  <p class="sub">Chỉ cần nói như với đồng nghiệp.</p>
-  <div class="grid g3">
-    <div class="card prompt"><div class="n">01</div><p class="q">"{{TRY_PROMPT_1}}"</p><p class="g">Bạn nhận: <b>{{TRY_RESULT_1}}</b></p></div>
-    <div class="card prompt"><div class="n">02</div><p class="q">"{{TRY_PROMPT_2}}"</p><p class="g">Bạn nhận: <b>{{TRY_RESULT_2}}</b></p></div>
-    <div class="card prompt"><div class="n">03</div><p class="q">"{{TRY_PROMPT_3}}"</p><p class="g">Bạn nhận: <b>{{TRY_RESULT_3}}</b></p></div>
-    <div class="card prompt"><div class="n">04</div><p class="q">"{{TRY_PROMPT_4}}"</p><p class="g">Bạn nhận: <b>{{TRY_RESULT_4}}</b></p></div>
-    <div class="card prompt"><div class="n">05</div><p class="q">"{{TRY_PROMPT_5}}"</p><p class="g">Bạn nhận: <b>{{TRY_RESULT_5}}</b></p></div>
-    <div class="card prompt"><div class="n">06</div><p class="q">"{{TRY_PROMPT_6}}"</p><p class="g">Bạn nhận: <b>{{TRY_RESULT_6}}</b></p></div>
-  </div>
-</div></section>
-
 <section id="faq"><div class="wrap" style="max-width:880px">
   <div class="eyebrow">Hỏi đáp</div>
   <h2>Bạn còn băn khoăn?</h2>
@@ -831,10 +387,7 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
   <details><summary>{{FAQ_2_Q}}</summary><p>{{FAQ_2_A}}</p></details>
   <details><summary>{{FAQ_3_Q}}</summary><p>{{FAQ_3_A}}</p></details>
   <details><summary>{{FAQ_4_Q}}</summary><p>{{FAQ_4_A}}</p></details>
-  <details><summary>{{FAQ_5_Q}}</summary><p>{{FAQ_5_A}}</p></details>
-  <details><summary>{{FAQ_6_Q}}</summary><p>{{FAQ_6_A}}</p></details>
 </div></section>
-
 <section class="final"><div class="wrap">
   <h2>Tuyển {{WORKER_NAME}} ngay hôm nay.</h2>
   <p class="sub">Một câu để giao việc. Vài phút sau, nhân viên số của bạn đã vào việc.</p>
@@ -848,36 +401,14 @@ table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
 
 <div class="progress" id="prog"></div>
 <script>
-// stagger children inside mocks
-document.querySelectorAll('.step .mock').forEach(m=>{m.querySelectorAll('.msg,.stat,.bars div,.pillars div,.insight,.approve,.queue div,.report li').forEach((el,i)=>{if(!el.style.transitionDelay)el.style.transitionDelay=(0.15+i*0.12)+'s'})});
-// reveal targets
-document.querySelectorAll('section h2,section .sub,section .eyebrow,.card,.answer,table,details,.step').forEach(el=>el.classList.add('reveal'));
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');
-  e.target.querySelectorAll('[data-count]').forEach(c=>{const t=+c.dataset.count,s=performance.now();(function f(n){const p=Math.min((n-s)/1400,1);c.textContent=Math.round(t*(1-Math.pow(1-p,3))).toLocaleString('vi-VN');if(p<1)requestAnimationFrame(f)})(s)});
-  io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('section h2,section .sub,section .eyebrow,.card,.answer,details').forEach(el=>el.classList.add('reveal'));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
-// typing hides after reveal
-document.querySelectorAll('.typing').forEach(t=>setTimeout(()=>{},0));
-// rotating text
-const words=['{{ROTATOR_1}}','{{ROTATOR_2}}','{{ROTATOR_3}}','{{ROTATOR_4}}','{{ROTATOR_5}}','{{ROTATOR_6}}'];
+const words=['{{ROTATOR_1}}','{{ROTATOR_2}}','{{ROTATOR_3}}'];
 const r=document.getElementById('rot');let wi=0,ci=words[0].length,del=true;
-(function tick(){const w=words[wi];if(del){ci--;if(ci<=0){del=false;wi=(wi+1)%words.length}}else{ci++;if(ci>=words[wi].length){del=true;r.textContent=words[wi];return setTimeout(tick,1800)}}
- r.textContent=words[wi].slice(0,ci)||' ';setTimeout(tick,del?35:70)})();
-// progress bar
+if(r)(function tick(){if(del){ci--;if(ci<=0){del=false;wi=(wi+1)%words.length}}else{ci++;if(ci>=words[wi].length){del=true;r.textContent=words[wi];return setTimeout(tick,1800)}}
+ r.textContent=words[wi].slice(0,ci)||' ';setTimeout(tick,del?35:70)})();
 addEventListener('scroll',()=>{const h=document.documentElement;document.getElementById('prog').style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%'});
-// mock tilt
-document.querySelectorAll('.mock').forEach(m=>{m.addEventListener('mousemove',e=>{const b=m.getBoundingClientRect(),x=(e.clientX-b.left)/b.width-.5,y=(e.clientY-b.top)/b.height-.5;m.style.transform=`perspective(900px) rotateY(${x*6}deg) rotateX(${-y*6}deg) translateY(-6px)`});m.addEventListener('mouseleave',()=>m.style.transform='')});
 </script>
-<script>
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))});
-let auto=setInterval(()=>{const bs=[...document.querySelectorAll('.tabs button')],i=bs.findIndex(b=>b.classList.contains('on'));bs[(i+1)%bs.length].click()},6000);
-document.querySelector('.tabs').addEventListener('click',()=>clearInterval(auto),{once:true});
-</script>
-<script>
-(function(){const f=document.getElementById('feed');if(!f)return;const ev=JSON.parse(f.dataset.ev);let i=0;
-function add(){const [ic,t,s]=ev[i%ev.length];i++;const d=document.createElement('div');d.className='ev';d.innerHTML=`<i>${ic}</i><div><b>${t}</b><small>${s}</small></div>`;f.prepend(d);while(f.children.length>5)f.lastChild.remove()}
-for(let k=0;k<4;k++)add();setInterval(add,2600)})();
-</script>
-<script>document.querySelectorAll('.pages .pg').forEach(p=>p.onclick=()=>{if(p.textContent.startsWith('+'))return;document.querySelectorAll('.pages .pg').forEach(x=>x.classList.toggle('on',x===p))})</script>
 </body>
 </html>
