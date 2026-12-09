@@ -14,9 +14,9 @@ Needs the `generate_image` tool. Missing: tell the owner image making is not tur
 
 ## Steps
 1. When: the owner asks, or the network needs an image (Instagram) or the GO in `employee.md` allows images. In a routine, never without that GO.
-2. Prompt, in English, from the post's one idea: a simple scene or object, the brand's main colors and style from `brand/brand.md`, the format. Always end with "no text, no letters, no logos, no real people's faces". Never ask the image for Vietnamese words: they come out wrong.
+2. Prompt, in English, from the post's one idea: a simple scene or object, the brand's main colors and style from `brand/brand.md`, the format. Text in the image is fine when it helps: a headline of at most 8 words and an optional subtitle, in the post's language, given in quotes with `exactly:` (e.g. `headline text exactly: "Cảnh giác lừa đảo deepfake"`), and "no other text". Only words and numbers that are in the post and its sources. Always add "no logos, no real people's faces".
 3. Call `generate_image` with the prompt, `size` `1024x1024` (Instagram and Facebook) or `1024x1536` (stories), `name` the post's slug. Default model; the slower, more detailed one only when the owner asks for a nicer image, and say it takes about 2 minutes.
-4. Write into the post file's header `Ảnh: <imageId> · <path>`. The image already shows in chat.
+4. Write into the post file's header `Ảnh: <imageId> · <path>`. The image already shows in chat. In a routine, put text in an image only if the GO says images with text.
 5. Label it in the post text: `Ảnh minh họa tạo bằng AI`.
 
 ## Publishing (skill `publish-post`)
