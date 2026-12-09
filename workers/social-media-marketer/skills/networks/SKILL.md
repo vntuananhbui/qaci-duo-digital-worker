@@ -22,4 +22,5 @@ Other networks (LinkedIn, X, TikTok, YouTube) are not supported yet: write the p
 
 Notes:
 - Instagram needs a Business or Creator account linked to the Facebook page; Threads uses the Instagram account's profile. An Instagram container expires in about 24 hours: publish it in the same run.
+- Video (skill `make-video`): no network can fetch our video link yet, so the owner posts it by hand from the download link.
 - Writing per network: Instagram a short caption, the image carries the post, hashtags at the end (up to 5); Threads short and conversational, under 500 characters, no hashtag wall.
