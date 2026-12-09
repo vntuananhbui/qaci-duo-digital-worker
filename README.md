@@ -40,6 +40,10 @@ published in the library's `catalog.json` so QACI Duo can offer an in-place upda
 
 ## Contribute
 
+Every Digital Worker follows [STANDARD.md](STANDARD.md): positioning, package, the standard employee workspace,
+shift and Heartbeat, behaviour, a landing page from `templates/worker/landing.html`, and the release checklist.
+
+
 Add a skill, improve one, or propose a new worker: start with [CONTRIBUTING.md](CONTRIBUTING.md); the file format
 is in [FORMAT.md](FORMAT.md). Coding agents working in this repository should read [AGENTS.md](AGENTS.md). Have an
 idea but no time to write it? Open an **Idea** issue.

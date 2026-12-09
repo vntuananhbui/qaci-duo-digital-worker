@@ -982,6 +982,25 @@ export const WORKER_FILE = new RegExp(`^workers\\/(${LAYOUT_ID})\\/worker\\.yaml
 export const WORKER_BRIEF = new RegExp(`^workers\\/(${LAYOUT_ID})\\/BRIEF\\.md$`);
 export const WORKER_SOUL = new RegExp(`^workers\\/(${LAYOUT_ID})\\/souls\\/([a-z0-9][a-z0-9_-]*)\\.md$`);
 export const SKILL_FILE = new RegExp(`^${SKILL_DIR}\\/SKILL\\.md$`);
+/** A worker's landing page (STANDARD.md, "Landing page"): landing.html in the owner's default language, landing.en.html optional. */
+export const WORKER_LANDING = new RegExp(`^workers\\/(${LAYOUT_ID})\\/landing(?:\\.en)?\\.html$`);
+/** Section ids every landing page keeps from templates/worker/landing.html. */
+export const LANDING_SECTIONS = ["tinh-nang", "cai-dat", "an-toan", "faq"];
+export const MAX_LANDING_BYTES = 300 * 1024;
+
+/** Problems with a landing page; `template` allows the {{PLACEHOLDERS}} only templates/worker/landing.html may keep. */
+export function landingProblems(html, { template = false } = {}) {
+  const problems = [];
+  if (Buffer.byteLength(html, "utf8") > MAX_LANDING_BYTES) problems.push(`is larger than ${MAX_LANDING_BYTES / 1024} KB; host videos and images elsewhere and link them`);
+  if (!/^\s*(?:<!--[\s\S]*?-->\s*)?<!doctype html>/i.test(html)) problems.push("must start with <!DOCTYPE html>");
+  if (/<script[^>]*\ssrc=/i.test(html)) problems.push("must not load scripts from elsewhere (<script src>); keep the page self-contained");
+  for (const id of LANDING_SECTIONS) if (!new RegExp(`id=["']${id}["']`).test(html)) problems.push(`is missing the section id="${id}" from templates/worker/landing.html`);
+  if (!template) {
+    const left = [...new Set(html.match(/\{\{[A-Z0-9_]+\}\}/g) ?? [])];
+    if (left.length) problems.push(`still has template placeholders: ${left.slice(0, 5).join(", ")}${left.length > 5 ? ", ..." : ""}`);
+  }
+  return problems;
+}
 
 /** Where a repository path sits in the layout: the skill it belongs to (`owner` is null for a shared skill), or null. */
 export function skillOf(path) {
@@ -996,16 +1015,17 @@ const ALLOWED_FILES = [
   WORKER_BRIEF,
   WORKER_SOUL,
   SKILL_FILE,
+  WORKER_LANDING,
   // A skill's benchmark cases, and what a QACI Duo answered on them (scripts/benchmark-lib.mjs).
   new RegExp(`^${SKILL_DIR}\\/benchmark\\.yml$`),
   new RegExp(`^${SKILL_DIR}\\/runs\\/(?:local|dev)\\.json$`),
-  /^templates\/(?:worker\/(?:worker\.yaml|BRIEF\.md|souls\/[a-z0-9][a-z0-9_-]*\.md)|skill\/(?:SKILL\.md|benchmark\.yml))$/,
+  /^templates\/(?:worker\/(?:worker\.yaml|BRIEF\.md|landing\.html|souls\/[a-z0-9][a-z0-9_-]*\.md)|skill\/(?:SKILL\.md|benchmark\.yml))$/,
   /^scripts\/[a-z0-9-]+\.mjs$/,
   /^tests\/[a-z0-9.-]+\.mjs$/,
   // Declarative JSON Schema documenting the hand-written validators above.
   /^schema\/[a-z0-9.-]+\.schema\.json$/,
   /^\.github\/(?:CODEOWNERS|PULL_REQUEST_TEMPLATE\.md|workflows\/[a-z0-9-]+\.yml|ISSUE_TEMPLATE\/[a-z0-9-]+\.yml)$/,
-  /^(?:README|CONTRIBUTING|FORMAT|SECURITY|AGENTS|CLAUDE|REVIEW_CHECKLIST)\.md$/,
+  /^(?:README|CONTRIBUTING|FORMAT|SECURITY|AGENTS|CLAUDE|REVIEW_CHECKLIST|STANDARD)\.md$/,
   /^(?:LICENSE|package\.json|package-lock\.json|\.gitignore|next\.config\.ts|tsconfig\.json|next-env\.d\.ts)$/,
   // The public browsing website (Next.js App Router).
   /^app\/(?:[a-z0-9_.[\]-]+\/)*[a-z0-9_.[\]-]+\.(?:tsx|ts|css|svg)$/,

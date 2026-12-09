@@ -103,3 +103,17 @@ playbooks:
 #     durationMinutes: 15
 #     enabledAfterInstall: false # always false; the user turns it on
 #     schedule: { type: daily, time: "09:00", weekdays: [1, 2, 3, 4, 5] } # or { type: cron, expression: "0 8 * * 1-5", timeZone: Asia/Ho_Chi_Minh } or { type: once, at: <epoch ms> }
+
+# The standard (STANDARD.md): also carry the shared skill employee-workspace, add a landing.html from
+# templates/worker/landing.html, and a Heartbeat that only wakes the employee; the steps live in shift.md.
+# skills:
+#   - employee-workspace
+# routines:
+#   - key: heartbeat
+#     name: Heartbeat
+#     prompt: |-
+#       Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md and TASKS.md, then follow shift.md (missing: create it from your shift skill). Nothing to do: the whole reply is NOTHING NEW and you write nothing. A run that did work ends with a short plain note in the owner's language: what you did, the main result, what you need from them; on failure one plain line on what went wrong and what the owner can do.
+#     runOn: duo
+#     durationMinutes: 15
+#     enabledAfterInstall: true
+#     schedule: {type: cron, expression: "0 8-18 * * *"}

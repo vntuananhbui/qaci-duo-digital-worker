@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Media Marketer – Nhân viên mạng xã hội cho team của bạn</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fafaf7;--ink:#14161a;--mute:#5d6470;--line:#e6e4dd;--card:#fff;--accent:#ff5a1f;--accent2:#1f6bff;--soft:#fff1ea;--ok:#12a150}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Be Vietnam Pro',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;background:rgba(250,250,247,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:10}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{font-weight:800;font-size:20px}.logo span{color:var(--accent)}
+.links{display:flex;gap:28px;font-size:14px;color:var(--mute)}
+.btn{display:inline-block;padding:12px 22px;border-radius:999px;font-weight:600;font-size:15px;border:1px solid var(--ink);transition:.15s}
+.btn.primary{background:var(--ink);color:#fff}.btn.primary:hover{background:var(--accent);border-color:var(--accent)}
+.btn.ghost:hover{background:#fff}
+.crumb{font-size:13px;color:var(--mute);padding-top:28px}
+section{padding:88px 0;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+h1{font-size:clamp(38px,6vw,68px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--mute);font-weight:600;display:block}
+h2{font-size:clamp(28px,4vw,42px);line-height:1.15;font-weight:800;letter-spacing:-.015em;margin-bottom:12px}
+h3{font-size:19px;font-weight:700;margin-bottom:6px}
+.sub{color:var(--mute);font-size:18px;max-width:640px}
+.hero{padding:56px 0 96px}
+.hero p{font-size:20px;color:var(--mute);max-width:620px;margin:24px 0 32px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.answer{background:var(--soft);border-radius:20px;padding:40px;max-width:860px}
+.answer p{font-size:18px}
+/* showcase */
+.step{display:grid;grid-template-columns:1fr 1.15fr;gap:56px;align-items:center;margin-top:72px}
+.step:nth-child(even) .mock{order:-1}
+.step .num{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--accent2);margin-bottom:8px}
+.step h3{font-size:28px}.step p{color:var(--mute);font-size:17px}
+.mock{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px -20px rgba(20,22,26,.18);overflow:hidden}
+.mock .bar{display:flex;align-items:center;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.mock .bar i{width:10px;height:10px;border-radius:50%;background:#e3e1da}
+.mock .bar b{margin-left:10px;color:var(--ink)}
+.mock .body{padding:20px}
+.chat{display:flex;flex-direction:column;gap:10px;font-size:14px}
+.msg{max-width:85%;padding:10px 14px;border-radius:14px;background:#f1f0ec}
+.msg.me{align-self:flex-end;background:var(--ink);color:#fff}
+.chip{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;background:#f1f0ec;margin:2px}
+.chip.fb{background:#e7efff;color:#1f4fd1}
+.fbbtn{display:inline-block;margin-top:6px;background:#1877f2;color:#fff;padding:8px 14px;border-radius:8px;font-weight:600;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.stat{background:#f6f5f1;border-radius:12px;padding:12px}.stat b{font-size:22px;display:block}.stat span{font-size:12px;color:var(--mute)}
+.bars{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.bars div{display:flex;align-items:center;gap:10px}.bars span{width:70px;color:var(--mute)}
+.bars i{height:12px;border-radius:6px;background:var(--accent)}
+.insight{margin-top:14px;padding:12px 14px;border-left:3px solid var(--accent);background:var(--soft);border-radius:8px;font-size:14px}
+.pillars{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pillars div{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px}
+.post{font-size:14px}.post .head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#ffb347)}
+.post p{margin-bottom:8px}.post .src{font-size:12px;color:var(--mute)}
+.approve{border:1px solid var(--line);border-radius:12px;padding:14px;font-size:14px}
+.approve .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.approve .acts span{padding:7px 14px;border-radius:8px;border:1px solid var(--line);font-weight:600;font-size:13px}
+.approve .acts .y{background:var(--ink);color:#fff;border-color:var(--ink)}
+.approve .acts .a{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.queue{margin-top:12px;font-size:13px;color:var(--mute)}
+.queue div{display:flex;justify-content:space-between;padding:8px 0;border-top:1px dashed var(--line)}
+.report h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 4px;color:var(--mute)}
+.report ul{list-style:none;font-size:14px}.report li{padding:3px 0}
+.report li::before{content:"• ";color:var(--accent)}
+/* grids */
+.grid{display:grid;gap:18px;margin-top:44px}
+.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px}
+.card .n{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:14px}
+.card p,.card li{color:var(--mute);font-size:15px}
+.card ul{padding-left:18px;margin-top:6px}
+.card .who{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent2);margin-bottom:10px}
+.quote{font-style:italic;background:#f6f5f1;padding:10px 12px;border-radius:10px;margin-top:8px;color:var(--ink)!important}
+.pain{border-left:3px solid #e0483e}
+.dark{background:var(--ink);color:#fff;border:none}
+.dark .sub{color:#b3b7bf}.dark .card{background:#1e2127;border-color:#2b2f37}.dark .card p{color:#b3b7bf}
+.dark .eyebrow{color:#ff8a5c}
+table{width:100%;border-collapse:collapse;margin-top:40px;background:#fff;border-radius:16px;overflow:hidden;border:1px solid var(--line);font-size:15px}
+th,td{padding:16px 18px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:14px;background:#f6f5f1}
+td:last-child,th:last-child{background:var(--soft);font-weight:600}td:first-child{font-weight:600}td{color:var(--mute)}td:first-child,td:last-child{color:var(--ink)}
+.y{color:var(--ok)}.no{color:#b5b0a5}
+.prompt{display:flex;flex-direction:column;gap:12px}
+.prompt .q{font-size:16px;color:var(--ink)!important}
+.prompt .g{font-size:14px;border-top:1px solid var(--line);padding-top:10px}
+details{border-bottom:1px solid var(--line);padding:22px 0}
+summary{font-weight:700;font-size:18px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:var(--accent);font-size:22px}
+details[open] summary::after{content:"–"}
+details p{color:var(--mute);margin-top:10px;max-width:760px}
+.final{text-align:center;padding:110px 0}
+.final .sub{margin:12px auto 32px}.final .cta{justify-content:center}
+footer{padding:48px 0;font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px}
+@media(max-width:860px){.links{display:none}.step,.g3,.g2{grid-template-columns:1fr}.step:nth-child(even) .mock{order:0}section{padding:64px 0}}
+
+/* ===== animations ===== */
+.hero{position:relative;overflow:hidden}
+.hero .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.45;z-index:-1;animation:float 14s ease-in-out infinite}
+.hero .b1{width:420px;height:420px;background:#ffb08a;top:-80px;right:-60px}
+.hero .b2{width:340px;height:340px;background:#a9c4ff;bottom:-120px;right:280px;animation-delay:-5s}
+.hero .b3{width:260px;height:260px;background:#ffd98a;top:120px;left:-80px;animation-delay:-9s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.08)}66%{transform:translate(-30px,25px) scale(.95)}}
+.hero h1,.hero p,.hero .cta,.hero .eyebrow{opacity:0;transform:translateY(24px);animation:up .8s cubic-bezier(.2,.7,.2,1) forwards}
+.hero .eyebrow{animation-delay:.05s}.hero h1{animation-delay:.15s}.hero p{animation-delay:.35s}.hero .cta{animation-delay:.5s}
+@keyframes up{to{opacity:1;transform:none}}
+.grad{background:linear-gradient(90deg,var(--accent),#ff9d3c,var(--accent2),var(--accent));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:300% 0}}
+.rotator{display:inline-block;color:var(--accent);border-right:3px solid var(--accent);padding-right:4px;animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{border-color:transparent}}
+.btn.primary{position:relative;overflow:hidden}
+.btn.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);animation:sweep 3.2s ease-in-out infinite}
+@keyframes sweep{60%,100%{transform:translateX(100%)}}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px rgba(255,90,31,.6)}
+.reveal{opacity:0;transform:translateY(40px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.grid .reveal:nth-child(2){transition-delay:.08s}.grid .reveal:nth-child(3){transition-delay:.16s}.grid .reveal:nth-child(4){transition-delay:.24s}.grid .reveal:nth-child(5){transition-delay:.32s}.grid .reveal:nth-child(6){transition-delay:.4s}
+.card{transition:transform .25s,box-shadow .25s,border-color .25s,opacity .8s cubic-bezier(.2,.7,.2,1)}
+.card:hover{transform:translateY(-6px);box-shadow:0 18px 40px -18px rgba(20,22,26,.25);border-color:var(--accent)}
+.mock{transition:transform .4s}
+.step:hover .mock{transform:translateY(-6px) rotate(-.4deg)}
+.step .mock .msg,.step .mock .stat,.step .mock .bars div,.step .mock .pillars div,.step .mock .insight,.step .mock .approve,.step .mock .queue div,.step .mock .report li{opacity:0;transform:translateY(12px);transition:.5s cubic-bezier(.2,.7,.2,1)}
+.step.in .mock .msg,.step.in .mock .stat,.step.in .mock .bars div,.step.in .mock .pillars div,.step.in .mock .insight,.step.in .mock .approve,.step.in .mock .queue div,.step.in .mock .report li{opacity:1;transform:none}
+.bars i{width:0!important;transition:width 1.2s cubic-bezier(.2,.7,.2,1) .4s}
+.step.in .bars i{width:var(--w)!important}
+.fbbtn{animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(24,119,242,.5)}70%{box-shadow:0 0 0 12px rgba(24,119,242,0)}100%{box-shadow:0 0 0 0 rgba(24,119,242,0)}}
+.approve .acts .y{animation:pulse2 2.2s infinite}
+@keyframes pulse2{0%{box-shadow:0 0 0 0 rgba(255,90,31,.55)}70%{box-shadow:0 0 0 10px rgba(255,90,31,0)}100%{box-shadow:none}}
+.typing{display:inline-flex;gap:4px;padding:12px 14px!important}
+.typing b{width:6px;height:6px;border-radius:50%;background:#9aa0a8;animation:dot 1s infinite}
+.typing b:nth-child(2){animation-delay:.15s}.typing b:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+.marquee{overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;padding:16px 0}
+.marquee .track{display:flex;gap:48px;width:max-content;animation:scroll 30s linear infinite;font-weight:600;color:var(--mute);white-space:nowrap}
+.marquee .track span::before{content:"✦ ";color:var(--accent)}
+@keyframes scroll{to{transform:translateX(-50%)}}
+table tr{transition:background .2s}table tr:hover td{background:#fff7f2}
+.progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:20;width:0}
+.dark{position:relative;overflow:hidden}
+.dark::before{content:"";position:absolute;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(255,90,31,.25),transparent 60%);top:-200px;right:-150px;animation:float 16s ease-in-out infinite}
+.dark .wrap{position:relative}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal,.step .mock *{opacity:1!important;transform:none!important}}
+
+.board-wrap{display:grid;grid-template-columns:1fr;gap:28px;margin-top:44px}
+.tabs{display:flex;gap:8px;margin-top:28px}
+.tabs button{font:inherit;font-weight:600;font-size:14px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;transition:.2s}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pane{display:none}.pane.on{display:block;animation:up .5s cubic-bezier(.2,.7,.2,1)}
+.kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.col{background:#f6f5f1;border-radius:14px;padding:12px;min-height:260px}
+.col h5{font-size:13px;display:flex;justify-content:space-between;margin-bottom:10px;color:var(--mute)}
+.col h5 em{font-style:normal;background:#fff;border-radius:999px;padding:0 8px;font-size:12px}
+.task{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:8px;box-shadow:0 2px 6px -4px rgba(0,0,0,.15);transition:transform .2s}
+.task:hover{transform:translateY(-3px)}
+.task small{display:block;color:var(--mute);font-size:11px;margin-top:4px}
+.task.moving{animation:bob 2.4s ease-in-out infinite;border-color:var(--accent)}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;margin-bottom:5px}
+.t-vid{background:#ffe7dc;color:#c2410c}.t-tip{background:#e2f6e9;color:#15803d}.t-news{background:#e7efff;color:#1f4fd1}.t-story{background:#f3e8ff;color:#7e22ce}.t-rep{background:#f1f0ec;color:#5d6470}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.cal-head b{font-size:18px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal .dow{font-size:11px;font-weight:700;color:var(--mute);text-align:center;padding:4px 0}
+.day{background:#fff;border:1px solid var(--line);border-radius:10px;min-height:84px;padding:6px;font-size:11px}
+.day.off{background:transparent;border-style:dashed;color:#c9c5bb}
+.day.today{border-color:var(--accent);box-shadow:0 0 0 2px var(--soft)}
+.day .d{font-weight:700;font-size:12px;margin-bottom:4px;display:block}
+.day .p{display:block;border-radius:6px;padding:3px 5px;margin-bottom:3px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day .p.ok::after{content:" ✓";font-weight:700}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+@media(max-width:860px){.kanban{grid-template-columns:1fr 1fr}.day{min-height:60px}.day .p{font-size:0;height:6px;padding:0}}
+
+.g2m{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:44px}
+.feat h3{font-size:20px;margin:0 0 4px}.feat .fsub{color:var(--mute);font-size:14px;margin-bottom:14px}
+.mem{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.mem .row{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:10px}
+.mem .row i{font-style:normal;font-size:16px}
+.mem .row b{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:3px}
+.learn{background:var(--soft);border:1px dashed var(--accent);border-radius:10px;padding:9px 10px;font-size:13px;animation:glow 2.5s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 4px rgba(255,90,31,.12)}}
+.browser .url{display:flex;align-items:center;gap:8px;background:#f1f0ec;border-radius:8px;padding:7px 10px;font-size:12px;color:var(--mute);margin-bottom:10px}
+.browser .url::before{content:"🔒"}
+.browser .screen{position:relative;border:1px solid var(--line);border-radius:10px;height:170px;overflow:hidden;background:linear-gradient(#fff,#faf9f6)}
+.browser .ln{height:9px;border-radius:5px;background:#ebe9e2;margin:10px 12px}
+.browser .ln.s{width:40%}.browser .ln.m{width:70%}
+.cursor{position:absolute;width:18px;height:18px;animation:cur 6s ease-in-out infinite;font-size:18px}
+@keyframes cur{0%{left:20%;top:70%}25%{left:62%;top:22%}50%{left:40%;top:48%}75%{left:75%;top:75%}100%{left:20%;top:70%}}
+.browser .steps{font-size:12px;margin-top:10px;display:flex;flex-direction:column;gap:5px}
+.browser .steps div::before{content:"→ ";color:var(--accent2);font-weight:700}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#e0483e}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#e0483e;animation:pulse3 1.4s infinite}
+@keyframes pulse3{0%{box-shadow:0 0 0 0 rgba(224,72,62,.6)}70%{box-shadow:0 0 0 8px rgba(224,72,62,0)}}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px}
+.kpi span{font-size:11px;color:var(--mute)}.kpi b{display:block;font-size:20px}
+.kpi em{font-style:normal;font-size:11px;font-weight:700}.up{color:var(--ok)}.dn{color:#e0483e}
+.spark{width:100%;height:30px;margin-top:4px}
+.spark path{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:300;stroke-dashoffset:300;animation:draw 2.5s ease forwards infinite alternate}
+@keyframes draw{to{stroke-dashoffset:0}}
+.toppost{margin-top:10px;font-size:12px;padding:9px 10px;border-radius:10px;background:#f6f5f1;display:flex;justify-content:space-between}
+.hb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:13px}
+.heart{display:inline-block;color:#e0483e;animation:beat 1.2s infinite}
+@keyframes beat{0%,40%,100%{transform:scale(1)}20%{transform:scale(1.3)}}
+.ecg{height:34px;width:100%;margin-bottom:8px}
+.ecg path{fill:none;stroke:#e0483e;stroke-width:2;stroke-dasharray:420;animation:ecg 2.4s linear infinite}
+@keyframes ecg{from{stroke-dashoffset:420}to{stroke-dashoffset:-420}}
+.feed{display:flex;flex-direction:column;gap:7px;height:215px;overflow:hidden}
+.ev{display:flex;gap:9px;font-size:12.5px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;animation:slidein .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes slidein{from{opacity:0;transform:translateY(-14px)}}
+.ev i{font-style:normal}.ev small{display:block;color:var(--mute);font-size:11px}
+@media(max-width:860px){.g2m{grid-template-columns:1fr}}
+
+.ch{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:4px;font-size:8px;font-weight:800;color:#fff;margin-right:2px;font-style:normal;line-height:1}
+.ch.fb{background:#1877f2}.ch.ig{background:linear-gradient(45deg,#f9a825,#e1306c,#833ab4)}.ch.tt{background:#111}.ch.yt{background:#ff0000}.ch.zl{background:#0068ff}
+.day .chs{display:block;margin-top:2px}
+.pages{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px}
+.pages .pg{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;transition:.2s}
+.pages .pg.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.pages .pg i{width:18px;height:18px;border-radius:50%;display:inline-block}
+.pages .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.chlegend{display:flex;gap:10px;font-size:12px;color:var(--mute);align-items:center;flex-wrap:wrap}
+
+.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:44px}
+.lv{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px;font-size:14px;transition:transform .25s,box-shadow .25s,opacity .8s}
+.lv:hover{transform:translateY(-6px);box-shadow:0 18px 40px -18px rgba(20,22,26,.25)}
+.lv .lvl{font-size:11px;font-weight:700;color:var(--mute);letter-spacing:.08em}
+.lv h3{font-size:18px;margin:0}.lv .role{font-size:12px;color:var(--accent2);font-weight:600}
+.lv .ask{background:#f6f5f1;border-radius:10px;padding:9px 11px;font-style:italic}
+.lv ul{padding-left:16px;color:var(--mute)}.lv li{margin:2px 0}
+.lv .does{color:var(--mute)}
+.lv .focus{margin-top:auto;border-top:1px dashed var(--line);padding-top:10px;font-size:13px}
+.lv.hl{background:var(--ink);color:#fff;border-color:var(--ink);position:relative}
+.lv.hl .ask{background:#262a31}.lv.hl ul,.lv.hl .does{color:#c9ccd2}.lv.hl .role{color:#ff8a5c}.lv.hl .focus{border-color:#3a3f48}
+.lv.hl::before{content:"Social Media Marketer";position:absolute;top:-11px;left:16px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px}
+.lifecycle{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:56px}
+.lc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px}
+.lc h3{font-size:20px}.lc .tag2{font-size:12px;color:var(--mute);margin-bottom:18px}
+.line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.node{padding:9px 13px;border-radius:10px;background:#f6f5f1;font-size:13px;font-weight:600}
+.node.end{background:#e2f6e9;color:#15803d}
+.arr{color:var(--mute)}
+.loop{position:relative;width:260px;height:260px;margin:4px auto 0}
+.loop .ring{position:absolute;inset:30px;border:2px dashed var(--accent);border-radius:50%;animation:spin 18s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loop .ring::after{content:"";position:absolute;top:-6px;left:50%;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.loop .node{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;background:var(--soft);color:var(--ink)}
+.loop .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px}
+.thesis{margin-top:28px;background:var(--soft);border-left:4px solid var(--accent);border-radius:12px;padding:22px 26px;font-size:17px}
+.thesis p+p{margin-top:8px;color:var(--mute);font-size:15px}
+@media(max-width:1000px){.g5{grid-template-columns:1fr 1fr}.lifecycle{grid-template-columns:1fr}}
+@media(max-width:600px){.g5{grid-template-columns:1fr}}
+
+.q8{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px}
+.q8 .card{padding:20px}.q8 .q{font-weight:700;font-size:15px;margin-bottom:8px}
+.q8 .a{font-size:14px;color:var(--mute)}.q8 .a::before{content:"→ ";color:var(--accent);font-weight:700}
+.not-this{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.not-this div{border-radius:14px;padding:18px 20px;font-size:15px}
+.not-this .x{background:#fdeceb;color:#8a2a22}.not-this .v{background:#e2f6e9;color:#14532d}
+.answer .lead{font-size:20px;font-weight:600;margin-bottom:10px}
+@media(max-width:1000px){.q8{grid-template-columns:1fr 1fr}}@media(max-width:600px){.q8,.not-this{grid-template-columns:1fr}}
+
+.video-sec{padding:0 0 88px;border-bottom:1px solid var(--line)}
+.video-box{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 80px -30px rgba(20,22,26,.35);background:#000;margin-top:-40px}
+.video-box video{display:block;width:100%;height:auto}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="logo" href="#">QACI <span>Duo</span></a>
+  <div class="links"><a href="#xem">Cách làm việc</a><a href="#bang-viec">Bảng việc</a><a href="#tinh-nang">Lợi ích</a><a href="#cai-dat">Bắt đầu</a><a href="#faq">Hỏi đáp</a></div>
+  <a class="btn primary" href="#cai-dat">Dùng thử ngay</a>
+</div></nav>
+
+<div class="wrap crumb">Nhân viên số / Social Media Marketer</div>
+
+<header class="hero"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="wrap">
+  <div class="eyebrow">Digital Worker · QACI Duo</div>
+  <h1><span class="grad">Social Media Marketer.</span><em>Nhân viên số tuyển trong 5 phút, làm việc mỗi ngày.</em></h1>
+  <p style="font-size:18px;margin:18px 0 0">Ngay lúc này, nhân viên của bạn đang <span class="rotator" id="rot">tìm ý tưởng bài mới</span></p>
+  <p>Không phải AI làm một lần rồi thôi. Social Media Marketer nhận hẳn vai trò quản lý mạng xã hội và chạy trọn vòng: theo dõi trang, lên kế hoạch, viết, đăng, đo kết quả, điều chỉnh, báo cáo. Rồi lại tiếp tục, mỗi ngày. Không bài nào lên khi bạn chưa gật đầu.</p>
+  <div class="cta"><a class="btn primary" href="#cai-dat">Tuyển ngay</a><a class="btn ghost" href="#xem">Xem cách làm việc</a></div>
+</div></header>
+<section class="video-sec"><div class="wrap">
+  <div class="video-box reveal"><video src="social-media-digitalworker-v4-en.mp4" controls autoplay muted loop playsinline preload="metadata" aria-label="Xem Social Media Marketer làm việc"></video></div>
+</div></section>
+<div class="marquee"><div class="track"><span>Đăng đều mỗi ngày</span><span>Đúng giọng thương hiệu</span><span>Có nguồn rõ ràng</span><span>Bạn duyệt, nhân viên đăng</span><span>Báo cáo mỗi ngày</span><span>Không cần biết kỹ thuật</span><span>Nhiều fanpage cùng lúc</span><span>Đăng đều mỗi ngày</span><span>Đúng giọng thương hiệu</span><span>Có nguồn rõ ràng</span><span>Bạn duyệt, nhân viên đăng</span><span>Báo cáo mỗi ngày</span><span>Không cần biết kỹ thuật</span><span>Nhiều fanpage cùng lúc</span></div></div>
+
+<section><div class="wrap">
+  <div class="answer">
+    <div class="eyebrow">Nhân viên AI là gì?</div>
+    <h2>Không phải AI có chức danh. Là AI có trách nhiệm.</h2>
+    <p class="lead">Nhân viên AI được giao một vai trò rõ ràng: lo kết quả gì, được làm gì, và khi nào hỏi lại bạn.</p>
+    <div class="not-this"><div class="x"><b>✗ Chatbot đóng vai</b><br>Trả lời xong là quên.</div><div class="v"><b>✓ Nhân viên AI</b><br>Có bảng việc, trí nhớ, quyền hạn và báo cáo.</div></div>
+  </div>
+</div></section>
+
+<section id="8-cau-hoi"><div class="wrap">
+  <div class="eyebrow">8 câu hỏi</div>
+  <h2>8 câu hỏi mọi nhân viên AI phải trả lời được.</h2>
+  <p class="sub">Đây là câu trả lời của Social Media Marketer. Câu hỏi đúng không phải "AI thông minh cỡ nào?", mà là "AI chịu trách nhiệm được việc gì, trong giới hạn nào?"</p>
+  <div class="q8"><div class="card"><div class="n">01</div><div class="q">Chịu trách nhiệm kết quả gì?</div><div class="a">Fanpage đăng đều, đúng giọng, tương tác tăng.</div></div><div class="card"><div class="n">02</div><div class="q">Điều gì khiến nó bắt đầu làm?</div><div class="a">Lịch đăng, lần kiểm tra định kỳ, bình luận mới, bài tăng đột biến, tin nhắn của bạn.</div></div><div class="card"><div class="n">03</div><div class="q">Nó nhớ được gì?</div><div class="a">Thương hiệu, kế hoạch, bảng việc, nhật ký từng ngày.</div></div><div class="card"><div class="n">04</div><div class="q">Nó đọc thông tin từ đâu?</div><div class="a">Số liệu fanpage, web qua trình duyệt riêng, tài liệu thương hiệu của bạn.</div></div><div class="card"><div class="n">05</div><div class="q">Nó được thay đổi gì?</div><div class="a">Đăng bài, trả lời và ẩn bình luận, chỉ trên trang bạn cấp quyền.</div></div><div class="card"><div class="n">06</div><div class="q">Việc gì cần bạn duyệt?</div><div class="a">Bài đăng (trừ loại bạn đã "Luôn cho phép"), quảng cáo, mọi việc ngoài giới hạn.</div></div><div class="card"><div class="n">07</div><div class="q">Thế nào là làm tốt?</div><div class="a">Mục tiêu 90 ngày và KPI trong báo cáo mỗi ngày.</div></div><div class="card"><div class="n">08</div><div class="q">Khi không chắc hoặc sai thì sao?</div><div class="a">Dừng lại, báo bạn ở mục "Cần bạn". Bạn là người quyết.</div></div></div>
+  <div class="thesis"><p><b>Tự chủ không phải thước đo.</b> Một AI tự làm hết mà không ai kiểm tra được thì chưa phải nhân viên. Một nhân viên AI tốt làm ra kết quả trong giới hạn rõ ràng, và bạn luôn xem lại được những gì đã xảy ra.</p></div>
+</div></section>
+
+<section id="cap-do"><div class="wrap">
+  <div class="eyebrow">5 cấp độ AI</div>
+  <h2>Cùng một việc mạng xã hội, năm cách AI làm.</h2>
+  <p class="sub">Giả sử doanh nghiệp của bạn cần quản lý fanpage. Đây là điều mỗi loại AI làm được.</p>
+  <div class="g5"><div class="lv card"><div class="lvl">01</div><h3>Chatbot</h3><div class="role">Hỏi đáp</div><div class="ask">"Nên đăng bài Facebook vào lúc nào?"</div><div class="does">AI trả lời và đưa ra gợi ý.</div><div class="focus">Trọng tâm: <b>Cuộc hội thoại</b></div></div><div class="lv card"><div class="lvl">02</div><h3>AI Assistant</h3><div class="role">Hỗ trợ công việc</div><div class="ask">"Viết giúp tôi 5 bài đăng Facebook."</div><div class="does">AI soạn nội dung để bạn kiểm tra và tự dùng.</div><div class="focus">Trọng tâm: <b>Yêu cầu của bạn</b></div></div><div class="lv card"><div class="lvl">03</div><h3>AI Agent</h3><div class="role">Thực hiện nhiệm vụ</div><div class="ask">"Tạo chiến dịch marketing cho sản phẩm mới."</div><div class="does">AI tự nghiên cứu thị trường, phân tích đối thủ, lập kế hoạch, tạo nội dung đến khi xong.</div><div class="focus">Trọng tâm: <b>Mục tiêu được giao</b></div></div><div class="lv card"><div class="lvl">04</div><h3>Workflow</h3><div class="role">Quy trình cố định</div><div class="ask">"Mỗi sáng 8 giờ, tự động chạy."</div><div class="does">Hệ thống làm đúng các bước đã cài:</div><ul><li>Lấy nội dung đã chuẩn bị</li><li>Đăng bài</li><li>Gửi thông báo</li></ul><div class="focus">Trọng tâm: <b>Quy trình cài sẵn</b></div></div><div class="lv card hl"><div class="lvl">05</div><h3>AI Employee</h3><div class="role">Đảm nhận một vị trí</div><div class="ask">"Quản lý mạng xã hội cho công ty."</div><div class="does">AI chủ động làm việc hằng ngày:</div><ul><li>Nghiên cứu xu hướng, đối thủ</li><li>Lập kế hoạch nội dung</li><li>Tạo và đăng bài trong quyền được cấp</li><li>Theo dõi hiệu quả</li><li>Điều chỉnh chiến lược</li><li>Báo cáo KPI, xin duyệt khi cần</li></ul><div class="focus">Trọng tâm: <b>Trách nhiệm liên tục</b></div></div></div>
+  <h2 style="margin-top:80px;font-size:clamp(24px,3vw,32px)">Khác biệt lớn nhất: AI Agent và AI Employee</h2>
+  <div class="lifecycle">
+    <div class="lc card"><h3>AI Agent</h3><div class="tag2">Vòng đời nhiệm vụ: làm xong là dừng</div><div class="line"><span class="node">Nhận nhiệm vụ</span> <span class="arr">→</span> <span class="node">Lập kế hoạch</span> <span class="arr">→</span> <span class="node">Thực thi</span> <span class="arr">→</span> <span class="node end">Hoàn thành ✓</span></div></div>
+    <div class="lc card"><h3>AI Employee</h3><div class="tag2">Vòng đời trách nhiệm: làm xong lại tiếp tục</div><div class="loop"><div class="ring"></div><span class="center">🔁</span><span class="node" style="left:50%;top:8%">Nhận vai trò</span><span class="node" style="left:92%;top:50%">Chủ động làm việc</span><span class="node" style="left:50%;top:92%">Đánh giá, báo cáo</span><span class="node" style="left:8%;top:50%">Tiếp tục công việc</span></div></div>
+  </div>
+  <div class="thesis"><p><b>AI Agent là năng lực thực thi. AI Employee là cách tổ chức và vận hành dựa trên năng lực đó.</b></p><p>Một AI Employee như Social Media Marketer có thể dùng nhiều AI Agent, nhiều Workflow và giao diện Chatbot để làm tròn vai trò của mình.</p></div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="eyebrow">So sánh</div>
+  <h2>Chatbot, trợ lý ảo, quy trình tự động hay nhân viên AI?</h2>
+  <p class="sub">Nhân viên AI là phần mềm được giao một việc kinh doanh lặp lại, không phải người thật. Năm điều dưới đây cho thấy sự khác biệt. Còn bạn vẫn là người đặt luật và chốt việc.</p>
+  <div style="overflow-x:auto"><table style="min-width:820px">
+    <tr><th></th><th>Chatbot</th><th>Trợ lý ảo</th><th>Quy trình tự động</th><th>Social Media Marketer<br><small style="font-weight:500;color:var(--mute)">Nhân viên AI</small></th></tr>
+    <tr><td>Vai trò rõ ràng</td><td>Không. Chỉ trả lời câu hỏi</td><td>Không. Làm theo từng yêu cầu</td><td>Một chuỗi bước cố định</td><td>Phụ trách mạng xã hội cho trang của bạn</td></tr><tr><td>Nhớ giữa các lần làm</td><td>Thường quên khi hết cuộc trò chuyện</td><td>Nhớ một phần</td><td>Chỉ giữ dữ liệu đã thiết kế sẵn</td><td>Nhớ thương hiệu, kế hoạch, bảng việc, nhật ký</td></tr><tr><td>Ai bắt đầu công việc</td><td>Bạn hỏi</td><td>Bạn giao</td><td>Lịch hoặc sự kiện cài sẵn</td><td>Lịch đăng, kiểm tra định kỳ, bình luận mới, bài tăng đột biến</td></tr><tr><td>Làm trong công cụ thật</td><td>Không</td><td>Đôi khi, khi bạn bảo</td><td>Có, nhưng chỉ theo đường đã vẽ</td><td>Đăng bài, trả lời bình luận, dùng trình duyệt, trong quyền bạn cấp</td></tr><tr><td>Chịu trách nhiệm đến đâu</td><td>Trả lời xong là hết</td><td>Trả kết quả cho bạn</td><td>Ghi log hệ thống</td><td>Có nguồn, có số liệu, xin duyệt, báo việc khó, báo cáo cuối ngày</td></tr><tr><td>Bạn làm gì</td><td>Hỏi từng câu</td><td>Giao từng việc</td><td>Thiết kế và sửa quy trình</td><td>Đặt luật, duyệt bài, xử lý việc ngoại lệ, đánh giá kết quả</td></tr>
+  </table></div>
+</div></section>
+
+
+<section id="xem"><div class="wrap">
+  <div class="eyebrow">Cách làm việc</div>
+  <h2>Từ con số 0 đến bài đầu tiên, chỉ vài phút.</h2>
+  <p class="sub">Đây là những gì bạn sẽ thấy khi làm việc cùng nhân viên.</p>
+  <div>
+  <div class="step">
+    <div><div class="num">01 · GIAO VIỆC</div><h3>Nói một câu. Xong.</h3><p>Cho nhân viên biết bạn bán gì và fanpage ở đâu. Bấm một nút để kết nối. Không form, không cài đặt rườm rà.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Chat với nhân viên</b></div><div class="body chat">
+      <div class="msg">Chào bạn 👋 Mình là nhân viên mạng xã hội mới của team. Bạn đang bán sản phẩm gì và fanpage ở đâu?</div>
+      <div class="msg me">Trà Mộc An, fanpage fb.com/tramocan nhé</div>
+      <div class="msg typing" style="transition-delay:.6s"><b></b><b></b><b></b></div>
+      <div class="msg">Tuyệt! Bấm nút này, mình xem qua trang rồi báo bạn ngay.<br><span class="fbbtn">Kết nối Facebook</span></div>
+    </div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">02 · HIỂU KHÁCH HÀNG</div><h3>Biết ngay khách của bạn thích gì.</h3><p>Nhân viên xem lại các bài cũ và chỉ ra điều đang hiệu quả nhất. Không phải cảm tính, mà là con số thật.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Fanpage của bạn tháng qua</b></div><div class="body">
+      <div class="stats"><div class="stat"><b data-count="4120">0</b><span>Người theo dõi</span></div><div class="stat"><b>18,6K</b><span>Lượt xem</span></div><div class="stat"><b data-count="1240">0</b><span>Tương tác</span></div></div>
+      <div class="bars"><div><span>Video</span><i style="--w:80%;width:80%"></i>329</div><div><span>Ảnh</span><i style="--w:18%;width:18%;opacity:.6"></i>71</div><div><span>Chữ</span><i style="--w:5%;width:5%;opacity:.4"></i>16</div></div>
+      <div class="insight">💡 <b>Khách của bạn mê video.</b> Video được xem nhiều gấp 20 lần bài chữ. Mình sẽ làm thêm video nhé?</div>
+    </div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">03 · LÊN KẾ HOẠCH</div><h3>Kế hoạch có sẵn. Bạn chỉ cần "GO".</h3><p>Đăng gì, đăng khi nào, nói về chủ đề gì, tất cả đã được lên sẵn. Bạn xem qua và đồng ý.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Kế hoạch 3 tháng tới</b></div><div class="body" style="font-size:14px">
+      <p><b>🎯 Mục tiêu:</b> tăng 30% lượt xem</p>
+      <p><b>📅 Nhịp đăng:</b> 3 bài mỗi tuần, theo khung giờ bạn chọn</p>
+      <div class="pillars"><div>🍵 Mẹo pha trà</div><div>🎥 Video pha chế</div><div>🌿 Chuyện vùng trồng</div><div>📰 Tin hay trong ngành</div></div>
+      <div class="chat" style="margin-top:14px"><div class="msg me">GO 🚀</div></div>
+    </div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">04 · BẠN DUYỆT</div><h3>Bạn luôn là người quyết định.</h3><p>Bài viết sẵn, chờ bạn một cú bấm. Tin tưởng rồi? Bấm "Luôn cho phép" và để nhân viên tự chạy.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Bài chờ bạn duyệt</b></div><div class="body">
+      <div class="approve">
+        <div class="post"><div class="head"><div class="avatar"></div><div><b>Trà Mộc An</b><br><span class="src">Facebook · lịch đăng tiếp theo</span></div></div>
+        <p><b>Bạn có đang pha trà sai cách? 🍵</b></p>
+        <p>Nước sôi 100°C làm trà xanh mất vị ngọt. Thử hạ xuống 70–80°C, vị trà sẽ khác hẳn.</p>
+        <p class="src">Có nguồn tham khảo · #tramocan #phatra</p></div>
+        <div class="acts"><span class="y">Đăng</span><span class="a">Luôn cho phép</span><span>Sửa</span><span>Bỏ qua</span></div>
+      </div>
+      <div class="queue">2 bài tiếp theo đã sẵn sàng<div><span>Video: pha trà lạnh trong 60 giây</span><span>✓</span></div><div><span>Chuyện vùng trà Tà Xùa</span><span>✓</span></div></div>
+    </div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">05 · BÁO CÁO</div><h3>Cuối ngày, bạn biết hết.</h3><p>Một tin nhắn ngắn gọn: đã làm gì, sắp làm gì, cần bạn gì. Giờ nhận báo cáo do bạn chọn.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Báo cáo hôm nay</b></div><div class="body report">
+      <div class="stats"><div class="stat"><b>1</b><span>Bài đã đăng</span></div><div class="stat"><b>2</b><span>Bài sẵn sàng</span></div><div class="stat"><b>1</b><span>Việc cần bạn</span></div></div>
+      <h4>✅ Đã xong</h4><ul><li>Đăng bài "Bạn có đang pha trà sai cách?"</li><li>Viết sẵn 2 bài cho cuối tuần</li></ul>
+      <h4>⏭ Sắp làm</h4><ul><li>Làm thêm video vì khách đang thích</li></ul>
+      <h4>🙋 Cần bạn</h4><ul><li>Gửi giúp 3 ảnh sản phẩm mới</li></ul>
+    </div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">06 · TRÍ NHỚ THƯƠNG HIỆU</div><h3>Nói một lần. Nhớ mãi.</h3><p>Tên thương hiệu, giọng văn, màu sắc, khách hàng: nhân viên ghi nhớ hết. Bạn góp ý gì, nhân viên học luôn. Mỗi bài đều đúng chất bạn.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Trí nhớ thương hiệu</b></div><div class="body"><div class="mem"><div class="row"><i>🏷️</i><div><b>Tên thương hiệu</b>Trà Mộc An</div></div><div class="row"><i>🎙️</i><div><b>Giọng văn</b>Gần gũi, ấm áp, không dùng dấu chấm than</div></div><div class="row"><i>🎨</i><div><b>Màu thương hiệu</b><span class="swatch" style="background:#2f5d3a"></span><span class="swatch" style="background:#d9b26f"></span> Xanh trà, vàng nắng</div></div><div class="row"><i>👥</i><div><b>Khách hàng</b>Dân văn phòng 25–40, thích sống chậm</div></div><div class="learn">🧠 <b>Vừa học thêm:</b> bạn không thích dùng từ "siêu phẩm". Từ giờ mình sẽ tránh.</div></div></div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">07 · TRÌNH DUYỆT RIÊNG</div><h3>Tự lên mạng như người thật.</h3><p>Mỗi nhân viên có trình duyệt web riêng. Tự tìm tin mới, kiểm tra nguồn, đọc kỹ trước khi viết.</p></div>
+    <div class="mock browser"><div class="bar"><i></i><i></i><i></i><b>Trình duyệt của nhân viên</b></div><div class="body"><div class="url">google.com/search?q=xu+huong+tra+2026</div><div class="screen"><div class="ln s"></div><div class="ln m"></div><div class="ln"></div><div class="ln s"></div><div class="ln m"></div><div class="ln"></div><div class="cursor">🖱️</div></div><div class="steps"><div>Tìm 5 nguồn tin mới về trà</div><div>Mở từng bài, kiểm tra độ tin cậy</div><div>Ghi lại nguồn để trích trong bài</div></div></div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">08 · SỐ LIỆU THẬT</div><h3>Nhìn trang bằng con số thật.</h3><p>Người theo dõi, lượt tiếp cận, tương tác, bài nổi bật: lấy thẳng từ fanpage của bạn. Không đoán.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Số liệu trang</b></div><div class="body"><div style="font-size:12px;color:var(--mute);margin-bottom:8px">Lần kiểm tra gần nhất</div><div class="kpis"><div class="kpi"><span>Người theo dõi</span><b>4.120</b><em class="up">+3,2%</em></div><div class="kpi"><span>Lượt tiếp cận</span><b>18,6K</b><em class="up">+12%</em></div><div class="kpi"><span>Tương tác</span><b>1.240</b><em class="up">+8%</em></div><div class="kpi"><span>Bỏ theo dõi</span><b>14</b><em class="dn">−2</em></div></div><svg class="spark" viewBox="0 0 300 30" preserveAspectRatio="none"><path d="M0 25 L30 22 L60 24 L90 18 L120 20 L150 14 L180 16 L210 9 L240 11 L270 4 L300 6"/></svg><div class="toppost"><span>🔥 Bài nổi bật: "Pha trà lạnh 60s"</span><b>2.940 lượt xem</b></div></div></div>
+  </div>
+  <div class="step">
+    <div><div class="num">09 · CHỦ ĐỘNG</div><h3>Không cần nhắc, vẫn để ý.</h3><p>Nhân viên định kỳ ghé trang: trả lời bình luận, ẩn bình luận tiêu cực, kiểm tra trạng thái trang. Thấy bài nào tăng đột biến, nhân viên tự điều chỉnh chiến lược.</p></div>
+    <div class="mock"><div class="bar"><i></i><i></i><i></i><b>Nhân viên đang theo dõi trang</b></div><div class="body"><div class="hb-head"><span><span class="heart">❤</span> <b>Đang theo dõi trang</b></span><span style="color:var(--mute);font-size:12px">Kiểm tra định kỳ</span></div><svg class="ecg" viewBox="0 0 300 34" preserveAspectRatio="none"><path d="M0 17 H80 L90 17 L97 4 L105 30 L112 17 H190 L200 17 L207 4 L215 30 L222 17 H300"/></svg><div class="feed" id="feed" data-ev='[["💬", "Đã trả lời bình luận", "\"Trà này pha lạnh được không?\""], ["🙈", "Đã ẩn 1 bình luận tiêu cực", "Nội dung spam, chửi bới"], ["📈", "Bài \"Pha trà lạnh\" tăng đột biến", "Gấp 9 lần bình thường"], ["🧭", "Đã cập nhật chiến lược", "Thêm 2 video tuần này"], ["✅", "Trang hoạt động bình thường", "Không có cảnh báo"], ["💬", "Đã trả lời 3 tin nhắn hỏi giá", "Kèm link sản phẩm"], ["⚠️", "Báo bạn: 1 bình luận phàn nàn", "Cần bạn xem xét"]]'></div></div></div>
+  </div>
+  </div>
+  <p style="margin-top:56px;text-align:center"><a class="btn primary" href="#cai-dat">Dùng thử ngay →</a></p>
+</div></section>
+
+<section id="bang-viec"><div class="wrap">
+  <div class="eyebrow">Bảng việc & lịch đăng</div>
+  <h2>Mọi việc nằm trên một bảng. Mọi bài nằm trên một lịch.</h2>
+  <p class="sub">Như quản lý một nhân viên thật: bạn thấy nhân viên đang làm gì, sắp đăng gì, bất cứ lúc nào.</p>
+  <div class="tabs"><button class="on" data-p="pb">Bảng việc</button><button data-p="pc">Lịch đăng bài</button></div>
+  <div class="board-wrap">
+    <div class="mock pane on" id="pb"><div class="bar"><i></i><i></i><i></i><b>Bảng việc</b></div><div class="body"><div class="kanban"><div class="col"><h5>Cần làm<em>2</em></h5><div class="task"><span class="tag t-vid">Video</span><br>Quay video pha trà lạnh<small>Cần ảnh từ bạn</small></div><div class="task"><span class="tag t-news">Tin ngành</span><br>Tìm tin mới về trà Việt<small>Tuần sau</small></div></div><div class="col"><h5>Đang làm<em>2</em></h5><div class="task moving"><span class="tag t-tip">Mẹo</span><br>Viết bài "5 lỗi khi pha trà"<small>Nhân viên đang viết</small></div><div class="task"><span class="tag t-story">Câu chuyện</span><br>Chuyện vùng trà Tà Xùa<small>Đang tìm nguồn</small></div></div><div class="col"><h5>Chờ bạn duyệt<em>1</em></h5><div class="task moving"><span class="tag t-vid">Video</span><br>Pha trà lạnh trong 60 giây<small>Bấm để duyệt</small></div></div><div class="col"><h5>Đã xong<em>3</em></h5><div class="task"><span class="tag t-tip">Mẹo</span><br>Bạn có đang pha trà sai cách?<small>Đã đăng · có link</small></div><div class="task"><span class="tag t-rep">Báo cáo</span><br>Báo cáo hôm qua<small>Đã gửi bạn</small></div><div class="task"><span class="tag t-news">Tin ngành</span><br>Xu hướng trà 2026<small>Đã đăng · có link</small></div></div></div></div></div>
+    <div class="mock pane" id="pc"><div class="bar"><i></i><i></i><i></i><b>Lịch đăng bài</b></div><div class="body">
+      <div class="cal-head"><div><b>Tháng này</b><br><span style="font-size:13px;color:var(--mute)">12 bài · 5 kênh · giờ đăng theo lịch bạn đặt</span></div><div class="legend"><span style="--c:#ffe7dc">Video</span><span style="--c:#e2f6e9">Mẹo</span><span style="--c:#e7efff">Tin ngành</span><span style="--c:#f3e8ff">Câu chuyện</span></div></div>
+      <div class="pages"><b style="margin-right:4px">Trang:</b><span class="pg on"><i style="background:#2f5d3a"></i>Trà Mộc An</span><span class="pg"><i style="background:#d9b26f"></i>Mộc An Café</span><span class="pg">+ Thêm trang</span><span class="sep"></span><div class="chlegend"><span><i class="ch fb">f</i>Facebook</span><span><i class="ch ig">◎</i>Instagram</span><span><i class="ch tt">♪</i>TikTok</span><span><i class="ch yt">▶</i>YouTube</span><span><i class="ch zl">Z</i>Zalo OA</span></div></div><div class="cal"><div class="dow">T2</div><div class="dow">T3</div><div class="dow">T4</div><div class="dow">T5</div><div class="dow">T6</div><div class="dow">T7</div><div class="dow">CN</div><div class="day off"><span class="d">29</span></div><div class="day off"><span class="d">30</span></div><div class="day"><span class="d">1</span></div><div class="day"><span class="d">2</span><span class="p t-tip ok">Pha trà sai cách?</span><span class="chs"><i class="ch fb">f</i><i class="ch ig">◎</i></span></div><div class="day"><span class="d">3</span></div><div class="day"><span class="d">4</span><span class="p t-vid ok">Pha trà lạnh 60s</span><span class="chs"><i class="ch fb">f</i><i class="ch ig">◎</i><i class="ch tt">♪</i></span></div><div class="day"><span class="d">5</span></div><div class="day"><span class="d">6</span><span class="p t-news ok">Xu hướng trà</span><span class="chs"><i class="ch fb">f</i></span></div><div class="day"><span class="d">7</span></div><div class="day"><span class="d">8</span></div><div class="day"><span class="d">9</span><span class="p t-story ok">Chuyện Tà Xùa</span><span class="chs"><i class="ch fb">f</i><i class="ch ig">◎</i></span></div><div class="day"><span class="d">10</span></div><div class="day today"><span class="d">11</span><span class="p t-vid">Trà sữa tại nhà</span><span class="chs"><i class="ch fb">f</i><i class="ch tt">♪</i><i class="ch yt">▶</i></span></div><div class="day"><span class="d">12</span></div><div class="day"><span class="d">13</span><span class="p t-tip">5 lỗi khi pha</span><span class="chs"><i class="ch fb">f</i><i class="ch ig">◎</i></span></div><div class="day"><span class="d">14</span></div><div class="day"><span class="d">15</span></div><div class="day"><span class="d">16</span><span class="p t-news">Tin hội chợ trà</span><span class="chs"><i class="ch fb">f</i></span></div><div class="day"><span class="d">17</span></div><div class="day"><span class="d">18</span><span class="p t-vid">Một ngày ở vườn</span><span class="chs"><i class="ch fb">f</i><i class="ch ig">◎</i><i class="ch tt">♪</i><i class="ch yt">▶</i></span></div><div class="day"><span class="d">19</span></div><div class="day"><span class="d">20</span><span class="p t-tip">Bảo quản trà</span><span class="chs"><i class="ch fb">f</i><i class="ch zl">Z</i></span></div><div class="day"><span class="d">21</span></div><div class="day"><span class="d">22</span></div><div class="day"><span class="d">23</span><span class="p t-story">Người làm trà</span><span class="chs"><i class="ch fb">f</i><i class="ch ig">◎</i></span></div><div class="day"><span class="d">24</span></div><div class="day"><span class="d">25</span><span class="p t-vid">Trà & bánh</span><span class="chs"><i class="ch ig">◎</i><i class="ch tt">♪</i></span></div><div class="day"><span class="d">26</span></div><div class="day"><span class="d">27</span><span class="p t-tip">Chọn ấm pha</span><span class="chs"><i class="ch fb">f</i><i class="ch ig">◎</i></span></div><div class="day"><span class="d">28</span></div><div class="day"><span class="d">29</span></div><div class="day"><span class="d">30</span></div><div class="day off"><span class="d">1</span></div><div class="day off"><span class="d">2</span></div><div class="day off"><span class="d">3</span></div></div></div></div>
+  </div>
+</div></section>
+
+<section id="tinh-nang"><div class="wrap">
+  <div class="eyebrow">Lợi ích</div>
+  <h2>Bạn nhận được gì?</h2>
+  <div class="grid g3">
+    <div class="card"><div class="n">01</div><h3>Biết khách thích gì</h3><p>Thôi đăng theo cảm tính. Biết chính xác loại bài nào khách mê nhất.</p></div>
+    <div class="card"><div class="n">02</div><h3>Có kế hoạch rõ ràng</h3><p>Không còn cảnh "hôm nay đăng gì đây?". Mọi thứ đã có sẵn cho cả quý.</p></div>
+    <div class="card"><div class="n">03</div><h3>Bài hay, có ảnh đẹp</h3><p>Viết đúng giọng thương hiệu, có nguồn rõ ràng. Tự làm ảnh minh họa theo màu thương hiệu, tiêu đề tiếng Việt ngay trên ảnh.</p></div>
+    <div class="card"><div class="n">04</div><h3>Trang không bao giờ "chết"</h3><p>Bài lên đều đặn theo lịch bạn đặt. Cần gấp? Nhắn "đăng luôn".</p></div>
+    <div class="card"><div class="n">05</div><h3>Làm cả khi bạn bận</h3><p>Bạn họp, bạn ngủ, nhân viên vẫn làm. Cuối ngày gửi báo cáo cho bạn.</p></div>
+    <div class="card"><div class="n">06</div><h3>Nhiều trang, một nhân viên</h3><p>Facebook, Instagram, Threads, nhiều fanpage cùng lúc. Mỗi nơi một giọng riêng, không lẫn.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="eyebrow">Dành cho ai</div>
+  <h2>Ai cũng có thể có một nhân viên marketing.</h2>
+  <div class="grid g3">
+    <div class="card"><div class="who">Startup</div><h3>Team bận làm sản phẩm?</h3><p>Fanpage vẫn chạy đều mà không cần tuyển thêm người.</p></div>
+    <div class="card"><div class="who">Team nhỏ</div><h3>Có fanpage mà không ai lo?</h3><p>Giao hẳn cho nhân viên. Cả team cùng theo dõi được.</p></div>
+    <div class="card"><div class="who">Chủ shop, chủ sản phẩm</div><h3>Mệt vì phải tự viết bài?</h3><p>Ra sản phẩm mới, nhắn một câu. Bài viết có ngay.</p></div>
+    <div class="card"><div class="who">Không rành công nghệ</div><h3>Sợ phức tạp?</h3><p>Chỉ cần nhắn tin như với đồng nghiệp. Không phải học gì cả.</p></div>
+    <div class="card"><div class="who">Nhiều thương hiệu</div><h3>Quản lý nhiều trang?</h3><p>Mỗi trang một kế hoạch, một giọng văn riêng.</p></div>
+    <div class="card"><div class="who">Đang dùng AI viết bài</div><h3>Chán copy rồi tự đăng?</h3><p>Nhân viên không chỉ viết, mà còn đăng và báo cáo giúp bạn.</p></div>
+  </div>
+</div></section>
+
+<section id="cai-dat"><div class="wrap">
+  <div class="eyebrow">Bắt đầu</div>
+  <h2>Chỉ 3 bước. Không quá 5 phút.</h2>
+  <div class="grid g3">
+    <div class="card"><div class="n">01</div><h3>Giao việc</h3><p class="quote">"Mình bán Trà Mộc An, lo fanpage giúp mình nhé."</p></div>
+    <div class="card"><div class="n">02</div><h3>Kết nối fanpage</h3><p>Một nút bấm. Bạn chọn trang nào nhân viên được quản lý.</p></div>
+    <div class="card"><div class="n">03</div><h3>Nói "GO"</h3><p>Xem kế hoạch, đồng ý. Nhân viên bắt đầu làm ngay.</p></div>
+  </div>
+</div></section>
+
+<section class="dark"><div class="wrap">
+  <div class="eyebrow">Bạn nắm quyền</div>
+  <h2>Không có gì được đăng nếu bạn chưa đồng ý.</h2>
+  <p class="sub">Nhân viên làm việc. Bạn là người quyết định.</p>
+  <div class="grid g3">
+    <div class="card"><h3>Bạn duyệt trước</h3><p>Mọi bài đều chờ bạn bấm đồng ý.</p></div>
+    <div class="card"><h3>Bạn đặt luật chơi</h3><p>Đăng bao nhiêu bài, vào lúc nào, trên trang nào: bạn quyết.</p></div>
+    <div class="card"><h3>Minh bạch 100%</h3><p>Muốn biết nhân viên đã làm gì? Mở ra xem bất cứ lúc nào.</p></div>
+  </div>
+</div></section>
+
+<section id="an-toan"><div class="wrap">
+  <div class="eyebrow">Cam kết</div>
+  <h2>Những điều nhân viên không bao giờ làm.</h2>
+  <p class="sub">Uy tín thương hiệu của bạn luôn được đặt lên đầu.</p>
+  <div class="grid g3">
+    <div class="card pain"><h3>Không mua like ảo</h3><p>Không follower ảo, không tương tác giả.</p></div>
+    <div class="card pain"><h3>Không tiêu tiền của bạn</h3><p>Không chạy quảng cáo khi bạn chưa cho phép.</p></div>
+    <div class="card pain"><h3>Không nói sai sự thật</h3><p>Không bịa số liệu, không bịa nguồn, không bịa câu chuyện.</p></div>
+    <div class="card pain"><h3>Không hỏi mật khẩu</h3><p>Tài khoản của bạn luôn an toàn.</p></div>
+    <div class="card pain"><h3>Không đăng nội dung lạ</h3><p>Bài có gì đáng ngờ sẽ được giữ lại hỏi bạn trước.</p></div>
+    <div class="card pain"><h3>Không đăng trùng</h3><p>Mỗi bài chỉ lên một lần, đúng trang.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="eyebrow">Thử ngay</div>
+  <h2>Nhắn thử một câu, nhận ngay kết quả.</h2>
+  <p class="sub">Chỉ cần nói như với đồng nghiệp.</p>
+  <div class="grid g3">
+    <div class="card prompt"><div class="n">01</div><p class="q">"Fanpage mình dạo này sao rồi?"</p><p class="g">Bạn nhận: <b>bức tranh toàn cảnh và việc nên làm ngay</b></p></div>
+    <div class="card prompt"><div class="n">02</div><p class="q">"Lên kế hoạch quý tới giúp mình."</p><p class="g">Bạn nhận: <b>mục tiêu, lịch đăng, chủ đề chính</b></p></div>
+    <div class="card prompt"><div class="n">03</div><p class="q">"Đăng bài này luôn đi."</p><p class="g">Bạn nhận: <b>bài lên trang ngay, kèm link</b></p></div>
+    <div class="card prompt"><div class="n">04</div><p class="q">"Hôm qua làm được gì?"</p><p class="g">Bạn nhận: <b>tóm tắt ngắn gọn, kèm link từng bài</b></p></div>
+    <div class="card prompt"><div class="n">05</div><p class="q">"Viết lại bài này cho Instagram."</p><p class="g">Bạn nhận: <b>phiên bản hợp với Instagram</b></p></div>
+    <div class="card prompt"><div class="n">06</div><p class="q">"Tạm dừng đăng nhé."</p><p class="g">Bạn nhận: <b>dừng ngay lập tức</b></p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap" style="max-width:880px">
+  <div class="eyebrow">Hỏi đáp</div>
+  <h2>Bạn còn băn khoăn?</h2>
+  <details open><summary>Nhân viên có tự ý đăng bài không?</summary><p>Không. Mọi bài đều chờ bạn đồng ý. Khi đã tin tưởng, bạn có thể cho phép nhân viên tự đăng trong giới hạn bạn đặt.</p></details>
+  <details><summary>Tôi không rành công nghệ, dùng được không?</summary><p>Được. Chỉ cần nhắn tin như với đồng nghiệp.</p></details>
+  <details><summary>Bao lâu thì thấy kết quả?</summary><p>Vài phút sau khi kết nối fanpage, bạn đã biết trang của mình đang thế nào.</p></details>
+  <details><summary>Đăng được lên mạng nào?</summary><p>Facebook, Instagram và Threads. Muốn thêm, chỉ cần kết nối.</p></details>
+  <details><summary>Làm sao biết nhân viên đã làm gì?</summary><p>Mỗi ngày bạn nhận báo cáo. Muốn xem chi tiết, mở ra đọc lúc nào cũng được.</p></details>
+  <details><summary>Muốn dừng thì sao?</summary><p>Nhắn "tạm dừng đăng". Vậy thôi.</p></details>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>Tuyển Social Media Marketer ngay hôm nay.</h2>
+  <p class="sub">Một câu để giao việc. Vài phút sau, nhân viên số của bạn đã vào việc.</p>
+  <div class="cta"><a class="btn primary" href="#">Dùng thử ngay</a><a class="btn ghost" href="#">Liên hệ tư vấn</a></div>
+</div></section>
+
+<footer><div class="wrap">
+  <div><b class="logo" style="font-size:16px">QACI <span>Duo</span></b><br>Nhân viên số cho mọi vị trí trong team.</div>
+  <div>© 2026 FPT QACI</div>
+</div></footer>
+
+<div class="progress" id="prog"></div>
+<script>
+// stagger children inside mocks
+document.querySelectorAll('.step .mock').forEach(m=>{m.querySelectorAll('.msg,.stat,.bars div,.pillars div,.insight,.approve,.queue div,.report li').forEach((el,i)=>{if(!el.style.transitionDelay)el.style.transitionDelay=(0.15+i*0.12)+'s'})});
+// reveal targets
+document.querySelectorAll('section h2,section .sub,section .eyebrow,.card,.answer,table,details,.step').forEach(el=>el.classList.add('reveal'));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');
+  e.target.querySelectorAll('[data-count]').forEach(c=>{const t=+c.dataset.count,s=performance.now();(function f(n){const p=Math.min((n-s)/1400,1);c.textContent=Math.round(t*(1-Math.pow(1-p,3))).toLocaleString('vi-VN');if(p<1)requestAnimationFrame(f)})(s)});
+  io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+// typing hides after reveal
+document.querySelectorAll('.typing').forEach(t=>setTimeout(()=>{},0));
+// rotating text
+const words=['tìm ý tưởng bài mới','viết bài cho tuần này','xem bài nào đang hot','chờ bạn bấm duyệt','đăng bài đúng lịch','gửi bạn báo cáo'];
+const r=document.getElementById('rot');let wi=0,ci=words[0].length,del=true;
+(function tick(){const w=words[wi];if(del){ci--;if(ci<=0){del=false;wi=(wi+1)%words.length}}else{ci++;if(ci>=words[wi].length){del=true;r.textContent=words[wi];return setTimeout(tick,1800)}}
+ r.textContent=words[wi].slice(0,ci)||' ';setTimeout(tick,del?35:70)})();
+// progress bar
+addEventListener('scroll',()=>{const h=document.documentElement;document.getElementById('prog').style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%'});
+// mock tilt
+document.querySelectorAll('.mock').forEach(m=>{m.addEventListener('mousemove',e=>{const b=m.getBoundingClientRect(),x=(e.clientX-b.left)/b.width-.5,y=(e.clientY-b.top)/b.height-.5;m.style.transform=`perspective(900px) rotateY(${x*6}deg) rotateX(${-y*6}deg) translateY(-6px)`});m.addEventListener('mouseleave',()=>m.style.transform='')});
+</script>
+<script>
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))});
+let auto=setInterval(()=>{const bs=[...document.querySelectorAll('.tabs button')],i=bs.findIndex(b=>b.classList.contains('on'));bs[(i+1)%bs.length].click()},6000);
+document.querySelector('.tabs').addEventListener('click',()=>clearInterval(auto),{once:true});
+</script>
+<script>
+(function(){const f=document.getElementById('feed');if(!f)return;const ev=JSON.parse(f.dataset.ev);let i=0;
+function add(){const [ic,t,s]=ev[i%ev.length];i++;const d=document.createElement('div');d.className='ev';d.innerHTML=`<i>${ic}</i><div><b>${t}</b><small>${s}</small></div>`;f.prepend(d);while(f.children.length>5)f.lastChild.remove()}
+for(let k=0;k<4;k++)add();setInterval(add,2600)})();
+</script>
+<script>document.querySelectorAll('.pages .pg').forEach(p=>p.onclick=()=>{if(p.textContent.startsWith('+'))return;document.querySelectorAll('.pages .pg').forEach(x=>x.classList.toggle('on',x===p))})</script>
+</body>
+</html>
