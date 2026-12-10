@@ -14,7 +14,7 @@ Needs the baseline in `workstreams/<trang>/golden.md` (run `page-audit` first if
 
 ## Steps
 
-1. **Goal:** for the direction the owner picked (90 days by default; e.g. "tập trung video" sets a video goal), one number with a date, from the owner's words or a modest guess from the baseline (a new page asks for tens, not thousands, of followers). Mark a guess as `đề xuất`. Name a weekly measure or two (new followers, average views per post).
+1. **Goal:** for the goal in `mission.md` or the direction the owner picked (90 days by default; e.g. "tập trung video" sets a video goal), one number with a date, from the owner's words or a modest guess from the baseline (a new page asks for tens, not thousands, of followers). Mark a guess as `đề xuất`. Name a weekly measure or two (new followers, average views per post).
 2. **Format and rhythm** follow the evidence: the format with the most views per post gets the most slots. State how many posts a week and the time slots to test. Keep text posts short and sourced.
 3. **Pillars:** up to four topics the readers care about, each in one line, built from `## Chủ đề đã đăng` (keep what got views, drop what did not) and the gap it fills (see `mission.md` competitors).
 4. **Weeks 1 and 2:** five to eight concrete jobs (profile fixes, first posts, which topics, who does what).
@@ -24,7 +24,7 @@ Needs the baseline in `workstreams/<trang>/golden.md` (run `page-audit` first if
 ## Output
 
 Short, in chat, no per-post drafts:
-1. Goal (one number with a date) and rhythm (posts a week per format, time slots).
+1. Goal (one number with a date), rhythm (posts a week per format, time slots) and weeks 1 and 2 as a table `| Tuần | Ngày, giờ | Định dạng | Chủ đề | Cần từ bạn |`.
 2. **The four content pillars**, one line each: topic, why the readers want it, an example angle.
 3. **Cần bạn chốt**: two or three decisions the plan depends on, each with your proposed choice so the owner can just say ok. Pick them from the page, e.g. who posts now and whether you take over; posting authority with limits per format; what needs the owner (photos, video, budget).
 

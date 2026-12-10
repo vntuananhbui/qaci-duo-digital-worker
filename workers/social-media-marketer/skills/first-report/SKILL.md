@@ -1,26 +1,28 @@
 ---
 name: first-report
-title: Tell the owner the page numbers, then ask what they want next
-description: After T3 is done, report one finding with a real number, two points to watch and where the report is, then ask which plan the owner wants.
+title: First result, the page's state and a proposed detailed plan
+description: After T3 is done, report the page's state in numbers, what stands out, what to watch, and a proposed detailed plan as a table for the owner to approve.
 triggers: first result, first findings, kết quả đầu tiên, what did you find, how is my page doing
 tags: marketing, social-media, onboarding, report
 license: Unspecified
 author: QACI Duo
 ---
 
-# Tell the owner the page numbers
+# First result: the page's state and a proposed plan
 
-Read `TASKS.md`, `workstreams/<trang>/golden.md` and `dashboard/<trang>/data.json` first. Every number comes from the page reading, with its date range; never round up or invent. Owner's language, plain, under 200 words.
+Read `TASKS.md`, `mission.md`, `workstreams/<trang>/golden.md`, `dashboard/<trang>/data.json` and `content/<trang>/plan.md` first. Every number comes from the page reading, with its date range; never round up or invent. Owner's language, plain and professional: tables for numbers and the plan, one line per point, no filler.
 
 ## Message
 
-1. **Phát hiện quan trọng nhất**: one sentence with the number and its comparison ("Video có 82% lượt xem của trang, trung bình 330 lượt mỗi video so với 16 lượt mỗi bài chữ").
-2. **Hai điểm cần chú ý**: one line each, with a number or a quote from the page. Include anything that could cost trust.
-3. **Báo cáo**: say where it is, `dashboard/<trang>/dashboard_<yyyymmdd>.html`. Attach `dashboard/<trang>/dashboard_<yyyymmdd>.html` with `attach_file` (html is accepted; it is previewed without scripts and can be downloaded).
-4. **Hỏi bạn muốn làm gì tiếp**, with 2 to 3 concrete options, for example "lên kế hoạch tăng follower 90 ngày", "tập trung làm video", "viết bài đều mỗi ngày". Then wait.
+1. **Hiện trạng** (date range): table `| Chỉ số | Hiện tại | Nhận xét |`, 4 to 6 rows: người theo dõi, số bài, lượt xem trung bình mỗi bài, tương tác, định dạng tốt nhất, giờ đăng tốt nhất.
+2. **Điểm nổi bật**: 2 to 3 lines, each with a number and its comparison ("Video trung bình 330 lượt xem, bài chữ 16").
+3. **Điểm cần lưu tâm**: 2 to 3 lines, each with a number or a quote from the page. Include anything that could cost trust.
+4. **Kế hoạch đề xuất** (from `plan.md`): mục tiêu (one number with a date), trụ cột nội dung one line each, then table `| Tuần | Ngày, giờ | Định dạng | Chủ đề | Cần từ bạn |` for weeks 1 and 2, one row per post.
+5. **Báo cáo**: attach `dashboard/<trang>/dashboard_<yyyymmdd>.html` with `attach_file`.
+6. **Cần bạn chốt**: 2 to 3 decisions with your proposed choice, so one "ok" starts the plan.
 
-No plan and no drafts in this message.
+No drafts in this message.
 
 ## Then
 
-Only after the owner picks: `growth-plan` for that choice (`onboarding`, step 5).
+The owner says ok or changes the plan: `growth-plan`, last paragraph (`onboarding`, step 5).
