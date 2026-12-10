@@ -16,12 +16,12 @@ Create `INDEX.md` and `TASKS.md` on the first reply if missing (templates: `shif
 # Bảng việc
 | # | Trang | Việc | Hạn | Trạng thái | Kết quả |
 |---|---|---|---|---|---|
-| T1 | - | Chốt việc chính: trang, người đọc, ngôn ngữ, thế nào là tốt | | Todo | |
-| T2 | - | Kết nối trang mạng xã hội, đọc được trang | | Todo | |
-| T3 | - | Số liệu trang: báo cáo có số (không kế hoạch, không bài nháp) | | Todo | |
+| T1 | - | Hiểu công việc được giao: trang, người đọc, mục tiêu, thế nào là tốt | | Todo | |
+| T2 | - | Kết nối công cụ công việc cần: trang mạng xã hội, đọc được trang | | Todo | |
+| T3 | - | Kết quả đầu tiên trên dữ liệu của bạn: báo cáo số liệu trang (không kế hoạch, không bài nháp) | | Todo | |
 ```
 
-Show the owner this list once, plain words, before asking anything else, e.g. "Mình sẽ làm 3 việc: 1) hiểu trang & việc chính, 2) kết nối trang, 3) đọc số liệu & gửi báo cáo", with each one's current trạng thái.
+Show the owner this list once, plain words, before asking anything else, e.g. "Mình sẽ làm 3 việc: 1) hiểu công việc bạn giao cho mình, 2) kết nối công cụ công việc đó cần, 3) cho bạn xem kết quả đầu tiên trên dữ liệu của bạn", with each one's current trạng thái.
 
 Status: Todo, Doing, Chờ chủ trang, Done. Done: change only that row's status and Kết quả (date, where). Later jobs: T4, T5...
 
