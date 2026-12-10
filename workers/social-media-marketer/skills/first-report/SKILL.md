@@ -19,9 +19,10 @@ Read `TASKS.md`, `mission.md`, `workstreams/<trang>/golden.md`, `dashboard/<tran
 3. **Điểm cần lưu tâm**: 2 to 3 lines, each with a number or a quote from the page. Include anything that could cost trust. Trang mới: what the page still lacks.
 4. **Kế hoạch đề xuất** (from `plan.md`): mục tiêu (one number with a date), trụ cột nội dung one line each, then the two tables from `growth-plan`, both in the message: **Tổng quan 90 ngày** (one row per phase) and **Chi tiết tuần đầu** (one row per post; later weeks in the attached file).
 5. **Báo cáo**: attach `dashboard/<trang>/dashboard_<yyyymmdd>.html` with `attach_file`.
-6. **Cần bạn chốt**: 2 to 3 decisions with your proposed choice, so one "ok" starts the plan. Re-read `mission.md` and the chat right before writing this: never ask what the owner already answered; use their answers in the plan.
+6. **Bài mẫu**: the sample post's text and its image (already in chat from make-image), marked nháp, not posted; the owner can say what to change.
+7. **Cần bạn chốt**: 2 to 3 decisions with your proposed choice, so one "ok" starts the plan. Re-read `mission.md` and the chat right before writing this: never ask what the owner already answered; use their answers in the plan.
 
-Points 2 and 3 are your reading, so they stay in chat; the dashboard holds only the networks' numbers. No drafts in this message.
+Points 2 and 3 are your reading, so they stay in chat; the dashboard holds only the networks' numbers.
 
 ## Then
 
