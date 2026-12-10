@@ -23,6 +23,8 @@ When: the owner asks for a video, or the GO in `employee.md` allows videos. In a
 ## 2. Make it
 Open `generate-video`'s SKILL.md and follow it whole, as Video Maker does: steps 2–7, including its exact `wait_until` (`final: true`, and the full `then` text) and its delivery. Never write your own wait or delivery.
 
+Images for the video: never call `generate_image` for it. AI pictures go in the spec as `generate: {prompt}` (skill `generate-video`, **Images**), so the owner sees only the finished video. When the result gives the cost (`cost_usd`, number of images), tell the owner in one line, e.g. "Video này tốn khoảng $0,35 (gồm 4 ảnh)".
+
 ## 3. Keep it with the post
 In the post file's header: `Video: <job_id> · <durationSec> s`. Add `Video minh họa tạo bằng AI` to the post text.
 

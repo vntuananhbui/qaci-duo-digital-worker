@@ -125,9 +125,8 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      facts, customers or testimonials. If the source does not cover something, ask the user or leave it out.
    - For `news/visual-story`, make shots specific to the subject. Keep on-screen headlines concise; narration carries
      the explanation. Do not reuse a generic/cosmic visual for unrelated topics or replace relevant imagery with title
-     cards and paragraphs. Prefer images from the source. If an approved image-generation tool is available and used,
-     label the result `Minh họa AI`; never imply it documents a real person or event. The local Reel image helper is
-     not available to this chat worker.
+     cards and paragraphs. Prefer images from the source; AI illustrations per **Images**, never implying they document
+     a real person or event. The local Reel image helper is not available to this chat worker.
    - Fill `spec` strictly per `video_get_template`'s field table from step 2 — only its fields, nothing invented. Ask
      the user only for a value the schema requires that the source truly does not contain.
    - *Check:* `spec.scenes` must match `script.segments` one-to-one — same count, same order. Each scene's `type` is
@@ -149,8 +148,8 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      `https://` photo URL from the source article — and every such URL also goes, once,
      into `video_submit_job`'s `assets` list; the engine downloads only those and drops any image it was not given.
      `news/visual-story` needs at least one image (each `news` scene its `shot.media`), else it fails at once
-     (`news_media_unavailable`). No source photo: `generate_image`, then `image_public_url` right before submitting,
-     that link in spec and `assets`, labelled `Minh họa AI`; no such tool → ask the owner for a photo. Other
+     (`news_media_unavailable`). No source photo: media `{"generate": {"prompt": "<concrete visual, no text>"}}`, no
+     `src`, not in `assets`; the engine draws it (≤8, `Minh họa AI`). Never `generate_image` for a video. Other
      templates: no source photos → leave image fields out.
    - Offer an aspect only if the chosen template lists it in `aspects`.
    - **Show the full script and the key spec choices (template, aspect, profile, length, narration voice label, and
@@ -239,7 +238,7 @@ Mẫu: <template> · Khổ: <vertical|landscape> · Độ dài: <n> s · Chất 
       writing its spec; a `400 invalid_spec` was fixed from that field table and resubmitted at most once.
 - [ ] The video has 1–3 `visual` scenes chosen from what the source holds (never first/last, never adjacent), each
       with its own `body` segment narrating it; every scene's `type` follows the field table.
-- [ ] Every image URL in `spec` comes from the source article and is also listed once in `assets`.
+- [ ] Every image URL in `spec` comes from the source and is listed once in `assets`; AI images are `generate` media.
 - [ ] `wait_until` was used for anything beyond a first check; the turn ended instead of polling in a loop.
 - [ ] Delivery used `viewPath`/`downloadPath` + an attached thumbnail fetched with `fetch_video_file`, never `curl`;
       the mp4 was attached only on request and only at ≤25 MB; every temp download file was deleted after use.
