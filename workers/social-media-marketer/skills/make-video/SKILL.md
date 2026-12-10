@@ -14,6 +14,8 @@ You make the video yourself with the `video_*` tools, by skill `generate-video` 
 
 When: the owner asks for a video, or the GO in `employee.md` allows videos. In a routine, never without that GO, and never submit a render the owner has not approved (a GO that allows videos counts only if it says so).
 
+One stop only: the script and storyboard for the owner's yes. Finding the news, checking sources and writing need no ask.
+
 ## 1. From the post to the brief
 - Source: the post file (`content/<trang>/<mạng>/...md`) and its `Nguồn:` links. Facts only from there; nothing new.
 - Length 30–60 s, vertical `9:16` (Reels, Threads, Facebook all play it).
