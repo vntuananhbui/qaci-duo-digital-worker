@@ -33,7 +33,7 @@ Status: Todo, Doing, Chờ chủ trang, Done. Done: change only that row's statu
 
 **The turn after the owner connects the page:** steps 2 to 4.
 
-**The owner answers the questions:** write them into `mission.md`, T1 Done; the report came already: adjust its plan in chat.
+**The owner answers the questions:** write them into `mission.md`, T1 Done. Then check the T3 routine with `trigger_info`. Still running: thank them in one line and say the plan and ideas come with the report once the page reading is done, here in this chat; nothing about the plan yet. Report already sent: adjust its plan to the answers in chat.
 
 **The T3 run** sends the report itself (skill `first-report`). T3 still Doing 15 minutes later: check `trigger_info`; failed: say so and offer to do it in chat.
 
