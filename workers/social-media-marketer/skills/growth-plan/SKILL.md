@@ -12,7 +12,7 @@ author: QACI Duo
 
 Needs the baseline in `workstreams/<trang>/golden.md` (run `page-audit` first if it is missing) and the job and readers in `mission.md`; research from `content/research/` if any.
 
-**Trang mới** (golden.md says so): there is no evidence yet, so plan from `mission.md` (topic, readers, goal, what the owner wants) and one `research-topic` note on what works for 2 to 3 strong pages on the same topic. Weeks 1 and 2 finish the page's profile and test two formats and two time slots; say plainly that the plan is adjusted after the first numbers.
+**Trang mới** (golden.md says so): there is no evidence yet, so plan from `mission.md` (topic, readers, goal, what the owner wants) and one `research-topic` note on what works for strong pages on the same topic. The first weeks set the page up and test what the plan is unsure about; say plainly that it is adjusted after the first numbers.
 
 ## Steps
 
@@ -26,7 +26,7 @@ Needs the baseline in `workstreams/<trang>/golden.md` (run `page-audit` first if
 ## Output
 
 Short, in chat, no per-post drafts:
-1. Goal (one number with a date), rhythm (posts a week per format, time slots) and weeks 1 and 2 as a table `| Tuần | Ngày, giờ | Định dạng | Chủ đề | Cần từ bạn |`.
+1. Goal (one number with a date), rhythm (posts a week per format, time slots) and the first weeks as a table, one row per post.
 2. **The four content pillars**, one line each: topic, why the readers want it, an example angle.
 3. **Cần bạn chốt**: two or three decisions the plan depends on, each with your proposed choice so the owner can just say ok. Pick them from the page, e.g. who posts now and whether you take over; posting authority with limits per format; what needs the owner (photos, video, budget).
 
