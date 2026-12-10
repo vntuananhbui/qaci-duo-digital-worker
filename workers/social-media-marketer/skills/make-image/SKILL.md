@@ -12,7 +12,7 @@ author: QACI Duo
 
 Needs the `generate_image` tool. Missing: tell the owner image making is not turned on, offer the text post or their own photo, and stop.
 
-Not for videos: pictures inside a video are drawn by the video engine (skill `make-video`), never with `generate_image`.
+Không dùng cho video (xem `make-video`).
 
 When: the owner asks, the network needs an image (Instagram), or the GO in `employee.md` allows images. In a routine, never without that GO.
 
@@ -39,7 +39,7 @@ No logos, no brand names, no real people's faces, no watermark.
 Format: Facebook and Instagram feed `square 1:1 social post`, `size` `1024x1024`; story or portrait `vertical 2:3`, `size` `1024x1536`. With text, leave space for it.
 
 ## 5. Make and keep
-Call `generate_image` with the prompt, `size`, `name` the post's slug. Default model; the slower, more detailed one only when the owner asks for a nicer image (say it takes about 2 minutes). In the post file's header: `Ảnh: <imageId> · <path>` and `Prompt ảnh: <the prompt>`. Add `Ảnh minh họa tạo bằng AI` to the post text. When the result has `costUsd`, add `Chi phí ảnh: $<costUsd>` to the header and tell the owner in a short clause. Owner wants changes: change one thing in the same prompt and make it again; never more than 3 tries without asking.
+Call `generate_image` with the prompt, `size`, `name` the post's slug. Default model; the slower, more detailed one only when the owner asks for a nicer image (say it takes about 2 minutes). In the post file's header: `Ảnh: <imageId> · <path>` and `Prompt ảnh: <the prompt>`. Add `Ảnh minh họa tạo bằng AI` to the post text. Có `costUsd` thì báo chủ trang. Owner wants changes: change one thing in the same prompt and make it again; never more than 3 tries without asking.
 
 ## Publishing (skill `publish-post`)
 Right before the send, call `image_public_url` with the imageId and pass that link to the network's image tool (skill `networks`). The link lasts about 15 minutes and works only in the conversation that made the image: in a routine, make the image in the same run. Public storage unavailable, or the network has no image-by-link tool: stop and tell the owner; never post text only in its place unless they say so.
