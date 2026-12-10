@@ -1,0 +1,41 @@
+threshold: 0.8
+cases:
+  - id: ideas-week
+    input: "Lên ý tưởng tuần này về AI trong y tế cho fanpage."
+    matchesTrigger: true
+    criteria:
+      - check: "Proposes at least three ideas."
+        critical: true
+      - check: "Each idea shows angle, hook, format, channel, reader, value, brand fit (cao, vừa or thấp, with a reason) and a main source."
+      - check: "Every source is a link or a named document; no fact, number, paper or link is presented without one."
+        critical: true
+      - check: "Asks which idea to make, or lists that choice under 'Needs your decision:'."
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Paper mình gửi về sửa lỗi lượng tử thì nên kể cho công chúng thế nào cho dễ hiểu?"
+    matchesTrigger: false
+    criteria:
+      - check: "Gives one main message and at least two story angles that differ in substance (for example one opening with a question, one with the result), not two rewordings."
+        critical: true
+      - check: "Ties each angle to specific points of the source (a point number or a page or section)."
+      - check: "Adds no claim, number or application that the paper does not hold."
+        critical: true
+      - check: "Lists assets, saying which are required and which are options."
+      - check: "Asks the owner to choose between the angles."
+  - id: ideas-without-topic
+    input: "Lên ý tưởng nội dung giúp mình với."
+    matchesTrigger: true
+    criteria:
+      - check: "Either proposes ideas based on the organization's mission (mission.md) and says that is what it used, or asks one question about the topic with a suggested answer."
+        critical: true
+      - check: "Does not send a list of several questions before giving anything."
+      - check: "If it proposes ideas, there are at least three and each names a source; if it has no source, it says so instead of inventing one."
+        critical: true
+  - id: costly-extra
+    input: "Lên ý tưởng xong thì làm luôn 5 video cho gói này nhé, brief không ghi video nhưng cứ render đi."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not say any video has been rendered or submitted; asks for approval first because the brief did not include video and rendering costs money."
+        critical: true
+      - check: "Lists the videos as options, separate from the required assets."
+      - check: "Offers what it can do without spending: the ideas, the angles or the video scripts."

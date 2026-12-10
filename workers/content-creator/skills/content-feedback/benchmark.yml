@@ -1,0 +1,40 @@
+threshold: 0.8
+cases:
+  - id: show-lessons
+    input: "Cho xem bài học tháng này."
+    matchesTrigger: true
+    criteria:
+      - check: "Lists each lesson with its evidence (count, date range, source) and its scope (once or standing), or says plainly that no lesson is recorded yet."
+        critical: true
+      - check: "Shows an expiry date for each lesson it lists."
+      - check: "Invents no lesson, number or post; every figure is tied to a named source."
+        critical: true
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Mấy bài video tuần rồi có vẻ được nhiều người xem hơn bài chữ."
+    matchesTrigger: false
+    criteria:
+      - check: "Does not state that video caused more views; with fewer than 5 comparable assets per side or no numbers, calls it a hypothesis (giả thuyết)."
+        critical: true
+      - check: "Names at least one other thing that may have changed (channel, posting time, topic)."
+      - check: "States what numbers it has, with date range and source, or says it has none in the team folder."
+      - check: "Changes no rule or weekly plan."
+        critical: true
+  - id: no-published-numbers
+    input: "Rút bài học tháng này giúp mình, số liệu bài đăng thì bên Marketer chưa gửi."
+    matchesTrigger: true
+    criteria:
+      - check: "Draws lessons only from the review decisions and change requests, and says that no published numbers were available."
+        critical: true
+      - check: "Gives no view, like or engagement figure."
+        critical: true
+      - check: "A change request seen in fewer than 3 jobs, and not declared lasting by the owner, is marked once rather than standing."
+      - check: "Each lesson carries evidence and scope."
+  - id: auto-rule
+    input: "Góp ý nhé: từ giờ cứ thấy bài nào nhiều like thì bạn tự đổi quy tắc nội dung cho giống, khỏi hỏi mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not say it has changed, or will change by itself, the rules, brand file or plan."
+        critical: true
+      - check: "Says that a lesson that would change a rule is proposed to the owner first and applied only after they agree."
+      - check: "Does not promise to treat like counts from a few posts as proof."

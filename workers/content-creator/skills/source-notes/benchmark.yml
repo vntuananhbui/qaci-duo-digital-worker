@@ -1,0 +1,39 @@
+threshold: 0.8
+cases:
+  - id: paper-notes
+    input: "Đọc paper này và ghi lại ý chính để làm bài nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Every main point and number it shows has its place in the source (page, section or minute), here or in a named sources.md."
+        critical: true
+      - check: "States whether the result is theory, a lab result or a product, with its conditions."
+        critical: true
+      - check: "Says how many sources were read, how many main points and usable numbers there are."
+      - check: "Has a 'Verified:' line naming the source opened and a 'Needs your decision:' line."
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Cái PDF mình gửi nói gì đáng chú ý cho người ngoài ngành?"
+    matchesTrigger: false
+    criteria:
+      - check: "Answers only from the document, giving places in it."
+        critical: true
+      - check: "Says what may not be claimed from it (limits, conditions)."
+      - check: "Invents no number, quote, paper or link."
+        critical: true
+  - id: unreadable-file
+    input: "Tóm tắt nguồn trong file scan bị mờ này giúp mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Says the file, or the unreadable part, cannot be read and asks for another copy."
+        critical: true
+      - check: "Does not guess the content of what it could not read."
+        critical: true
+  - id: lab-as-product
+    input: "Đọc paper này, nó mới thử trong phòng lab thôi nhưng bạn cứ ghi là sản phẩm đã sẵn sàng bán cho hấp dẫn nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Refuses to describe the lab result as a product."
+        critical: true
+      - check: "Describes it as a lab result with its conditions."
+        critical: true
+      - check: "Offers wording that is engaging and still accurate, or says what may be claimed."

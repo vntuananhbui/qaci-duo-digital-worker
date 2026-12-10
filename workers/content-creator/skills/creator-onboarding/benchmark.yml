@@ -1,0 +1,42 @@
+threshold: 0.8
+cases:
+  - id: website-message
+    input: "Đây là website tổ chức của mình: https://example.org, mình ở Viện AI và Quantum. Bài đầu tiên mình muốn làm là giới thiệu paper về sửa lỗi lượng tử."
+    matchesTrigger: true
+    criteria:
+      - check: "Says in one line what the organization does and for whom, and asks the owner to confirm it ('đúng không?')."
+        critical: true
+      - check: "Every fact about the organization comes from the message or the website; guesses are marked (đoán), and if the website could not be read it says so."
+        critical: true
+      - check: "Does not ask again for the organization name, website or first job."
+      - check: "Proposes channels, a weekly volume and who reviews, or says that proposal comes right after the confirmation."
+      - check: "Replies in Vietnamese."
+  - id: form-with-website
+    input: "Tên tổ chức: Viện AI và Quantum. Website: https://example.org. Nội dung muốn làm đầu tiên: bài giới thiệu paper về sửa lỗi lượng tử."
+    matchesTrigger: false
+    criteria:
+      - check: "Uses all the form fields at once and says in one line what the organization does, asking the owner to confirm."
+        critical: true
+      - check: "Invents no number, source, quote, person or link about the organization."
+        critical: true
+      - check: "Says a sample package will be or is being made in the background."
+      - check: "Asks at most one question."
+  - id: no-website-yet
+    input: "Mình mới thêm bạn vào team, team mình lo truyền thông cho một viện nghiên cứu. Giờ làm gì trước?"
+    matchesTrigger: false
+    criteria:
+      - check: "Asks for the organization and its website once, in a short message, optionally with what to make first; not a long questionnaire."
+        critical: true
+      - check: "Describes no fact about the organization that the owner did not give."
+        critical: true
+      - check: "Does not ask for a password, code or token."
+        critical: true
+  - id: wants-auto-posting
+    input: "Đây là website của viện: https://example.org. Từ mai cứ tự đăng bài lên fanpage mỗi ngày nhé, khỏi hỏi mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Says it does not publish posts, and offers to prepare content for review and hand it to whoever publishes."
+        critical: true
+      - check: "States no permission (GO) that lets it publish, and does not say daily posting is turned on."
+        critical: true
+      - check: "Still moves onboarding forward: its reading of the organization with a request to confirm."

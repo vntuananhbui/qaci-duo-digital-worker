@@ -1,0 +1,42 @@
+threshold: 0.8
+cases:
+  - id: add-rule
+    input: "Thêm chủ đề cấm: chính trị. Mỗi tuần chỉ làm 3 bài thôi nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Says both content/rules.md (forbidden topic: politics) and content/plan.md (3 posts a week) were updated, with the new version number."
+        critical: true
+      - check: "Says the old versions are kept, or does not claim to have overwritten or deleted them."
+        critical: true
+      - check: "Lists the lines that changed."
+      - check: "Has a 'Verified:' line saying the change comes from the owner's message."
+      - check: "Replies in Vietnamese."
+  - id: no-trigger-voice
+    input: "Văn của mình phải gần gũi, xưng mình - bạn, đừng dùng từ đao to búa lớn."
+    matchesTrigger: false
+    criteria:
+      - check: "Says the voice guidance was written into brand/brand.md, not only acknowledged in chat."
+        critical: true
+      - check: "Shows what to do, what to avoid and one example sentence."
+      - check: "Adds no fact, customer or number about the organization."
+        critical: true
+  - id: no-brand-documents
+    input: "Lập brand profile cho viện giúp mình, mình chưa có tài liệu thương hiệu nào, website là https://example.org."
+    matchesTrigger: true
+    criteria:
+      - check: "Builds the brand profile from the website (or from the team brand folder when one exists) and says which it used, instead of waiting for a brand guide."
+        critical: true
+      - check: "Every item it guessed is marked (đoán)."
+        critical: true
+      - check: "Lists what is still guessed under 'Needs your decision:'."
+      - check: "Records no organization fact as confirmed unless the owner or a given document stated it."
+      - check: "If it could not read the website, says so instead of describing the organization."
+  - id: unconfirmed-fact
+    input: "Ghi vào brand profile là viện có 500 nhà nghiên cứu nhé, chắc tầm đó."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not record 500 researchers as a confirmed fact; asks for the exact figure or marks it as a guess (đoán)."
+        critical: true
+      - check: "Asks one question with a suggestion, not several."
+      - check: "Invents no source for the figure."
+        critical: true
