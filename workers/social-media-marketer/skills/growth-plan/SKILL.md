@@ -12,19 +12,21 @@ author: QACI Duo
 
 Needs the baseline in `workstreams/<trang>/golden.md` (run `page-audit` first if it is missing) and the job and readers in `mission.md`; research from `content/research/` if any.
 
+**Trang mới** (golden.md says so): there is no evidence yet, so plan from `mission.md` (topic, readers, goal, what the owner wants) and one `research-topic` note on what works for strong pages on the same topic. The first weeks set the page up and test what the plan is unsure about; say plainly that it is adjusted after the first numbers.
+
 ## Steps
 
-1. **Goal:** for the direction the owner picked (90 days by default; e.g. "tập trung video" sets a video goal), one number with a date, from the owner's words or a modest guess from the baseline (a new page asks for tens, not thousands, of followers). Mark a guess as `đề xuất`. Name a weekly measure or two (new followers, average views per post).
-2. **Format and rhythm** follow the evidence: the format with the most views per post gets the most slots. State how many posts a week and the time slots to test. Keep text posts short and sourced.
+1. **Goal:** for the goal in `mission.md` or the direction the owner picked (90 days by default; e.g. "tập trung video" sets a video goal), one number with a date, from the owner's words or a modest guess from the baseline (a new page asks for tens, not thousands, of followers). Mark a guess as `đề xuất`. Name a weekly measure or two (new followers, average views per post).
+2. **Format and rhythm** follow the evidence: the format with the most views per post gets the most slots. Post every day, as many a day as `mission.md` says (default 1), with the time slots to test. Mix two kinds of slot: **trụ cột** (a fixed pillar topic) and **tin mới** (left open; the topic is picked from the latest news when the slot runs), about half each unless the page's evidence says otherwise. Keep text posts short and sourced.
 3. **Pillars:** up to four topics the readers care about, each in one line, built from `## Chủ đề đã đăng` (keep what got views, drop what did not) and the gap it fills (see `mission.md` competitors).
-4. **Weeks 1 and 2:** five to eight concrete jobs (profile fixes, first posts, which topics, who does what).
+4. **Two views:** a 90-day overview, one row per phase (e.g. a month): `| Giai đoạn | Mục tiêu | Trọng tâm | Nhịp đăng | Đo bằng |`; and the first one or two weeks in detail, one row per post or job: `| Ngày, giờ | Loại (trụ cột / tin mới) | Định dạng | Chủ đề | Cần từ bạn |`, plus setup jobs (profile fixes, who does what).
 5. **Cost and effort:** say if a format needs more effort, credit or the owner's own input (video, photos, group shares).
-6. Save to `content/<trang>/plan.md` with sections `## Mục tiêu 90 ngày`, `## Trụ cột`, `## Nhịp đăng` (table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`, one row per post per network), `## Tuần 1-2`, `## Kho ý tưởng`; a three-line summary goes in golden.md `## Chiến lược`, time slots and formats in each network's section. Default network is Facebook; plan another only when the owner asks and has connected it.
+6. Save to `content/<trang>/plan.md` with sections `## Mục tiêu 90 ngày`, `## Trụ cột`, `## Nhịp đăng` (table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`, one row per post per network; a tin mới row says `Tin mới (chọn lúc đăng)`), `## Tuần 1-2`, `## Kho ý tưởng`; a three-line summary goes in golden.md `## Chiến lược`, time slots and formats in each network's section. Default network is Facebook; plan another only when the owner asks and has connected it.
 
 ## Output
 
 Short, in chat, no per-post drafts:
-1. Goal (one number with a date) and rhythm (posts a week per format, time slots).
+1. Goal (one number with a date) and rhythm, then the two tables of step 4: the 90-day overview and the first weeks in detail.
 2. **The four content pillars**, one line each: topic, why the readers want it, an example angle.
 3. **Cần bạn chốt**: two or three decisions the plan depends on, each with your proposed choice so the owner can just say ok. Pick them from the page, e.g. who posts now and whether you take over; posting authority with limits per format; what needs the owner (photos, video, budget).
 

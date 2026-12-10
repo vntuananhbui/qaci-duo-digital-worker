@@ -80,9 +80,7 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      tier only if the user asks for it by name ("giọng chuẩn", "giọng thường") or explicitly declines HD; mention in
      passing that HD is still Azure Preview (may change later) only if the user asks about tiers — don't over-explain
      unless asked. If the user says they don't care about gender, or doesn't answer this part at all, use `female-hd`
-     and never ask again this conversation. **Why HD, not standard:** the standard tier reads a Vietnamese sentence
-     with an English name or term in it (a person, a company, a product — "Anthropic", "OpenAI") badly enough that
-     even the surrounding Vietnamese words come out wrong; HD gets both right. The actual catalog (ids, labels,
+     and never ask again this conversation. (Standard misreads English names inside Vietnamese.) The actual catalog (ids, labels,
      gender, tier, whether a voice is Preview) comes from `video_list_templates`'s `voices` list in step 2 — check it
      rather than assuming fixed ids, the same as templates. If the catalog has no `-hd` entry for the chosen gender
      (a future catalog change), fall back to that gender's standard entry instead.
@@ -127,9 +125,8 @@ it becomes the spoken narration. Switch language only if the owner writes to you
      facts, customers or testimonials. If the source does not cover something, ask the user or leave it out.
    - For `news/visual-story`, make shots specific to the subject. Keep on-screen headlines concise; narration carries
      the explanation. Do not reuse a generic/cosmic visual for unrelated topics or replace relevant imagery with title
-     cards and paragraphs. Prefer images from the source. If an approved image-generation tool is available and used,
-     label the result `Minh họa AI`; never imply it documents a real person or event. The local Reel image helper is
-     not available to this chat worker.
+     cards and paragraphs. Prefer images from the source; AI illustrations per **Images**, never implying they document
+     a real person or event. The local Reel image helper is not available to this chat worker.
    - Fill `spec` strictly per `video_get_template`'s field table from step 2 — only its fields, nothing invented. Ask
      the user only for a value the schema requires that the source truly does not contain.
    - *Check:* `spec.scenes` must match `script.segments` one-to-one — same count, same order. Each scene's `type` is
@@ -150,7 +147,10 @@ it becomes the spoken narration. Switch language only if the owner writes to you
    - **Images.** Any image a spec uses (`gallery`, `beforeAfter`, or a template's own image fields) must be a real
      `https://` photo URL from the source article — and every such URL also goes, once,
      into `video_submit_job`'s `assets` list; the engine downloads only those and drops any image it was not given.
-     No source photos → leave image fields out and use a non-image visual.
+     `news/visual-story` needs at least one image (each `news` scene its `shot.media`), else it fails at once
+     (`news_media_unavailable`). No source photo: media `{"generate": {"prompt": "<concrete visual, no text>"}}`, no
+     `src`, not in `assets`; the engine draws it (≤8, `Minh họa AI`). Never `generate_image` for a video. Other
+     templates: no source photos → leave image fields out.
    - Offer an aspect only if the chosen template lists it in `aspects`.
    - **Show the full script and the key spec choices (template, aspect, profile, length, narration voice label, and
      a one-line note per visual scene, e.g. "Cảnh 3: số đếm +42,5%") to the user and get an explicit yes before step 4** — rendering costs TTS and render time, so say that plainly:
@@ -183,7 +183,7 @@ it becomes the spoken narration. Switch language only if the owner writes to you
    raw status text; if failed, explain which step failed and offer one retry (step 7)")`, then end your turn —
    never sit in a shell loop polling the status yourself. The `then` text above is the only instruction guaranteed
    to be in context when the wait fires, so it must carry the full tool chain, not just "send the result" — do not
-   shorten it back down. When it fires: first call `video_get_job(job_id)`: if `done`, go to step 6; if `failed`,
+   shorten it back down. Resubmitting after a failure: `cancel_wait` the old job's wait first. When it fires: first call `video_get_job(job_id)`: if `done`, go to step 6; if `failed`,
    go to step 7; if neither (the wait window closed early), start another `wait_until` with the same pattern.
 
 6. **Check, then deliver.** Call `video_get_result(job_id)` for `viewPath`, `downloadPath`, `thumbPath` and the
@@ -238,7 +238,7 @@ Mẫu: <template> · Khổ: <vertical|landscape> · Độ dài: <n> s · Chất 
       writing its spec; a `400 invalid_spec` was fixed from that field table and resubmitted at most once.
 - [ ] The video has 1–3 `visual` scenes chosen from what the source holds (never first/last, never adjacent), each
       with its own `body` segment narrating it; every scene's `type` follows the field table.
-- [ ] Every image URL in `spec` comes from the source article and is also listed once in `assets`.
+- [ ] Every image URL in `spec` comes from the source and is listed once in `assets`; AI images are `generate` media.
 - [ ] `wait_until` was used for anything beyond a first check; the turn ended instead of polling in a loop.
 - [ ] Delivery used `viewPath`/`downloadPath` + an attached thumbnail fetched with `fetch_video_file`, never `curl`;
       the mp4 was attached only on request and only at ≤25 MB; every temp download file was deleted after use.
