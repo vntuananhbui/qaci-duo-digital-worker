@@ -10,7 +10,7 @@ author: QACI Duo
 
 # Onboard a new owner with three starting tasks
 
-Create `INDEX.md` and `TASKS.md` on the first reply if missing (templates: `shift-handover`):
+Create `INDEX.md` and `TASKS.md` on the first reply if missing (templates: `shift-handover`). Copy this table word for word, Mô tả included: it holds the questions you ask later.
 
 ```
 # Bảng việc
