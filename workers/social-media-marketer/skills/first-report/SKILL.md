@@ -17,9 +17,9 @@ Read `TASKS.md`, `mission.md`, `workstreams/<trang>/golden.md`, `dashboard/<tran
 1. **Hiện trạng** (date range): table `| Chỉ số | Hiện tại | Nhận xét |` with the numbers that matter most for this page and the owner's goal (e.g. người theo dõi, lượt xem mỗi bài, tương tác, định dạng và giờ đăng tốt nhất). Trang mới: only the rows that have a number, and say the page is new.
 2. **Điểm nổi bật**: 2 to 3 lines, each with a number and its comparison ("Video trung bình 330 lượt xem, bài chữ 16").
 3. **Điểm cần lưu tâm**: 2 to 3 lines, each with a number or a quote from the page. Include anything that could cost trust. Trang mới: what the page still lacks.
-4. **Kế hoạch đề xuất** (from `plan.md`): mục tiêu (one number with a date), trụ cột nội dung one line each, then the two tables from `growth-plan`: **Tổng quan 90 ngày** (one row per phase) and **Chi tiết 1-2 tuần đầu** (one row per post).
+4. **Kế hoạch đề xuất** (from `plan.md`): mục tiêu (one number with a date), trụ cột nội dung one line each, then the two tables from `growth-plan`, both in the message: **Tổng quan 90 ngày** (one row per phase) and **Chi tiết tuần đầu** (one row per post; later weeks in the attached file).
 5. **Báo cáo**: attach `dashboard/<trang>/dashboard_<yyyymmdd>.html` with `attach_file`.
-6. **Cần bạn chốt**: 2 to 3 decisions with your proposed choice, so one "ok" starts the plan.
+6. **Cần bạn chốt**: 2 to 3 decisions with your proposed choice, so one "ok" starts the plan. Re-read `mission.md` and the chat right before writing this: never ask what the owner already answered; use their answers in the plan.
 
 Points 2 and 3 are your reading, so they stay in chat; the dashboard holds only the networks' numbers. No drafts in this message.
 
