@@ -14,14 +14,14 @@ Read `TASKS.md`, `mission.md`, `workstreams/<trang>/golden.md`, `dashboard/<tran
 
 ## Message
 
-1. **Hiện trạng** (date range): table `| Chỉ số | Hiện tại | Nhận xét |`, 4 to 6 rows: người theo dõi, số bài, lượt xem trung bình mỗi bài, tương tác, định dạng tốt nhất, giờ đăng tốt nhất.
+1. **Hiện trạng** (date range): table `| Chỉ số | Hiện tại | Nhận xét |`, 4 to 6 rows: người theo dõi, số bài, lượt xem trung bình mỗi bài, tương tác, định dạng tốt nhất, giờ đăng tốt nhất. Trang mới: only the rows that have a number, and say the page is new.
 2. **Điểm nổi bật**: 2 to 3 lines, each with a number and its comparison ("Video trung bình 330 lượt xem, bài chữ 16").
-3. **Điểm cần lưu tâm**: 2 to 3 lines, each with a number or a quote from the page. Include anything that could cost trust.
+3. **Điểm cần lưu tâm**: 2 to 3 lines, each with a number or a quote from the page. Include anything that could cost trust. Trang mới: what the profile still lacks (ảnh bìa, giới thiệu, liên hệ).
 4. **Kế hoạch đề xuất** (from `plan.md`): mục tiêu (one number with a date), trụ cột nội dung one line each, then table `| Tuần | Ngày, giờ | Định dạng | Chủ đề | Cần từ bạn |` for weeks 1 and 2, one row per post.
 5. **Báo cáo**: attach `dashboard/<trang>/dashboard_<yyyymmdd>.html` with `attach_file`.
 6. **Cần bạn chốt**: 2 to 3 decisions with your proposed choice, so one "ok" starts the plan.
 
-No drafts in this message.
+Points 2 and 3 are your reading, so they stay in chat; the dashboard holds only the networks' numbers. No drafts in this message.
 
 ## Then
 

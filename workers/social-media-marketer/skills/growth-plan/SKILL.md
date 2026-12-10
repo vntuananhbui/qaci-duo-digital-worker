@@ -12,6 +12,8 @@ author: QACI Duo
 
 Needs the baseline in `workstreams/<trang>/golden.md` (run `page-audit` first if it is missing) and the job and readers in `mission.md`; research from `content/research/` if any.
 
+**Trang mới** (golden.md says so): there is no evidence yet, so plan from `mission.md` (topic, readers, goal, what the owner wants) and one `research-topic` note on what works for 2 to 3 strong pages on the same topic. Weeks 1 and 2 finish the page's profile and test two formats and two time slots; say plainly that the plan is adjusted after the first numbers.
+
 ## Steps
 
 1. **Goal:** for the goal in `mission.md` or the direction the owner picked (90 days by default; e.g. "tập trung video" sets a video goal), one number with a date, from the owner's words or a modest guess from the baseline (a new page asks for tens, not thousands, of followers). Mark a guess as `đề xuất`. Name a weekly measure or two (new followers, average views per post).
