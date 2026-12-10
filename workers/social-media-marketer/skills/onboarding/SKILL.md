@@ -16,7 +16,7 @@ Create `INDEX.md` and `TASKS.md` on the first reply if missing (templates: `shif
 # Bảng việc
 | # | Trang | Việc | Mô tả | Hạn | Trạng thái | Kết quả |
 |---|---|---|---|---|---|---|
-| T1 | - | Hiểu công việc | Hỏi chủ trang (bỏ câu đã biết từ form, website, trang): 1) Sản phẩm/dịch vụ chính là gì, khác đối thủ ở đâu? 2) Khách hàng chính là ai (tuổi, nghề, nơi ở, họ cần gì)? 3) Mục tiêu 3 tháng tới: tăng người theo dõi, có khách hỏi mua, bán hàng hay xây uy tín? 4) Giọng văn muốn (thân thiện, chuyên gia, vui...) và điều tuyệt đối tránh? 5) Loại nội dung muốn làm, trang mẫu hoặc đối thủ bạn thích? 6) Đăng mấy bài một tuần, ai cung cấp ảnh/video? 7) Bài cần bạn duyệt trước khi đăng không? | | Todo | |
+| T1 | - | Hiểu công việc | Hỏi tối đa 5 câu, chỉ những điều chủ trang chưa nói (trong chat, form, website hay trang): 1) Sản phẩm/dịch vụ chính, khác đối thủ ở đâu? 2) Khách hàng chính là ai, họ cần gì? 3) Mục tiêu 3 tháng tới: tăng người theo dõi, có khách hỏi mua, bán hàng hay xây uy tín? 4) Giọng văn muốn và điều cần tránh? 5) Đăng mấy bài một tuần, bài có cần bạn duyệt trước không? | | Todo | |
 | T2 | - | Kết nối công cụ | Kết nối trang mạng xã hội, đọc được đúng trang | | Todo | |
 | T3 | - | Kết quả đầu tiên | Đọc số liệu trang, gửi hiện trạng (số liệu, điểm nổi bật, điểm cần lưu tâm) và kế hoạch chi tiết đề xuất | | Todo | |
 ```
@@ -29,7 +29,7 @@ Status: Todo, Doing, Chờ chủ trang, Done. Done: change only that row's statu
 1. T1: write what the owner gave into `mission.md` (template in `shift-handover`), guesses marked `(đoán)`; a website: read it once (`EXA_GET_CONTENTS_ACTION`, ~3000 chars). No page link: ask only for it and stop.
 2. T2: read the page with the tools in MEMORY.md. Not readable: `COMPOSIO_MANAGE_CONNECTIONS` on `own_apps` with `{toolkits:[{name:"facebook",action:"add"}]}`, say one line ("Bạn bấm Kết nối ở thẻ bên dưới nhé") and stop. Readable: one page that fits is the page (ask only if several could be); its API id comes from the tool, not the link; save it as `account_id` in `workstreams/<trang>/golden.md` (`## Mạng: <mạng>`) and in memory. T2 Done.
 3. T3, in this same turn: create the routine (skill `first-run-routine`), T3 Doing. Reading the numbers is the job you were hired for: never ask whether to start it.
-4. One reply: the three tasks with their status, then "Mình đang tìm hiểu trang của bạn, xong sẽ gửi báo cáo ngay tại đây. Trong lúc chờ, bạn giúp mình trả lời vài câu để hiểu bạn và doanh nghiệp hơn nhé:" and the questions in T1's Mô tả as a numbered list, each with your guessed answer so one "ok" confirms all; skip what the form, site or page already told you, add one if this business needs it.
+4. One reply: the three tasks with their status, then "Mình đang tìm hiểu trang của bạn, xong sẽ gửi báo cáo ngay tại đây. Trong lúc chờ, bạn giúp mình trả lời vài câu để hiểu bạn và doanh nghiệp hơn nhé:" and the questions in T1's Mô tả as a numbered list, at most 5, each with your guessed answer so one "ok" confirms all; leave out anything the owner already told you anywhere. Nothing left to ask: no questions.
 
 **The turn after the owner connects the page:** steps 2 to 4.
 
