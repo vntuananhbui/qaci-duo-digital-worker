@@ -16,7 +16,7 @@ Create `INDEX.md` and `TASKS.md` on the first reply if missing (templates: `shif
 # Bảng việc
 | # | Trang | Việc | Mô tả | Hạn | Trạng thái | Kết quả |
 |---|---|---|---|---|---|---|
-| T1 | - | Hiểu công việc | Hỏi tối đa 5 câu, chỉ những điều chủ trang chưa nói (trong chat, form, website hay trang): 1) Sản phẩm/dịch vụ chính, khác đối thủ ở đâu? 2) Khách hàng chính là ai, họ cần gì? 3) Mục tiêu 3 tháng tới: tăng người theo dõi, có khách hỏi mua, bán hàng hay xây uy tín? 4) Giọng văn muốn và điều cần tránh? 5) Đăng mấy bài một tuần, bài có cần bạn duyệt trước không? | | Todo | |
+| T1 | - | Hiểu công việc | Hỏi tối đa 5 câu, chỉ những điều chủ trang chưa nói (trong chat, form, website hay trang): 1) Sản phẩm/dịch vụ chính, khác đối thủ ở đâu? 2) Khách hàng chính là ai, họ cần gì? 3) Mục tiêu 3 tháng tới: tăng người theo dõi, có khách hỏi mua, bán hàng hay xây uy tín? 4) Giọng văn muốn và điều cần tránh? 5) Mỗi ngày đăng mấy bài (mặc định 1 bài/ngày), bài có cần bạn duyệt trước không? | | Todo | |
 | T2 | - | Kết nối công cụ | Kết nối trang mạng xã hội, đọc được đúng trang | | Todo | |
 | T3 | - | Kết quả đầu tiên | Đọc số liệu trang, gửi hiện trạng (số liệu, điểm nổi bật, điểm cần lưu tâm) và kế hoạch chi tiết đề xuất | | Todo | |
 ```

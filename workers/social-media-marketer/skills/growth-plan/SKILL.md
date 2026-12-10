@@ -17,11 +17,11 @@ Needs the baseline in `workstreams/<trang>/golden.md` (run `page-audit` first if
 ## Steps
 
 1. **Goal:** for the goal in `mission.md` or the direction the owner picked (90 days by default; e.g. "tập trung video" sets a video goal), one number with a date, from the owner's words or a modest guess from the baseline (a new page asks for tens, not thousands, of followers). Mark a guess as `đề xuất`. Name a weekly measure or two (new followers, average views per post).
-2. **Format and rhythm** follow the evidence: the format with the most views per post gets the most slots. State how many posts a week and the time slots to test. Keep text posts short and sourced.
+2. **Format and rhythm** follow the evidence: the format with the most views per post gets the most slots. Post every day, as many a day as `mission.md` says (default 1), with the time slots to test. Mix two kinds of slot: **trụ cột** (a fixed pillar topic) and **tin mới** (left open; the topic is picked from the latest news when the slot runs), about half each unless the page's evidence says otherwise. Keep text posts short and sourced.
 3. **Pillars:** up to four topics the readers care about, each in one line, built from `## Chủ đề đã đăng` (keep what got views, drop what did not) and the gap it fills (see `mission.md` competitors).
 4. **Weeks 1 and 2:** five to eight concrete jobs (profile fixes, first posts, which topics, who does what).
 5. **Cost and effort:** say if a format needs more effort, credit or the owner's own input (video, photos, group shares).
-6. Save to `content/<trang>/plan.md` with sections `## Mục tiêu 90 ngày`, `## Trụ cột`, `## Nhịp đăng` (table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`, one row per post per network), `## Tuần 1-2`, `## Kho ý tưởng`; a three-line summary goes in golden.md `## Chiến lược`, time slots and formats in each network's section. Default network is Facebook; plan another only when the owner asks and has connected it.
+6. Save to `content/<trang>/plan.md` with sections `## Mục tiêu 90 ngày`, `## Trụ cột`, `## Nhịp đăng` (table `| Ngày | Giờ | Mạng | Nội dung | Trạng thái |`, one row per post per network; a tin mới row says `Tin mới (chọn lúc đăng)`), `## Tuần 1-2`, `## Kho ý tưởng`; a three-line summary goes in golden.md `## Chiến lược`, time slots and formats in each network's section. Default network is Facebook; plan another only when the owner asks and has connected it.
 
 ## Output
 
