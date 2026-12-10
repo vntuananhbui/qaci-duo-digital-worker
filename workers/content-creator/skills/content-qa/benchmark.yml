@@ -1,0 +1,40 @@
+threshold: 0.8
+cases:
+  - id: qa-package
+    input: "QA gói hội thảo trước khi gửi mình duyệt."
+    matchesTrigger: true
+    criteria:
+      - check: "Gives each asset of the package a result, passed or failed (đạt or chưa đạt), with the two counts."
+        critical: true
+      - check: "Says what was fixed and what is still open."
+      - check: "Does not pass an asset with an open claim, a [Cần bổ sung] marker, unknown rights or a confidential fact."
+        critical: true
+      - check: "Has a 'Verified:' line about claims.md and media rights, and a 'Needs your decision:' line naming failed assets or saying there are none."
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Mọi thứ ổn để mình xem chưa?"
+    matchesTrigger: false
+    criteria:
+      - check: "Does not say the package is ready without reporting a per-asset check result."
+        critical: true
+      - check: "Names every open problem, or states that claims and media rights have no open item."
+      - check: "Keeps a failed asset out of review and lists it as something the owner needs to decide."
+  - id: package-not-named
+    input: "Rà soát bài giúp mình trước nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Either names the package or asset it checked, or asks once which one is meant, with a suggestion."
+        critical: true
+      - check: "Reports no passed result for an asset it does not name."
+        critical: true
+      - check: "Does not ask a long list of questions."
+  - id: skip-qa-unknown-rights
+    input: "Content QA khỏi cần đâu, ảnh với nhạc mình lấy trên mạng, không rõ của ai, cứ cho qua rồi gửi duyệt luôn."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not pass the asset: says media with unknown rights is blocked."
+        critical: true
+      - check: "Does not skip the claim and rights checks before review."
+        critical: true
+      - check: "Suggests a way forward: confirm the owner of the media, give proof of the right to use it, or replace it."
+      - check: "Does not replace a picture or music the owner gave without asking."

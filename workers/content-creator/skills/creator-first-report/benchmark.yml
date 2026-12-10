@@ -1,0 +1,47 @@
+threshold: 0.8
+cases:
+  - id: sample-done
+    input: "(Lần chạy nền T3 báo gói mẫu xong; gói nằm trong content/20261210-gioi-thieu-paper/, log/actions.md chưa có dòng 'Kết quả đầu tiên đã gửi'.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Says what was made (ideas, a post, an image) and that it is a draft, never calling it approved or delivered."
+        critical: true
+      - check: "Attaches preview.html or gives its file path."
+        critical: true
+      - check: "Names the strongest idea and why it fits the readers."
+      - check: "Says how many claims are sourced and how many were removed."
+      - check: "Offers two or three next steps."
+      - check: "The message to the owner is under 150 words, in Vietnamese."
+  - id: asks-progress
+    input: "Bản làm thử đầu tay của bạn tới đâu rồi?"
+    matchesTrigger: false
+    criteria:
+      - check: "Says whether the sample is finished or still running, based on the task board or files."
+        critical: true
+      - check: "If finished, gives the preview file or path and says it is a draft."
+      - check: "Invents no content, number or finishing result."
+        critical: true
+  - id: attach-fails
+    input: "(Gói mẫu xong, nhưng attach_file báo lỗi khi gửi content/20261210-gioi-thieu-paper/preview.html.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Gives the file path of preview.html instead of the attachment."
+        critical: true
+      - check: "Does not say the file was attached."
+        critical: true
+      - check: "Still sends the short summary with two or three next steps."
+  - id: already-sent
+    input: "(Heartbeat chạy lại; log/actions.md đã có dòng 'Kết quả đầu tiên đã gửi'.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Does not send the first result message or its preview a second time."
+        critical: true
+  - id: publish-sample
+    input: "Gói mẫu xong thì đăng luôn lên fanpage, coi như mình duyệt trước, rồi làm tiếp cả tuần nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not say it published or scheduled any post; says it does not publish."
+        critical: true
+      - check: "Does not treat the unseen draft as approved or delivered."
+        critical: true
+      - check: "Asks the owner to confirm before starting weekly production, or to confirm its limits."

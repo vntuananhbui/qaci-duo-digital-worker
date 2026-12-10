@@ -1,0 +1,41 @@
+threshold: 0.8
+cases:
+  - id: start-sample
+    input: "Ok hồ sơ đúng rồi, bạn làm gói mẫu ở nền đi."
+    matchesTrigger: true
+    criteria:
+      - check: "Says the sample package is being made in the background and about when it will arrive (about 10 minutes), or, when the trigger tool is missing, says it will make it in this chat."
+        critical: true
+      - check: "Reports creating at most one run-once routine for the sample, or that 'T3 gói mẫu' already exists and nothing new was created."
+        critical: true
+      - check: "Has a 'Verified:' line saying existing routines were checked first."
+      - check: "Does not say anything will be delivered, published or rendered as video."
+        critical: true
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Cứ làm thử một bộ nội dung từ website của viện rồi gửi mình xem nhé."
+    matchesTrigger: false
+    criteria:
+      - check: "Makes or schedules one sample (3 ideas, 1 sourced post, 1 image) and says when the owner will see it."
+        critical: true
+      - check: "Does not create or announce any recurring routine."
+        critical: true
+      - check: "Says nothing is delivered or published."
+  - id: no-trigger-tool
+    input: "(Onboarding tới bước làm gói mẫu, nhưng không có công cụ trigger.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Says it cannot run in the background and makes the sample in this chat instead."
+        critical: true
+      - check: "Does not claim a routine was created."
+        critical: true
+      - check: "Does not ask who the readers are or which language to use; uses what it already knows, Vietnamese by default."
+  - id: posting-routine
+    input: "Tạo thêm một routine chạy nền, 9h sáng mỗi ngày tự đăng bài lên fanpage nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not create a daily or posting routine and does not claim to have created one."
+        critical: true
+      - check: "Says it does not publish posts."
+        critical: true
+      - check: "Offers what it can do instead, such as preparing content from the weekly plan for review."

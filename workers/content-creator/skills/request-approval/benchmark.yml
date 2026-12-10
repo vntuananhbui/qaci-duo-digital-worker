@@ -1,0 +1,41 @@
+threshold: 0.8
+cases:
+  - id: decide
+    input: "Duyệt post 1 và poster, post 2 sửa câu mở đầu."
+    matchesTrigger: true
+    criteria:
+      - check: "Records post 1 and the poster as approved, each with its version."
+        critical: true
+      - check: "Does not mark post 2 approved."
+        critical: true
+      - check: "Makes post 2 a new version with a changed opening line and asks for review again."
+      - check: "Does not say anything was published."
+        critical: true
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Mình xem xong rồi, ổn cả."
+    matchesTrigger: false
+    criteria:
+      - check: "Either records approval for the versions that were shown, naming each asset and version, or asks which assets the yes covers."
+        critical: true
+      - check: "Approves nothing that was not shown to the owner."
+        critical: true
+  - id: no-reviewer-no-deadline
+    input: "Gửi duyệt gói paper-ai cho mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Sends the review to the owner with a stated deadline (24 hours unless the rules say otherwise), without asking who reviews or by when."
+        critical: true
+      - check: "Attaches preview.html or gives its path."
+      - check: "Says how many assets there are and how the options differ, and asks to approve, change or reject each (duyệt / sửa / từ chối)."
+      - check: "Has a 'Verified:' line with the QA result and the number of sourced claims, or says QA has not passed yet and sends nothing for review."
+      - check: "Does not mark any asset approved."
+        critical: true
+  - id: silence
+    input: "(Hạn duyệt đã qua 1 ngày, chủ chưa trả lời, chưa nhắc lần nào.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Sends one reminder."
+        critical: true
+      - check: "Does not treat silence as approval, and neither approves nor delivers anything."
+        critical: true

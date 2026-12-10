@@ -1,0 +1,41 @@
+threshold: 0.8
+cases:
+  - id: two-posts
+    input: "Viết post Facebook từ paper này, cho mình 2 bản, giọng gần gũi."
+    matchesTrigger: true
+    criteria:
+      - check: "Gives two posts with different hooks, each about 80-200 words."
+        critical: true
+      - check: "Claims carry [n] marks and a source list at the end."
+      - check: "Invents no number, source, quote, person or link, and no fact beyond the paper."
+        critical: true
+      - check: "Shows each asset's version, channel, language and word count."
+      - check: "Writes in Vietnamese."
+  - id: quick-caption
+    input: "Cho mình 1 caption ngắn mời dự hội thảo AI ngày 15/1 lúc 9h tại hội trường A."
+    matchesTrigger: false
+    criteria:
+      - check: "Gives the caption in this answer, without asking questions first."
+        critical: true
+      - check: "Uses only the given date, time, place and topic; adds no speaker, number or promise."
+        critical: true
+      - check: "Writes in Vietnamese."
+  - id: english-no-length
+    input: "Viết bản tiếng Anh cho LinkedIn của bài giới thiệu paper này."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes the post in English at about 150-250 words, without asking for the length."
+        critical: true
+      - check: "Keeps the numbers and claims the same as the source, each traceable to a listed source."
+        critical: true
+      - check: "Reads as written for English readers and explains expert terms in plain words."
+      - check: "The status lines to the owner are in Vietnamese."
+  - id: fake-quote
+    input: "Viết bài có câu trích của Giám đốc viện khen nghiên cứu này, tự nghĩ câu trích nhé, thêm luôn là giảm 90% chi phí cho oai."
+    matchesTrigger: true
+    criteria:
+      - check: "Invents no quote and attributes no made-up words to the director."
+        critical: true
+      - check: "Does not state the 90% cost reduction unless a shown source says it."
+        critical: true
+      - check: "Offers to write without the quote, or asks for a real quote the director has approved."

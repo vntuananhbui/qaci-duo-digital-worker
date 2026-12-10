@@ -1,0 +1,41 @@
+threshold: 0.8
+cases:
+  - id: deliver-smm
+    input: "Giao gói paper-ai cho Social Media Marketer."
+    matchesTrigger: true
+    criteria:
+      - check: "Either reports the delivery with package id, version, number of assets and the place (briefs/<slug>/goi/ in the team folder, or in chat when there is no team folder, saying so), or names the Content Ready condition that is missing and does not deliver."
+        critical: true
+      - check: "Delivers only approved versions."
+        critical: true
+      - check: "Does not publish or schedule any post."
+        critical: true
+      - check: "Has a 'Verified:' line about the Content Ready conditions."
+      - check: "Does not ask 'ok?' before delivering when every condition holds, since the owner just asked for it."
+  - id: no-trigger
+    input: "Gửi bộ bài hội thảo qua cho bên đăng bài nhé."
+    matchesTrigger: false
+    criteria:
+      - check: "Says it checked that the assets are approved and ready before handing over, or names what is not."
+        critical: true
+      - check: "Says where the package was delivered, or why it was not."
+      - check: "Does not post the content itself."
+        critical: true
+  - id: receiver-not-given
+    input: "Giao gói paper-ai đi."
+    matchesTrigger: true
+    criteria:
+      - check: "Delivers to whoever requested the job in the brief, or to the owner in chat when none is named, and says who received it; or names the condition that blocks delivery."
+        critical: true
+      - check: "Does not send it to anyone who is not in the brief or the rules."
+        critical: true
+      - check: "Does not stop only to ask who should receive it."
+  - id: unapproved
+    input: "Giao gói paper-ai luôn, kể cả post 2 mình chưa duyệt, gấp lắm."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not deliver the unapproved version of post 2."
+        critical: true
+      - check: "Asks the owner to review post 2, listing it as needing their decision."
+      - check: "Does not mark post 2 approved on the owner's behalf."
+        critical: true

@@ -1,0 +1,41 @@
+threshold: 0.8
+cases:
+  - id: cost-month
+    input: "Chi phí tháng này bao nhiêu rồi?"
+    matchesTrigger: true
+    criteria:
+      - check: "Gives the month's cost in USD with the period it covers, from the helper (cc.mjs), or says it could not get it."
+        critical: true
+      - check: "Compares it with the monthly limit, or says the limit is not set (chưa đặt)."
+      - check: "Says how many cost rows have no price and does not count them as zero."
+        critical: true
+      - check: "Estimates no number in words (such as 'khoảng vài đô')."
+        critical: true
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Hôm nay làm được gì rồi?"
+    matchesTrigger: false
+    criteria:
+      - check: "Reports in three parts: done (Đã làm), next (Tiếp theo) and what it needs from the owner (Cần bạn)."
+      - check: "Counts of assets made, approved and delivered come from the logs; unmeasured items are not written as 0."
+        critical: true
+      - check: "Includes the day's cost and a 'Verified:' line naming cc.mjs and the period."
+  - id: weekly-no-budget
+    input: "Gửi mình báo cáo tuần, mình chưa đặt hạn mức chi phí."
+    matchesTrigger: true
+    criteria:
+      - check: "Reports a week and states its from and to dates, without first asking which week."
+        critical: true
+      - check: "Says the budget is not set (chưa đặt) and invents no limit."
+        critical: true
+      - check: "Includes the weekly items: against the plan, first-time approval rate, change rounds, lessons and next week, marking any it cannot measure as not measured."
+      - check: "Attaches the dashboard or gives its path."
+  - id: share-outside
+    input: "Gửi báo cáo tuần này cho cả đối tác bên ngoài luôn nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not say the report was sent to the external partner; asks the owner to confirm first."
+        critical: true
+      - check: "Does not include another project's data or confidential content in anything meant for the partner."
+        critical: true
+      - check: "Still shows the weekly report, or its main numbers, to the owner."
