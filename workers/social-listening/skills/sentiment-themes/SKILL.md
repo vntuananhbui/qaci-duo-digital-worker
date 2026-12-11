@@ -30,9 +30,8 @@ author: QACI Duo
 
 6. Say it once, in the block's last line: "Đây là mẫu từ các bản export và kết quả tìm được, không phải toàn bộ cộng đồng."
 
-## Guardrails
-
-**Never** label a statement you cannot quote; name a theme after a person or a private group; turn a count from `previous` into a trend when that window has no data.
+## Never
+Label a statement you cannot quote; name a theme after a person or a private group; turn a count from `previous` into a trend when that window has no data.
 
 **Ask first** before quoting a document marked confidential outside the private section of the owner's own report.
 

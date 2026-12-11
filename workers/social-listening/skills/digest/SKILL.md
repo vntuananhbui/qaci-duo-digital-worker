@@ -39,3 +39,6 @@ Three kinds, in `digest/`: `<yyyymmdd>-daily.md`, `<yyyymmdd>-weekly.md` (Monday
 ```
 
 *Next:* the end-of-shift report links the digest; `feedback` changes what comes next.
+
+## Never
+Send a digest to anyone but the owner; invent or round a number instead of taking it from the helper; repeat an item the previous digest already covered; write an item without its source; render the dashboard with JavaScript or a network asset.

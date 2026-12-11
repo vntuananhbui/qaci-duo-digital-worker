@@ -19,3 +19,12 @@ The run cannot see this chat, so the instructions carry everything: "Báo cáo l
 Log it in `log/actions.md`. A finished `once` stays in the list; do not delete it.
 
 *Next:* the reply is the first report; `listening-first-report` shapes it.
+
+## Never
+- Create more than one routine.
+- Create a second routine when `T3 lang-nghe` already exists in any state.
+- Copy or change another routine.
+- Delete the finished `once` routine.
+- Use `COMPOSIO_REMOTE_BASH_TOOL`, `COMPOSIO_REMOTE_WORKBENCH` or `COMPOSIO_PROXY_EXECUTE`.
+- Send, register, contact anyone or post from the routine.
+- Reply DONE or an error code to the owner.

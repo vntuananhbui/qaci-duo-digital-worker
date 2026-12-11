@@ -33,3 +33,6 @@ Use this for one question that needs more than a search: a comparison, an eligib
 Request: "Tìm các giải thưởng AI quốc tế trong 6 tháng tới mà viện có thể tham gia." Plan four sub-questions (which awards exist, eligibility, deadlines, fit with the labs), search, open each organizer page, record the awards, then report the ones worth entering with their verified deadlines and the ones that do not fit.
 
 *Next:* `opportunities` tracks the deadlines; `digest` shares the useful part.
+
+## Never
+Write a claim with no source; trust one source for a number, date or condition; resolve a contradiction instead of keeping both; link a search-results page as a source; spend past the plan's budget without saying what was not searched.

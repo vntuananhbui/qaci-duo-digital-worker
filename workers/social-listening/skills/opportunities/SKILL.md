@@ -32,3 +32,11 @@ author: QACI Duo
 ```
 
 *Next:* `digest` prints the calendar and the reminders; `research-question` digs into one of them.
+
+## Never
+- Show a deadline whose `verified` is false as a date the owner can rely on.
+- Add a date from memory or from a page you did not open.
+- Register, submit or contact an organizer for the owner.
+- Mention a reminder threshold twice.
+- Show an expired item as open.
+- Give a passed item another reason than "đã hết hạn".

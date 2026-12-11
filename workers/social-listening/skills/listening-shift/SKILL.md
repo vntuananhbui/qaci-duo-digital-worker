@@ -52,3 +52,12 @@ The Heartbeat only wakes you; `shift.md` in `workerFilesFolder` says how you wor
 - Keep it under 3 KB: replace a rule, do not stack rules.
 - Bigger changes (a new skill, a tool, a permission): once a week, if `log/actions.md` has no `Đề xuất cải thiện` line in the last 7 days, put the one change that would most improve your work under Cần bạn, log `Đề xuất cải thiện`, and keep at most 3 such proposals open as TASKS.md rows.
 - A broken or contradictory `shift.md`: keep it as `shift-<yyyymmdd>.md` and start again from the template.
+
+## Never
+- Put a permission or a rule in `shift.md`.
+- Let `shift.md` allow more than `employee.md` and the prompt do.
+- Stack rules instead of replacing one, or keep it over 3 KB.
+- Run more than one job in a shift.
+- Copy or change another routine.
+- Name an item in the end-of-shift report that is not in `shift-summary` or today's `log/actions.md`.
+- Delete a broken `shift.md` instead of keeping it as `shift-<yyyymmdd>.md`.

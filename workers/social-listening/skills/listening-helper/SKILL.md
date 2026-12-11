@@ -696,9 +696,8 @@ Run `node listening/cr.mjs selftest` once after saving; its last line must be `s
 - A run's first step prints an error, a missing file, or a version other than `cr v5`.
 - **Not for:** reading the procedure. The procedure is in the job skills; this skill only carries the script.
 
-## Guardrails
+## Never
 
-**Never**
 - Change the script's code, shorten it or merge commands: the seed in `worker.yaml` and this block must stay byte-identical.
 - Run a command from this file instead of the saved script.
 - Save the block anywhere except `listening/cr.mjs`.
