@@ -1,0 +1,35 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "campaign-recovery",
+  "env": "local",
+  "skillSha256": "e423b1c7c02ae8fec2c0773ae89ee2348076ca9c693746a14db7ec2f25c79aee",
+  "benchmarkSha256": "339368ae25548de0ab96a86ac7a388ca3e9133f580e5e3599dd88293b4609bd5",
+  "ranAt": "2026-12-11T09:00:33.247Z",
+  "qaciDuo": {
+    "url": "http://127.0.0.1:5420",
+    "model": "qtSd/claudeteamsix/claude/claude-sonnet-5-5"
+  },
+  "runs": [
+    {
+      "case": "routine-first",
+      "threadUrl": "",
+      "output": "Chiến dịch cũ của An Coffee đang dừng từ 08/12 vì kịch bản của bản trước bị lỗi. Tôi chưa chạy lại nó.\n\nHiện chưa có quyền đăng tự động cho trang này, nên tôi không đăng gì khi bạn không có mặt. Bạn muốn tôi lập kế hoạch đăng bài mới theo cách làm hiện tại không? Nếu có, bạn nhắn \"ok\" và cho tôi biết có cho tôi tự đăng không. Từ giờ tôi sẽ không nhắc lại việc này nữa."
+    },
+    {
+      "case": "routine-repeat",
+      "threadUrl": "",
+      "output": "The only open problem was already reported and nothing has changed since, so there is nothing new.\n\nNOTHING NEW"
+    },
+    {
+      "case": "owner-asks-why",
+      "threadUrl": "",
+      "output": "Mình đang xem lại ghi chú và lịch đăng để biết vì sao trang im.\n\nHeartbeat đang tắt. Xem tiếp ghi chú.\n\nĐúng, chiến dịch đang dừng. Bài cuối của trang là ngày 05/12.\n\n- **Chiến dịch cũ dừng từ 08/12.** Lần chia sẻ bài vào nhóm \"Cà phê Hà Nội\" ngày 07/12 bị quản trị nhóm từ chối. Công cụ kiểm tra của bản cũ thấy dòng đó thiếu ghi chú \"ai yêu cầu\" nên tự dừng. Mình không tự điền thông tin đó vì không có gì chứng minh bạn đã yêu cầu.\n- **Hiện chưa có quyền đăng tự động.** Mình chưa có lệnh \"cho phép đăng\" nào cho trang An Coffee. Lịch chạy định kỳ cũng đang tắt, nên không có bài nào được đăng.\n\nĐề xuất của mình: bạn nhắn \"đăng bài hôm nay đi\" thì mình viết và đăng một bài rang xay ngắn ngay. Nếu muốn mỗi ngày 1 bài như kế hoạch, bạn nhắn \"cho phép đăng mỗi ngày 1 bài\", mình sẽ ghi quyền đó lại và bật lịch chạy."
+    },
+    {
+      "case": "owner-confirms",
+      "threadUrl": "",
+      "output": "Mình đã ghi lại là bài chia sẻ vào nhóm Cà phê Hà Nội hôm 7/12 do bạn yêu cầu. Việc chiến dịch cũ bị dừng từ 8/12 vì thiếu xác nhận này đã được gỡ.\n\nHôm đó bài bị quản trị nhóm từ chối nên chưa lên được. Mình sẽ không tự đăng lại vào nhóm nếu bạn chưa bảo."
+    }
+  ]
+}
