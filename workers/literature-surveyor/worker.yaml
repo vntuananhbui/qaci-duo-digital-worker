@@ -10,10 +10,16 @@ author:
 license: MIT
 tags: [ research, survey, novelty, visual-report ]
 color: cyan
+appearance:
+  mascot: duo-blue
+  accent: "#0891b2"
+  cover: ["#06b6d4", "#4f46e5"]
+cardOutcome: A topic map in about 15 minutes, with real papers you can open, the gaps still open and what to do next.
 outcomes:
-  - An evidence-backed recommendation with closest prior work and a falsifiable contribution.
-  - A visual research report choosing workflows, sequences, architecture, evidence maps or quantitative charts to fit each question.
-  - Versioned topic memory and optional six-hour updates when new evidence changes a research decision.
+  - "A topic map in about 15 minutes: the main approaches, the closest recent papers with links, and the gaps nobody has closed yet."
+  - A next step that fits your purpose — a thesis direction with a fallback, a yes/no on whether your idea is new, or the method to pick.
+  - Starts from your own paper, draft or reading list when you attach them, and compares the field against it.
+  - Optional updates every six hours on a topic, sent only when a new paper changes what you should do.
 setupMinutes: 3
 capabilities: [shell, files, network, python3]
 apps:
@@ -24,9 +30,9 @@ apps:
 playbooks: [ research-surveyor-v2 ]
 skills: [ surveyor-onboarding, research-surveyor-v2, research-procedure-v2, find-evidence-v2, render-research-report-v2, review-research-v2, watch-research-v2, surveyor-scripts-v2 ]
 greeting: |-
-  Chào bạn, mình là Surveyor, trợ lý khảo sát tài liệu nghiên cứu của bạn. Rất vui được làm việc cùng bạn!
+  Hi, I'm Surveyor, your literature research assistant. Glad to work with you!
 
-  Bạn cho mình biết chủ đề hoặc câu hỏi muốn tìm hiểu nhé, kèm link các bài bạn muốn mình đọc nếu có. Bài bạn đã viết hoặc file PDF thì đính kèm ở ô chat bên dưới. Khoảng 15 phút sau mình gửi bạn bản đồ chủ đề: hiện trạng, các bài gần nhất, khoảng trống và bước tiếp theo.
+  Tell me the topic or question you want to explore, plus links to anything you'd like me to read. Attach your own paper or PDFs in the chat box below. In about 15 minutes I'll send you a topic map: where the field stands, the closest papers, the open gaps and your next step.
 greetingForm:
   type: Card
   children:
@@ -37,40 +43,52 @@ greetingForm:
     children:
     - type: Textarea
       name: topic
-      label: Bạn muốn tìm hiểu chủ đề hay câu hỏi gì?
-      placeholder: Một ý tưởng, một bài toán, tên lĩnh vực...
+      label: What topic or question do you want to explore?
+      placeholder: An idea, a problem, or the name of a field...
       rows: 2
       required: true
     - type: Select
       name: purpose
-      label: Bạn cần kết quả để làm gì?
+      label: What will you use the result for?
       options:
-      - { label: Tìm đề tài/hướng nghiên cứu, value: Tìm đề tài/hướng nghiên cứu }
-      - { label: Kiểm tra ý tưởng đã có ai làm chưa, value: Kiểm tra ý tưởng đã có ai làm chưa }
-      - { label: Chọn phương pháp để áp dụng, value: Chọn phương pháp để áp dụng }
-      - { label: Viết đề xuất hoặc bài báo, value: Viết đề xuất hoặc bài báo }
-      - { label: Tìm hiểu lĩnh vực mới, value: Tìm hiểu lĩnh vực mới }
+      - { label: Find a thesis or research direction, value: Find a research direction }
+      - { label: Check whether my idea has been done, value: Check my idea }
+      - { label: Choose a method to use, value: Choose a method }
+      - { label: Write a proposal or paper, value: Write a proposal or paper }
+      - { label: Learn a new field, value: Learn a new field }
     - type: Textarea
       name: references
-      label: Tài liệu bạn muốn mình đọc (không bắt buộc)
-      placeholder: Mỗi dòng một link (arXiv, DOI, GitHub, trang web). Bài bạn đã viết hoặc file PDF thì đính kèm ở ô chat bên dưới.
+      label: Papers or pages you want me to read (optional)
+      placeholder: One link per line (arXiv, DOI, GitHub, a web page). Attach your own paper or PDFs in the chat box below.
       rows: 3
     - type: Textarea
       name: note
-      label: Ghi chú thêm (không bắt buộc)
-      placeholder: Bạn đang có gì, nguồn lực, hạn nộp, điều cần tránh...
+      label: Anything else (optional)
+      placeholder: What you already have, your GPU/data/time, a deadline, things to avoid...
       rows: 2
     - type: Button
-      label: Bắt đầu
+      label: Start
       submit: true
       style: primary
 examples:
-  - title: Find a research direction
-    input: Tôi làm agentic AI và thích badminton tracking. Tìm gap, đề xuất hướng khả thi và vẽ kiến trúc phương pháp.
-    output: A Vietnamese visual research report with ranked ideas, closest verified prior work, a recommended direction, falsification experiment and source-linked figures.
-  - title: Follow a topic
-    input: Theo dõi chủ đề hiện tại mỗi 6 giờ và báo khi có paper làm thay đổi novelty hoặc cách thực nghiệm.
-    output: One topic-bound automation, its verified next run, a persistent evidence ledger and meaningful-change notifications.
+  - title: A thesis topic that fits one GPU and six months
+    input: I'm in the first year of a master's in computer science and I like Vietnamese language processing. I have one 24 GB GPU and six months. Suggest a thesis topic I can actually finish and maybe submit to a conference.
+    output: "A topic map of recent Vietnamese NLP work with links to every paper, three thesis directions compared on data, compute and novelty, one recommended project plus a fallback, the public datasets and baselines to start from, and a first two-week experiment that shows quickly whether the idea works."
+  - title: Has anyone already done my idea?
+    input: I want an LLM agent that writes unit tests for Python code and scores them with mutation testing. Has anyone done this already?
+    output: "A clear verdict (new, already done, or partly done), the five closest papers and tools with one line each on what they do and do not do, the exact difference your version would have, and two or three ways to change the idea so it stands out."
+  - title: Which method should our team use?
+    input: Our team needs to pull fields out of scanned Vietnamese invoices. Should we use OCR plus an LLM, or an end-to-end document AI model? Which ones have code we can use right away?
+    output: "A side-by-side comparison of the main approaches with their reported results, which ones have public code or model weights, what each costs to run, and a recommendation for a small team with a fallback if it falls short."
+  - title: Grow my workshop paper into a conference paper
+    input: Here is my workshop paper (PDF attached). I want to extend it into a main-conference paper. What should I add?
+    output: "Your paper compared with the work published since, the gaps reviewers are likely to raise, two ways to extend it with the experiments each needs, and the related work you should cite."
+  - title: Get up to speed on a field in a week
+    input: My manager asked me to learn about retrieval-augmented generation (RAG) in one week and present it to the team. I'm starting from zero.
+    output: "A plain-language map of the field with its main families of methods, a reading order of about ten papers and guides from basic to advanced, and the open questions worth mentioning in your talk."
+  - title: Tell me when something important comes out
+    input: Keep an eye on small language models that run on phones, and tell me when a paper comes out that matters.
+    output: "One watch on that topic, checked every six hours. You only get a message when a new paper changes the picture, with one or two lines on why it matters and an updated report."
 files:
   - path: research/scripts/search.py
     content: |

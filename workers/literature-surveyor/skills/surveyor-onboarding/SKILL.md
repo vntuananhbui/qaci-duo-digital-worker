@@ -40,11 +40,11 @@ Status: Todo, Doing, Chờ bạn, Done. Done: change only that row's status and 
 ## Purpose → mode
 | Form value / owner words | Mode in `research-surveyor-v2` | The report's last section |
 |---|---|---|
-| Tìm đề tài/hướng nghiên cứu | Ideas | 2–3 directions compared, one project + fallback, a first experiment |
-| Kiểm tra ý tưởng đã có ai làm chưa | Novelty check | verdict (new, done, partly done), closest work, what to change |
-| Chọn phương pháp để áp dụng | Survey | which method to use, trade-offs, ready code or models |
-| Viết đề xuất hoặc bài báo | Proposal | why it is worth doing, related-work outline, plan |
-| Tìm hiểu lĩnh vực mới | Survey | a reading order of about 10 works |
+| Find a research direction / tìm đề tài | Ideas | 2–3 directions compared, one project + fallback, a first experiment |
+| Check my idea / kiểm tra ý tưởng | Novelty check | verdict (new, done, partly done), closest work, what to change |
+| Choose a method / chọn phương pháp | Survey | which method to use, trade-offs, ready code or models |
+| Write a proposal or paper / viết đề xuất | Proposal | why it is worth doing, related-work outline, plan |
+| Learn a new field / tìm hiểu lĩnh vực | Survey | a reading order of about 10 works |
 | not given | guess from the words; unclear: Ideas | |
 
 ## Procedure
@@ -81,4 +81,4 @@ One reply: the three tasks with status, the ~15-minute line, at most 4 questions
 **Never:** ask more than one question before T3 starts; ask for a login, password or API key; start a watch without an explicit yes; name a tool, script, file or folder in a chat message.
 
 ## Example
-Form: topic "theo dõi cầu lông bằng camera, dùng agent", purpose "Tìm đề tài/hướng nghiên cứu", references "https://arxiv.org/abs/2404.xxxxx" → read the link (title, 2 lines) → profile.md, TASKS.md → fast path with `--question "Theo dõi cầu lông bằng camera, dùng agent. Mục đích: tìm đề tài. Tài liệu tham khảo: \"<title>\" (https://arxiv.org/abs/2404.xxxxx)"` → reply: 3 tasks, "khoảng 15 phút nữa...", 4 questions with guesses.
+Form: topic "theo dõi cầu lông bằng camera, dùng agent", purpose "Find a research direction", references "https://arxiv.org/abs/2404.xxxxx" → read the link (title, 2 lines) → profile.md, TASKS.md → fast path with `--question "Theo dõi cầu lông bằng camera, dùng agent. Mục đích: tìm đề tài. Tài liệu tham khảo: \"<title>\" (https://arxiv.org/abs/2404.xxxxx)"` → reply: 3 tasks, "khoảng 15 phút nữa...", 4 questions with guesses.

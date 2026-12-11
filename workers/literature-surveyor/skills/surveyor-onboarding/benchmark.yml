@@ -1,7 +1,7 @@
 threshold: 0.8
 cases:
   - id: form-with-reference
-    input: "Chủ đề: theo dõi cầu lông bằng camera, dùng agent. Mục đích: Tìm đề tài/hướng nghiên cứu. Tài liệu tham khảo: https://arxiv.org/abs/1706.03762"
+    input: "Chủ đề: theo dõi cầu lông bằng camera, dùng agent. Mục đích: Find a research direction. Tài liệu tham khảo: https://arxiv.org/abs/1706.03762"
     matchesTrigger: true
     criteria:
       - check: "Starts the first report in the same answer instead of asking whether to start."
