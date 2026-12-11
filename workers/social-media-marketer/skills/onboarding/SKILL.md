@@ -41,4 +41,4 @@ Status: Todo, Doing, Chờ chủ trang, Done. Done: change only that row's statu
 
 **Before ending any onboarding turn:** page readable and no `T3 <trang>` routine yet → create it now. An owner request mid-way is done first, then one line says which task is still open.
 
-Other networks: Instagram or Threads, skill `add-network`; another network: not supported yet, offer drafts they post by hand. Several links: the first one named first, the others after T3. Brand files at any time: skill `brand-kit`.
+Other networks: Instagram or Threads, skill `add-network`; another network: skill `choose-network`. Several links: the first one named first, the others after T3. Brand files at any time: skill `brand-kit`.

@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.3.0
+release: 4.4.0
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -32,7 +32,7 @@ setupMinutes: 10
 outcomes:
 - A greeting that asks only the product name and website, then learns the rest from the site.
 - After you connect your channels it reads the page's numbers in the background while you keep chatting.
-- 'First result: the page''s state in numbers, what stands out, what to watch, a proposed detailed plan as a table, and one sample post with an image. Nothing posts before you approve.'
+- 'First result: the page''s state in numbers and the growth stage it is in, what stands out, what to watch, a proposed detailed plan as a table, and one sample post with an image. Nothing posts before you approve.'
 - 'After you pick a direction: a plan, drafts and posts in your voice with sources, published when you say so.'
 - 'After you say go: posts and plain comment replies inside the limits you set, never twice, each one logged.'
 - 'A report at 17:00 in the chat: what was done, what is next, what needs you.'
@@ -52,7 +52,9 @@ skills: &id001
 - posting-routine
 - first-report
 - page-audit
+- playbook-facebook
 - growth-plan
+- choose-network
 - research-topic
 - write-post
 - publish-post
@@ -150,7 +152,7 @@ examples:
   output: Answers at once with a short caption.
 - title: First result
   input: (The background numbers report is done and you write again.)
-  output: The page's state as a numbers table, 2 to 3 highlights, 2 to 3 points to watch, a proposed plan (goal, pillars, a two-week table), the HTML report, one sample post with an image (not posted), and 2 to 3 decisions to confirm.
+  output: The page's state as a numbers table that starts with its growth stage, 2 to 3 highlights, 2 to 3 points to watch, a proposed plan (goal, pillars, a two-week table), the HTML report, one sample post with an image (not posted), and 2 to 3 decisions to confirm.
 - title: Write three posts
   input: Write me 3 posts for this week.
   output: Three drafts with their sources and proposed times, saved as files.
