@@ -8,6 +8,7 @@ workers/
     worker.yaml                the Digital Worker's configuration (below)
     BRIEF.md                   instructions every agent of the worker receives (below)
     souls/<key>.md             an agent's own standing system prompt (below)
+    locales/vi.yaml            optional Vietnamese text for the marketplace (below)
     skills/
       <name>/                  a skill only this worker carries
         SKILL.md
@@ -16,6 +17,13 @@ workers/
         runs/dev.json
 skills/
   <name>/                      a skill two or more workers carry, or none yet; same files as above
+assets/
+  mascots/<name>/              a shared mascot set any worker can name (below)
+    avatar.webp                required (or avatar.png): square, 256-512 px, at most 64 KB
+    cover.webp                 optional (or .png/.jpg): 4:1, at most 200 KB
+    idle.webp, working.webp, thinking.webp, success.webp, waiting.webp
+                               optional state images: square, 256-512 px, at most 400 KB each, one loop at most 4 s
+    mascot.yaml                name, color, author (not published)
 ```
 
 - A skill lives in the folder of the **only** worker that carries it. When a second worker needs it, move the folder
@@ -131,6 +139,35 @@ for themselves (`assignTo: "me"`, no admin assignment); an admin or team install
 
 `memory` (optional) is a list of `{path, content}` starter notes for the lead agent's memory (up to 20, each at most 256 KB, 1 MB in all; `path` is `MEMORY.md` or `memory/<topic>.md`, no duplicates). They become the lead agent's `seed.memory` in the generated package, which QACI Duo loads on every kind of install (unlike `files`). QACI Duo loads `MEMORY.md` into every turn (200 lines / 24 KB), so keep it to short durable facts, not rules or procedures.
 
+### Optional: look and translations
+
+```yaml
+color: pink                     # still required; the fallback for everything below
+appearance:
+  mascot: duo-blue              # a set in assets/mascots/; the lead agent gets its avatar on install
+  accent: "#ec4899"             # card and button colour
+  cover: ["#ec4899", "#7c3aed"] # card cover gradient
+cardOutcome: One line the marketplace card shows   # else the first of `outcomes`
+```
+
+A worker never carries its own images: add a set to `assets/mascots/` and name it. CI checks each image by its
+bytes (WebP, PNG, JPEG), its size and that it is square, and that every set has an avatar.
+
+`worker.yaml` is written in English. `locales/vi.yaml` holds the Vietnamese text people read in the marketplace,
+with the same shape: `name`, `title`, `tagline`, `description`, `cardOutcome`, `outcomes` (same count and order),
+`tags`, `greeting`, `examples` (same count and order), `agents.<key>.{name,title,description,greeting}`,
+`routines.<key>.name`, `apps.<slug>.reason`. A missing field falls back to English. Souls, skills and routine prompts
+are not translated; the language a bot replies in is still set by its soul.
+
+Examples are what a person reads before hiring the worker: write each one as a real moment (a named business, the
+exact message, what comes back with its numbers), and only describe what the soul and skills really do.
+
+An example may also carry `reply` (the worker's first line back, at most 240 characters) and `deliverables` (1-6 of
+`report`, `dashboard`, `chart`, `insight`, `plan`, `post`, `image`, `video`, `topic-map`, `ideas`, `reading-list`,
+`verdict`, `comparison`, `alert`). QACI Duo plays such an example on the store's "watch it work" stage: the question
+is typed, the reply appears, and a card for each deliverable is drawn in. List only what the answer really hands
+over. `locales/vi.yaml` may translate `reply`; `deliverables` is set once, in `worker.yaml`.
+
 See [`templates/worker/`](templates/worker/) for a commented example and
 [`schema/worker.schema.json`](schema/worker.schema.json) for the declarative shape.
 
@@ -155,3 +192,8 @@ today: `{format: "openmaus.package", version: 2, package: {...}}`. This is the f
 Templates-style JSON import (and is what `docs/playbooks/*.json` in `qaci-duo` itself are); confirmed by
 importing one into a real, unmodified QACI Duo server. `packages/<id>.md`, by contrast, is this repository's own
 catalog/team-library shape — the real app's Markdown import path does not currently read it.
+
+A worker with `appearance` or `locales/vi.yaml` adds to its `catalog.json` entry `outcome`, `appearance` (`color`,
+`accent`, `cover`), `assets` (paths of its mascot set's avatar, cover and state images, copied once each to
+`assets/mascots/<name>/`) and `i18n.vi` (`name`, `summary` from the tagline, `outcome`). Its JSON package gets
+`locales.vi` (description as `summary`, no `cardOutcome`) and the lead agent's `appearance.avatar`.

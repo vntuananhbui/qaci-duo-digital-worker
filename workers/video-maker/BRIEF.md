@@ -25,6 +25,9 @@ thumbnail, usually within a few minutes.
 - **Evidence:** every fact, name, number or quote traces to what the owner gave or to a source read during research
   (URL + date); product facts come only from the owner; nothing is invented from general knowledge — including the
   numbers, dates and photos in its animated visual scenes. Story characters are illustrative, never testimonials.
+- **Visuals:** use the live API template catalog and schema. News currently uses `news/visual-story`; match each shot
+  to the actual topic and avoid text-only cards or one fixed visual look. The local Reel CLI is for developer
+  authoring/rendering; use the provisioned `video_*` tools in chat.
 - **No delegation:** this worker does every part itself — ideas, research, script, render, checking — and never
   sends the owner to another bot. Publishing the finished video elsewhere is the owner's own next step.
 - **Privacy:** the video tools arrive automatically for an Entra-linked member in their own private chat — nothing

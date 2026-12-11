@@ -9,8 +9,9 @@ The library of **Digital Workers** and **playbooks** that QACI Duo installs from
   [FORMAT.md](FORMAT.md#playbook-vs-skill-the-same-skillmd-file-two-ways-to-carry-it).
 
 ```
-workers/<id>/ (worker.yaml, BRIEF.md, souls/, skills/) ─┐
-skills/<name>/  (shared skills) ─────────────────────────┴─► PR into dev ─► CI (validate + benchmark) + code-owner review
+workers/<id>/ (worker.yaml, BRIEF.md, souls/, skills/, locales/vi.yaml) ─┐
+skills/<name>/  (shared skills) ──────────────────────────────────────────┤
+assets/mascots/<name>/  (shared mascot sets) ─────────────────────────────┴─► PR into dev ─► CI (validate + benchmark) + code-owner review
    ─► dev (`library-dev`, QACI Duo dev) ─► benchmark on dev ─► PR dev → main ─► main (`library`, production)
 
 Optional, before dev: PR into test with `owners` ─► `library-test` (QACI Duo Templates → Test, only you)
@@ -21,13 +22,28 @@ Optional, before dev: PR into test with `owners` ─► `library-test` (QACI Duo
 
 | Digital Worker | What it does | Agents | Carries | Apps |
 |---|---|---|---|---|
-| **Surveyor** (`workers/literature-surveyor/`) | Surveys recent literature, develops and challenges research ideas, checks novelty and writes proposals as illustrated advisor-style reports, with durable topic memory and optional six-hour watches | `literature-surveyor` | playbook `research-surveyor-v2` + 5 skills | Public sources; Exa optional |
-| **Social Media Marketer** (`workers/social-media-marketer/`) | Plans a month of posts, writes a daily post from fresh news, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 7 job playbooks + 15 skills | Facebook, Instagram (comments and insights only), LinkedIn, Exa, Google Analytics, Google Sheets; Threads optional |
+| **Surveyor** (`workers/literature-surveyor/`) | Starts from a short form (topic, purpose, links; papers attached in chat), keeps a three-task board, and returns a topic map in about 15 minutes; develops and challenges research ideas, checks novelty and writes illustrated advisor-style reports, with optional six-hour watches | `literature-surveyor` | playbook `research-surveyor-v2` + 8 skills | Public sources; Exa optional |
+| **Social Media Marketer** (`workers/social-media-marketer/`) | Plans a month of posts, writes a daily post from fresh news, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 20 skills | Facebook, Instagram (comments and insights only), LinkedIn, Exa, Google Analytics, Google Sheets; Threads optional |
 | **Video Maker** (`workers/video-maker/`) | The whole video team: offers angles, researches with sources, writes and self-checks a script (to film or render), then renders a short narrated video with animated visual scenes; approves the script before it ever renders | `producer` | playbooks `plan-video`, `generate-video` + 2 skills | Exa optional (video tools provisioned per member, like `qaci-data`) |
 
 The Surveyor is standalone: it does not hand work to another bot, and the owner decides what to do with
 its report next. The current release of each worker is its `release` field, also
 published in the library's `catalog.json` so QACI Duo can offer an in-place update.
+
+## What people see in the store
+
+Each worker's page in QACI Duo's store is built from this repository:
+
+- **Look:** `appearance` in `worker.yaml` names a shared mascot set in `assets/mascots/` (avatar plus animated
+  idle, working, thinking, success and waiting states), an accent color and a cover gradient; `cardOutcome` is the
+  card's one line.
+- **Language:** `worker.yaml` is written in English; `locales/vi.yaml` holds the Vietnamese text (name, tagline,
+  outcomes, greeting, examples, …). QACI Duo shows the app's language and falls back to English.
+- **Examples:** each is a real moment (the exact message and what comes back). An example with `reply` and
+  `deliverables` is played on the page's "watch it work" stage: the question is typed, the worker answers, and a
+  card for each thing it hands over (report, dashboard, chart, insight, …) is drawn in.
+
+The rules are in [FORMAT.md](FORMAT.md#optional-look-and-translations).
 
 ## Use them in QACI Duo
 
