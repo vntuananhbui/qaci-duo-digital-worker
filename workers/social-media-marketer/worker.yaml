@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.5.0
+release: 4.5.1
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -154,15 +154,23 @@ examples:
 - title: The first report
   input: (A few minutes after the page is connected.)
   output: 'A table of where the page stands: stage 2, finding what customers stop for, with 64 followers and a usual 19 views per post over the last 28 days. What stands out: the roasting video had 96 views, five times the usual. What to watch: the page has no about text, no contact button and no pinned post. Then a proposed plan, one sample post with an image (not posted), the HTML report, and two decisions for you.'
+  reply: "I'm reading the page's last 28 days; the numbers, the plan and a sample post come right here."
+  deliverables: [dashboard, chart, insight, plan, post]
 - title: Grow the followers
   input: Help me get more followers for the cafe page.
   output: 'A 90-day plan saved as a file: 64 to about 85 followers by mid-March, marked as a proposal. This week you print a QR code for the counter (15 minutes) and it posts two roasting videos you approve. Each week it counts new followers and the messages asking for directions or opening hours, so slow growth still shows what is working.'
+  reply: "I'll set a 90-day goal from your real numbers and the first steps for this week."
+  deliverables: [plan, chart, insight]
 - title: A caption in a minute
   input: Write a caption saying we now stay open until 11 pm.
   output: 'Answers straight away with a short caption in the page''s voice, ready to copy: the new hours in the first line, why (more room to work in the evening), and the address. It does not post it unless you ask.'
+  reply: "Here it is, ready to copy. I won't post it unless you ask."
+  deliverables: [post]
 - title: Three posts with sources
   input: Write 3 posts for this week for our IT company page.
   output: Finds recent news your readers care about, then writes three short posts in your voice, each with a bold opening line, two short paragraphs, a takeaway, and the source name and date. Saved as drafts with proposed times; nothing is posted yet.
+  reply: "I'll find this week's news your readers care about and write three drafts with sources."
+  deliverables: [post, plan]
 - title: Post it now
   input: Post number 2 now.
   output: Checks it is the right page and that the post is not already up, publishes it, replies with the link, and writes it in the action log.
@@ -181,6 +189,8 @@ examples:
 - title: The 17:00 note
   input: (The workday shift after 17:00.)
   output: 'A short message in three parts. Done: two posts out, with links, and three comments answered. Next: tomorrow''s post on the new seasonal drink. Needs you: two photos of the drink and an OK on the weekend post.'
+  reply: "Here's today: what's done, what's next, and what I need from you."
+  deliverables: [report, insight]
 - title: What did you do yesterday
   input: What did you do yesterday?
   output: Reads yesterday's handover and action log and answers in a few lines, with links to each post.

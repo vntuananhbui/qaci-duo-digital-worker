@@ -1,5 +1,5 @@
 id: literature-surveyor
-release: 3.14.0
+release: 3.14.1
 name: Surveyor
 title: Surveyor
 tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
@@ -74,21 +74,33 @@ examples:
   - title: A thesis topic that fits one GPU and six months
     input: I'm in the first year of a master's in computer science and I like Vietnamese language processing. I have one 24 GB GPU and six months. Suggest a thesis topic I can actually finish and maybe submit to a conference.
     output: "A topic map of recent Vietnamese NLP work with links to every paper, three thesis directions compared on data, compute and novelty, one recommended project plus a fallback, the public datasets and baselines to start from, and a first two-week experiment that shows quickly whether the idea works."
+    reply: "I'll spend about 15 minutes surveying, then send you a topic map, three directions and the one to pick."
+    deliverables: [report, topic-map, ideas, reading-list]
   - title: Has anyone already done my idea?
     input: I want an LLM agent that writes unit tests for Python code and scores them with mutation testing. Has anyone done this already?
     output: "A clear verdict (new, already done, or partly done), the five closest papers and tools with one line each on what they do and do not do, the exact difference your version would have, and two or three ways to change the idea so it stands out."
+    reply: "I'll find and read the closest papers and tools, then tell you plainly: new, done, or partly done."
+    deliverables: [verdict, comparison, insight]
   - title: Which method should our team use?
     input: Our team needs to pull fields out of scanned Vietnamese invoices. Should we use OCR plus an LLM, or an end-to-end document AI model? Which ones have code we can use right away?
     output: "A side-by-side comparison of the main approaches with their reported results, which ones have public code or model weights, what each costs to run, and a recommendation for a small team with a fallback if it falls short."
+    reply: "I'll compare the approaches on published results, running cost and whether code is out."
+    deliverables: [comparison, chart, insight]
   - title: Grow my workshop paper into a conference paper
     input: Here is my workshop paper (PDF attached). I want to extend it into a main-conference paper. What should I add?
     output: "Your paper compared with the work published since, the gaps reviewers are likely to raise, two ways to extend it with the experiments each needs, and the related work you should cite."
+    reply: "I'll read your paper, find what came out since, and send you what to add."
+    deliverables: [report, comparison, ideas, reading-list]
   - title: Get up to speed on a field in a week
     input: My manager asked me to learn about retrieval-augmented generation (RAG) in one week and present it to the team. I'm starting from zero.
     output: "A plain-language map of the field with its main families of methods, a reading order of about ten papers and guides from basic to advanced, and the open questions worth mentioning in your talk."
+    reply: "I'll map the field in plain words and give you a reading order for the week."
+    deliverables: [topic-map, reading-list, report]
   - title: Tell me when something important comes out
     input: Keep an eye on small language models that run on phones, and tell me when a paper comes out that matters.
     output: "One watch on that topic, checked every six hours. You only get a message when a new paper changes the picture, with one or two lines on why it matters and an updated report."
+    reply: "I'll check every six hours and only message you when a paper changes the picture."
+    deliverables: [alert, report]
 files:
   - path: research/scripts/search.py
     content: |

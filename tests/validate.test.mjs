@@ -743,3 +743,18 @@ test("a translation lives in locales/<lang>.yaml, never inline in worker.yaml", 
   assert.equal(splitPackage(fromFile.markdown).metadata.locales.vi.name, "Nhân viên mẫu");
   has(assembleWorker({ yaml: `${parts.yaml}locales:\n  vi:\n    name: X\n`, brief: parts.brief }).errors, "locales is not set here");
 });
+
+test("an example may carry a reply and deliverables from the closed list, translated reply only", () => {
+  const withExtras = (extra) => withLook.replace("    output: A sample result.\n", `    output: A sample result.\n${extra}`);
+  const check = (dw) => validateWorker(dw, "sample-worker", names, new Set(["duo-blue"]));
+  assert.deepEqual(check(withExtras("    reply: I'll send you a report.\n    deliverables: [report, chart, insight]\n")), []);
+  has(check(withExtras("    deliverables: [report, spreadsheet]\n")), '"spreadsheet" is not one of');
+  has(check(withExtras("    deliverables: [report, report]\n")), "repeats an entry");
+  has(check(withExtras("    deliverables: []\n")), "needs 1-6 entries");
+  has(check(withExtras(`    reply: ${"x".repeat(241)}\n`)), "reply must be one line");
+  const vi = (example) => withLook.replace("---\n\n# Sample Worker", `locales:\n  vi:\n    examples:\n      - {title: Mẫu, input: Làm mẫu., output: Kết quả mẫu., ${example}}\n---\n\n# Sample Worker`);
+  assert.deepEqual(check(vi("reply: Mình gửi bạn báo cáo.")), []);
+  has(check(vi("deliverables: [report]")), "deliverables is set once, in worker.yaml");
+  const { pkg } = { pkg: JSON.parse(workerLibraryFiles(withExtras("    deliverables: [report]\n"), playbooks).files[0].content).package };
+  assert.deepEqual(pkg.examples[0].deliverables, ["report"], "deliverables reach the package");
+});

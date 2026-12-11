@@ -161,6 +161,12 @@ are not translated; the language a bot replies in is still set by its soul.
 Examples are what a person reads before hiring the worker: write each one as a real moment (a named business, the
 exact message, what comes back with its numbers), and only describe what the soul and skills really do.
 
+An example may also carry `reply` (the worker's first line back, at most 240 characters) and `deliverables` (1-6 of
+`report`, `dashboard`, `chart`, `insight`, `plan`, `post`, `image`, `video`, `topic-map`, `ideas`, `reading-list`,
+`verdict`, `comparison`, `alert`). QACI Duo plays such an example on the store's "watch it work" stage: the question
+is typed, the reply appears, and a card for each deliverable is drawn in. List only what the answer really hands
+over. `locales/vi.yaml` may translate `reply`; `deliverables` is set once, in `worker.yaml`.
+
 See [`templates/worker/`](templates/worker/) for a commented example and
 [`schema/worker.schema.json`](schema/worker.schema.json) for the declarative shape.
 
