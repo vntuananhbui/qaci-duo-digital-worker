@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadRepository } from "../scripts/repo.mjs";
 import { assembleWorker, splitWorker } from "../scripts/worker-files.mjs";
+import { animationMs, imageSize, imageType, loadMascots } from "../scripts/assets.mjs";
 import { test } from "node:test";
 import {
   buildCatalog, disallowedFiles, readPlaybook, scanSecrets, splitPackage, validatePackage, validatePlaybook, validateWorker,
@@ -323,7 +324,9 @@ test("the published library has the files the catalog points at, skills copied b
   assert.equal(JSON.parse(byPath.get(entry.package)).format, "openmaus.package");
   assert.ok(byPath.has("packages/sample-worker.md"), "the Markdown package is still published");
   assert.equal(entry.members, 1);
-  assert.equal(entry.outcome, undefined, "the Templates card shows the tagline");
+  assert.equal(entry.outcome, "A sample outcome", "without cardOutcome the card shows the first outcome");
+  assert.deepEqual(entry.appearance, { color: "blue" });
+  assert.equal(entry.assets, undefined, "no mascot set, no assets");
   assert.equal(entry.summary, splitPackage(worker).metadata.tagline);
   assert.equal(entry.release, JSON.parse(byPath.get(entry.package)).package.release, "the catalog names the release QACI Duo updates to");
   assert.equal(byPath.get("teams/sample-worker/skills/sample-playbook/SKILL.md"), playbook);
@@ -634,3 +637,109 @@ test("a landing page keeps the standard sections and no placeholders", () => {
   assert.deepEqual(disallowedFiles(["workers/a-b/landing.html", "templates/worker/landing.html", "STANDARD.md"]), []);
 });
 
+
+// A square lossless WebP header (VP8L) of the given size, padded to `bytes`: enough for the type and size checks.
+function webp(size, bytes = 2048) {
+  const out = Buffer.alloc(bytes);
+  out.write("RIFF", 0, "latin1"); out.writeUInt32LE(bytes - 8, 4); out.write("WEBPVP8L", 8, "latin1");
+  out.writeUInt32LE(bytes - 20, 16); out[20] = 0x2f;
+  out.writeUInt32LE((size - 1) | ((size - 1) << 14), 21);
+  return out;
+}
+
+test("an image is recognised by its bytes and its size read from the header", () => {
+  assert.equal(imageType(webp(384)), "webp");
+  assert.deepEqual(imageSize(webp(384)), { width: 384, height: 384 });
+  assert.equal(imageType(Buffer.from("not an image at all")), null);
+});
+
+// An animated WebP (VP8X + ANIM + one ANMF chunk per frame) whose frames last `frames` milliseconds each.
+function animatedWebp(size, frames) {
+  const chunk = (name, payload) => {
+    const head = Buffer.alloc(8);
+    head.write(name, 0, "latin1"); head.writeUInt32LE(payload.length, 4);
+    return Buffer.concat([head, payload]);
+  };
+  const vp8x = Buffer.alloc(10);
+  vp8x[0] = 0x02; vp8x.writeUIntLE(size - 1, 4, 3); vp8x.writeUIntLE(size - 1, 7, 3);
+  const body = Buffer.concat([chunk("VP8X", vp8x), chunk("ANIM", Buffer.alloc(6)), ...frames.map((ms) => {
+    const anmf = Buffer.alloc(16);
+    anmf.writeUIntLE(size - 1, 6, 3); anmf.writeUIntLE(size - 1, 9, 3); anmf.writeUIntLE(ms, 12, 3);
+    return chunk("ANMF", anmf);
+  })]);
+  const riff = Buffer.alloc(12);
+  riff.write("RIFF", 0, "latin1"); riff.writeUInt32LE(body.length + 4, 4); riff.write("WEBP", 8, "latin1");
+  return Buffer.concat([riff, body]);
+}
+
+test("a state image loops in at most 4 seconds", () => {
+  assert.equal(animationMs(animatedWebp(384, [1000, 1000, 1999])), 3999);
+  assert.equal(animationMs(webp(384)), 0, "a still image has no loop");
+  const load = (state) => loadMascots("", ["assets/mascots/duo-blue/avatar.webp", "assets/mascots/duo-blue/idle.webp"],
+    (path) => (path.endsWith("avatar.webp") ? webp(384) : state));
+  assert.deepEqual(load(animatedWebp(384, [2000, 2000])).errors, []);
+  assert.ok(load(animatedWebp(384, [3000, 3000])).errors.some((error) => error.includes("one loop lasts 6.0 s")));
+});
+
+test("a mascot set needs an avatar, real square images within limits, and only known file names", () => {
+  const files = {
+    "assets/mascots/duo-blue/avatar.webp": webp(384),
+    "assets/mascots/duo-blue/idle.webp": webp(384),
+    "assets/mascots/duo-blue/mascot.yaml": Buffer.from("name: Duo blue\ncolor: blue\nauthor: QACI\n"),
+  };
+  const load = (extra = {}, drop = []) => {
+    const all = { ...files, ...extra };
+    for (const path of drop) delete all[path];
+    return loadMascots("", Object.keys(all), (path) => all[path]);
+  };
+  const ok = load();
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual([...ok.sets.keys()], ["duo-blue"]);
+  has(load({}, ["assets/mascots/duo-blue/avatar.webp"]).errors, "needs avatar.webp or avatar.png");
+  has(load({ "assets/mascots/duo-blue/working.webp": Buffer.from("PNG pretending to be webp") }).errors, "not an image");
+  has(load({ "assets/mascots/duo-blue/notes.txt": Buffer.from("x") }).errors, "not a mascot file");
+  has(load({ "assets/mascots/duo-blue/avatar.webp": webp(384, 70 * 1024) }).errors, "over the 64 KB limit");
+  has(load({ "assets/mascots/duo-blue/thinking.webp": webp(128) }).errors, "256 to 512 pixels");
+  assert.deepEqual(disallowedFiles(["assets/mascots/duo-blue/avatar.webp", "assets/mascots/duo-blue/mascot.yaml", "workers/a/locales/vi.yaml"]), []);
+});
+
+const withLook = worker.replace("color: blue\n", 'color: blue\nappearance:\n  mascot: duo-blue\n  accent: "#2563eb"\n  cover: ["#2563eb", "#7c3aed"]\ncardOutcome: A sample result every morning.\nexamples:\n  - title: Sample\n    input: Do the sample thing.\n    output: A sample result.\n');
+const translated = (locale) => withLook.replace("---\n\n# Sample Worker", `locales:\n  vi:\n${locale.split("\n").map((line) => `    ${line}`).join("\n")}\n---\n\n# Sample Worker`);
+const vi = "name: Nhân viên mẫu\ntagline: Tạo kết quả mẫu để thử.\ncardOutcome: Một kết quả mẫu mỗi sáng.\noutcomes:\n  - Một kết quả mẫu\nexamples:\n  - title: Mẫu\n    input: Làm việc mẫu.\n    output: Một kết quả mẫu.\ndescription: Bản mô tả tiếng Việt.\nagents:\n  sample-worker:\n    title: Vai trò mẫu";
+
+test("appearance, cardOutcome and a translation pass, and reach the catalog and the package", () => {
+  const dw = translated(vi);
+  assert.deepEqual(validateWorker(dw, "sample-worker", names, new Set(["duo-blue"])), []);
+  has(validateWorker(dw, "sample-worker", names, new Set(["duo-pink"])), "assets/mascots/duo-blue/ does not exist");
+  const avatar = { mime: "image/webp", data: "AAAA", crop: "circle" };
+  const assets = { avatar: "assets/mascots/duo-blue/avatar.webp", mascot: { idle: "assets/mascots/duo-blue/idle.webp" } };
+  const { entry, files } = workerLibraryFiles(dw, playbooks, { assets, avatar });
+  assert.equal(entry.outcome, "A sample result every morning.");
+  assert.deepEqual(entry.appearance, { color: "blue", accent: "#2563eb", cover: ["#2563eb", "#7c3aed"] });
+  assert.deepEqual(entry.assets, assets);
+  assert.deepEqual(entry.i18n, { vi: { name: "Nhân viên mẫu", summary: "Tạo kết quả mẫu để thử.", outcome: "Một kết quả mẫu mỗi sáng." } });
+  const pkg = JSON.parse(files.find((file) => file.path === entry.package).content).package;
+  assert.deepEqual(pkg.agents[0].appearance, { color: "blue", avatar });
+  assert.equal(pkg.locales.vi.summary, "Bản mô tả tiếng Việt.", "description travels as summary");
+  assert.equal(pkg.locales.vi.description, undefined);
+  assert.equal(pkg.locales.vi.cardOutcome, undefined, "cardOutcome stays in the catalog");
+  assert.deepEqual(validatePackage(workerPackage(dw, playbooks), "sample-worker"), [], "the Markdown package carries none of it");
+});
+
+test("a translation with an unknown field, a different number of lines, or an unknown key is refused", () => {
+  const check = (locale) => validateWorker(translated(locale), "sample-worker", names, new Set(["duo-blue"]));
+  has(check("nam: Sai tên"), "`nam` is not a field that can be translated");
+  has(check("outcomes:\n  - Một\n  - Hai"), "outcomes has 2 lines; worker.yaml has 1");
+  has(check("examples: []"), "examples has 0 entries; worker.yaml has 1");
+  has(check("agents:\n  someone:\n    name: Ai đó"), "agents.someone is not a agent in worker.yaml");
+  has(check("routines:\n  nightly:\n    name: Đêm"), "routines.nightly is not a routine");
+  has(check(`tagline: ${"x".repeat(161)}`), "tagline must be text of at most 160 characters");
+  has(validateWorker(worker.replace("color: blue\n", 'color: blue\nappearance:\n  accent: blue\n'), "sample-worker", names), "appearance.accent must be a colour");
+});
+
+test("a translation lives in locales/<lang>.yaml, never inline in worker.yaml", () => {
+  const parts = splitWorker(worker);
+  const fromFile = assembleWorker({ yaml: parts.yaml, brief: parts.brief, locales: { vi: "name: Nhân viên mẫu\n" } });
+  assert.equal(splitPackage(fromFile.markdown).metadata.locales.vi.name, "Nhân viên mẫu");
+  has(assembleWorker({ yaml: `${parts.yaml}locales:\n  vi:\n    name: X\n`, brief: parts.brief }).errors, "locales is not set here");
+});
