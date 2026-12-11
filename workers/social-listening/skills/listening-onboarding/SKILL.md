@@ -32,3 +32,6 @@ Status: Todo, Doing, Chờ chủ, Done. Done: change only that row's status and 
 5. **What to follow daily.** After the report the owner picks. Their ok becomes a GO line in `employee.md` with limits, for example `- 2026-12-08 [tất cả] GO: tìm Exa tối đa 25 lượt/ngày, đọc file mới trong inbox/, viết bản tin hằng ngày và nhắc hạn`. Then update the topics in `mission.md` and note it in each workstream's `golden.md` "## Chiến lược". No GO, no daily work.
 
 *Next:* the report asks the question this step answers; `listening-first-report`.
+
+## Never
+Give the owner a plan or a send in T3; write a `mission.md` guess without `(đoán)`; send the owner to Settings before the Connect call fails; create a second routine; start the daily work without a GO.

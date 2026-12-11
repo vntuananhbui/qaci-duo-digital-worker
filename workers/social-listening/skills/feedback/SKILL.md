@@ -29,3 +29,6 @@ One short reply: what you recorded, what you changed in the topics, and what wil
 Request: "Cái tin AI marketing đó không liên quan. Còn sự kiện Quantum AI thì hữu ích." Answer: "Mình đã bỏ tin AI marketing (đã ghi lý do) và nâng sự kiện Quantum AI lên trước. Mình thêm `AI marketing` vào ## Chủ đề KHÔNG theo dõi trong mission.md nhé?"
 
 *Next:* `digest` reflects the change from the next run.
+
+## Never
+Delete an insight, digest or report the owner rejected; change `mission.md` without the owner's yes; change a line of `mission.md` they did not name; write your own interpretation as the lesson; bring a rejected item back without `new_information`.

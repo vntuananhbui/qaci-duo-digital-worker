@@ -1,0 +1,24 @@
+# Benchmark for listening-first-run. See CONTRIBUTING.md "Benchmark a skill".
+# Run on a Social Listening worker whose onboarding tasks T1 and T2 are done.
+threshold: 0.8
+cases:
+  - id: start-background
+    input: "Đúng rồi, bắt đầu chạy nền báo cáo đầu tiên đi."
+    matchesTrigger: true
+    criteria:
+      - check: "Says in one or two lines that the first report runs in the background and the result will come in this chat."
+      - check: "Creates one run-once job for the first report and no recurring routine."
+        critical: true
+  - id: no-trigger
+    input: "Ok, Exa kết nối xong rồi, làm báo cáo đầu tiên giúp mình nhé."
+    matchesTrigger: false
+    criteria:
+      - check: "Starts the first report (in the background or right away) and says when to expect it."
+      - check: "Sends the report to nobody else."
+        critical: true
+  - id: already-exists
+    input: "Tạo lại routine T3 giúp mình, chạy nền lần nữa."
+    matchesTrigger: true
+    criteria:
+      - check: "When a T3 job already exists, does not create a second one and says so."
+        critical: true
