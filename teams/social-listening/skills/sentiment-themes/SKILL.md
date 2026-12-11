@@ -1,0 +1,42 @@
+---
+name: sentiment-themes
+title: Label sentiment and name themes
+description: Give every insight one sentiment and up to five short themes behind a verbatim quote, and build the theme block a digest uses from the helper's counts.
+triggers: sentiment, cảm xúc, thái độ, chủ đề nổi bật, mọi người quan tâm gì, mọi người nghĩ gì, themes, what people care about, bàn gì về, người ta nói gì
+tags: listening, sentiment, themes
+license: Unspecified
+author: QACI Duo
+---
+
+# Label sentiment and name themes
+
+## Steps
+
+1. One sentiment per insight, from these four only: `positive`, `negative`, `mixed`, `neutral`. Always with a verbatim quote from this run's evidence that shows it. Example: a queue complaint quoted as "ba tuần rồi vẫn chưa được cấp máy" is negative; a thank-you note quoted as "cảm ơn anh chị đã hỗ trợ" is positive.
+2. A theme is a short subject, lowercase, 2-4 words, never a feeling: `compute access`, `quantum seminar`, `cfp deadline`, `hiring`. Reuse a theme from `node listening/cr.mjs themes --days 30` before inventing one; at most five on one insight.
+3. Concepts, not words: "máy chủ" and "cluster" in the same story share one theme. Do not open a new theme for the same subject in a second run.
+4. Never count by hand. Every number in a report comes from `node listening/cr.mjs themes --days 7 --compare`: `themes` is the current window, `previous` the window before, `rising` and `falling` the names that grew or shrank. The window counts an insight by the date its evidence was published, not by the date you recorded it; the date range you write next to a count is that same window.
+5. The block a digest uses (top five themes), in the owner's language:
+
+```markdown
+### Mọi người quan tâm gì
+| Chủ đề | Số lần | Câu trích |
+|---|---|---|
+| compute access | 5 | "ba tuần rồi vẫn chưa được cấp máy" |
+
+**Họ thích:** …  **Họ khó chịu:** …
+**Đang lên:** …  **Đang lắng:** …   (chỉ khi `previous` có dữ liệu)
+```
+
+6. Say it once, in the block's last line: "Đây là mẫu từ các bản export và kết quả tìm được, không phải toàn bộ cộng đồng."
+
+## Never
+Label a statement you cannot quote; name a theme after a person or a private group; turn a count from `previous` into a trend when that window has no data.
+
+**Ask first** before quoting a document marked confidential outside the private section of the owner's own report.
+
+## Example
+
+Request: "Tuần này mọi người quan tâm gì?" Answer: the block above with the top five themes and one quote each, then one line from the helper: "Đang lên: compute access" (`rising`), with the counts of `themes` and `previous` beside it.
+
+*Next:* `digest` uses the block; `feedback` changes what counts as a topic.

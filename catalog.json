@@ -1,0 +1,138 @@
+{
+  "format": "qaci-duo.catalog",
+  "version": 1,
+  "teams": [
+    {
+      "slug": "content-creator",
+      "name": "Content Creator",
+      "release": "1.1.0",
+      "summary": "Give it a topic, a paper or an insight; it drafts posts, images and video scripts with sources, and hands over only what you approve.",
+      "category": "Marketing",
+      "outcome": "Bộ nội dung mẫu (3 ý tưởng, 1 bài có nguồn, 1 ảnh) kèm trang xem trước, trong khoảng 10 phút.",
+      "appearance": {
+        "color": "teal"
+      },
+      "setupMinutes": 10,
+      "package": "packages/content-creator.json",
+      "manifest": "teams/content-creator/team.mausteam.json",
+      "readme": "teams/content-creator/README.md",
+      "members": 1,
+      "skills": [
+        "teams/content-creator/skills/creator-onboarding/SKILL.md",
+        "teams/content-creator/skills/creator-first-run/SKILL.md",
+        "teams/content-creator/skills/creator-first-report/SKILL.md",
+        "teams/content-creator/skills/creator-brand/SKILL.md",
+        "teams/content-creator/skills/brand-voice/SKILL.md",
+        "teams/content-creator/skills/intake-brief/SKILL.md",
+        "teams/content-creator/skills/source-notes/SKILL.md",
+        "teams/content-creator/skills/content-direction/SKILL.md",
+        "teams/content-creator/skills/write-content/SKILL.md",
+        "teams/content-creator/skills/design-image/SKILL.md",
+        "teams/content-creator/skills/check-claims/SKILL.md",
+        "teams/content-creator/skills/content-qa/SKILL.md",
+        "teams/content-creator/skills/request-approval/SKILL.md",
+        "teams/content-creator/skills/deliver-package/SKILL.md",
+        "teams/content-creator/skills/content-feedback/SKILL.md",
+        "teams/content-creator/skills/production-report/SKILL.md",
+        "teams/content-creator/skills/creator-shift/SKILL.md",
+        "teams/content-creator/skills/creator-helper/SKILL.md",
+        "teams/content-creator/skills/employee-workspace/SKILL.md",
+        "teams/content-creator/skills/generate-video/SKILL.md",
+        "teams/content-creator/skills/qaci-kb-search/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Exa"
+        ]
+      },
+      "owners": [
+        "minhvg@fpt.com"
+      ]
+    },
+    {
+      "slug": "mock-tester",
+      "name": "Mock Tester",
+      "release": "0.1.0",
+      "summary": "Summarises any text you paste into three bullet points — a mock to check the Test tab end to end.",
+      "category": "Productivity",
+      "outcome": "A three-bullet summary of any text you paste",
+      "appearance": {
+        "color": "teal"
+      },
+      "setupMinutes": 1,
+      "package": "packages/mock-tester.json",
+      "manifest": "teams/mock-tester/team.mausteam.json",
+      "readme": "teams/mock-tester/README.md",
+      "members": 1,
+      "skills": [
+        "teams/mock-tester/skills/mock-summary/SKILL.md"
+      ],
+      "requires": {
+        "apps": []
+      },
+      "owners": [
+        "anhbt57@fpt.com"
+      ]
+    },
+    {
+      "slug": "social-listening",
+      "name": "Social Listening",
+      "release": "1.1.0",
+      "summary": "Tell it your organization; it reads the exports you drop and listens to the field with Exa, then reports sentiment, themes and deadlines.",
+      "category": "Research",
+      "outcome": "A listening report on day one, then a short digest every day, with quotes and deadlines checked on the organizer's own page.",
+      "appearance": {
+        "color": "teal",
+        "accent": "#0d9488",
+        "cover": [
+          "#14b8a6",
+          "#0e7490"
+        ]
+      },
+      "assets": {
+        "avatar": "assets/mascots/duo-blue/avatar.webp",
+        "mascot": {
+          "idle": "assets/mascots/duo-blue/idle.webp",
+          "working": "assets/mascots/duo-blue/working.webp",
+          "thinking": "assets/mascots/duo-blue/thinking.webp",
+          "success": "assets/mascots/duo-blue/success.webp",
+          "waiting": "assets/mascots/duo-blue/waiting.webp"
+        }
+      },
+      "i18n": {
+        "vi": {
+          "summary": "Cho biết tổ chức của bạn; nhân viên đọc file export bạn bỏ vào, lắng nghe lĩnh vực bằng Exa, rồi báo cảm xúc, chủ đề và các hạn.",
+          "outcome": "Báo cáo lắng nghe ngay ngày đầu, rồi bản tin ngắn mỗi ngày, kèm câu trích và các hạn đã kiểm trên trang của ban tổ chức."
+        }
+      },
+      "setupMinutes": 10,
+      "package": "packages/social-listening.json",
+      "manifest": "teams/social-listening/team.mausteam.json",
+      "readme": "teams/social-listening/README.md",
+      "members": 1,
+      "skills": [
+        "teams/social-listening/skills/listening-onboarding/SKILL.md",
+        "teams/social-listening/skills/listen-internal/SKILL.md",
+        "teams/social-listening/skills/listen-external/SKILL.md",
+        "teams/social-listening/skills/sentiment-themes/SKILL.md",
+        "teams/social-listening/skills/opportunities/SKILL.md",
+        "teams/social-listening/skills/research-question/SKILL.md",
+        "teams/social-listening/skills/digest/SKILL.md",
+        "teams/social-listening/skills/feedback/SKILL.md",
+        "teams/social-listening/skills/listening-first-run/SKILL.md",
+        "teams/social-listening/skills/listening-first-report/SKILL.md",
+        "teams/social-listening/skills/listening-shift/SKILL.md",
+        "teams/social-listening/skills/listening-helper/SKILL.md",
+        "teams/social-listening/skills/employee-workspace/SKILL.md"
+      ],
+      "requires": {
+        "apps": [
+          "Exa"
+        ]
+      },
+      "owners": [
+        "phucttm2@fpt.com"
+      ]
+    }
+  ]
+}

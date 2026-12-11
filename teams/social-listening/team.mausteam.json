@@ -1,0 +1,27 @@
+{
+  "format": "qaci-duo.team",
+  "version": 1,
+  "team": {
+    "name": "Social Listening",
+    "description": "Tell it your organization; it reads the exports you drop and listens to the field with Exa, then reports sentiment, themes and deadlines.",
+    "members": [
+      {
+        "key": "listener",
+        "name": "Listener",
+        "title": "Social Listening analyst",
+        "description": "Listens to the internal groups and the public field, labels sentiment and themes with quotes, tracks events, awards and deadlines, and reports each day.",
+        "appearance": {
+          "color": "teal"
+        }
+      }
+    ],
+    "room": {
+      "name": "Social Listening",
+      "bulletin": "",
+      "defaultResponder": {
+        "kind": "member",
+        "member": "listener"
+      }
+    }
+  }
+}
