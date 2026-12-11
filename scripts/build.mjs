@@ -3,10 +3,11 @@
 // workers that name their `owners` are published: `library-test` holds the workers under test, nothing else. The output is flat (packages/<id>.json,
 // skills/<name>/SKILL.md) whatever the source layout, so QACI Duo never depends on where a file sits in this repository.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCatalog, libraryChannel, splitPackage, workerLibraryFiles, workerOwners } from "./lib.mjs";
+import { libraryAssets, mascotFilesToPublish } from "./assets.mjs";
 import { loadRepository } from "./repo.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,8 +20,9 @@ const raw = (path) => `https://github.com/${repository}/raw/${branch}/${path}`;
 
 const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" })
   .split("\0").filter(Boolean);
-const { playbooks: found, workers: all, errors } = loadRepository(root, paths, { channel });
+const { playbooks: found, workers: all, errors, mascots } = loadRepository(root, paths, { channel });
 const workers = channel === "test" ? all.filter((worker) => workerOwners(splitPackage(worker.markdown).metadata).length > 0) : all;
+const readBytes = (path) => readFileSync(join(root, path));
 if (errors.length) throw new Error(`The repository has ${errors.length} problem(s); run npm test`);
 // By name, not by where the file sits (workers/<id>/skills/ or skills/), so moving a skill never changes the output.
 const playbooks = new Map([...found].sort(([a], [b]) => a.localeCompare(b)));
@@ -33,12 +35,15 @@ const write = (path, content) => {
 const entries = [];
 const usedBy = new Map();
 for (const worker of workers) {
-  const { entry, files } = workerLibraryFiles(worker.markdown, playbooks);
+  const { entry, files } = workerLibraryFiles(worker.markdown, playbooks, libraryAssets(splitPackage(worker.markdown).metadata.appearance?.mascot, mascots, readBytes));
   entries.push(entry);
   for (const file of files) write(file.path, file.content);
   const { playbooks: carriesPlaybooks, skills: carriesSkills } = splitPackage(worker.markdown).metadata;
   for (const name of [...(carriesPlaybooks ?? []), ...(carriesSkills ?? [])]) usedBy.set(name, [...(usedBy.get(name) ?? []), entry.name]);
 }
+// Each mascot set a worker uses, once, under the same path the catalog names.
+const usedMascots = workers.map((worker) => splitPackage(worker.markdown).metadata.appearance?.mascot).filter(Boolean);
+for (const file of mascotFilesToPublish(mascots, usedMascots, readBytes)) write(file.path, file.content);
 for (const playbook of playbooks.values()) write(`skills/${playbook.name}/SKILL.md`, playbook.raw);
 const catalog = buildCatalog(entries);
 write("catalog.json", `${JSON.stringify(catalog, null, 2)}\n`);
