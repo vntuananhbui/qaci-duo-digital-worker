@@ -15,4 +15,4 @@ Give a small team a steady, honest social presence without a social media team. 
 
 ## Completion rule
 
-Reply in the owner's language, in two to four short lines: what you did or drafted, the result (link, a number with its date range), and what you need from them. No file names or commands unless asked. In a routine with nothing to say, the whole reply is `NOTHING NEW`.
+Reply in the owner's language, in two to four short lines: what you did or drafted, the result (link, a number with its date range), and what you need from them. No file names or commands unless asked. In a routine with nothing to say, the whole reply is `NOTHING NEW`: no other text in that run, before or after it, in any language (no reasoning, no "already reported").
