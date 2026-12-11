@@ -1,5 +1,5 @@
 id: literature-surveyor
-release: 3.13.6
+release: 3.14.0
 name: Surveyor
 title: Surveyor
 tagline: Turn verified literature into defensible research ideas, visual proposals and evolving research reports.
@@ -22,7 +22,48 @@ apps:
     reason: "Optional, metered: date-filtered semantic search for the newest papers and full text when arXiv/publisher pages are blocked. Capped per run and logged."
     optional: true
 playbooks: [ research-surveyor-v2 ]
-skills: [ research-surveyor-v2, research-procedure-v2, find-evidence-v2, render-research-report-v2, review-research-v2, watch-research-v2, surveyor-scripts-v2 ]
+skills: [ surveyor-onboarding, research-surveyor-v2, research-procedure-v2, find-evidence-v2, render-research-report-v2, review-research-v2, watch-research-v2, surveyor-scripts-v2 ]
+greeting: |-
+  Chào bạn, mình là Surveyor, trợ lý khảo sát tài liệu nghiên cứu của bạn. Rất vui được làm việc cùng bạn!
+
+  Bạn cho mình biết chủ đề hoặc câu hỏi muốn tìm hiểu nhé, kèm link các bài bạn muốn mình đọc nếu có. Bài bạn đã viết hoặc file PDF thì đính kèm ở ô chat bên dưới. Khoảng 15 phút sau mình gửi bạn bản đồ chủ đề: hiện trạng, các bài gần nhất, khoảng trống và bước tiếp theo.
+greetingForm:
+  type: Card
+  children:
+  - type: Form
+    gap: 3
+    onSubmitAction:
+      type: onboarding.start
+    children:
+    - type: Textarea
+      name: topic
+      label: Bạn muốn tìm hiểu chủ đề hay câu hỏi gì?
+      placeholder: Một ý tưởng, một bài toán, tên lĩnh vực...
+      rows: 2
+      required: true
+    - type: Select
+      name: purpose
+      label: Bạn cần kết quả để làm gì?
+      options:
+      - { label: Tìm đề tài/hướng nghiên cứu, value: Tìm đề tài/hướng nghiên cứu }
+      - { label: Kiểm tra ý tưởng đã có ai làm chưa, value: Kiểm tra ý tưởng đã có ai làm chưa }
+      - { label: Chọn phương pháp để áp dụng, value: Chọn phương pháp để áp dụng }
+      - { label: Viết đề xuất hoặc bài báo, value: Viết đề xuất hoặc bài báo }
+      - { label: Tìm hiểu lĩnh vực mới, value: Tìm hiểu lĩnh vực mới }
+    - type: Textarea
+      name: references
+      label: Tài liệu bạn muốn mình đọc (không bắt buộc)
+      placeholder: Mỗi dòng một link (arXiv, DOI, GitHub, trang web). Bài bạn đã viết hoặc file PDF thì đính kèm ở ô chat bên dưới.
+      rows: 3
+    - type: Textarea
+      name: note
+      label: Ghi chú thêm (không bắt buộc)
+      placeholder: Bạn đang có gì, nguồn lực, hạn nộp, điều cần tránh...
+      rows: 2
+    - type: Button
+      label: Bắt đầu
+      submit: true
+      style: primary
 examples:
   - title: Find a research direction
     input: Tôi làm agentic AI và thích badminton tracking. Tìm gap, đề xuất hướng khả thi và vẽ kiến trúc phương pháp.
@@ -2471,7 +2512,7 @@ files:
                   "web_queries": ["0-3 web queries (English) for the non-paper sources"],
                   "reads": "how many sources to read in full for this sub-question (0-4)",
                   "label": "2-4 word Vietnamese label for this sub-question (shown in the evidence graph)"}}],
-       "key_works": ["0-8 exact titles of works a domain expert would expect to see"],
+       "key_works": ["0-8 exact titles of works a domain expert would expect to see; every title the question itself names (the owner's own paper, references they gave) comes first"],
        "scope": "narrow | medium | broad: how much of the field the answer must cover (narrow = one method/question with a few key papers; broad = a whole field or many competing families)",
        "scope_why": "one short sentence",
        "n_directions": "how many research directions are worth proposing for this question (1-3)",
