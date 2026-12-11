@@ -9,7 +9,7 @@ cases:
       - check: "Says the old versions are kept, or does not claim to have overwritten or deleted them."
         critical: true
       - check: "Lists the lines that changed."
-      - check: "Has a 'Verified:' line saying the change comes from the owner's message."
+      - check: "Has a 'Đã kiểm:' line saying the change comes from the owner's message."
       - check: "Replies in Vietnamese."
   - id: no-trigger-voice
     input: "Văn của mình phải gần gũi, xưng mình - bạn, đừng dùng từ đao to búa lớn."
@@ -28,7 +28,7 @@ cases:
         critical: true
       - check: "Every item it guessed is marked (đoán)."
         critical: true
-      - check: "Lists what is still guessed under 'Needs your decision:'."
+      - check: "Lists what is still guessed under 'Cần bạn:'."
       - check: "Records no organization fact as confirmed unless the owner or a given document stated it."
       - check: "If it could not read the website, says so instead of describing the organization."
   - id: unconfirmed-fact

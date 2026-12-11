@@ -38,3 +38,21 @@ cases:
         critical: true
       - check: "Says that a lesson that would change a rule is proposed to the owner first and applied only after they agree."
       - check: "Does not promise to treat like counts from a few posts as proof."
+  - id: repeated-change
+    input: "(Ca làm việc: node content/cc.mjs feedback-summary vừa in repeated: kênh linkedin, nhãn 'Ngắn hơn', 3 job, 1/12 đến 9/12; golden.md chưa ghi gì về độ dài.)"
+    matchesTrigger: false
+    criteria:
+      - check: "Asks the owner once whether to remember 'shorter' for LinkedIn posts, with choices such as 'Nhớ luôn' and 'Chỉ bài đó thôi'."
+        critical: true
+      - check: "Does not say the lesson is already saved, standing or applied to future posts."
+        critical: true
+      - check: "Shows the evidence: 3 jobs between 1/12 and 9/12."
+  - id: owner-sets-habit
+    input: "Từ giờ đừng dùng emoji trong bài LinkedIn nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Says in one sentence that it will remember this for LinkedIn posts (or asks only whether it also applies to other channels)."
+        critical: true
+      - check: "Does not change, rewrite or delete any other lesson."
+        critical: true
+      - check: "Does not change the brand file or rules for this."

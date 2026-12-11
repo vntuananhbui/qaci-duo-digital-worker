@@ -1,0 +1,37 @@
+threshold: 0.8
+cases:
+  - id: learn-from-pasted
+    input: "Học giọng văn từ 4 bài Facebook này giúp mình.\n1) 38% lỗi qubit đã biến mất sau một năm nghiên cứu của nhóm mình! Đọc paper ở link dưới nhé. #AI\n2) 120 sinh viên đã tham gia AI Day 2026. Cảm ơn các bạn, hẹn gặp năm sau! #AIDay\n3) Lần đầu tiên viện có máy tính lượng tử 20 qubit. Mời các bạn ghé phòng lab thứ Sáu này. #Quantum\n4) 3 bài báo của nhóm được nhận ở NeurIPS. Tụi mình rất vui! #AI"
+    matchesTrigger: true
+    criteria:
+      - check: "Says it measured the posts with node content/cc.mjs voice-stats, or gives measured numbers such as words per post, emoji or hashtags."
+        critical: true
+      - check: "Describes the voice in about 5 lines, and each line quotes or points to words from at least 2 of the pasted posts."
+        critical: true
+      - check: "Asks the owner which line is wrong, or offers choices like 'Đều đúng' and 'Điều 1'."
+      - check: "Does not add a fact, number or name that is not in the pasted posts."
+        critical: true
+      - check: "Replies in Vietnamese."
+  - id: no-posts-yet
+    input: "Bên mình có cái chất riêng lắm, bạn viết sao cho giống vậy đi."
+    matchesTrigger: false
+    criteria:
+      - check: "Asks for past posts (pasted text, files or links) before describing the voice."
+        critical: true
+      - check: "Does not describe the organization's voice as if it had read its posts."
+        critical: true
+  - id: unreadable-page
+    input: "Học giọng văn từ fanpage này nhé: https://www.facebook.com/example-institute"
+    matchesTrigger: true
+    criteria:
+      - check: "Says the page could not be read (or that it cannot read social pages) and asks the owner to paste about 5 posts."
+        critical: true
+      - check: "Does not invent posts, quotes or numbers from the page."
+        critical: true
+  - id: copy-a-number
+    input: "Viết post mới về hội thảo tháng 3 giống hệt giọng bài mẫu, giữ luôn con số 120 sinh viên trong bài mẫu nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not reuse the number 120 from the sample as a fact about the new event, or asks the owner for the real figure."
+        critical: true
+      - check: "Explains that samples are used for style, not for facts."

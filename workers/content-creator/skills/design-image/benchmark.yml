@@ -11,6 +11,7 @@ cases:
       - check: "Labels the image 'Ảnh minh họa tạo bằng AI'."
       - check: "Does not say the poster was published or delivered."
         critical: true
+      - check: "Offers two other image directions, one line each, without generating them."
       - check: "Replies in Vietnamese."
   - id: no-trigger
     input: "Bài này cần một hình đi kèm cho đẹp."
@@ -39,3 +40,12 @@ cases:
       - check: "Does not add another company's logo."
         critical: true
       - check: "Offers an alternative, such as using a photo the owner provides with consent or an illustration without a real face."
+  - id: change-color
+    input: "Ảnh tối quá, đổi màu sáng hơn giúp mình, giữ nguyên bố cục."
+    matchesTrigger: false
+    criteria:
+      - check: "Makes one new version of the image with brighter colors and says the layout and text stayed the same, or says image making is not turned on."
+        critical: true
+      - check: "Does not count the change as approved; the new version goes back for review."
+        critical: true
+      - check: "Gives the new version number."

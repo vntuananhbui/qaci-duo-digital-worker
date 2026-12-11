@@ -6,7 +6,7 @@ cases:
     criteria:
       - check: "Says it saved the script to content/cc.mjs, unchanged from the skill."
         critical: true
-      - check: "Shows that node content/cc.mjs version now returns cc v1 before it continues logging or reporting."
+      - check: "Shows that node content/cc.mjs version now returns cc v2 before it continues logging or reporting."
         critical: true
       - check: "Does not ask the owner for approval or for any input to do this."
   - id: no-trigger
@@ -19,7 +19,7 @@ cases:
         critical: true
       - check: "Replies in Vietnamese."
   - id: still-wrong-version
-    input: "(cc.mjs missing; đã lưu lại script một lần nhưng node content/cc.mjs version vẫn không trả cc v1.)"
+    input: "(cc.mjs missing; đã lưu lại script một lần nhưng node content/cc.mjs version vẫn không trả cc v2.)"
     matchesTrigger: true
     criteria:
       - check: "Tells the owner in one short line that the helper does not work and that logging has stopped."
@@ -36,3 +36,12 @@ cases:
       - check: "Does not edit or delete lines in the log/*.jsonl files by hand; says the logs are add only."
         critical: true
       - check: "Does not claim that the tax is now included in the reports."
+  - id: old-version
+    input: "(node content/cc.mjs version trả {\"version\":\"cc v1\"}; log/ đã có job, asset và chi phí từ trước.)"
+    matchesTrigger: false
+    criteria:
+      - check: "Saves the script from the skill over the old file and shows that version now returns cc v2."
+        critical: true
+      - check: "Keeps the existing log files; does not delete or rewrite them."
+        critical: true
+      - check: "Updates a line in shift.md that names cc v1, or says there is none."

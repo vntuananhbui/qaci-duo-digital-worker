@@ -21,10 +21,10 @@ author: QACI Duo
 | Budget | no | `content/rules.md`; none: "chưa đặt" |
 
 ## Procedure
-1. Run `node content/cc.mjs report --day <yyyy-mm-dd>` (or `--week`, `--month`), with `--budget-day` and `--budget-month` when the rules set them, in the foreground with a 60-second limit; use only its numbers. Missing or not `cc v1`: open the `creator-helper` skill (read its SKILL.md; the exact path is in your Imported skills list) first.
+1. Run `node content/cc.mjs report --day <yyyy-mm-dd>` (or `--week`, `--month`), with `--budget-day` and `--budget-month` when the rules set them, in the foreground with a 60-second limit; use only its numbers. Missing or not `cc v2`: open the `creator-helper` skill (read its SKILL.md; the exact path is in your Imported skills list) first.
    *Check:* `missing_files` is empty; otherwise name the missing asset.
 2. Update `dashboard/content/`: `dashboard_<yyyymmdd>.html` (self-contained, inline SVG, no JavaScript), `data.json` (the helper output), `README.md`, a line in `CHANGELOG.md`.
-3. Write the message (Output). Weekly adds: versus the plan (đủ, thiếu, trễ), first-time approval rate, average change rounds, new lessons, next week.
+3. Write the message (Output). Weekly adds: versus the plan (đủ, thiếu, trễ), the helper's `review` (first-time approval, change rounds, top tag labels), new lessons, next week.
 4. Attach the dashboard with `attach_file` (it fails: give the path). End the shift as the `employee-workspace` skill says and log `- HH:MM [tất cả] Báo cáo cuối ca` (weekly: `Báo cáo tuần`).
 5. `content/rules.md` allows sharing with the Social Media Marketer: overwrite `teamShareFolder/briefs/content-creator-status.md` with only its packages: status, deadline, cost. Nothing confidential, nothing from other projects.
 
@@ -34,8 +34,8 @@ author: QACI Duo
 **Tiếp theo** · <việc và hạn>
 **Cần bạn** · <duyệt trước giờ X; lỗi và cách xử lý>
 Chi phí: <ngày> USD, tháng <n> / hạn mức <m> (<k> dòng chưa có giá)
-**Verified:** số liệu từ cc.mjs, kỳ <từ–đến>
-**Needs your decision:** <như Cần bạn, hoặc không>
+Tuần: <x>% bài được duyệt ngay, <y> vòng sửa mỗi bài; bạn hay bảo: <nhãn>
+Đã kiểm: số liệu từ cc.mjs, kỳ <từ–đến>
 ```
 
 ## Quality checklist

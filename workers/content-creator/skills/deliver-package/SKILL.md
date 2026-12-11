@@ -14,7 +14,7 @@ Delivering is an outside action: in chat the owner's words are the permission; i
 
 ## When to use
 - The job is `approved`, or the owner says to deliver.
-- **Not for:** publishing; the Social Media Marketer publishes.
+- **Not for:** posting; hand the package to whoever posts.
 
 ## Inputs
 | Input | Required | Default |
@@ -36,8 +36,8 @@ Delivering is an outside action: in chat the owner's words are the permission; i
 ## Output
 ```
 Đã giao gói <id> v<n> cho <bên nhận>: <n> asset — <nơi>
-**Verified:** đủ điều kiện Content Ready; chỉ bản đã duyệt được giao
-**Needs your decision:** <phản hồi của bên nhận, hoặc không>
+Đã kiểm: đủ điều kiện Content Ready; chỉ bản đã duyệt được giao
+Cần bạn: <phản hồi của bên nhận, nếu có>
 ```
 
 ## Quality checklist

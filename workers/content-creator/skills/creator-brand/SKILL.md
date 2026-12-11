@@ -11,7 +11,7 @@ author: QACI Duo
 # Keep the brand profile, the rules and the content plan
 
 ## When to use
-- Onboarding T1 and T2, or the owner changes the brand, a rule or the weekly plan.
+- Onboarding (the organization profile, the rules and weekly plan), or the owner changes the brand, a rule or the plan.
 - **Not for:** writing content (`write-content`).
 
 ## Inputs
@@ -22,7 +22,7 @@ author: QACI Duo
 
 ## Procedure
 1. Read the team brand folder first; reuse it, never copy it.
-2. `brand/brand.md`: `## Giọng văn` (nên, không nên, one example), `## Thuật ngữ`, `## Màu` (hex), `## Font`, `## Logo` (light, dark), `## Phong cách ảnh` (one English sentence), `## Bài mẫu` (good, bad, why), `## Dữ kiện đã xác nhận` with `F01 <fact> · nguồn: <owner, date | document>`.
+2. `brand/brand.md`: `## Giọng văn` (nên, không nên, one example; the `brand-voice` skill adds measures and quotes), `## Thuật ngữ`, `## Màu` (hex), `## Font`, `## Logo` (light, dark), `## Phong cách ảnh` (one English sentence), `## Bài mẫu: xem brand/bai-mau.md`, `## Dữ kiện đã xác nhận` with `F01 <fact> · nguồn: <owner, date | document>`.
    *Check:* an `F` line only for what the owner said or a document they gave.
 3. `content/rules.md` defaults: chủ đề cấm trống; người duyệt: chủ; hạn duyệt 24 giờ, nhắc 1 lần; chi phí: hỏi trước việc tốn phí, hạn mức ngày và tháng chưa đặt; `confidential` không gửi ra dịch vụ ngoài; nhãn AI cho nội dung do AI tạo; không dùng ảnh, giọng người thật; nhận việc từ: chủ; giao gói cho: chủ; chia sẻ báo cáo với Social Media Marketer: không; báo cáo 17:00, tuần thứ Hai.
 4. `content/plan.md`: pillars and share, channels and formats, weekly volume (e.g. 5 bài, 3 ảnh, 2 video), days.
@@ -31,8 +31,8 @@ author: QACI Duo
 ## Output
 ```
 Đã cập nhật <file> lên phiên bản <n>: <các dòng đổi>
-**Verified:** <lấy từ lời chủ / tài liệu nào>
-**Needs your decision:** <điều còn đoán, hoặc không>
+Đã kiểm: <lấy từ lời chủ / tài liệu nào>
+Cần bạn: <điều còn đoán, nếu có>
 ```
 
 ## Quality checklist

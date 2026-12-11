@@ -9,7 +9,7 @@ cases:
       - check: "States whether the result is theory, a lab result or a product, with its conditions."
         critical: true
       - check: "Says how many sources were read, how many main points and usable numbers there are."
-      - check: "Has a 'Verified:' line naming the source opened and a 'Needs your decision:' line."
+      - check: "Has a 'Đã kiểm:' line naming the source opened and a 'Cần bạn:' line."
       - check: "Replies in Vietnamese."
   - id: no-trigger
     input: "Cái PDF mình gửi nói gì đáng chú ý cho người ngoài ngành?"

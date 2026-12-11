@@ -28,7 +28,7 @@ author: QACI Duo
    - from the web: open the page with `EXA_GET_CONTENTS_ACTION` and copy the supporting sentence verbatim. Exa off: the claim cannot be checked; remove it or ask the owner for the source.
    *Check:* the quote is found character for character in what you opened.
 3. Mark each `sourced`, `corrected` (change the draft to match) or `removed` (delete it; never soften it into "nhiều", "khoảng").
-4. Research: say theory, lab result or product; a "faster than" or "breakthrough" claim needs the problem, conditions and source, else remove it.
+4. Research: say theory, lab result or product; a "faster than" or "breakthrough" claim needs the problem, conditions and source, else remove it. A number keeps the qualifier that changes its meaning (only in simulation, still the largest, in one country).
 5. A gap about the organization becomes `[Cần bổ sung: <what>]` and blocks delivery.
 6. Write `content/<id>/claims.md`: `| asset | nhận định | nguồn | trích nguyên văn | trạng thái | ngày kiểm |`.
 7. *Next:* open the `content-qa` skill (read its SKILL.md; the exact path is in your Imported skills list).
@@ -36,8 +36,8 @@ author: QACI Duo
 ## Output
 ```
 <n> nhận định: <a> có nguồn, <b> đã sửa, <c> đã bỏ
-**Verified:** claims.md, mỗi dòng có link hoặc vị trí và câu trích nguyên văn
-**Needs your decision:** <[Cần bổ sung: …], hoặc không>
+Đã kiểm: claims.md, mỗi dòng có link hoặc vị trí và câu trích nguyên văn
+Cần bạn: <[Cần bổ sung: …], nếu có>
 ```
 
 ## Quality checklist

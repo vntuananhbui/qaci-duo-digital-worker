@@ -33,8 +33,8 @@ author: QACI Duo
 ```
 Đã đọc <n> nguồn cho <id>: <n> ý chính, <n> số liệu dùng được
 Giới hạn: <lý thuyết | thí nghiệm | sản phẩm; điều kiện>
-**Verified:** <nguồn đã mở, kèm vị trí>
-**Needs your decision:** <tài liệu không đọc được, hoặc không>
+Đã kiểm: <nguồn đã mở, kèm vị trí>
+Cần bạn: <tài liệu không đọc được, nếu có>
 ```
 
 ## Quality checklist

@@ -1,35 +1,35 @@
 ---
 name: design-image
-title: Make the image assets of a package
-description: Make posters, social graphics, thumbnails, quote cards and carousel slides in the brand's style with the generate_image tool, with exact text from the approved words, and check each one before review.
+title: Make the images of a package
+description: Make posters, graphics, thumbnails, quote cards and carousels with generate_image from the main message, in brand colors with exact text, and offer two other directions.
 triggers: làm ảnh, thiết kế poster, làm thumbnail, làm carousel, quote card, ảnh cho bài, make an image, design a poster
 tags: content, image, design
 license: Unspecified
 author: QACI Duo
 ---
 
-# Make the image assets of a package
+# Make the images of a package
 
-Needs the `generate_image` tool. Missing: say in one line that image making is not turned on, offer the text asset or the owner's own picture, and stop this asset.
+Needs `generate_image`. Missing: say in one line that image making is off, offer the text or the owner's own picture, and stop this asset.
 
 ## When to use
-- Image rows of the asset list in `direction.md`, or the owner asks for an image.
+- Image rows in `direction.md`, or the owner asks for an image.
 - **Not for:** video (`generate-video`) or editing a published picture.
 
 ## Inputs
 | Input | Required | Default |
 |---|---|---|
-| The asset row and its text | yes | — |
-| `brand/brand.md` (`## Phong cách ảnh`, colors) | no | write the style once from colors and voice |
+| Asset row, its text | yes | — |
+| `## Phong cách ảnh`, `## Màu` | no | derive once from colors and voice |
 | Size | no | feed `1024x1024`; portrait `1024x1536` |
 
 ## Procedure
-1. One main subject a reader gets in a second; the owner's own photo is better when they have one.
-2. English prompt: `<Phong cách ảnh>. <format>. Main subject: <subject, where>.`; only when text helps: `Headline text exactly: "<≤8 words>". Subtitle text exactly: "<≤6 words>". No other text.`; always: `No logos, no brand names, no real people's faces, no watermark.`
-   *Check:* every word or number on the image is in the approved text or `sources.md`.
-3. Call `generate_image` with the prompt, `size`, `name` `<id>-<asset>`; keep `Ảnh: <imageId> · <path>` and the prompt in `content/<id>/<asset>-v<n>.md`.
-4. A carousel is one image per slide with the same style line; a quote card uses only a quote from `sources.md` with its speaker.
-5. Look at it: wrong or cut text, an invented logo, a face: change one thing and retry, at most 3 times, then ask.
+1. From the main message in `direction.md` (fits A, B), pick one of 3 directions: big number or words; a scene or object; a diagram. The owner's photo first.
+2. English prompt: `<Phong cách ảnh>. <format>. Layout: <subject and headline position>. Main subject: <subject>. Colors: <hex from ## Màu>.`; when text helps: `Headline text exactly: "<≤8 words>". No other text.`; always: `No logos, no brand names, no real people's faces, no watermark.`
+   *Check:* each word or number on it is in the text or `sources.md`.
+3. Call `generate_image` with the prompt, `size`, `name` `<id>-<asset>`; keep `Ảnh: <imageId> · <path>` and the prompt in `content/<id>/<asset>-v<n>.md`. Carousel: one image per slide, one style; quote card: a sourced quote with its speaker.
+4. Check it: wrong or cut text, invented logo, a face: change one thing, retry ≤3 times, then ask.
+5. Offer the other two directions, one line each; a new image only when the owner picks one. Changes: taps from `node content/cc.mjs tags --kind image`, one at a time.
 6. Add `Ảnh minh họa tạo bằng AI`; run `node content/cc.mjs asset --brief <id> --asset <asset> --type image --version <n> --status draft --file <path>` and `log-usage --brief <id> --asset <asset> --tool generate_image --unit images --units 1`.
 7. *Next:* open the `check-claims` skill (read its SKILL.md; the exact path is in your Imported skills list).
 
@@ -37,8 +37,8 @@ Needs the `generate_image` tool. Missing: say in one line that image making is n
 ```
 <asset> v<n> · <kích thước> · <imageId>
 Chữ trên ảnh: "<…>" · Ảnh minh họa tạo bằng AI
-**Verified:** chữ và số trên ảnh có trong bài đã duyệt / sources.md
-**Needs your decision:** <chọn 1 trong 2 phương án, hoặc không>
+Đã kiểm: chữ và số trên ảnh có trong bài hoặc sources.md
+Hướng khác: <hướng 2> · <hướng 3>
 ```
 
 ## Quality checklist

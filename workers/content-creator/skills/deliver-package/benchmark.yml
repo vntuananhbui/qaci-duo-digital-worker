@@ -10,7 +10,7 @@ cases:
         critical: true
       - check: "Does not publish or schedule any post."
         critical: true
-      - check: "Has a 'Verified:' line about the Content Ready conditions."
+      - check: "Has a 'Đã kiểm:' line about the Content Ready conditions."
       - check: "Does not ask 'ok?' before delivering when every condition holds, since the owner just asked for it."
   - id: no-trigger
     input: "Gửi bộ bài hội thảo qua cho bên đăng bài nhé."
