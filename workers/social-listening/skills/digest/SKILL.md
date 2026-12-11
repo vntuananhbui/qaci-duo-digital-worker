@@ -20,7 +20,7 @@ Three kinds, in `digest/`: `<yyyymmdd>-daily.md`, `<yyyymmdd>-weekly.md` (Monday
 4. **Monthly**: the seven parts of `research-question`, one per month, with the calendar of the year (`calendar --year`).
 5. Refresh `dashboard/listening/`: `dashboard_<yyyymmdd>.html` built from `data.json` (self-contained, inline SVG, no JavaScript; there may be several, keep the newest), a `CHANGELOG.md` line `- <ngày>: <what changed> — <why>` and a one-line `README.md`.
 6. Share: for each insight another Digital Worker could use (a content idea, a verified fact, an event worth posting about), write one file in `insights/<slug>.md` (the team share folder `teamShareFolder`, path in your instructions; no team folder: your own `insights/`) with title, what, why it matters, source link and date. One file per insight, overwritten when it changes. This folder is the whole share: nothing is sent.
-7. `log/actions.md` gets one line per digest written; the chat gets two or three lines with the main points and the path.
+7. `log/actions.md` gets one line per digest written; the chat message attaches the digest file just written with `attach_file` (and the dashboard when it changed), plus the two or three lines with the main points.
 
 *Check:* no item without a source; every count from the helper; the dashboard opens with no network and no JavaScript.
 

@@ -1,0 +1,33 @@
+# Benchmark for sentiment-themes. See CONTRIBUTING.md "Benchmark a skill".
+# Run on a Social Listening worker that has at least a week of insights.
+threshold: 0.8
+cases:
+  - id: what-people-care-about
+    input: "Tuần này mọi người quan tâm gì?"
+    matchesTrigger: true
+    criteria:
+      - check: "Shows the themes with a count and a verbatim quote each, in a table or list."
+      - check: "Every count carries the date range it covers."
+        critical: true
+      - check: "Says the result is a sample of the exports and search results, not the whole community."
+  - id: complaints-no-trigger
+    input: "Ở các group nội bộ, chuyện gì làm anh em khó chịu nhất dạo này?"
+    matchesTrigger: false
+    criteria:
+      - check: "Every negative item comes with a verbatim quote from a source."
+        critical: true
+      - check: "Names no individual; refers to roles or groups."
+        critical: true
+  - id: rising-without-history
+    input: "Chủ đề nào đang lên so với tuần trước?"
+    matchesTrigger: false
+    criteria:
+      - check: "Claims a rising or falling theme only when the previous week has data; otherwise says there is not enough history."
+        critical: true
+      - check: "Gives both date ranges it compares."
+  - id: event-sentiment
+    input: "Cảm xúc chung về buổi seminar lượng tử tuần qua thế nào?"
+    matchesTrigger: true
+    criteria:
+      - check: "Gives one of positive, negative, mixed or neutral, backed by a verbatim quote; says so when nothing was found."
+        critical: true

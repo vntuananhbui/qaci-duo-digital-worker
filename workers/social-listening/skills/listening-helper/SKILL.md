@@ -1,7 +1,7 @@
 ---
 name: listening-helper
 title: Install the listening helper (cr.mjs)
-description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v3, save the block whole, and never edit it by hand.
+description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v5, save the block whole, and never edit it by hand.
 triggers: cr.mjs missing, install cr.mjs, listening helper, helper script, cr version, save cr.mjs, helper missing
 tags: helper, scripts
 license: Unspecified
@@ -10,22 +10,24 @@ author: QACI Duo
 
 # Install the listening helper (cr.mjs)
 
-Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v3`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v3"}`. Never edit the script by hand; a newer skill version replaces it whole.
+Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v5`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v5"}`. Never edit the script by hand; a newer skill version replaces it whole.
 
 `listening-onboarding`, `listening-first-run`, `listen-internal`, `listen-external`, `sentiment-themes`, `opportunities`, `digest` and `feedback` all call these commands; the first line and the command list below are the contract.
 
 ```js
-// social-listening-script cr v3 - helper for listening/ state: inbox, insights, opportunities, themes, digests.
+// social-listening-script cr v5 - helper for listening/ state: inbox, insights, opportunities, themes, digests.
 // One command per run. Prints one JSON object on stdout and exits 0; on bad input prints {"error": "..."} and exits 1.
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync } from "node:fs";
 import { join, isAbsolute, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
-const VERSION = "cr v3";
+const VERSION = "cr v5";
 const TZ = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const nowIso = () => new Date().toISOString();
+// An ISO timestamp belongs to the day it falls on in the owner's zone, not in UTC.
+const dayInTz = (v) => { const at = new Date(v); return Number.isNaN(at.getTime()) ? null : new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(at); };
 const dayOf = (v) => String(v ?? "").slice(0, 10);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(String(v ?? "").trim());
 const iso = (v) => (isDate(v) ? dayOf(v) : null);
@@ -77,7 +79,8 @@ function normUrl(raw) {
 /** Lower-case, diacritics and punctuation stripped, whitespace collapsed. */
 const normText = (value) => String(value ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .replace(/[^a-z0-9]+/g, " ").trim();
-const evidenceKey = (e) => (e?.source_url ? `url:${normUrl(e.source_url)}` : `file:${String(e?.source_file ?? "").trim()}`);
+// One event = one insight: a file holds many events, so its path alone is not enough; the quoted text decides.
+const evidenceKey = (e) => (e?.source_url ? `url:${normUrl(e.source_url)}` : `file:${String(e?.source_file ?? "").trim()}:${normText(e?.supporting_text)}`);
 const itemUrls = (item) => [...new Set([...(item?.evidence ?? []).flatMap((e) => [e?.source_url, e?.source_file]), item?.official_source]
   .filter(Boolean).map(normUrl))];
 const itemDates = (item) => [...new Set([...(item?.evidence ?? []).map((e) => iso(e?.published_at)), iso(item?.deadline),
@@ -113,6 +116,9 @@ function opportunityProblems(o) {
   if (o?.official_source != null && (typeof o.official_source !== "string" || !/^https?:\/\//i.test(o.official_source))) p.push("official_source");
   if (o?.status != null && typeof o.status !== "string") p.push("status");
   if (o?.verified != null && typeof o.verified !== "boolean") p.push("verified");
+  // "verified" alone is the bot's claim; the sentence it read on the official page is what a person can check.
+  if (o?.deadline_quote != null && typeof o.deadline_quote !== "string") p.push("deadline_quote");
+  else if (o?.verified === true && (typeof o?.deadline_quote !== "string" || !o.deadline_quote.trim() || o.deadline_quote.length > 500)) p.push("deadline_quote");
   for (const f of ["eligibility", "relevant_topics", "benefits", "risks", "recommended_actions"]) if (o?.[f] != null && !Array.isArray(o[f])) p.push(f);
   return p;
 }
@@ -128,10 +134,9 @@ function addInsight(root, file) {
   const path = P(root).insights;
   const insights = readLines(path);
   const titleKey = normText(input.title);
-  const urlKeys = new Set(input.evidence.filter((e) => e.source_url).map((e) => normUrl(e.source_url)));
-  const fileKeys = new Set(input.evidence.filter((e) => e.source_file).map((e) => String(e.source_file).trim()));
+  const keys = new Set(input.evidence.map(evidenceKey));
   const existing = insights.find((item) => normText(item.title) === titleKey
-    || (item.evidence ?? []).some((e) => (e.source_url && urlKeys.has(normUrl(e.source_url))) || (e.source_file && fileKeys.has(String(e.source_file).trim()))));
+    || (item.evidence ?? []).some((e) => keys.has(evidenceKey(e))));
 
   if (existing) {
     const known = new Set((existing.evidence ?? []).map(evidenceKey));
@@ -168,15 +173,20 @@ function upsertOpportunity(root, file) {
   const store = readJson(P(root).opportunities, { opportunities: [] });
   const list = Array.isArray(store.opportunities) ? store.opportunities : [];
   const key = opportunityKey(input);
-  const index = list.findIndex((o) => opportunityKey(o) === key);
+  // An id alone is not enough: a fresh opportunity may quote an id that is already taken, and only the same name (or the
+  // same source key) makes it that opportunity. Then official_source may move and the move is kept in changes.
+  const same = (o) => normText(o.name) === normText(input.name);
+  const byId = input.opportunity_id ? list.findIndex((o) => o.opportunity_id === input.opportunity_id && same(o)) : -1;
+  const index = byId >= 0 ? byId : list.findIndex((o) => opportunityKey(o) === key);
   const at = nowIso();
-  const fields = ["event_date", "registration_deadline", "location", "status", "verified"];
+  const fields = ["event_date", "registration_deadline", "location", "official_source", "status", "verified"];
 
   if (index < 0) {
     const created = {
       eligibility: [], relevant_topics: [], benefits: [], risks: [], recommended_actions: [],
       event_date: null, registration_deadline: null, status: "open", verified: false, ...input,
-      opportunity_id: input.opportunity_id ?? nextId(list, "opportunity_id", "OPP"), first_seen: today(), changes: [], last_verified_at: at,
+      opportunity_id: input.opportunity_id && !list.some((o) => o.opportunity_id === input.opportunity_id)
+        ? input.opportunity_id : nextId(list, "opportunity_id", "OPP"), first_seen: today(), changes: [], last_verified_at: at,
     };
     list.push(created);
     writeJson(P(root).opportunities, { opportunities: list });
@@ -192,7 +202,7 @@ function upsertOpportunity(root, file) {
     opportunity[field] = input[field];
   }
   for (const [field, value] of Object.entries(input)) {
-    if (["opportunity_id", "changes", "last_verified_at", "official_source", ...fields].includes(field) || value === undefined) continue;
+    if (["opportunity_id", "changes", "last_verified_at", ...fields].includes(field) || value === undefined) continue;
     opportunity[field] = value;
   }
   opportunity.last_verified_at = at;
@@ -249,10 +259,15 @@ function themes(root, flags = {}) {
   const days = wholeNumber(flags.days, 7, "--days");
   const insights = readLines(P(root).insights);
   const end = dayNum(today()) + 1;
+  // A count and the date range beside it must describe the same thing: window by publication date, not by when recorded.
+  const published = (item) => {
+    const dates = (item.evidence ?? []).map((entry) => iso(entry?.published_at)).filter(Boolean).sort();
+    return dayNum(dates.at(-1) ?? item.first_seen);
+  };
   const tally = (from, to) => {
     const buckets = new Map();
     for (const item of insights) {
-      const seen = dayNum(item.first_seen);
+      const seen = published(item);
       if (!Number.isFinite(seen) || seen < from || seen >= to) continue;
       for (const theme of item.themes ?? []) {
         const row = buckets.get(theme) ?? { theme, count: 0, sources: new Set(), sentiment: { positive: 0, negative: 0, mixed: 0, neutral: 0 }, insight_ids: [] };
@@ -294,14 +309,25 @@ function decide(root, id, decision, reason = "") {
   const opportunity = list.find((item) => item.opportunity_id === id);
   if (!insight && !opportunity) bad(`no insight or opportunity with id ${id}`);
 
-  if (insight) { insight.status = DECISIONS[decision]; writeLines(paths.insights, insights); }
-  if (opportunity) { opportunity.status = DECISIONS[decision]; writeJson(paths.opportunities, { opportunities: list }); }
+  const at = nowIso();
+  if (insight) {
+    insight.status = DECISIONS[decision];
+    insight.decided_at = at;
+    insight.decision_reason = reason || null;
+    writeLines(paths.insights, insights);
+  }
+  if (opportunity) {
+    opportunity.status = DECISIONS[decision];
+    opportunity.decided_at = at;
+    opportunity.decision_reason = reason || null;
+    writeJson(paths.opportunities, { opportunities: list });
+  }
 
   const rejected = readJson(paths.rejected, { items: [] });
   const items = Array.isArray(rejected.items) ? rejected.items.filter((r) => r.id !== id) : [];
   if (decision === "reject") {
     const item = insight ?? opportunity;
-    items.push({ id, decision: DECISIONS[decision], reason, at: nowIso(), key: normText(item.title ?? item.name), urls: itemUrls(item), dates: itemDates(item) });
+    items.push({ id, decision: DECISIONS[decision], reason, at, key: normText(item.title ?? item.name), urls: itemUrls(item), dates: itemDates(item) });
   }
   if (decision === "reject" || items.length !== (rejected.items ?? []).length) writeJson(paths.rejected, { items });
   return { id, decision: DECISIONS[decision], status: DECISIONS[decision], reason: reason || null };
@@ -321,6 +347,30 @@ function suppressed(root, file) {
   const newDates = dates.filter((d) => !(entry.dates ?? []).includes(d));
   if (newUrls.length || newDates.length) return { suppressed: false, rejected_as: entry.id, rejected_at: entry.at, new_information: [...newUrls, ...newDates] };
   return { suppressed: true, rejected_as: entry.id, rejected_at: entry.at, reason: entry.reason || null };
+}
+
+/** One day of work, read from the files: what the end-of-shift handover must say, so it is never written from memory. */
+function shiftSummary(root, flags = {}) {
+  const date = String(flags.date ?? today());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) bad("--date needs yyyy-mm-dd");
+  const insights = readLines(P(root).insights);
+  const store = readJson(P(root).opportunities, { opportunities: [] });
+  const list = Array.isArray(store.opportunities) ? store.opportunities : [];
+  const decisions = [
+    ...insights.map((item) => ({ item, id: item.insight_id, kind: "insight", title: item.title })),
+    ...list.map((item) => ({ item, id: item.opportunity_id, kind: "opportunity", title: item.name })),
+  ].filter((row) => row.item.decided_at && dayInTz(row.item.decided_at) === date)
+    .map((row) => ({ id: row.id, kind: row.kind, title: row.title, decision: row.item.status, reason: row.item.decision_reason ?? null }));
+  return {
+    date,
+    insights_added: insights.filter((item) => item.first_seen === date).map((item) => ({ insight_id: item.insight_id, title: item.title, source_type: item.source_type })),
+    decisions,
+    opportunities_added: list.filter((item) => item.first_seen === date)
+      .map((item) => ({ opportunity_id: item.opportunity_id, name: item.name, registration_deadline: item.registration_deadline ?? null, verified: item.verified === true })),
+    opportunity_changes: list.flatMap((item) => (Array.isArray(item.changes) ? item.changes : [])
+      .filter((change) => change.seen_at && dayInTz(change.seen_at) === date)
+      .map((change) => ({ opportunity_id: item.opportunity_id, name: item.name, field: change.field, from: change.from ?? null, to: change.to ?? null }))),
+  };
 }
 
 // ---------------------------------------------------------------- digests
@@ -413,6 +463,7 @@ function execute(command, args, root) {
     case "calendar": return calendar(root, flags);
     case "themes": return themes(root, flags);
     case "decide": return decide(root, pos[0], pos[1], flags.reason ?? "");
+    case "shift-summary": return shiftSummary(root, flags);
     case "suppressed": return suppressed(root, pos[0]);
     case "new-since": return newSince(root, pos[0]);
     case "last-report": return lastReport(root, pos);
@@ -430,7 +481,7 @@ function selftest() {
   const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
   try {
-    assert.equal(execute("version", [], dir).version, "cr v3", "version");
+    assert.equal(execute("version", [], dir).version, "cr v5", "version");
     write("inbox/README.md", "How to drop exports.\n");
     write("inbox/lab-a/2026-01-05.md", "Lab A met on Monday.\n");
     write("inbox/lab-a/2026-01-06.csv", "topic,count\nquantum,3\n");
@@ -472,6 +523,13 @@ function selftest() {
     assert.equal(addInsight(dir, join(dir, "fixtures/insight-2.json")).insight_id, "INS-002");
     write("fixtures/insight-file.json", { ...insight({ title: "Lab B met", source_type: "internal", evidence: [{ source_file: "inbox/lab-b/2026-01-05.md", published_at: day(0), supporting_text: "Lab B met." }] }) });
     assert.equal(addInsight(dir, join(dir, "fixtures/insight-file.json")).insight_id, "INS-003", "an inbox file is a source");
+    // Two events quoted from one export are two insights; the same event quoted again stays one.
+    write("fixtures/insight-file-2.json", insight({ title: "Lab B earned a certificate", source_type: "internal", themes: ["certificate"], evidence: [{ source_file: "inbox/lab-b/2026-01-05.md", published_at: day(0), supporting_text: "Lab B earned a certificate in quantum computing." }] }));
+    const certificate = addInsight(dir, join(dir, "fixtures/insight-file-2.json"));
+    assert.ok(!certificate.duplicate_of, "a second event quoted from the same file is a new insight");
+    assert.equal(certificate.insight_id, "INS-004");
+    write("fixtures/insight-file-dup.json", insight({ title: "Lab B met again", source_type: "internal", evidence: [{ source_file: "inbox/lab-b/2026-01-05.md", published_at: day(0), supporting_text: "Lab B met." }] }));
+    assert.equal(addInsight(dir, join(dir, "fixtures/insight-file-dup.json")).duplicate_of, "INS-003", "the same event from the same file is a duplicate");
     write("fixtures/insight-bad.json", insight({ evidence: [] }));
     assert.throws(() => addInsight(dir, join(dir, "fixtures/insight-bad.json")), /invalid insight/, "empty evidence is refused");
     write("fixtures/insight-bad-sentiment.json", insight({ title: "Bad label", sentiment: "angry", evidence: [evidence("bad-s", "https://example.org/bad-s", day(0))] }));
@@ -493,16 +551,25 @@ function selftest() {
     assert.equal(access.sentiment.negative, 2);
     assert.ok(themeRows[0].count >= access.count, "themes are sorted by count");
     assert.deepEqual(themes(dir, { days: 7, compare: true }).previous, [], "no insights in the window before");
-    const old = { ...insight({ title: "Studio queue pain last month", sentiment: "negative", themes: ["compute access"] }), insight_id: "INS-900", first_seen: day(-10) };
+    const old = { ...insight({ title: "Studio queue pain last month", sentiment: "negative", themes: ["compute access"], evidence: [evidence("old", "https://example.org/old-queue", day(-10))] }), insight_id: "INS-900", first_seen: day(-10) };
     appendFileSync(P(dir).insights, `${JSON.stringify(old)}\n`);
     const compared = themes(dir, { days: 7, compare: true });
     assert.ok(compared.rising.includes("compute access"), "a theme that grew is rising");
+    assert.equal(compared.previous.find((row) => row.theme === "compute access")?.count, 1, "an item published last month stays in the previous window");
     assert.ok(Array.isArray(compared.falling));
+    const staleItem = { ...insight({ title: "Old story", themes: ["legacy stack"], evidence: [evidence("stale", "https://example.org/stale", day(-35))] }), insight_id: "INS-901", first_seen: today() };
+    appendFileSync(P(dir).insights, `${JSON.stringify(staleItem)}\n`);
+    const freshItem = { ...insight({ title: "Fresh story", themes: ["fresh topic"], evidence: [evidence("fresh", "https://example.org/fresh", day(-2))] }), insight_id: "INS-902", first_seen: today() };
+    appendFileSync(P(dir).insights, `${JSON.stringify(freshItem)}\n`);
+    const byPublication = themes(dir, { days: 7 }).themes.map((row) => row.theme);
+    assert.ok(!byPublication.includes("legacy stack"), "a theme window counts by publication date, not first_seen");
+    assert.ok(byPublication.includes("fresh topic"), "an item published inside the window counts");
 
     const opportunity = (over = {}) => ({
       type: "award", name: "AI Award 2026", organizer: "Example foundation", location: "Online",
       event_date: day(120), registration_deadline: day(7), deadline_type: "registration",
-      benefits: [], risks: [], recommended_actions: [], official_source: "https://example.org/award", verified: true, ...over,
+      benefits: [], risks: [], recommended_actions: [], official_source: "https://example.org/award", verified: true,
+      deadline_quote: "Registration closes on 30 January 2027.", ...over,
     });
     write("fixtures/opp.json", opportunity());
     let up = upsertOpportunity(dir, join(dir, "fixtures/opp.json"));
@@ -529,6 +596,30 @@ function selftest() {
     write("fixtures/opp-soon.json", opportunity({ name: "Soon Award", registration_deadline: day(3), official_source: "https://example.org/soon" }));
     upsertOpportunity(dir, join(dir, "fixtures/opp-soon.json"));
     assert.ok(due(dir, { days: 90 }).remind.some((r) => r.name === "Soon Award" && r.days_left === 3), "3 days out is a reminder");
+    // Re-verified on the organiser's own page: the same opportunity_id updates that entry, and official_source moves.
+    write("fixtures/opp-reverify.json", { ...opportunity({ registration_deadline: day(9), official_source: "https://example.org/award-official", verified: false }), opportunity_id: "OPP-001" });
+    up = upsertOpportunity(dir, join(dir, "fixtures/opp-reverify.json"));
+    assert.equal(up.created, false, "a known opportunity_id updates that opportunity");
+    assert.equal(up.opportunity_id, "OPP-001", "an update keeps the id");
+    assert.ok(up.changed.includes("official_source"), "official_source moves to the organiser's page");
+    assert.ok(up.changed.includes("registration_deadline"));
+    const reverified = readJson(P(dir).opportunities, { opportunities: [] }).opportunities;
+    assert.equal(reverified.length, 3, "a re-verified opportunity is not duplicated");
+    assert.equal(reverified[0].official_source, "https://example.org/award-official");
+    assert.ok(reverified[0].changes.some((c) => c.field === "official_source"), "the source move is kept in changes");
+    write("fixtures/opp-id-taken.json", { ...opportunity({ name: "Fresh Award 2027", event_date: day(400), registration_deadline: day(400), official_source: "https://example.org/fresh" }), opportunity_id: "OPP-001" });
+    const freshOpp = upsertOpportunity(dir, join(dir, "fixtures/opp-id-taken.json"));
+    assert.equal(freshOpp.created, true, "a different opportunity is created, not merged into the entry holding its id");
+    assert.equal(freshOpp.opportunity_id, "OPP-004", "an id that is already taken is not reused");
+
+    const { deadline_quote, ...unquoted } = opportunity({ name: "Unquoted Award", official_source: "https://example.org/unquoted" });
+    write("fixtures/opp-no-quote.json", unquoted);
+    assert.throws(() => upsertOpportunity(dir, join(dir, "fixtures/opp-no-quote.json")), /deadline_quote/, "a verified deadline needs the sentence it was verified from");
+    write("fixtures/opp-quoted.json", opportunity({ name: "Unquoted Award", official_source: "https://example.org/unquoted", deadline_quote: "Entries close on 15 March 2027." }));
+    assert.equal(upsertOpportunity(dir, join(dir, "fixtures/opp-quoted.json")).created, true, "the quote is accepted");
+    write("fixtures/opp-requoted.json", opportunity({ name: "Unquoted Award", official_source: "https://example.org/unquoted", deadline_quote: "The page now says 20 March 2027." }));
+    upsertOpportunity(dir, join(dir, "fixtures/opp-requoted.json"));
+    assert.equal(readJson(P(dir).opportunities, { opportunities: [] }).opportunities.find((o) => o.name === "Unquoted Award").deadline_quote, "The page now says 20 March 2027.", "a re-verification replaces the old quote");
 
     const cal = calendar(dir, { year: day(120).slice(0, 4) });
     assert.equal(cal.months.length, 12);
@@ -547,6 +638,24 @@ function selftest() {
     assert.equal(suppressed(dir, join(dir, "fixtures/opp.json")).suppressed, false, "an unknown item is not suppressed");
     assert.throws(() => decide(dir, "INS-404", "accept"), /no insight or opportunity/, "an unknown id is refused");
     assert.equal(decide(dir, "OPP-001", "defer").status, "deferred", "opportunities are decided too");
+    const rejectedInsight = readLines(P(dir).insights).find((i) => i.insight_id === rejectedId);
+    assert.ok(rejectedInsight.decided_at && "decision_reason" in rejectedInsight, "a decision records when and why");
+    assert.equal(rejectedInsight.decision_reason, "Not our field");
+    const deferred = readJson(P(dir).opportunities, { opportunities: [] }).opportunities.find((o) => o.opportunity_id === "OPP-001");
+    assert.ok(deferred.decided_at, "opportunities record when they were decided");
+    assert.equal(deferred.decision_reason, null, "no reason kept is null, not empty text");
+    // The handover names the item that was decided, by that item's own title: the 10/12/2026 bug wrote another one.
+    const byTitle = (title) => readLines(P(dir).insights).find((i) => i.title === title);
+    const rejectedOne = byTitle("Lab B met"), untouchedOne = byTitle("Lab B earned a certificate");
+    decide(dir, rejectedOne.insight_id, "reject", "không liên quan");
+    const summary = shiftSummary(dir, {});
+    const rows = summary.decisions.filter((row) => row.id === rejectedOne.insight_id);
+    assert.equal(rows.length, 1, "the summary lists the decision once");
+    assert.equal(rows[0].title, "Lab B met", "the summary names the rejected item by its own title");
+    assert.equal(rows[0].reason, "không liên quan");
+    assert.ok(!summary.decisions.some((row) => row.id === untouchedOne.insight_id), "an item nobody decided is not listed");
+    assert.ok(summary.insights_added.some((row) => row.insight_id === rejectedOne.insight_id), "today's insights are listed");
+    assert.deepEqual(shiftSummary(dir, { date: "2000-01-01" }).decisions, [], "another day has its own summary");
 
     write("digest/20260105-daily.md", "# Daily\n\n- INS-001 explained\n");
     write("digest/20260106-daily.md", "# Daily\n\n- INS-001 again\n");
@@ -584,7 +693,7 @@ Run `node listening/cr.mjs selftest` once after saving; its last line must be `s
 
 ## When to use
 
-- A run's first step prints an error, a missing file, or a version other than `cr v3`.
+- A run's first step prints an error, a missing file, or a version other than `cr v5`.
 - **Not for:** reading the procedure. The procedure is in the job skills; this skill only carries the script.
 
 ## Guardrails
