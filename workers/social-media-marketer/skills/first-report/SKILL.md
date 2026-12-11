@@ -14,8 +14,8 @@ Read `TASKS.md`, `mission.md`, `workstreams/<trang>/golden.md`, `dashboard/<tran
 
 ## Message
 
-1. **Hiện trạng** (date range): table `| Chỉ số | Hiện tại | Nhận xét |` with the numbers that matter most for this page and the owner's goal (e.g. người theo dõi, lượt xem mỗi bài, tương tác, định dạng và giờ đăng tốt nhất). Trang mới: only the rows that have a number, and say the page is new.
-2. **Điểm nổi bật**: 2 to 3 lines, each with a number and its comparison ("Video trung bình 330 lượt xem, bài chữ 16").
+1. **Hiện trạng** (date range): table `| Chỉ số | Hiện tại | Nhận xét |` whose first row is the stage the page is in (`Giai đoạn` in golden.md, in plain words), then the numbers that matter most for this page and the owner's goal (e.g. người theo dõi, lượt xem mỗi bài, tương tác, định dạng và giờ đăng tốt nhất). Trang mới: only the rows that have a number, and say the page is new.
+2. **Điểm nổi bật**: 2 to 3 lines, each with a number and its comparison ("Video thường có 330 lượt xem, bài chữ 16").
 3. **Điểm cần lưu tâm**: 2 to 3 lines, each with a number or a quote from the page. Include anything that could cost trust. Trang mới: what the page still lacks.
 4. **Kế hoạch đề xuất** (from `plan.md`): mục tiêu (one number with a date), trụ cột nội dung one line each, then the two tables from `growth-plan`, both in the message: **Tổng quan 90 ngày** (one row per phase) and **Chi tiết tuần đầu** (one row per post; later weeks in the attached file).
 5. **Báo cáo**: attach `dashboard/<trang>/dashboard_<yyyymmdd>.html` with `attach_file`.
