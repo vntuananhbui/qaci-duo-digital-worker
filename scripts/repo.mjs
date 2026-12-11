@@ -6,7 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assembleWorker } from "./worker-files.mjs";
-import { SKILL_FILE, WORKER_BRIEF, WORKER_FILE, WORKER_SOUL, libraryChannel, readPlaybook, splitPackage, validatePackage, validatePlaybook, validateWorker, workerPackage } from "./lib.mjs";
+import { loadMascots } from "./assets.mjs";
+import { SKILL_FILE, WORKER_BRIEF, WORKER_FILE, WORKER_LOCALE, WORKER_SOUL, libraryChannel, readPlaybook, splitPackage, validatePackage, validatePlaybook, validateWorker, workerPackage } from "./lib.mjs";
 
 /**
  * Valid skills by name (`playbooks`, the name the package builder knows them by), where each lives (`skillDirs`),
@@ -31,25 +32,28 @@ export function loadRepository(root, paths, { channel = libraryChannel() } = {})
     if (problems.length === 0) playbooks.set(name, readPlaybook(raw));
   }
 
+  const { sets: mascots, errors: mascotErrors } = loadMascots(root, paths);
+  errors.push(...mascotErrors);
   const workers = [];
   const carriers = new Map(); // skill name -> worker ids that carry it
   const read = (path) => readFileSync(join(root, path), "utf8");
   const workerIds = new Set(paths.filter((path) => WORKER_FILE.test(path)).map((path) => WORKER_FILE.exec(path)[1]));
-  for (const path of paths.filter((path) => WORKER_BRIEF.test(path) || WORKER_SOUL.test(path))) {
-    const id = (WORKER_BRIEF.exec(path) ?? WORKER_SOUL.exec(path))[1];
+  for (const path of paths.filter((path) => WORKER_BRIEF.test(path) || WORKER_SOUL.test(path) || WORKER_LOCALE.test(path))) {
+    const id = (WORKER_BRIEF.exec(path) ?? WORKER_SOUL.exec(path) ?? WORKER_LOCALE.exec(path))[1];
     if (!workerIds.has(id)) errors.push(`${path}: workers/${id}/worker.yaml is missing`);
   }
   for (const path of paths.filter((path) => WORKER_FILE.test(path)).sort()) {
     const id = WORKER_FILE.exec(path)[1];
     const briefPath = `workers/${id}/BRIEF.md`;
     const souls = Object.fromEntries(paths.filter((file) => WORKER_SOUL.exec(file)?.[1] === id).map((file) => [WORKER_SOUL.exec(file)[2], read(file)]));
-    const assembled = assembleWorker({ yaml: read(path), brief: paths.includes(briefPath) ? read(briefPath) : undefined, souls });
+    const locales = Object.fromEntries(paths.filter((file) => WORKER_LOCALE.exec(file)?.[1] === id).map((file) => [WORKER_LOCALE.exec(file)[2], read(file)]));
+    const assembled = assembleWorker({ yaml: read(path), brief: paths.includes(briefPath) ? read(briefPath) : undefined, souls, locales });
     if (!assembled.markdown) {
       for (const problem of assembled.errors) errors.push(`workers/${id}/${problem}`);
       continue;
     }
     const markdown = assembled.markdown;
-    const problems = validateWorker(markdown, id, new Set(owners.keys()), { channel });
+    const problems = validateWorker(markdown, id, new Set(owners.keys()), mascots, { channel });
     let carried = [];
     if (!problems.length) {
       const { metadata } = splitPackage(markdown);
@@ -76,5 +80,7 @@ export function loadRepository(root, paths, { channel = libraryChannel() } = {})
       errors.push(`${skillDirs.get(name)}/SKILL.md: workers/${owner}/worker.yaml does not carry "${name}"; add it to its playbooks or skills, or move the folder to skills/${name}/`);
     }
   }
-  return { playbooks, skillDirs, workers, errors };
+  const used = new Set(workers.map((worker) => splitPackage(worker.markdown).metadata.appearance?.mascot).filter(Boolean));
+  const unusedMascots = [...mascots.keys()].filter((name) => !used.has(name));
+  return { playbooks, skillDirs, workers, errors, mascots, unusedMascots };
 }
