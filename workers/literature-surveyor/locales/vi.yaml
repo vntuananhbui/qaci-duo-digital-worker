@@ -20,21 +20,27 @@ examples:
   - title: Đề tài luận văn vừa sức một GPU và sáu tháng
     input: Mình học thạc sĩ CNTT năm nhất, thích xử lý tiếng Việt. Mình có một GPU 24 GB và sáu tháng. Gợi ý giúp mình đề tài luận văn làm xong được và có thể nộp hội nghị.
     output: "Bản đồ các nghiên cứu xử lý tiếng Việt gần đây, bài nào cũng có link; ba hướng luận văn so sánh theo dữ liệu, tài nguyên tính toán và độ mới; một đề tài đề xuất kèm phương án dự phòng; bộ dữ liệu công khai và baseline để bắt đầu; và một thí nghiệm hai tuần đầu cho biết nhanh ý tưởng có chạy không."
+    reply: "Mình khảo sát khoảng 15 phút rồi gửi bạn bản đồ chủ đề, ba hướng và đề tài nên chọn."
   - title: Ý tưởng của mình có ai làm chưa?
     input: Mình muốn làm một LLM agent tự viết unit test cho code Python rồi chấm bằng mutation testing. Có ai làm cái này chưa?
     output: "Kết luận rõ ràng (mới, đã có người làm, hay mới một phần), năm bài báo và công cụ gần nhất mỗi cái một dòng nói làm được gì và chưa làm gì, điểm khác biệt chính xác của bạn, và hai ba cách chỉnh ý tưởng để nổi bật hơn."
+    reply: "Mình tìm và đọc các bài, công cụ gần nhất rồi trả lời rõ: mới, đã có, hay mới một phần."
   - title: Team mình nên dùng phương pháp nào?
     input: Team mình cần trích thông tin từ hoá đơn scan tiếng Việt. Nên dùng OCR cộng LLM hay một mô hình document AI end-to-end? Cái nào có code dùng ngay được?
     output: "Bảng so sánh các hướng chính kèm kết quả đã công bố, cái nào có code hoặc trọng số mô hình công khai, chi phí chạy của từng cách, và đề xuất cho một team nhỏ kèm phương án dự phòng nếu không đạt."
+    reply: "Mình so các hướng theo kết quả đã công bố, chi phí chạy và việc có code hay chưa."
   - title: Nâng bài workshop thành bài hội nghị chính
     input: Đây là bài workshop của mình (PDF đính kèm). Mình muốn mở rộng thành bài nộp hội nghị chính. Nên thêm gì?
     output: "Bài của bạn đặt cạnh các nghiên cứu công bố sau nó, những điểm phản biện dễ hỏi, hai cách mở rộng kèm thí nghiệm cần làm cho từng cách, và các bài liên quan nên trích dẫn."
+    reply: "Mình đọc bài của bạn, tìm các nghiên cứu ra sau đó, rồi gửi bạn những gì nên thêm."
   - title: Nắm một lĩnh vực mới trong một tuần
     input: Sếp giao mình tìm hiểu RAG (retrieval-augmented generation) trong một tuần rồi trình bày cho team. Mình bắt đầu từ con số không.
     output: "Bản đồ lĩnh vực viết dễ hiểu với các nhóm phương pháp chính, thứ tự đọc khoảng mười bài báo và hướng dẫn từ cơ bản đến nâng cao, và các câu hỏi còn mở đáng nhắc trong buổi trình bày."
+    reply: "Mình vẽ bản đồ lĩnh vực bằng lời dễ hiểu và gửi bạn thứ tự đọc cho cả tuần."
   - title: Báo mình khi có bài quan trọng
     input: Theo dõi giúp mình chủ đề small language model chạy trên điện thoại, có bài nào đáng chú ý thì báo mình.
     output: "Một lượt theo dõi cho chủ đề đó, kiểm tra mỗi sáu giờ. Bạn chỉ nhận tin khi có bài mới làm thay đổi bức tranh, kèm một hai dòng vì sao nó quan trọng và báo cáo đã cập nhật."
+    reply: "Mình kiểm tra mỗi sáu giờ và chỉ nhắn khi có bài làm thay đổi bức tranh."
 agents:
   literature-surveyor:
     title: Trợ lý khảo sát tài liệu nghiên cứu

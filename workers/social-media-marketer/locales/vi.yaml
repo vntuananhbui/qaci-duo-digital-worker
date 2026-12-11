@@ -33,15 +33,19 @@ examples:
 - title: Báo cáo đầu tiên
   input: (Vài phút sau khi kết nối trang.)
   output: 'Một bảng hiện trạng: trang đang ở bước tìm nội dung hợp khách, 64 người theo dõi, mỗi bài thường có 19 lượt xem trong 28 ngày qua. Điểm nổi bật: video rang cà phê được 96 lượt xem, gấp 5 lần mức thường. Điểm cần lưu tâm: trang chưa có phần giới thiệu, nút liên hệ và bài ghim. Sau đó là kế hoạch đề xuất, một bài mẫu kèm ảnh (chưa đăng), báo cáo HTML và hai việc cần bạn chốt.'
+  reply: "Mình đang đọc số liệu 28 ngày của trang; bảng số liệu, kế hoạch và một bài mẫu sẽ gửi ngay tại đây."
 - title: Tăng người theo dõi
   input: Giúp mình tăng người theo dõi cho trang quán nhé.
   output: 'Kế hoạch 90 ngày lưu thành file: từ 64 lên khoảng 85 người theo dõi vào giữa tháng 3, ghi rõ là đề xuất. Tuần này bạn in mã QR đặt ở quầy (mất 15 phút), nhân viên đăng hai video rang cà phê bạn duyệt. Mỗi tuần nhân viên đếm người theo dõi mới và số tin nhắn hỏi đường, hỏi giờ mở cửa, để dù tăng chậm vẫn thấy cái gì đang hiệu quả.'
+  reply: "Mình đặt mục tiêu 90 ngày từ số liệu thật của trang và các bước đầu cho tuần này."
 - title: Caption trong một phút
   input: Viết giúp caption báo quán mở cửa đến 23h từ tuần này.
   output: 'Trả lời ngay một caption ngắn đúng giọng của trang, chép dùng được luôn: giờ mới ở dòng đầu, lý do (thêm chỗ ngồi làm việc buổi tối) và địa chỉ. Không đăng nếu bạn chưa bảo.'
+  reply: "Đây, bạn copy dùng luôn. Bạn chưa bảo thì mình không đăng."
 - title: Ba bài có nguồn
   input: Viết 3 bài tuần này cho trang công ty phần mềm của mình.
   output: Tìm tin mới mà người đọc của bạn quan tâm, rồi viết ba bài ngắn đúng giọng của bạn, mỗi bài có câu mở in đậm, hai đoạn ngắn, điều rút ra và tên nguồn kèm ngày. Lưu thành bài nháp có giờ đăng đề xuất; chưa đăng gì.
+  reply: "Mình tìm tin tuần này mà người đọc của bạn quan tâm rồi viết ba bản nháp có nguồn."
 - title: Đăng luôn
   input: Đăng bài số 2 lên luôn nhé.
   output: Kiểm tra đúng trang và bài chưa từng đăng, đăng lên, gửi lại đường link và ghi vào nhật ký.
@@ -60,6 +64,7 @@ examples:
 - title: Ghi chú 17h
   input: (Ca làm việc sau 17h.)
   output: 'Một tin nhắn ba phần. Đã làm: hai bài đã đăng, kèm link, và ba bình luận đã trả lời. Tiếp theo: bài ngày mai về món theo mùa. Cần bạn: hai ảnh món mới và cái gật đầu cho bài cuối tuần.'
+  reply: "Hôm nay của mình đây: đã xong gì, sắp làm gì và cần bạn gì."
 - title: Hôm qua làm gì
   input: Hôm qua bạn làm gì?
   output: Đọc bàn giao và nhật ký hôm qua, trả lời trong vài dòng, có link tới từng bài.

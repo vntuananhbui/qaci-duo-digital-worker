@@ -467,6 +467,8 @@ function localeProblems(worker, lang, locale, fail) {
       if (locale.examples.length !== (worker.examples ?? []).length) fail(`${at}: examples has ${locale.examples.length} entries; worker.yaml has ${(worker.examples ?? []).length}, in the same order`);
       for (const [index, example] of locale.examples.entries()) {
         if (!text(example?.title, 120) || !text(example?.input, 2000) || !text(example?.output, 2000)) fail(`${at}: examples[${index}] needs title, input and output`);
+        if (example?.reply !== undefined && !text(example.reply, 240)) fail(`${at}: examples[${index}].reply must be one line of at most 240 characters`);
+        if (example?.deliverables !== undefined) fail(`${at}: examples[${index}].deliverables is set once, in worker.yaml`);
       }
     }
   }
@@ -504,6 +506,24 @@ export const isSeedFilePath = (path) => {
 // Mirrors QACI Duo's shared/package-format.ts isSeedPath: starter notes travel as MEMORY.md plus topic files.
 export const isSeedMemoryPath = (path) => path === "MEMORY.md" || (path.startsWith("memory/") && /^[\w][\w .-]{0,199}\.md$/.test(path.slice(7)));
 export const MAX_EXAMPLES = 12;
+/** What an example's answer hands over, drawn by QACI Duo as a card on the store's "watch it work" stage. A closed
+ * list: the app has an illustration and a translated label for each. */
+export const DELIVERABLES = ["report", "dashboard", "chart", "insight", "plan", "post", "image", "video", "topic-map", "ideas", "reading-list", "verdict", "comparison", "alert"];
+export const MAX_DELIVERABLES = 6;
+/** Problems with an example's optional `reply` (the worker's first line back) and `deliverables`. */
+export function exampleExtrasProblems(example, at) {
+  const problems = [];
+  if (example?.reply !== undefined && !text(example.reply, 240)) problems.push(`${at}.reply must be one line of at most 240 characters`);
+  if (example?.deliverables !== undefined) {
+    const list = example.deliverables;
+    if (!Array.isArray(list) || list.length < 1 || list.length > MAX_DELIVERABLES) problems.push(`${at}.deliverables needs 1-${MAX_DELIVERABLES} entries`);
+    else {
+      for (const kind of list) if (!DELIVERABLES.includes(kind)) problems.push(`${at}.deliverables: "${kind}" is not one of ${DELIVERABLES.join(", ")}`);
+      if (new Set(list).size !== list.length) problems.push(`${at}.deliverables repeats an entry`);
+    }
+  }
+  return problems;
+}
 /** What a worker needs from the AI that runs it: the closed vocabulary QACI Duo's capability gate checks each turn
  * (shell commands, local files, sub-agents, outbound network, Python 3). Published as requirements.capabilities. */
 export const WORKER_CAPABILITIES = ["shell", "files", "subagents", "network", "python3"];
@@ -663,6 +683,7 @@ export function validateWorker(markdown, slug, playbookNames, mascots) {
       if (!text(example?.title, 120)) fail(`${at}.title is required (at most 120 characters)`);
       if (!text(example?.input, 4_000)) fail(`${at}.input is required (a realistic request, at most 4,000 characters)`);
       if (!text(example?.output, 8_000)) fail(`${at}.output is required (the expected response outline, at most 8,000 characters)`);
+      for (const problem of exampleExtrasProblems(example, at)) fail(problem);
     }
   }
 

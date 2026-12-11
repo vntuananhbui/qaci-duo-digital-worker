@@ -120,7 +120,13 @@
         "properties": {
           "title": { "type": "string", "minLength": 1, "maxLength": 120 },
           "input": { "type": "string", "minLength": 1, "maxLength": 4000, "description": "A realistic request a user would make." },
-          "output": { "type": "string", "minLength": 1, "maxLength": 8000, "description": "An outline of the response, not a full transcript." }
+          "output": { "type": "string", "minLength": 1, "maxLength": 8000, "description": "An outline of the response, not a full transcript." },
+          "reply": { "type": "string", "minLength": 1, "maxLength": 240, "description": "The worker's first line back, played on the store's \"watch it work\" stage." },
+          "deliverables": {
+            "description": "What the answer hands over, drawn as cards on the store's stage.",
+            "type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true,
+            "items": { "enum": ["report", "dashboard", "chart", "insight", "plan", "post", "image", "video", "topic-map", "ideas", "reading-list", "verdict", "comparison", "alert"] }
+          }
         },
         "additionalProperties": false
       }
