@@ -5,6 +5,7 @@
 // The package shape (team{name,leader,brief}, connections[], skills.entries[], agent.soul) matches QACI Duo's own
 // package v2 schema (shared/package-format.ts's packageDocumentSchema), not just the lighter v1 shape.
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { MASCOT_FILE } from "./assets.mjs";
 
 export const REQUIRED_SECTIONS = ["Activation", "Mission", "Outcomes", "Connections", "Team", "Chief of Staff", "Completion rule"];
 export const COLORS = new Set(["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral"]);
@@ -436,7 +437,61 @@ const WORKER_FIELDS = new Set([
   // installs the worker for themselves (assignTo "me", no admin assignment) — an admin/team install ignores this
   // field entirely. Mirrors the real app's shared/package-format.ts (standingOutboundRequestSchema).
   "standingOutboundRequests",
+  // Optional marketplace look: a shared mascot set (assets/mascots/<name>/), card colours, and one card outcome line.
+  "appearance", "cardOutcome",
+  // Translations of what people read in the marketplace, from workers/<id>/locales/<lang>.yaml (never inline).
+  "locales",
 ]);
+const HEX = /^#[0-9a-f]{6}$/i;
+const MASCOT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const LOCALES = ["vi"];
+const LOCALE_FIELDS = new Set(["name", "title", "tagline", "description", "cardOutcome", "outcomes", "tags", "greeting", "examples", "agents", "routines", "apps"]);
+
+/** Problems with one translation file (workers/<id>/locales/<lang>.yaml) against the worker's own English fields. */
+function localeProblems(worker, lang, locale, fail) {
+  const at = `locales/${lang}.yaml`;
+  if (!locale || typeof locale !== "object" || Array.isArray(locale)) return fail(`${at} must be a mapping`);
+  for (const key of Object.keys(locale)) if (!LOCALE_FIELDS.has(key)) fail(`${at}: \`${key}\` is not a field that can be translated (${[...LOCALE_FIELDS].join(", ")})`);
+  const limits = { name: 100, title: 200, tagline: 160, description: 2000, cardOutcome: 240, greeting: 2000 };
+  for (const [key, max] of Object.entries(limits)) {
+    if (locale[key] !== undefined && !text(locale[key], max)) fail(`${at}: ${key} must be text of at most ${max} characters`);
+  }
+  if (locale.outcomes !== undefined) {
+    if (!Array.isArray(locale.outcomes) || locale.outcomes.some((line) => !text(line, 240))) fail(`${at}: outcomes must be lines of at most 240 characters`);
+    else if (locale.outcomes.length !== (worker.outcomes ?? []).length) fail(`${at}: outcomes has ${locale.outcomes.length} lines; worker.yaml has ${(worker.outcomes ?? []).length}, in the same order`);
+  }
+  if (locale.tags !== undefined && (!list(locale.tags, 30) || locale.tags.some((tag) => !text(tag, 80)))) fail(`${at}: tags allows at most 30 entries`);
+  if (locale.examples !== undefined) {
+    if (!Array.isArray(locale.examples)) fail(`${at}: examples must be a list`);
+    else {
+      if (locale.examples.length !== (worker.examples ?? []).length) fail(`${at}: examples has ${locale.examples.length} entries; worker.yaml has ${(worker.examples ?? []).length}, in the same order`);
+      for (const [index, example] of locale.examples.entries()) {
+        if (!text(example?.title, 120) || !text(example?.input, 2000) || !text(example?.output, 2000)) fail(`${at}: examples[${index}] needs title, input and output`);
+      }
+    }
+  }
+  const named = (field, keys, allowed) => {
+    if (locale[field] === undefined) return;
+    if (!locale[field] || typeof locale[field] !== "object" || Array.isArray(locale[field])) return fail(`${at}: ${field} must be a mapping by key`);
+    for (const [key, value] of Object.entries(locale[field])) {
+      if (!keys.has(key)) fail(`${at}: ${field}.${key} is not a ${field.replace(/s$/, "")} in worker.yaml`);
+      for (const name of Object.keys(value ?? {})) if (!allowed.includes(name)) fail(`${at}: ${field}.${key}.${name} cannot be translated (${allowed.join(", ")})`);
+      for (const name of allowed) {
+        const max = name === "description" || name === "greeting" ? 2000 : 240;
+        if (value?.[name] !== undefined && !text(value[name], max)) fail(`${at}: ${field}.${key}.${name} must be text of at most ${max} characters`);
+      }
+    }
+  };
+  named("agents", new Set([worker.id, ...(worker.agents ?? []).map((agent) => agent?.key)]), ["name", "title", "description", "greeting"]);
+  named("routines", new Set((worker.routines ?? []).map((routine) => routine?.key)), ["name"]);
+  named("apps", new Set((worker.apps ?? []).map((app) => app?.slug)), ["reason"]);
+}
+
+/** What QACI Duo reads from package.locales.<lang>: description travels as summary, cardOutcome stays in the catalog. */
+function packageLocale(locale) {
+  const { description, cardOutcome, ...rest } = locale;
+  return { ...rest, ...(description ? { summary: description } : {}) };
+}
 // Mirrors QACI Duo's shared/seed-files.ts (isSeedFilePath, seedListIssues): keep the two in step.
 export const SEED_FILES_MAX = 20;
 export const SEED_FILE_MAX_BYTES = 256 * 1024;
@@ -464,7 +519,7 @@ export function section(body, heading) {
 
 /** Every reason a Digital Worker file would not install; `playbookNames` are the playbooks in the repository
  * (shared pool: a name may be used as a lightweight playbook, a fully embedded skill, or both). */
-export function validateWorker(markdown, slug, playbookNames) {
+export function validateWorker(markdown, slug, playbookNames, mascots) {
   const errors = [];
   const fail = (message) => errors.push(message);
   if (!SLUG.test(slug)) fail(`the folder name "workers/${slug}/" must use lowercase letters, digits and hyphens`);
@@ -695,6 +750,29 @@ export function validateWorker(markdown, slug, playbookNames) {
     }
   }
 
+  if (worker.appearance !== undefined) {
+    const look = worker.appearance;
+    if (!look || typeof look !== "object" || Array.isArray(look)) fail("appearance must be a mapping of mascot, accent and cover");
+    else {
+      for (const key of Object.keys(look)) if (!["mascot", "accent", "cover"].includes(key)) fail(`appearance.${key} is not supported (mascot, accent, cover)`);
+      if (look.mascot !== undefined) {
+        if (typeof look.mascot !== "string" || !MASCOT_NAME.test(look.mascot)) fail("appearance.mascot is the name of a set in assets/mascots/ (lowercase letters, digits, hyphens)");
+        else if (mascots && !mascots.has(look.mascot)) fail(`appearance.mascot: assets/mascots/${look.mascot}/ does not exist`);
+      }
+      if (look.accent !== undefined && !(typeof look.accent === "string" && HEX.test(look.accent))) fail("appearance.accent must be a colour like #ec4899");
+      if (look.cover !== undefined && !(Array.isArray(look.cover) && look.cover.length === 2 && look.cover.every((value) => typeof value === "string" && HEX.test(value)))) {
+        fail('appearance.cover must be two colours like ["#ec4899", "#7c3aed"]');
+      }
+    }
+  }
+  if (worker.cardOutcome !== undefined && !text(worker.cardOutcome, 240)) fail("cardOutcome must be one line of at most 240 characters");
+  if (worker.locales !== undefined) {
+    for (const [lang, locale] of Object.entries(worker.locales ?? {})) {
+      if (!LOCALES.includes(lang)) fail(`locales/${lang}.yaml: only ${LOCALES.join(", ")} is supported`);
+      else localeProblems(worker, lang, locale, fail);
+    }
+  }
+
   return errors;
 }
 
@@ -797,9 +875,16 @@ function packageFields(worker, playbooksByName) {
  * Templates-style JSON import (and docs/playbooks/*.json in qaci-duo) actually reads; confirmed by importing
  * one of these into a real, unmodified QACI Duo server — unlike packages/<id>.md below,
  * which this repository's own PACKAGE_FORMAT rename made unreadable by the real app's Markdown import path. */
-export function workerRealPackage(markdown, playbooksByName) {
+export function workerRealPackage(markdown, playbooksByName, { avatar } = {}) {
   const { metadata: worker } = splitPackage(markdown);
-  const { pkg } = packageFields(worker, playbooksByName);
+  const { pkg: fields, chiefOfStaff } = packageFields(worker, playbooksByName);
+  const locales = Object.fromEntries(Object.entries(worker.locales ?? {}).map(([lang, locale]) => [lang, packageLocale(locale)]));
+  const pkg = {
+    ...fields,
+    // The lead agent's avatar comes from its mascot set (agents[].appearance.avatar in QACI Duo's package schema).
+    ...(avatar ? { agents: fields.agents.map((agent) => (agent.key === chiefOfStaff ? { ...agent, appearance: { ...agent.appearance, avatar } } : agent)) } : {}),
+    ...(Object.keys(locales).length ? { locales } : {}),
+  };
   // The app names "run where the bot already runs" `maus` (shared/package-format.ts: runOn "maus" | "cloud") and
   // refuses `duo`, so a routine written with this repository's `duo` would make the whole package fail to install.
   const routines = pkg.routines?.map((routine) => ({ ...routine, runOn: APP_ROUTINE_RUNTIME[routine.runOn] ?? routine.runOn }));
@@ -891,7 +976,7 @@ const oneLine = (value, max) => {
 };
 
 /** Everything the team-library catalog expects for one worker: package, team manifest, README, skills. */
-export function workerLibraryFiles(markdown, playbooksByName) {
+export function workerLibraryFiles(markdown, playbooksByName, { assets, avatar } = {}) {
   const { metadata: worker } = splitPackage(markdown);
   const id = worker.id;
   const carried = [...new Set([...(worker.playbooks ?? []), ...(worker.skills ?? [])])].map((name) => playbooksByName.get(name));
@@ -941,7 +1026,24 @@ export function workerLibraryFiles(markdown, playbooksByName) {
     release: String(worker.release),
     summary: oneLine(worker.tagline, 300),
     category: worker.category,
-    // No `outcome`: the Templates card then shows the summary, which is the worker's tagline.
+    // The one line on the Templates card: cardOutcome, else the first outcome.
+    outcome: oneLine(worker.cardOutcome ?? worker.outcomes[0], 300),
+    appearance: {
+      color: worker.color,
+      ...(worker.appearance?.accent ? { accent: worker.appearance.accent } : {}),
+      ...(worker.appearance?.cover ? { cover: worker.appearance.cover } : {}),
+    },
+    ...(assets ? { assets } : {}),
+    ...(worker.locales && Object.keys(worker.locales).length ? {
+      i18n: Object.fromEntries(Object.entries(worker.locales).map(([lang, locale]) => {
+        const outcome = locale.cardOutcome ?? locale.outcomes?.[0];
+        return [lang, {
+          ...(locale.name ? { name: oneLine(locale.name, 100) } : {}),
+          ...(locale.tagline ? { summary: oneLine(locale.tagline, 300) } : {}),
+          ...(outcome ? { outcome: oneLine(outcome, 300) } : {}),
+        }];
+      })),
+    } : {}),
     setupMinutes: worker.setupMinutes ?? 5,
     ...(worker.featured === true ? { featured: true } : {}),
     // The app's JSON package reader; packages/<id>.md (this repository's own format) is still published for people.
@@ -955,7 +1057,7 @@ export function workerLibraryFiles(markdown, playbooksByName) {
   return {
     entry,
     files: [
-      { path: entry.package, content: `${JSON.stringify(workerRealPackage(markdown, playbooksByName), null, 2)}\n` },
+      { path: entry.package, content: `${JSON.stringify(workerRealPackage(markdown, playbooksByName, { avatar }), null, 2)}\n` },
       { path: `packages/${id}.md`, content: workerPackage(markdown, playbooksByName) },
       { path: entry.manifest, content: `${JSON.stringify(manifest, null, 2)}\n` },
       { path: entry.readme, content: readme },
@@ -983,6 +1085,8 @@ export const WORKER_BRIEF = new RegExp(`^workers\\/(${LAYOUT_ID})\\/BRIEF\\.md$`
 export const WORKER_SOUL = new RegExp(`^workers\\/(${LAYOUT_ID})\\/souls\\/([a-z0-9][a-z0-9_-]*)\\.md$`);
 export const SKILL_FILE = new RegExp(`^${SKILL_DIR}\\/SKILL\\.md$`);
 /** A worker's landing page (STANDARD.md, "Landing page"): landing.html in the owner's default language, landing.en.html optional. */
+/** A translation of the worker's marketplace text (FORMAT.md, "Translations"). */
+export const WORKER_LOCALE = new RegExp(`^workers\\/(${LAYOUT_ID})\\/locales\\/([a-z]{2})\\.yaml$`);
 export const WORKER_LANDING = new RegExp(`^workers\\/(${LAYOUT_ID})\\/landing(?:\\.en)?\\.html$`);
 /** Section ids every landing page keeps from templates/worker/landing.html. */
 export const LANDING_SECTIONS = ["tinh-nang", "cai-dat", "an-toan", "faq"];
@@ -1016,10 +1120,12 @@ const ALLOWED_FILES = [
   WORKER_SOUL,
   SKILL_FILE,
   WORKER_LANDING,
+  WORKER_LOCALE,
+  MASCOT_FILE,
   // A skill's benchmark cases, and what a QACI Duo answered on them (scripts/benchmark-lib.mjs).
   new RegExp(`^${SKILL_DIR}\\/benchmark\\.yml$`),
   new RegExp(`^${SKILL_DIR}\\/runs\\/(?:local|dev)\\.json$`),
-  /^templates\/(?:worker\/(?:worker\.yaml|BRIEF\.md|landing\.html|souls\/[a-z0-9][a-z0-9_-]*\.md)|skill\/(?:SKILL\.md|benchmark\.yml))$/,
+  /^templates\/(?:worker\/(?:worker\.yaml|BRIEF\.md|landing\.html|locales\/vi\.yaml|souls\/[a-z0-9][a-z0-9_-]*\.md)|skill\/(?:SKILL\.md|benchmark\.yml))$/,
   /^scripts\/[a-z0-9-]+\.mjs$/,
   /^tests\/[a-z0-9.-]+\.mjs$/,
   // Declarative JSON Schema documenting the hand-written validators above.
