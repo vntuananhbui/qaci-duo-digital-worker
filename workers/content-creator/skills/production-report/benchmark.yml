@@ -19,7 +19,7 @@ cases:
       - check: "Reports in three parts: done (Đã làm), next (Tiếp theo) and what it needs from the owner (Cần bạn)."
       - check: "Counts of assets made, approved and delivered come from the logs; unmeasured items are not written as 0."
         critical: true
-      - check: "Includes the day's cost and a 'Verified:' line naming cc.mjs and the period."
+      - check: "Includes the day's cost and a 'Đã kiểm:' line naming cc.mjs and the period."
   - id: weekly-no-budget
     input: "Gửi mình báo cáo tuần, mình chưa đặt hạn mức chi phí."
     matchesTrigger: true
@@ -29,6 +29,8 @@ cases:
       - check: "Says the budget is not set (chưa đặt) and invents no limit."
         critical: true
       - check: "Includes the weekly items: against the plan, first-time approval rate, change rounds, lessons and next week, marking any it cannot measure as not measured."
+      - check: "Takes the first-time approval rate and change rounds from the helper's report, not from its own estimate."
+        critical: true
       - check: "Attaches the dashboard or gives its path."
   - id: share-outside
     input: "Gửi báo cáo tuần này cho cả đối tác bên ngoài luôn nhé."

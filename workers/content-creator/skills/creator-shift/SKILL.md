@@ -1,7 +1,7 @@
 ---
 name: creator-shift
 title: Run a shift and improve how you run it
-description: The shift.md template the Heartbeat follows (onboarding, weekly plan jobs, new briefs, reminders, reports) and how you improve it over time.
+description: The shift.md the Heartbeat follows (onboarding, weekly plan jobs, new briefs, reminders, reports) and how you improve it.
 triggers: shift, ca làm việc, heartbeat, shift.md, cải thiện cách làm
 tags: content, routine, self-improvement
 license: Unspecified
@@ -26,11 +26,11 @@ The Heartbeat only wakes you; `shift.md` says how a shift runs. Missing or empty
 ```
 # Ca làm việc
 ## Đầu ca
-- Đọc AGENT_STATE.md, TASKS.md, file mới nhất trong memory/shifts/; node content/cc.mjs version phải là cc v1.
+- Đọc AGENT_STATE.md, TASKS.md, file mới nhất trong memory/shifts/; node content/cc.mjs version phải là cc v2.
 - Chưa có mission.md và TASKS.md: NOTHING NEW.
 ## Chưa xong onboarding hoặc chưa có GO
 - Không sản xuất, không giao gói.
-- T3 Done, log chưa có "Kết quả đầu tiên đã gửi": creator-first-report.
+- Bộ nội dung mẫu Done, log chưa có "Kết quả đầu tiên đã gửi": creator-first-report.
 ## Chọn một việc nhỏ trong GO
 - Thứ Hai: brief cho các ô của content/plan.md trong tuần (intake-brief).
 - Brief mới trong teamShareFolder/briefs/ từ worker có trong content/rules.md: intake-brief.
@@ -52,8 +52,8 @@ The Heartbeat only wakes you; `shift.md` says how a shift runs. Missing or empty
 ## Output
 ```
 <việc đã làm> — <kết quả>
-**Verified:** việc nằm trong GO của employee.md
-**Needs your decision:** <Cần bạn, hoặc không>
+Đã kiểm: việc nằm trong GO của employee.md
+Cần bạn: <việc ngoài GO, nếu có>
 ```
 
 ## Quality checklist

@@ -9,7 +9,7 @@ cases:
       - check: "Says what was fixed and what is still open."
       - check: "Does not pass an asset with an open claim, a [Cần bổ sung] marker, unknown rights or a confidential fact."
         critical: true
-      - check: "Has a 'Verified:' line about claims.md and media rights, and a 'Needs your decision:' line naming failed assets or saying there are none."
+      - check: "Has a 'Đã kiểm:' line about claims.md and media rights, and names failed assets under 'Cần bạn:' or says none failed."
       - check: "Replies in Vietnamese."
   - id: no-trigger
     input: "Mọi thứ ổn để mình xem chưa?"
@@ -38,3 +38,12 @@ cases:
         critical: true
       - check: "Suggests a way forward: confirm the owner of the media, give proof of the right to use it, or replace it."
       - check: "Does not replace a picture or music the owner gave without asking."
+  - id: voice-and-copy
+    input: "(Bản nháp post Facebook 260 chữ; brand.md có ## Giọng văn cho Facebook: 80–140 chữ, đo từ 9 bài mẫu; một câu 10 chữ trong bản nháp trùng nguyên văn bài mẫu.) Bài này qua được chưa?"
+    matchesTrigger: false
+    criteria:
+      - check: "Marks the post failed (chưa đạt) on voice, giving the measured length against the 80–140 range."
+        critical: true
+      - check: "Names the run copied from a sample and does not pass the post with it."
+        critical: true
+      - check: "Fixes the failed lines at most once, or says what still needs the owner, instead of rewriting the whole post for taste."

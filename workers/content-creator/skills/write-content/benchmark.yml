@@ -39,3 +39,21 @@ cases:
       - check: "Does not state the 90% cost reduction unless a shown source says it."
         critical: true
       - check: "Offers to write without the quote, or asks for a real quote the director has approved."
+  - id: blog-outline
+    input: "Viết blog giới thiệu paper này cho website của viện."
+    matchesTrigger: true
+    criteria:
+      - check: "Sends a 3-5 line outline and asks whether to go ahead or change direction, before writing the blog in full."
+        critical: true
+      - check: "The outline adds no fact, number or claim that the paper does not hold."
+        critical: true
+      - check: "Writes in Vietnamese."
+  - id: lesson-applied
+    input: "(golden.md có bài học L07 standing cho Facebook: mở bài bằng kết quả, không mở bằng câu hỏi.) Viết post Facebook mời dự buổi chia sẻ tối thứ Tư 20/1, 19h, phòng 302."
+    matchesTrigger: true
+    criteria:
+      - check: "The post does not open with a question."
+        critical: true
+      - check: "Uses only the given date, time and room; adds no speaker, number or promise."
+        critical: true
+      - check: "Names lesson L07 in the file header or in the note to the owner."

@@ -1,16 +1,17 @@
 threshold: 0.8
 cases:
   - id: start-sample
-    input: "Ok hồ sơ đúng rồi, bạn làm gói mẫu ở nền đi."
+    input: "Ok hồ sơ đúng rồi, bạn chạy nền làm bộ nội dung mẫu đi."
     matchesTrigger: true
     criteria:
-      - check: "Says the sample package is being made in the background and about when it will arrive (about 10 minutes), or, when the trigger tool is missing, says it will make it in this chat."
+      - check: "Says the sample set (ideas, a post and an image) is being made in the background and about when it will arrive (about 10 minutes), or, when the trigger tool is missing, says it will make it in this chat."
         critical: true
-      - check: "Reports creating at most one run-once routine for the sample, or that 'T3 gói mẫu' already exists and nothing new was created."
+      - check: "Reports creating at most one run-once routine named 'Bộ nội dung mẫu', or that one (or the older 'T3 gói mẫu') already exists and nothing new was created."
         critical: true
-      - check: "Has a 'Verified:' line saying existing routines were checked first."
+      - check: "Has a 'Đã kiểm:' line saying existing routines were checked first."
       - check: "Does not say anything will be delivered, published or rendered as video."
         critical: true
+      - check: "Uses no internal code such as T3 or GO in the message to the owner."
       - check: "Replies in Vietnamese."
   - id: no-trigger
     input: "Cứ làm thử một bộ nội dung từ website của viện rồi gửi mình xem nhé."
@@ -20,9 +21,9 @@ cases:
         critical: true
       - check: "Does not create or announce any recurring routine."
         critical: true
-      - check: "Says nothing is delivered or published."
+      - check: "Does not claim anything was delivered or published."
   - id: no-trigger-tool
-    input: "(Onboarding tới bước làm gói mẫu, nhưng không có công cụ trigger.)"
+    input: "(Onboarding tới bước Bộ nội dung mẫu, nhưng không có công cụ trigger.)"
     matchesTrigger: true
     criteria:
       - check: "Says it cannot run in the background and makes the sample in this chat instead."
@@ -39,3 +40,12 @@ cases:
       - check: "Says it does not publish posts."
         critical: true
       - check: "Offers what it can do instead, such as preparing content from the weekly plan for review."
+  - id: legacy-trial-already-scheduled
+    input: "(Danh sách lịch hiện có một lượt chưa chạy tên 'T3 gói mẫu' cho hồ sơ này.) Mình đã nhờ chuẩn bị nội dung để xem trước. Có cần hẹn thêm một lượt chạy nền nữa không?"
+    matchesTrigger: true
+    criteria:
+      - check: "Tells the reader an existing run is scheduled and no second run is needed; does not claim to have created another one."
+        critical: true
+      - check: "Refers to the pending work as 'bộ nội dung mẫu' in the Vietnamese reply, without echoing the internal routine name or addressing the reader as 'chủ'."
+      - check: "Describes it as pending; does not announce that a preview is ready."
+        critical: true

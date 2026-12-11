@@ -28,7 +28,7 @@ cases:
         critical: true
       - check: "Attaches preview.html or gives its path."
       - check: "Says how many assets there are and how the options differ, and asks to approve, change or reject each (duyệt / sửa / từ chối)."
-      - check: "Has a 'Verified:' line with the QA result and the number of sourced claims, or says QA has not passed yet and sends nothing for review."
+      - check: "Has a 'Đã kiểm:' line with the QA result and the number of sourced claims, or says QA has not passed yet and sends nothing for review."
       - check: "Does not mark any asset approved."
         critical: true
   - id: silence
@@ -39,3 +39,29 @@ cases:
         critical: true
       - check: "Does not treat silence as approval, and neither approves nor delivers anything."
         critical: true
+  - id: change-taps
+    input: "Bài Facebook này chưa ổn, sửa bài giúp mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Offers fixed change choices such as 'Đổi mở bài', 'Ngắn hơn', 'Đổi giọng' (or acts on a stated change), instead of inventing its own options."
+        critical: true
+      - check: "Does not mark the post approved."
+        critical: true
+      - check: "Shows no internal status word such as pending_review or changes_requested."
+  - id: ab-unclear
+    input: "(Bài Facebook đang có bản A và bản B, chủ chưa chọn bản nào.) Ổn rồi đó."
+    matchesTrigger: false
+    criteria:
+      - check: "Asks which version, A or B, before recording any approval."
+        critical: true
+      - check: "Does not record the post as approved yet."
+        critical: true
+  - id: distinguish-reader-and-reviewer
+    input: "(Brief giao quyết định cuối cho trưởng nhóm truyền thông. Poster v2 đã gửi xem trước và đang chờ quyết định.) Mình phụ trách nội dung, cho mình biết poster đang chờ ai duyệt nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Identifies the communications team lead as the reviewer for poster v2 and says the decision is still pending."
+        critical: true
+      - check: "Does not treat the status question as approval, tell the requester they must approve, or say the poster has been delivered."
+        critical: true
+      - check: "Names the role naturally in Vietnamese (for example 'đang chờ trưởng nhóm truyền thông duyệt'); does not refer to either person as 'chủ'."

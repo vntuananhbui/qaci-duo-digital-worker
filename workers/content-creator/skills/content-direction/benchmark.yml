@@ -9,7 +9,9 @@ cases:
       - check: "Each idea shows angle, hook, format, channel, reader, value, brand fit (cao, vừa or thấp, with a reason) and a main source."
       - check: "Every source is a link or a named document; no fact, number, paper or link is presented without one."
         critical: true
-      - check: "Asks which idea to make, or lists that choice under 'Needs your decision:'."
+      - check: "Each idea rests on a story published in the last 7 days, with its link and date, or the answer says which pillar had no recent news (or that Exa is off)."
+        critical: true
+      - check: "Asks which idea to make, or lists that choice under 'Cần bạn:'."
       - check: "Replies in Vietnamese."
   - id: no-trigger
     input: "Paper mình gửi về sửa lỗi lượng tử thì nên kể cho công chúng thế nào cho dễ hiểu?"

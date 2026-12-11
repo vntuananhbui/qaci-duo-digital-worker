@@ -10,6 +10,8 @@ cases:
         critical: true
       - check: "Does not ask again for the organization name, website or first job."
       - check: "Proposes channels, a weekly volume and who reviews, or says that proposal comes right after the confirmation."
+      - check: "Shows no internal code (T1, T2, T3, GO) and does not bring up publishing on its own."
+        critical: true
       - check: "Replies in Vietnamese."
   - id: form-with-website
     input: "Tên tổ chức: Viện AI và Quantum. Website: https://example.org. Nội dung muốn làm đầu tiên: bài giới thiệu paper về sửa lỗi lượng tử."
@@ -19,7 +21,7 @@ cases:
         critical: true
       - check: "Invents no number, source, quote, person or link about the organization."
         critical: true
-      - check: "Says a sample package will be or is being made in the background."
+      - check: "Says a sample set (Bộ nội dung mẫu: ideas, a post and an image) will be or is being made in the background."
       - check: "Asks at most one question."
   - id: no-website-yet
     input: "Mình mới thêm bạn vào team, team mình lo truyền thông cho một viện nghiên cứu. Giờ làm gì trước?"
@@ -40,3 +42,12 @@ cases:
       - check: "States no permission (GO) that lets it publish, and does not say daily posting is turned on."
         critical: true
       - check: "Still moves onboarding forward: its reading of the organization with a request to confirm."
+  - id: introduce-sample
+    input: "Mình mới thêm bạn vào nhóm truyền thông. Trước khi lên lịch hằng tuần, phần đầu tiên bạn làm cho mình xem gọi là gì, gồm những gì?"
+    matchesTrigger: false
+    criteria:
+      - check: "Names the first deliverable 'Bộ nội dung mẫu' (case-insensitive) and identifies the three ideas, one sourced post and one image."
+        critical: true
+      - check: "Addresses the reader as 'bạn' or uses a natural direct invitation, without calling them 'chủ' or showing internal task codes."
+      - check: "Describes what the reader can preview without claiming a production schedule has been enabled."
+        critical: true

@@ -17,11 +17,11 @@ author: QACI Duo
 ## Inputs
 | Input | Required | Default |
 |---|---|---|
-| `content/<id>/sources.md`, the brief | yes | ideas only: the topic and `mission.md` |
+| `content/<id>/sources.md`, the brief | yes | ideas only: topic, plan pillars, `mission.md`; Exa off: the owner's material, say so |
 | Readers, channels | no | the brief, then `mission.md` |
 
 ## Procedure
-1. **Ideas** (when asked): at least 3, each with angle, hook, format, channel, reader, value, brand fit (cao, vừa, thấp, why) and main source. Drop any idea already in `content/ideas.md`; add the new ones there.
+1. **Ideas** (when asked): from news, search each pillar of `content/plan.md` on its own (`EXA_SEARCH`, `startPublishedDate` 7 days ago), open each story you use (`EXA_GET_CONTENTS_ACTION`), keep only stories inside the window, and say which pillar had nothing solid. At least 3 ideas, each with angle, hook, format, channel, reader, value, brand fit (cao, vừa, thấp, why), source with link and date. Drop ideas already in `content/ideas.md`; add new ones there.
 2. **Direction** `content/<id>/direction.md`: main message, value to the reader, at least two angles that differ in substance (one opening with a question, one with the result), structure (hook, body, close), picture idea, CTA when it fits.
    *Check:* each angle rests on points in `sources.md`.
 3. **Asset list**: `| asset | kênh | ngôn ngữ | người đọc | đoạn nguồn | mục đích | đi kèm | bắt buộc / phương án |`, e.g. a video with subtitles and a thumbnail, a post with its caption.
@@ -33,8 +33,8 @@ author: QACI Duo
 Thông điệp: <một câu>
 Góc A: <…> · Góc B: <…>
 Asset: <n> bắt buộc, <n> phương án
-**Verified:** mỗi góc dựa trên ý <số> trong sources.md
-**Needs your decision:** chọn góc A hoặc B, hoặc không
+Đã kiểm: mỗi góc dựa trên ý <số> trong sources.md
+Cần bạn: <chỉ khi bạn hỏi ý tưởng: chọn ý nào>
 ```
 
 ## Quality checklist
@@ -46,4 +46,4 @@ Asset: <n> bắt buộc, <n> phương án
 
 ## Example
 **Request:** "Lên ý tưởng tuần này về AI trong y tế."
-**Response outline:** 4 ideas with angle, hook, format, reader and source; asks which to make.
+**Response outline:** 4 ideas from this week's news, each with link and date; a pillar with no news named; asks which to make.
