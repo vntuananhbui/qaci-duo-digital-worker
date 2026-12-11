@@ -22,7 +22,7 @@ assets/
     avatar.webp                required (or avatar.png): square, 256-512 px, at most 64 KB
     cover.webp                 optional (or .png/.jpg): 4:1, at most 200 KB
     idle.webp, working.webp, thinking.webp, success.webp, waiting.webp
-                               optional state images: square, 256-512 px, at most 400 KB each
+                               optional state images: square, 256-512 px, at most 400 KB each, one loop at most 4 s
     mascot.yaml                name, color, author (not published)
 ```
 

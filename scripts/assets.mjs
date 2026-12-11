@@ -36,6 +36,19 @@ export function imageSize(bytes) {
   return null;
 }
 
+/** One loop of an animated WebP in milliseconds (the sum of its ANMF frame durations); 0 for a still image. */
+export function animationMs(bytes) {
+  if (imageType(bytes) !== "webp") return 0;
+  let total = 0;
+  for (let at = 12; at + 8 <= bytes.length;) {
+    const size = bytes.readUInt32LE(at + 4);
+    if (bytes.toString("latin1", at, at + 4) === "ANMF" && at + 8 + 16 <= bytes.length) total += bytes.readUIntLE(at + 8 + 12, 3);
+    at += 8 + size + (size % 2);
+  }
+  return total;
+}
+export const MAX_LOOP_MS = 4000;
+
 const role = (file) => (file.startsWith("avatar.") ? "avatar" : file.startsWith("cover.") ? "cover" : file === "mascot.yaml" ? "meta" : "state");
 
 /**
@@ -86,6 +99,7 @@ export function loadMascots(root, paths, read = (path) => readFileSync(join(root
       else if (size.width !== size.height) errors.push(`${path}: must be square, not ${size.width}×${size.height}`);
       else if (size.width < 256 || size.width > 512) errors.push(`${path}: must be 256 to 512 pixels wide, not ${size.width}`);
     }
+    if (kind === "state" && animationMs(bytes) > MAX_LOOP_MS) errors.push(`${path}: one loop lasts ${(animationMs(bytes) / 1000).toFixed(1)} s; keep it at most ${MAX_LOOP_MS / 1000} s`);
     set.files.set(file, path);
   }
   for (const [name, set] of sets) {

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { loadRepository } from "../scripts/repo.mjs";
 import { assembleWorker, splitWorker } from "../scripts/worker-files.mjs";
-import { imageSize, imageType, loadMascots } from "../scripts/assets.mjs";
+import { animationMs, imageSize, imageType, loadMascots } from "../scripts/assets.mjs";
 import { test } from "node:test";
 import {
   buildCatalog, disallowedFiles, readPlaybook, scanSecrets, splitPackage, validatePackage, validatePlaybook, validateWorker,
@@ -651,6 +651,34 @@ test("an image is recognised by its bytes and its size read from the header", ()
   assert.equal(imageType(webp(384)), "webp");
   assert.deepEqual(imageSize(webp(384)), { width: 384, height: 384 });
   assert.equal(imageType(Buffer.from("not an image at all")), null);
+});
+
+// An animated WebP (VP8X + ANIM + one ANMF chunk per frame) whose frames last `frames` milliseconds each.
+function animatedWebp(size, frames) {
+  const chunk = (name, payload) => {
+    const head = Buffer.alloc(8);
+    head.write(name, 0, "latin1"); head.writeUInt32LE(payload.length, 4);
+    return Buffer.concat([head, payload]);
+  };
+  const vp8x = Buffer.alloc(10);
+  vp8x[0] = 0x02; vp8x.writeUIntLE(size - 1, 4, 3); vp8x.writeUIntLE(size - 1, 7, 3);
+  const body = Buffer.concat([chunk("VP8X", vp8x), chunk("ANIM", Buffer.alloc(6)), ...frames.map((ms) => {
+    const anmf = Buffer.alloc(16);
+    anmf.writeUIntLE(size - 1, 6, 3); anmf.writeUIntLE(size - 1, 9, 3); anmf.writeUIntLE(ms, 12, 3);
+    return chunk("ANMF", anmf);
+  })]);
+  const riff = Buffer.alloc(12);
+  riff.write("RIFF", 0, "latin1"); riff.writeUInt32LE(body.length + 4, 4); riff.write("WEBP", 8, "latin1");
+  return Buffer.concat([riff, body]);
+}
+
+test("a state image loops in at most 4 seconds", () => {
+  assert.equal(animationMs(animatedWebp(384, [1000, 1000, 1999])), 3999);
+  assert.equal(animationMs(webp(384)), 0, "a still image has no loop");
+  const load = (state) => loadMascots("", ["assets/mascots/duo-blue/avatar.webp", "assets/mascots/duo-blue/idle.webp"],
+    (path) => (path.endsWith("avatar.webp") ? webp(384) : state));
+  assert.deepEqual(load(animatedWebp(384, [2000, 2000])).errors, []);
+  assert.ok(load(animatedWebp(384, [3000, 3000])).errors.some((error) => error.includes("one loop lasts 6.0 s")));
 });
 
 test("a mascot set needs an avatar, real square images within limits, and only known file names", () => {
