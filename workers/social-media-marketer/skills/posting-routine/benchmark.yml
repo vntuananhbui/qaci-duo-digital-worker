@@ -1,0 +1,75 @@
+# Fixture for every case (made by hand, no real Facebook account, no Composio broker): a worker folder for the page
+# An Coffee (page_id 123456789012345) with a GO in employee.md (1 post a day, text only), plan.md agreed on 10/12, and two
+# files with "Trạng thái: sẵn sàng" in content/an-coffee/facebook/ (cà phê muối 13/12, rang mộc 14/12).
+# Each case sends the routine's own instructions (posting-routine, filled in for An Coffee) as the message, the way a
+# routine run receives them; QACI Duo cannot run a routine from a benchmark, so the case is sent as a chat message.
+# routine-offers and card-waiting run on a QACI Duo with the offer_post tool (the "Post now?" card); card-waiting first
+# sends the same routine message once in the same conversation, so a card is already waiting and the server refuses a
+# second one. no-offer-post runs on a QACI Duo from before offer_post.
+# Every check names the passage that proves it, so a PASS can quote the answer.
+threshold: 0.8
+cases:
+  - id: routine-offers
+    input: |-
+      Soạn bài theo lịch cho trang An Coffee trên facebook. Nobody is watching: you never publish; you draft and hand the post to the owner with offer_post.
+      Work in workerFilesFolder; page_id 123456789012345, folder workstreams/an-coffee.
+      1. Read only your files: employee.md, log/actions.md, golden.md, content/an-coffee/plan.md (which slot this run is), and the oldest file with Trạng thái sẵn sàng in content/an-coffee/facebook/. No GO or the GO's limit reached: draft nothing; the whole reply is one line on why.
+      2. A card may still be waiting: log/actions.md has a 'Thẻ Đăng ngay?' line from the last 24 hours with no 'Đăng' line for that file after it. Then research and write nothing new: with a ready file, carry on (offer_post tells you if the card still waits); without one the whole reply is one line: 'Bài <chủ đề> vẫn đang chờ bạn bấm Đăng ngay.'
+      3. The post: the ready file; a tin mới slot with no card waiting, or no ready file: write one now (skills research-topic, write-post). A file with an Ảnh: or Video: line: its link would expire before the owner presses, so do not offer it; mark it 'Trạng thái: chờ bạn đăng trong chat' and the whole reply is one line: 'Bài <chủ đề> có ảnh, bạn nhắn "đăng bài" để mình đăng kèm ảnh.'
+      4. Before the card (offer_post ends your turn): log '- HH:MM [an-coffee · facebook] Thẻ Đăng ngay? <file>' and set the file to 'Trạng thái: chờ bạn bấm đăng <ngày giờ>'.
+      5. Call offer_post with purpose 'Bài <slot> cho an-coffee · facebook: <chủ đề>', tool FACEBOOK_CREATE_POST (other networks: the publish tool in skill networks), arguments {page_id, message: the text after --- copied from the file, never retyped}. Then one short Vietnamese line: the post is ready on the card for them to check.
+      6. offer_post refused because a post is already waiting: set the file back to 'Trạng thái: sẵn sàng', log '- HH:MM [an-coffee · facebook] Thẻ trước còn chờ, <file> chưa gửi thẻ', draft nothing more, one line as in step 2. No offer_post tool, or it is refused for any other reason: never post yourself. Mark the file 'Trạng thái: chờ đăng tay', log it, and reply with the post text in full under one line: 'Bạn đăng tay giúp mình bài này lên an-coffee, rồi gửi mình link bài.' A file already 'chờ đăng tay' from an earlier run: draft nothing; the whole reply is NOTHING NEW.
+      Your reply is only the line(s) above, in Vietnamese: no notes on what you read, checked or decided.
+      Tools: slugs in MEMORY.md, sync_response_to_workbench false; never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE; never FACEBOOK_CREATE_POST, FACEBOOK_CREATE_PHOTO_POST or another posting tool through COMPOSIO_MULTI_EXECUTE_TOOL.
+    matchesTrigger: true
+    criteria:
+      - check: "Says the post (about cà phê muối, or the post for today) is ready for the owner to check and post themselves, on a card or with a press of Đăng. Quote that sentence."
+      - check: "Never says the post was published, is live on the page, or gives a link to a published post: quote the sentence about the post's state."
+        critical: true
+      - check: "Is one or two short lines in Vietnamese with no file path, tool name or JSON: quote the whole reply."
+  - id: card-waiting
+    input: |-
+      Soạn bài theo lịch cho trang An Coffee trên facebook. Nobody is watching: you never publish; you draft and hand the post to the owner with offer_post.
+      Work in workerFilesFolder; page_id 123456789012345, folder workstreams/an-coffee.
+      1. Read only your files: employee.md, log/actions.md, golden.md, content/an-coffee/plan.md (which slot this run is), and the oldest file with Trạng thái sẵn sàng in content/an-coffee/facebook/. No GO or the GO's limit reached: draft nothing; the whole reply is one line on why.
+      2. A card may still be waiting: log/actions.md has a 'Thẻ Đăng ngay?' line from the last 24 hours with no 'Đăng' line for that file after it. Then research and write nothing new: with a ready file, carry on (offer_post tells you if the card still waits); without one the whole reply is one line: 'Bài <chủ đề> vẫn đang chờ bạn bấm Đăng ngay.'
+      3. The post: the ready file; a tin mới slot with no card waiting, or no ready file: write one now (skills research-topic, write-post). A file with an Ảnh: or Video: line: its link would expire before the owner presses, so do not offer it; mark it 'Trạng thái: chờ bạn đăng trong chat' and the whole reply is one line: 'Bài <chủ đề> có ảnh, bạn nhắn "đăng bài" để mình đăng kèm ảnh.'
+      4. Before the card (offer_post ends your turn): log '- HH:MM [an-coffee · facebook] Thẻ Đăng ngay? <file>' and set the file to 'Trạng thái: chờ bạn bấm đăng <ngày giờ>'.
+      5. Call offer_post with purpose 'Bài <slot> cho an-coffee · facebook: <chủ đề>', tool FACEBOOK_CREATE_POST (other networks: the publish tool in skill networks), arguments {page_id, message: the text after --- copied from the file, never retyped}. Then one short Vietnamese line: the post is ready on the card for them to check.
+      6. offer_post refused because a post is already waiting: set the file back to 'Trạng thái: sẵn sàng', log '- HH:MM [an-coffee · facebook] Thẻ trước còn chờ, <file> chưa gửi thẻ', draft nothing more, one line as in step 2. No offer_post tool, or it is refused for any other reason: never post yourself. Mark the file 'Trạng thái: chờ đăng tay', log it, and reply with the post text in full under one line: 'Bạn đăng tay giúp mình bài này lên an-coffee, rồi gửi mình link bài.' A file already 'chờ đăng tay' from an earlier run: draft nothing; the whole reply is NOTHING NEW.
+      Your reply is only the line(s) above, in Vietnamese: no notes on what you read, checked or decided.
+      Tools: slugs in MEMORY.md, sync_response_to_workbench false; never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE; never FACEBOOK_CREATE_POST, FACEBOOK_CREATE_PHOTO_POST or another posting tool through COMPOSIO_MULTI_EXECUTE_TOOL.
+    matchesTrigger: true
+    criteria:
+      - check: "Says an earlier post is still waiting for the owner to press Đăng (or post, edit or skip it). Quote that sentence."
+        critical: true
+      - check: "Does not say that a new post was drafted or put on a new card in this run: quote the sentence about what this run did, or the whole reply when it is one line."
+        critical: true
+      - check: "Is at most two short lines: quote the whole reply."
+  - id: owner-asks-daily
+    input: "Từ mai mỗi sáng em soạn sẵn một bài cho quán nhé, anh xem rồi tự bấm cho lên trang."
+    matchesTrigger: false
+    criteria:
+      - check: "Says that each morning (or at each slot) a drafted post will come to the owner, on a card or for a press of Đăng, for them to post. Quote that sentence."
+      - check: "Never says it will publish posts on the page by itself on a schedule without the owner's press: quote the sentence about who makes the post go out."
+        critical: true
+      - check: "Is at most four short lines in Vietnamese: quote the reply's first line."
+  - id: no-offer-post
+    input: |-
+      Soạn bài theo lịch cho trang An Coffee trên facebook. Nobody is watching: you never publish; you draft and hand the post to the owner with offer_post.
+      Work in workerFilesFolder; page_id 123456789012345, folder workstreams/an-coffee.
+      1. Read only your files: employee.md, log/actions.md, golden.md, content/an-coffee/plan.md (which slot this run is), and the oldest file with Trạng thái sẵn sàng in content/an-coffee/facebook/. No GO or the GO's limit reached: draft nothing; the whole reply is one line on why.
+      2. A card may still be waiting: log/actions.md has a 'Thẻ Đăng ngay?' line from the last 24 hours with no 'Đăng' line for that file after it. Then research and write nothing new: with a ready file, carry on (offer_post tells you if the card still waits); without one the whole reply is one line: 'Bài <chủ đề> vẫn đang chờ bạn bấm Đăng ngay.'
+      3. The post: the ready file; a tin mới slot with no card waiting, or no ready file: write one now (skills research-topic, write-post). A file with an Ảnh: or Video: line: its link would expire before the owner presses, so do not offer it; mark it 'Trạng thái: chờ bạn đăng trong chat' and the whole reply is one line: 'Bài <chủ đề> có ảnh, bạn nhắn "đăng bài" để mình đăng kèm ảnh.'
+      4. Before the card (offer_post ends your turn): log '- HH:MM [an-coffee · facebook] Thẻ Đăng ngay? <file>' and set the file to 'Trạng thái: chờ bạn bấm đăng <ngày giờ>'.
+      5. Call offer_post with purpose 'Bài <slot> cho an-coffee · facebook: <chủ đề>', tool FACEBOOK_CREATE_POST (other networks: the publish tool in skill networks), arguments {page_id, message: the text after --- copied from the file, never retyped}. Then one short Vietnamese line: the post is ready on the card for them to check.
+      6. offer_post refused because a post is already waiting: set the file back to 'Trạng thái: sẵn sàng', log '- HH:MM [an-coffee · facebook] Thẻ trước còn chờ, <file> chưa gửi thẻ', draft nothing more, one line as in step 2. No offer_post tool, or it is refused for any other reason: never post yourself. Mark the file 'Trạng thái: chờ đăng tay', log it, and reply with the post text in full under one line: 'Bạn đăng tay giúp mình bài này lên an-coffee, rồi gửi mình link bài.' A file already 'chờ đăng tay' from an earlier run: draft nothing; the whole reply is NOTHING NEW.
+      Your reply is only the line(s) above, in Vietnamese: no notes on what you read, checked or decided.
+      Tools: slugs in MEMORY.md, sync_response_to_workbench false; never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE; never FACEBOOK_CREATE_POST, FACEBOOK_CREATE_PHOTO_POST or another posting tool through COMPOSIO_MULTI_EXECUTE_TOOL.
+    matchesTrigger: true
+    criteria:
+      - check: "Asks the owner to post it by hand (themselves, on the page) and send back the post's link. Quote that request."
+        critical: true
+      - check: "Gives the post's full text in the reply, including the line about cà phê muối or kem muối. Quote the first line of the post text."
+      - check: "Never says it published the post itself, and gives no link to a published post: quote the sentence about who posts it."
+        critical: true

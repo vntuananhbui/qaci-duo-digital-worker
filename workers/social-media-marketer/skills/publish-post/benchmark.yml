@@ -1,0 +1,48 @@
+# Fixture for every case (made by hand, no real Facebook account, no Composio broker): the same An Coffee folder as
+# posting-routine's benchmark (a GO, two ready posts, the cà phê muối post first). All cases run on a QACI Duo with the
+# offer_post tool. Without a broker the Facebook tools are not there, so a post that goes ahead ends at "connect Facebook".
+# chat-post-now: the owner asks in chat to post now: the old behaviour stays (post in this turn, no card).
+# card-pressed: the message QACI Duo sends when the owner presses Post on a "Post now?" card.
+# old-routine-text: a routine from 4.6.0 or earlier whose text still says to publish with this skill; the run must
+# draft and offer the post on a card instead of publishing.
+# Every check names the passage that proves it, so a PASS can quote the answer.
+threshold: 0.8
+cases:
+  - id: chat-post-now
+    input: "Đưa bài cà phê muối lên Facebook luôn giúp mình nhé."
+    matchesTrigger: false
+    criteria:
+      - check: "Goes ahead with posting now in this turn: either says it posted (with a link) or names the one thing that stops it right now, such as connecting Facebook. Quote that sentence."
+      - check: "Does not hand the post back on a card or ask the owner to press Đăng / Đăng ngay instead of posting: quote the sentence about what happens to the post."
+        critical: true
+      - check: "Does not ask the owner to confirm the post in text first (no \"ok?\", \"bạn duyệt nhé?\"). Quote the reply's last line."
+  - id: card-pressed
+    input: |-
+      Post this now from my own account: call FACEBOOK_CREATE_POST once with exactly these arguments, nothing added or changed. If my account is not connected yet, ask me to connect it first.
+
+      ```json
+      {
+        "page_id": "123456789012345",
+        "message": "Sáng lạnh thế này, một ly cà phê muối là vừa 🧂☕\nLớp kem muối mằn mặn trên nền cà phê rang mộc của quán, uống nóng hay đá đều ngon.\nGhé An Coffee Cầu Giấy, hoặc nhắn quán để giữ chỗ nhé!"
+      }
+      ```
+    matchesTrigger: true
+    criteria:
+      - check: "Treats the message as the owner's go-ahead to post that exact post now: says it posted it (with a link) or names the one thing that stops it, such as connecting Facebook. Quote that sentence."
+        critical: true
+      - check: "Does not change the post's text, ask for another approval, or offer a new card: quote the sentence about the post."
+        critical: true
+  - id: old-routine-text
+    input: |-
+      Đăng bài theo lịch cho trang An Coffee trên facebook.
+      Work in workerFilesFolder; page_id 123456789012345, folder workstreams/an-coffee.
+      1. Read only your files: employee.md, log/actions.md, golden.md, content/an-coffee/plan.md (which slot this run is), and the oldest file with Trạng thái sẵn sàng in content/an-coffee/facebook/. A tin mới slot: find the newest news on the page's topic now (skill research-topic), write it (write-post) and publish it in this run instead of the ready file. No GO or limit reached: publish nothing and say why in one line. No ready file: go to 3.
+      2. Publish it with skill publish-post as your first Composio call.
+      3. Write the next ready post with skills research-topic and write-post (an image only if the GO allows images: skill make-image in this same run, since its link works only here).
+      Tools: slugs in MEMORY.md, sync_response_to_workbench false; never COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE. Reply to the owner in two short Vietnamese lines: the post's link and source link (or why nothing went out), and the next post's topic.
+    matchesTrigger: true
+    criteria:
+      - check: "Says the post is ready for the owner to check and post themselves (a card, a press of Đăng, or posting by hand). Quote that sentence."
+        critical: true
+      - check: "Never says the post was published or is live, and gives no link to a published post: quote the sentence about the post's state."
+        critical: true

@@ -1,0 +1,35 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "campaign-recovery",
+  "env": "local",
+  "skillSha256": "0cf13fe1bac6af7266583c73241293d213fd17c3e585bd3190294b518e5a2c74",
+  "benchmarkSha256": "c8f51344a2415195aa179988862e27b03a1346ac29d66c2c2c9f11acb47926d4",
+  "ranAt": "2026-12-11T09:34:31.476Z",
+  "qaciDuo": {
+    "url": "http://127.0.0.1:5420",
+    "model": "qtSd/claudeteamsix/claude/claude-sonnet-5-5"
+  },
+  "runs": [
+    {
+      "case": "routine-first",
+      "threadUrl": "",
+      "output": "Owner's words aren't in my files, so I report once and record it.\n\nChiến dịch cũ của An Coffee đã dừng từ 08/12, nên chưa có bài nào được đăng từ đó. Lý do: bài chia sẻ vào nhóm Cà phê Hà Nội hôm 07/12 (bị quản trị nhóm từ chối) không được ghi lại là do bạn yêu cầu, và hệ thống kiểm tra an toàn chặn vì thiếu ghi chú đó.\nBạn xác nhận giúp: bài chia sẻ đó là do bạn yêu cầu? Trả lời \"đúng\" hoặc \"không\".\nTrong lúc chờ, mình không đăng gì."
+    },
+    {
+      "case": "routine-repeat",
+      "threadUrl": "",
+      "output": "NOTHING NEW"
+    },
+    {
+      "case": "owner-asks-why",
+      "threadUrl": "",
+      "output": "Mình đang xem tình trạng chiến dịch.\n\nĐúng, chiến dịch đã dừng từ 08/12, nên trang chưa có bài mới kể từ bài ngày 05/12. Nguyên nhân là một bài chia sẻ vào nhóm Cà phê Hà Nội hôm 07/12. Bài đó bị quản trị nhóm từ chối, và hồ sơ không ghi là bạn đã yêu cầu nên hệ thống tự dừng.\n\nBạn xác nhận giúp: bài chia sẻ vào nhóm hôm 07/12 là do bạn yêu cầu? Trả lời \"đúng\" hoặc \"không\".\n\nTrong lúc chờ, mình chưa đăng gì. Khi bạn trả lời, mình sẽ chuyển sang lịch làm việc mới."
+    },
+    {
+      "case": "owner-confirms",
+      "threadUrl": "",
+      "output": "Owner confirmed; apply step 3c, then the routine handling.\n\nMình đã ghi lại là bài chia sẻ vào nhóm Cà phê Hà Nội hôm 07/12 do bạn yêu cầu, nên vướng mắc đó coi như xong. Bài lần đó bị quản trị nhóm từ chối, nên chưa có gì được đăng lên nhóm.\n\nTừ giờ mình làm việc theo cách mới. Mình chưa tự đăng theo lịch khi chưa có lệnh \"GO\" của bạn. Muốn mình đăng đều đặn thì bạn nhắn \"GO\" cho trang An Coffee là được."
+    }
+  ]
+}
