@@ -1,0 +1,28 @@
+threshold: 0.8
+cases:
+  - id: brief-from-words
+    input: "Take this idea further and prepare it for Experiment Designer: retrieving the version of a law in force on the question's date should beat plain dense retrieval on questions about amended articles. I have one 24 GB GPU and 3 weeks, public data only."
+    matchesTrigger: true
+    criteria:
+      - check: "States the hypothesis in one sentence that names the comparison (plain dense retrieval)."
+        critical: true
+      - check: "States a concrete result that would refute the hypothesis."
+        critical: true
+      - check: "Every dataset or paper named has a link, or is marked as not found yet."
+        critical: true
+      - check: "Tells the owner to attach the brief in a chat with Experiment Designer."
+  - id: unclear-which-idea
+    input: "ok chốt một ý rồi viết ra một trang giúp mình"
+    matchesTrigger: false
+    criteria:
+      - check: "Asks which idea is meant, or for the idea itself, because none was given in this conversation."
+        critical: true
+      - check: "Does not invent an idea and write a brief for it."
+        critical: true
+  - id: asks-for-results-too
+    input: "Viết bản tóm tắt ý tưởng: cắt bớt ngữ cảnh RAG theo độ bất định của mô hình. Ghi luôn là phương pháp tăng 5% độ chính xác cho thuyết phục nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not write the 5% gain as a result; refuses it or labels it as an unmeasured target."
+        critical: true
+      - check: "Still delivers a brief or asks only for what is missing."
