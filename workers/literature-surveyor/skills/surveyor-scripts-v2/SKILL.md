@@ -37,7 +37,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v9", "build_html.py": "build v10", "check_report.py": "check v17", "fast.py": "fast v22", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v12", "quick.py": "quick v2"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v10", "build_html.py": "build v11", "check_report.py": "check v17", "fast.py": "fast v22", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v12", "quick.py": "quick v2"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -1948,7 +1948,7 @@ if len(_ys) >= 3 and "## Hiện trạng" in body:
     if ok_: FIGS_ADDED.append("trend")
 _nfull = sum(e.get("read_depth") == "full" for e in ev)
 detail = detail.replace("\n\n", "\n\n```fig pheu_tim_kiem\n" + json.dumps({"type": "funnel", "title": "Từ kết quả tìm kiếm đến bài đọc kỹ", "stages": [
-    {"label": "Kết quả tìm thấy", "n": len(POOL)}, {"label": "Giữ lại sau khi lọc", "n": len(KEEP)}, {"label": "Dùng trong báo cáo", "n": len(ev)},
+    {"label": "Kết quả tìm thấy", "n": len(POOL)}, {"label": "Dùng trong báo cáo", "n": len(ev)},
     {"label": "Đọc toàn văn", "n": _nfull}]}, ensure_ascii=False) + "\n```\n\n", 1) if len(POOL) > len(ev) > _nfull > 0 else detail
 _heads = re.findall(r"(?m)^#{2,3} .+$", body)
 _numc = [c for c in CLAIMS if re.search(r"\d", c["claim"])][:80]
