@@ -41,7 +41,7 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 
 ## Figure script
 ```python
-# surveyor-script fig v8
+# surveyor-script fig v9
 import re, json, sys, textwrap
 from html import escape
 C = {"existing": ("#f1f5f9", "#64748b"), "proposed": ("#dbeafe", "#2563eb"), "data": ("#dcfce7", "#16a34a"),
@@ -229,7 +229,7 @@ def quadrant(s):
         if n: x += 22 * n; y -= 16 * n  # points on the same spot are offset so labels do not overlap
         col = "#ea580c" if prop else PALETTE[i % len(PALETTE)]
         out.append(f"<circle cx='{x}' cy='{y}' r='{13 if prop else 9}' fill='{col}' fill-opacity='{1 if prop else 0.85}' stroke='#fff' stroke-width='3'/>"
-                   f"<text x='{x+16}' y='{y+5}' font-size='{14 if prop else 13}' font-weight='{800 if prop else 600}' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(pt['label'][:28])}</text>")
+                   + (f"<text x='{x-16}' y='{y+5}' text-anchor='end'" if x > X0 + PW * 0.6 else f"<text x='{x+16}' y='{y+5}'") + f" font-size='{14 if prop else 13}' font-weight='{800 if prop else 600}' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(pt['label'][:28])}</text>")
     if s.get("note"): out.append(f"<text x='24' y='{h-14}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
     return out + ["</svg>"]
 def cards(s):
@@ -511,8 +511,59 @@ def scene(s):
         out.append(f"<rect x='{lx}' y='{h-24}' width='12' height='12' rx='3' fill='{C[kd][1]}'/><text x='{lx+17}' y='{h-14}' font-size='11' fill='#334155'>{escape(lab)}</text>")
         lx += 30 + 7 * len(lab)
     return out + ["</svg>"]
-spec = json.load(open(sys.argv[1]))
-open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap}[spec["type"]](spec)))
+def svg(s):
+    # a figure the writer drew freely: kept only as plain drawing (no script, event handler, foreign content or outside link)
+    import xml.etree.ElementTree as ET
+    ET.register_namespace("", "http://www.w3.org/2000/svg"); ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    root = ET.fromstring(str(s["svg"])[:60000])
+    if root.tag.split("}")[-1] != "svg": raise ValueError("not an svg")
+    bad = {"script", "foreignObject", "iframe", "image", "use", "animate", "set", "style"}
+    for el in list(root.iter()):
+        for ch in list(el):
+            if ch.tag.split("}")[-1] in bad: el.remove(ch)
+        for k in list(el.attrib):
+            v = el.attrib[k]; name = k.split("}")[-1].lower()
+            if name.startswith("on") or (name == "href" and not v.startswith("#")) or "javascript:" in v.lower() or "url(http" in v.replace(" ", "").lower(): del el.attrib[k]
+    if not root.get("font-family"): root.set("font-family", "'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif")
+    root.set("width", "100%"); vb = (root.get("viewBox") or "0 0 860 480").split()
+    root.set("style", f"max-width:{min(float(vb[2]), 960) if len(vb) == 4 else 860}px")
+    return [ET.tostring(root, encoding="unicode")]
+def norm(s):
+    # the usual other spellings a writer uses for a figure's keys, mapped to the ones the drawings read
+    t = {"bar": "bars", "barchart": "bars", "bar_chart": "bars", "pie": "donut", "linechart": "line", "line_chart": "line", "table": "matrix", "mindmap": "tree", "taxonomy": "tree"}.get(str(s.get("type", "")).lower().replace("-", "_"), s.get("type"))
+    s = dict(s, type=t)
+    for a_, b_ in (("columns", "cols"), ("subTitle", "subtitle")):
+        if a_ in s and b_ not in s: s[b_] = s.pop(a_)
+    for ax in ("x", "y"):
+        lab = s.pop(ax + "Label", None) or s.pop(ax + "_label", None)
+        if lab and not isinstance(s.get(ax), dict): s[ax] = {"label": lab}
+    if t in ("bars", "donut") and "items" not in s and isinstance(s.get("labels"), list):
+        s["items"] = [{"label": l, "value": v} for l, v in zip(s["labels"], s.get("values") or [])]
+    def lab(n):
+        if isinstance(n, str): return {"label": n}
+        n = dict(n); n.setdefault("label", n.get("name") or n.get("title") or "")
+        if isinstance(n.get("children"), list): n["children"] = [lab(c) for c in n["children"]]
+        return n
+    for key in ("series", "points", "items", "events", "nodes", "sets", "cards", "stages", "horizons"):
+        if isinstance(s.get(key), list):
+            s[key] = [dict(o, label=o.get("label") or o.get("name") or o.get("title") or "") if isinstance(o, dict) else o for o in s[key]]
+    if t == "matrix":
+        mark = lambda v: ("✓" if v else "—") if isinstance(v, (bool, int, float)) and v in (0, 1, True, False) else str(v)
+        s["cells"] = [[mark(v) for v in r] for r in s.get("cells", []) if isinstance(r, list)]
+    if t == "tree": s["children"] = [lab(c) for c in s.get("children", [])]; s.setdefault("root", s.get("title", ""))
+    if t == "quadrant":
+        for ax in ("x", "y"): s.setdefault(ax, {"label": ""}); s[ax].setdefault("low", ""); s[ax].setdefault("high", "")
+        s.setdefault("quadrants", ["", "", "", ""])
+        pts = [p for p in s.get("points", []) if isinstance(p, dict) and isinstance(p.get("x"), (int, float)) and isinstance(p.get("y"), (int, float))]
+        for ax in ("x", "y"):  # scores on another scale (1-5, 0-10, percent) become 0-1
+            vs = [p[ax] for p in pts]
+            if vs and max(vs) > 1:
+                lo, hi = (1, 5) if min(vs) >= 1 and max(vs) <= 5 else (0, 10) if max(vs) <= 10 else (0, 100)
+                for p in pts: p[ax] = max(0.0, min(1.0, (p[ax] - lo) / (hi - lo)))
+        s["points"] = pts
+    return s
+spec = norm(json.load(open(sys.argv[1])))
+open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap, "svg": svg}[spec["type"]](spec)))
 ```
 Spec examples: `{"type":"flow","title":"…","subtitle":"…","nodes":[{"id":"a","label":"…","kind":"data|existing|proposed|risk|human"}],"edges":[["a","b","label"],["c","a","retry","back"]],"legend":{"proposed":"phần đề xuất"}}` · `{"type":"matrix","title":"…","rows":[…],"cols":[…],"cells":[["✓","một phần","—"]],"highlight_row":4}` · `{"type":"bars","title":"…","unit":"%","items":[{"label":"…","value":71}],"source":"Nguồn: …"}`.
 

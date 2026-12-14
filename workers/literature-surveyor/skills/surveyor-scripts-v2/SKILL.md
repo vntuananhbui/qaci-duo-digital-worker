@@ -37,7 +37,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v8", "build_html.py": "build v10", "check_report.py": "check v17", "fast.py": "fast v21", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v11", "quick.py": "quick v2"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v9", "build_html.py": "build v10", "check_report.py": "check v17", "fast.py": "fast v22", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v11", "quick.py": "quick v2"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -549,7 +549,7 @@ if __name__ == "__main__":
 Save as research/scripts/fast.py. Start it with `python3 research/scripts/rs.py run <topic-dir> "<question>" [YYYY-MM-DD]`, never directly: a broad survey takes 10-13 minutes, longer than one 10-minute Bash call, so rs.py runs it detached (log in work/job.log) and waits up to 9 minutes; `rs.py wait <topic-dir>` waits again. Model answers, API replies and the search and coverage pools are cached in work/cache, so running the same `rs.py run` after a crash or a kill replays what was paid for; it prints an `ESTIMATE` priced call by call after the plan and after screening, stops before any search with `ASK_BUDGET` (exit 5) when the plan is over `SURVEYOR_MAX_USD` (default 3.5; `SURVEYOR_BUDGET_OK=1` to go ahead), runs the novelty searches on the fast model, caps full reads (8/12/14 by scope) and drops look-ups that land in another field; a time budget (`SURVEYOR_TIME_BUDGET`, default 480 s) skips optional passes when the run falls behind. Plan-first: the model plans sub-questions and its own search/reading budget, then runs them in parallel workers. After screening it asks `search.py graph` who cites whom among the kept papers (no model tokens, at most 8 requests and 40 seconds) and adjusts the reading list: a hub gives its slot to the next paper of its sub-question unless it is a key work, every branch and every sub-question with planned reads gets a read, and a paper from the top of a sub-question's list is read before one from the bottom; the foundations the kept papers share become background sources, the writers get the real citation structure, and the page draws the graph. Workers (`claude -p`, Haiku for search/reading, Sonnet for planning and writing). Quality passes on top of the old pipeline: claims are recorded with verbatim quotes and checked against their source (`citation_audit.json`), every arXiv reference is verified against the real paper by `svlib.arxiv_check`, the arXiv title test of AutoResearchClaw (a hallucinated citation is dropped, not shipped), named works mentioned in prose are linked to their evidence record, a frontier/recency sweep adds the most-cited recent sources and the field's state-of-the-art baselines even when the plan missed them, a prior-art check also searches practice (GitHub issues/PRs, framework docs, release notes) and verifies the closest statements, a methods comparison table is built from the evidence, and any cited GitHub PR/issue has its current state (merged/open/closed) checked and corrected in the text. It asks one plain-language question only when the question is genuinely ambiguous (`ASK_USER`, exit code 3) and needs the other shared scripts next to it.
 
 ```python
-# surveyor-script fast v21
+# surveyor-script fast v22
 # Plan-first research pipeline: the model plans sub-questions and its own search/reading budget -> search per
 # sub-question -> screen -> read -> one coverage round -> (ideas + prior-art check when the plan needs them) ->
 # an editor designs the outline and picks 0-4 figures from the evidence -> parallel section writers -> reader test
@@ -1910,6 +1910,68 @@ for f in [LABEL[s["id"]] for s in SUBQ if not any(s["id"] in (e.get("subqs") or 
     if not re.search(re.escape(f[:40]) + r"[^\n]{0,300}(chưa|không) (đủ|có) (bằng chứng|dữ liệu|nguồn)", body):
         line = f"- **{f}:** chưa đủ bằng chứng trong các nguồn đã thu thập, nên báo cáo không kết luận về phần này."
         body = re.sub(r"(?ms)(^## Điều chưa chắc\n.*?)(?=^## |\Z)", lambda m: m.group(1).rstrip() + "\n" + line + "\n\n", body, count=1) if "## Điều chưa chắc" in body else body.rstrip() + "\n\n## Điều chưa chắc\n\n" + line + "\n"
+# ---------- 9b. figures: 3-5 of different types chosen for this report, plus two from the run's own counts ----------
+def _yr(e):
+    m = re.match(r"(\d{4})", str(e.get("date") or "")); return int(m.group(1)) if m else None
+SRCTXT = " ".join(c["claim"] + " " + (c.get("quote") or "") for c in CLAIMS)
+def _num_in(v):
+    s_ = "%g" % v
+    return any(re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d])", SRCTXT) for x in {s_, s_.replace(".", ",")})
+def _nums_ok(sp):  # a chart of numbers keeps only numbers a claim states
+    t = sp.get("type")
+    if t in ("bars", "bar", "donut", "pie"): vals = [i.get("value") for i in sp.get("items", []) if isinstance(i, dict)] or list(sp.get("values") or [])
+    elif t == "line": vals = [p[1] for s_ in sp.get("series", []) if isinstance(s_, dict) for p in s_.get("points", []) if isinstance(p, list) and len(p) == 2]
+    elif t == "scatter": vals = [p.get("y") for p in sp.get("points", []) if isinstance(p, dict)]
+    elif t == "heatmap": vals = [v for r in sp.get("values", []) if isinstance(r, list) for v in r if v is not None]
+    else: return True
+    return bool(vals) and all(isinstance(v, (int, float)) and _num_in(v) for v in vals)
+def _renders(sp):
+    p = os.path.join(W, "figcheck.json"); open(p, "w").write(json.dumps(sp, ensure_ascii=False))
+    r = subprocess.run([sys.executable, os.path.join(HERE, "fig.py"), p, p + ".svg"], capture_output=True, text=True)
+    if r.returncode: FIG_ERRS.append((sp.get("type"), (r.stderr.strip().splitlines() or ["?"])[-1][:160]))
+    return r.returncode == 0
+def _put_fig(text, after, fid, sp):  # the figure goes at the end of the section that `after` opens
+    lines = text.split("\n"); a = " ".join(str(after).split()).lower()
+    i = next((k for k, l in enumerate(lines) if l.startswith("#") and " ".join(l.split()).lower() == a), None)
+    if i is None: return text, False
+    lvl = len(lines[i]) - len(lines[i].lstrip("#"))
+    j = next((k for k in range(i + 1, len(lines)) if re.match(r"#{1,%d} " % lvl, lines[k])), len(lines))
+    while j > i + 1 and not lines[j - 1].strip(): j -= 1
+    lines[j:j] = ["", "```fig " + fid, json.dumps(sp, ensure_ascii=False), "```"]
+    return "\n".join(lines), True
+FIGS_ADDED, FIG_ERRS = [], []
+_ys = sorted({y for y in map(_yr, ev) if y and YEAR - 6 <= y <= YEAR})
+if len(_ys) >= 3 and "## Hiện trạng" in body:
+    _h = next(l for l in body.split("\n") if l.startswith("## Hiện trạng"))
+    body, ok_ = _put_fig(body, _h, "nguon_theo_nam", {"type": "trend", "title": "Các nguồn của báo cáo theo năm", "subtitle": "Số nguồn mỗi năm và cộng dồn",
+                                                       "years": _ys, "counts": [sum(1 for e in ev if _yr(e) == y) for y in _ys]})
+    if ok_: FIGS_ADDED.append("trend")
+_nfull = sum(e.get("read_depth") == "full" for e in ev)
+detail = detail.replace("\n\n", "\n\n```fig pheu_tim_kiem\n" + json.dumps({"type": "funnel", "title": "Từ kết quả tìm kiếm đến bài đọc kỹ", "stages": [
+    {"label": "Kết quả tìm thấy", "n": len(POOL)}, {"label": "Giữ lại sau khi lọc", "n": len(KEEP)}, {"label": "Dùng trong báo cáo", "n": len(ev)},
+    {"label": "Đọc toàn văn", "n": _nfull}]}, ensure_ascii=False) + "\n```\n\n", 1) if len(POOL) > len(ev) > _nfull > 0 else detail
+_heads = re.findall(r"(?m)^#{2,3} .+$", body)
+_numc = [c for c in CLAIMS if re.search(r"\d", c["claim"])][:80]
+_plan = js(claude(f"""You add figures to a Vietnamese research report so a reader sees the field at a glance. Pick 4-6 figures, EACH OF A DIFFERENT TYPE, the types that fit THIS report best; do not default to venn or flow, and never use trend or funnel (already added).
+Figure types and their JSON (use exactly these type names and keys):\n{FIGDOC}
+Headings (place each figure after one of them, copy the text exactly):\n{chr(10).join(_heads)}
+Report:\n{clip(body, 14000)}
+Claims with numbers (every number in a chart must be one of these, same system and benchmark; name the source in "source"):\n{ctab(_numc)[:12000]}
+Freestyle: when no type above shows an idea well (a mechanism, a pipeline with a twist, a before/after, a taxonomy, a trade-off), draw it yourself, at most 2, as {{"type": "svg", "title": "...", "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 860 H'>...</svg>"}}: plain shapes, lines and text only, 13-16 px text, white background, few calm colours with one accent for the proposed part, nothing outside the viewBox, every element labelled, no number that is not in the claims.
+Rules: a chart of numbers (bars, line, scatter or heatmap) when the claims hold comparable numbers on one benchmark; for the new directions, a figure that shows how they differ from existing work (matrix, quadrant, radar or flow); a map of the approaches (tree, donut or sankey) when the field has several families. Labels in Vietnamese, at most 6 words. Never invent a number, a paper or a value, and never only repeat a table of the report.
+Return ONLY JSON: [{{"after": "<exact heading>", "spec": {{...one figure...}}}}]""", model=WRITER, timeout=240), [])
+_used = set(FIGS_ADDED); FIG_DROPS = []
+for k, f_ in enumerate(_plan if isinstance(_plan, list) else []):
+    sp = f_.get("spec") if isinstance(f_, dict) else None
+    t = sp.get("type") if isinstance(sp, dict) else None
+    why = ("no type" if not t else "repeated type" if (t in _used and not (t == "svg" and FIGS_ADDED.count("svg") < 2)) or t in ("trend", "funnel") else "enough figures" if len(_used) >= 8
+           else "a number not in the claims" if not _nums_ok(sp) else "does not render" if not _renders(sp) else "")
+    if not why:
+        body, ok_ = _put_fig(body, f_.get("after"), f"hinh_{k + 1}_{t}", sp)
+        if ok_: _used.add(t); FIGS_ADDED.append(t)
+        else: why = "heading not found"
+    if why: FIG_DROPS.append(f"{t}: {why}")
+wr("figplan.json", json.dumps({"plan": _plan, "errors": FIG_ERRS}, ensure_ascii=False, indent=1)); log(f"figures planned ({len(_plan) if isinstance(_plan, list) else 0} proposed; kept {FIGS_ADDED}; dropped {FIG_DROPS})")
 considered = ("## Các hướng đã cân nhắc nhưng chưa chọn\n\n| Hướng | Góc nhìn | Vì sao chưa chọn |\n|---|---|---|\n" + "\n".join(
     f"| {_tc(c.get('title'))} | {_lens(c.get('lens'))} | {_tc(_why_not(c))} |" for c in DROPPED) + "\n\n") if DROPPED else ""
 md = f"# {title}\n\n" + body + "\n\n" + considered + detail + "\n\n" + refs + refs_other + "\n"
