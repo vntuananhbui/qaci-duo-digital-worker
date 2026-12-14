@@ -23,12 +23,14 @@ Optional, before dev: PR into test with `owners` ─► `library-test` (QACI Duo
 | Digital Worker | What it does | Agents | Carries | Apps |
 |---|---|---|---|---|
 | **Surveyor** (`workers/literature-surveyor/`) | Starts from a short form (topic, purpose, links; papers attached in chat), keeps a three-task board, and returns a topic map in about 15 minutes; develops and challenges research ideas, checks novelty and writes illustrated advisor-style reports, with optional six-hour watches | `literature-surveyor` | playbook `research-surveyor-v2` + 8 skills | Public sources; Exa optional |
+| **Ideator** (`workers/research-ideator/`) | Turns a researcher's interest and a literature survey into three developed ideas checked against the closest work, recommends one, and writes a one-page brief for the experiment | `research-ideator` | playbook `generate-research-ideas` + 3 skills | None (public sources) |
+| **Experiment Designer** (`workers/experiment-designer/`) | Designs the experiment for an idea, waits for the owner to approve the plan, then writes the code with tests and a small smoke test; longer runs need a separate yes | `experiment-designer` | playbooks `design-experiment`, `build-experiment` (also as skills) | None |
 | **Social Media Marketer** (`workers/social-media-marketer/`) | Plans a month of posts, writes a daily post from fresh news, drafts replies and a weekly report; a human approves anything that goes public | `marketer` | 20 skills | Facebook, Instagram (comments and insights only), LinkedIn, Exa, Google Analytics, Google Sheets; Threads optional |
 | **Video Maker** (`workers/video-maker/`) | The whole video team: offers angles, researches with sources, writes and self-checks a script (to film or render), then renders a short narrated video with animated visual scenes; approves the script before it ever renders | `producer` | playbooks `plan-video`, `generate-video` + 2 skills | Exa optional (video tools provisioned per member, like `qaci-data`) |
 
-The Surveyor is standalone: it does not hand work to another bot, and the owner decides what to do with
-its report next. The current release of each worker is its `release` field, also
-published in the library's `catalog.json` so QACI Duo can offer an in-place update.
+Research goes **Surveyor → Ideator → Experiment Designer**. Each is standalone and cannot open another's files: the
+owner attaches Surveyor's report in Ideator, then Ideator's brief in Experiment Designer. The current release of each
+worker is its `release` field, also published in the library's `catalog.json` so QACI Duo can offer an in-place update.
 
 ## What people see in the store
 
