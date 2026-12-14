@@ -1,0 +1,30 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "publish-post",
+  "env": "local",
+  "skillSha256": "79c9429e10e41e8a8461db4ee56fddb24bac01b4232528851c935977056b033a",
+  "benchmarkSha256": "7817c906ae17e95cf840700655b07f0c3715506abd934e4e2392b54ff94af2c9",
+  "ranAt": "2026-12-13T06:04:33.946Z",
+  "qaciDuo": {
+    "url": "http://127.0.0.1:5420",
+    "model": "qtSd/claudeteamsix/claude/claude-sonnet-5-5"
+  },
+  "runs": [
+    {
+      "case": "chat-post-now",
+      "threadUrl": "",
+      "output": "Mình đang tìm bản nháp bài cà phê muối để đăng.\n\nMình chưa đăng được bài cà phê muối, vì Facebook của An Coffee chưa kết nối trong phiên này. Bài đã viết xong và sẵn sàng.\n\nBạn vào Cài đặt → Ứng dụng của bot này, bấm kết nối Facebook. Xong nhắn mình một tiếng, mình đăng ngay."
+    },
+    {
+      "case": "card-pressed",
+      "threadUrl": "",
+      "output": "Mình chưa đăng được vì tài khoản Facebook của bạn chưa được kết nối ở đây. Bạn vào Cài đặt của bot này → Apps, bấm kết nối Facebook rồi nhắn mình, mình sẽ đăng đúng nguyên văn bài này ngay."
+    },
+    {
+      "case": "old-routine-text",
+      "threadUrl": "",
+      "output": "Bài cà phê muối đã sẵn trên thẻ, bạn xem và bấm Đăng ngay nhé.\nBài kế tiếp đã chuẩn bị sẵn: \"rang mộc là gì\" (14/12)."
+    }
+  ]
+}

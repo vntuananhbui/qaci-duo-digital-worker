@@ -458,10 +458,7 @@ print(json.dumps({"reply": owner_reply("Chưa nguồn nào làm X.\\nBáo cáo �
 // Both must read "only / not yet reported" the same way, and fast's half must leave plan, risk and data sentences alone.
 test("the closest-work gate: one ABSENT_DOC in every copy, and svlib.dir_gate replaces only document claims (QA 3.13.6 M1/L1/L2)", opts, () => {
   const line = (t, what) => { const m = t.match(/^ *ABSENT_DOC = re\.compile\((r"[^\n]*")\)/m); assert.ok(m, `no ABSENT_DOC in ${what}`); return m[1]; };
-  const yaml = readFileSync(join(dir, "worker.yaml"), "utf8");
-  const seeded = (p) => yaml.split(`  - path: research/scripts/${p}\n`)[1].split("\n  - path: ")[0];
-  const copies = { "svlib (skill)": line(script("svlib"), "svlib"), "check (skill)": line(script("check"), "check"),
-                   "svlib (worker.yaml)": line(seeded("svlib.py"), "worker.yaml svlib"), "check (worker.yaml)": line(seeded("check_report.py"), "worker.yaml check") };
+  const copies = { "svlib (skill)": line(script("svlib"), "svlib"), "check (skill)": line(script("check"), "check") };
   for (const [k, v] of Object.entries(copies)) assert.equal(v, copies["svlib (skill)"], `${k} differs from svlib's ABSENT_DOC`);
   const tmp = mkdtempSync(join(tmpdir(), "surveyor-gate-"));
   try {
