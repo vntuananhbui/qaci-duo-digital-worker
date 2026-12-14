@@ -37,7 +37,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v10", "build_html.py": "build v11", "check_report.py": "check v17", "fast.py": "fast v23", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v12", "quick.py": "quick v2"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v10", "build_html.py": "build v11", "check_report.py": "check v17", "fast.py": "fast v23", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v13", "quick.py": "quick v2"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -1512,7 +1512,7 @@ def _why_not(c):  # one plain reason a candidate was not chosen, from the prior-
     n = next((k for k, x in enumerate(CANDS) if x is c), None)
     j = SC.get(n, {}) if n is not None else {}
     if j.get("dup_of") not in (None, "", "null"): return "Trùng cơ chế với một hướng khác đã xét"
-    return clip(str(j.get("why") or "Điểm thấp hơn các hướng được chọn"), 200)
+    return clip(str(j.get("why") or ("Điểm thấp hơn các hướng được chọn" if j else "Không nằm trong các hướng được chọn")), 200)  # no score: the judge gave none
 _tc = lambda t: str(t or "").replace("|", "/").replace("\n", " ").strip()
 LENS_VI = {"reverse an assumption": "đảo một giả định chung", "explain why two": "giải thích hai nguồn mâu thuẫn", "carry a mechanism": "mượn cơ chế từ ngành khác",
            "remove the expensive": "bỏ phần tốn kém", "measure what": "đo điều mọi người chỉ nói", "build the missing": "xây bộ test còn thiếu",
@@ -2316,7 +2316,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v12 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v13 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import hashlib, json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -2702,7 +2702,7 @@ def _tr_part(part, lang, aud):
     for k in range(2):
         out = claude(prompt + ("\n" * k), model=WRITER, timeout=360).strip()
         out = re.sub(r"^```(?:markdown|md)?\s*\n|\n```\s*$", "", out).strip()
-        if out and _urls(out) == _urls(part) and _shape(out) == _shape(part.strip()) and _numset(part) <= _numset(out):
+        if out and _urls(out) == _urls(part) and _shape(out) == _shape(part.strip()) and {n for n in _numset(part) if len(n) > 1} <= _numset(out):  # "1 GPU" may become "one GPU"
             return out + ("\n\n" if part.endswith("\n") else ""), None
     note_err("localize: a section stayed in Vietnamese")
     return part, part.split("\n", 1)[0][:80]
@@ -2726,12 +2726,15 @@ def _fig_strings(o, acc):
     elif isinstance(o, list):
         for x in o: _fig_strings(x, acc)
     elif isinstance(o, dict):
-        for x in o.values(): _fig_strings(x, acc)
+        for k, x in o.items():
+            if k == "svg" and isinstance(x, str):  # a freestyle drawing: only the words between tags, never the markup
+                acc += [t.strip() for t in re.findall(r">([^<>]+)<", x) if VI & set(t.lower())]
+            else: _fig_strings(x, acc)
     return acc
 def _fig_sub(o, m):
     if isinstance(o, str): return m.get(o, o)
     if isinstance(o, list): return [_fig_sub(x, m) for x in o]
-    if isinstance(o, dict): return {k: _fig_sub(v, m) for k, v in o.items()}
+    if isinstance(o, dict): return {k: (re.sub(r">([^<>]+)<", lambda g: ">" + m.get(g.group(1).strip(), g.group(1)) + "<", v) if k == "svg" and isinstance(v, str) else _fig_sub(v, m)) for k, v in o.items()}
     return o
 _SEG = re.compile(r"[^<>\"'`{}\n\\]+")
 def localize(d, lang, here, aud="researcher"):
