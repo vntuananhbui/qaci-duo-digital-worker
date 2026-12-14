@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.7.0
+release: 4.7.1
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -202,7 +202,7 @@ routines:
   name: Heartbeat
   agent: marketer
   prompt: |-
-    Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md and TASKS.md, then follow shift.md (missing: create it from skill work-shift). Nothing to do: the whole reply is NOTHING NEW and you write nothing. A run that did work ends with a short plain note in the owner's language (Vietnamese): what you did, the main result, what you need from them; on failure one plain line on what went wrong and what the owner can do, never DONE or an error code.
+    Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md and TASKS.md, then follow shift.md (missing, or missing a section of the template in skill work-shift: bring it in from that skill). Nothing to do: the whole reply is NOTHING NEW and you write nothing. A run that did work ends with a short plain note in the owner's language (Vietnamese) under three headings, Đã làm, Tiếp theo, Cần bạn (Không có when one is empty); on failure one plain line on what went wrong and what the owner can do, never DONE or an error code.
   runOn: duo
   durationMinutes: 15
   enabledAfterInstall: true
