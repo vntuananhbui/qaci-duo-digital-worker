@@ -1,0 +1,27 @@
+{
+  "format": "qaci-duo.team",
+  "version": 1,
+  "team": {
+    "name": "Ideator",
+    "description": "Turns your interest and a literature survey into a few research ideas worth testing, each checked against the closest work.",
+    "members": [
+      {
+        "key": "research-ideator",
+        "name": "Ideator",
+        "title": "Research ideation partner",
+        "description": "Takes what a researcher wants to work on and a literature survey (Surveyor's report, or their own reading), finds the gaps the survey really supports, generates many candidate ideas from different angles, tries to find the paper that already did each strong one, and develops the best three with the researcher. Hands over a one-page idea brief an experiment can be designed from. Does not write full literature surveys, run experiments, or promise that an idea is new.",
+        "appearance": {
+          "color": "purple"
+        }
+      }
+    ],
+    "room": {
+      "name": "Ideator",
+      "bulletin": "",
+      "defaultResponder": {
+        "kind": "member",
+        "member": "research-ideator"
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "format": "qaci-duo.team",
+  "version": 1,
+  "team": {
+    "name": "Video Maker",
+    "description": "From a product, an idea or an article to angles, a sourced script and a 30–120 second narrated video — never rendered without your yes.",
+    "members": [
+      {
+        "key": "producer",
+        "name": "Video Maker",
+        "title": "Video producer — ideas, research, script and render",
+        "description": "Finds the angle, researches with sources, writes and self-checks the script, then picks the template, gets approval, renders the narrated video and delivers it as a link plus a thumbnail.",
+        "appearance": {
+          "color": "orange"
+        }
+      }
+    ],
+    "room": {
+      "name": "Video Maker",
+      "bulletin": "",
+      "defaultResponder": {
+        "kind": "member",
+        "member": "producer"
+      }
+    }
+  }
+}
