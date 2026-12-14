@@ -41,19 +41,20 @@ Topic folder (brief.md, evidence.jsonl, field_map.md, ideas.jsonl, decisions.md)
 
 ## Figure script
 ```python
-# surveyor-script fig v8
+# surveyor-script fig v10
 import re, json, sys, textwrap
 from html import escape
 C = {"existing": ("#f1f5f9", "#64748b"), "proposed": ("#dbeafe", "#2563eb"), "data": ("#dcfce7", "#16a34a"),
      "risk": ("#fee2e2", "#dc2626"), "human": ("#fef3c7", "#d97706"), "input": ("#ffedd5", "#ea580c"), "output": ("#dcfce7", "#16a34a")}
 INK = {"existing": "#334155", "proposed": "#1e40af", "data": "#166534", "risk": "#b91c1c", "human": "#92400e", "input": "#c2410c", "output": "#166534"}
-FONT = "font-family=\"'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif\""
+FONT = "font-family=\"'Be Vietnam Pro','Segoe UI',system-ui,sans-serif\""
+SERIF = "'Newsreader',Georgia,serif"
 def wrap(s, n): return textwrap.wrap(str(s), n)[:3] or [""]
 def head(w, h, title, sub):
     out = [f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='100%' style='max-width:{w}px' {FONT}>",
            f"<rect width='{w}' height='{h}' fill='#fff'/>",
-           f"<text x='24' y='36' font-size='21' font-weight='700' fill='#0f172a'>{escape(title)}</text>"]
-    if sub: out.append(f"<text x='24' y='60' font-size='14' fill='#64748b'>{escape(sub)}</text>")
+           f"<text x='24' y='40' font-size='25' font-weight='500' fill='#0f172a' font-family=\"{SERIF}\">{escape(title)}</text>"]
+    if sub: out.append(f"<text x='24' y='62' font-size='13' fill='#64748b' letter-spacing='.02em'>{escape(sub)}</text>")
     return out
 def node_box(out, x, y, W, H, n):
     kind = n.get("kind", "existing"); fill, stroke = C.get(kind, C["existing"]); ink = INK.get(kind, "#334155")
@@ -183,7 +184,7 @@ def venn(s):
     if s.get("note"): out.append(f"<text x='24' y='{h-16}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
     return out + ["</svg>"]
 
-PALETTE = ["#2563eb", "#16a34a", "#9333ea", "#0891b2", "#be185d", "#db2777", "#ca8a04", "#4f46e5"]
+PALETTE = ["#5e7a9b", "#7c8f6f", "#b8915a", "#6e6479", "#9c6b50", "#4f5d75", "#8a9a7b", "#a3876a"]  # never the accent: that marks the proposed part
 def timeline(s):
     # {"events":[{"date":"2023-05","label":"Paper","sub":"what it added","kind":"existing|proposed"}]}
     ev = s["events"][:10]; n = len(ev); w = 980; step = (w - 120) / max(n - 1, 1); h = 360
@@ -229,7 +230,7 @@ def quadrant(s):
         if n: x += 22 * n; y -= 16 * n  # points on the same spot are offset so labels do not overlap
         col = "#ea580c" if prop else PALETTE[i % len(PALETTE)]
         out.append(f"<circle cx='{x}' cy='{y}' r='{13 if prop else 9}' fill='{col}' fill-opacity='{1 if prop else 0.85}' stroke='#fff' stroke-width='3'/>"
-                   f"<text x='{x+16}' y='{y+5}' font-size='{14 if prop else 13}' font-weight='{800 if prop else 600}' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(pt['label'][:28])}</text>")
+                   + (f"<text x='{x-16}' y='{y+5}' text-anchor='end'" if x > X0 + PW * 0.6 else f"<text x='{x+16}' y='{y+5}'") + f" font-size='{14 if prop else 13}' font-weight='{800 if prop else 600}' fill='{col}' paint-order='stroke' stroke='#fff' stroke-width='4'>{escape(pt['label'][:28])}</text>")
     if s.get("note"): out.append(f"<text x='24' y='{h-14}' font-size='12.5' fill='#64748b'>{escape(s['note'])}</text>")
     return out + ["</svg>"]
 def cards(s):
@@ -511,8 +512,71 @@ def scene(s):
         out.append(f"<rect x='{lx}' y='{h-24}' width='12' height='12' rx='3' fill='{C[kd][1]}'/><text x='{lx+17}' y='{h-14}' font-size='11' fill='#334155'>{escape(lab)}</text>")
         lx += 30 + 7 * len(lab)
     return out + ["</svg>"]
-spec = json.load(open(sys.argv[1]))
-open(sys.argv[2], "w").write("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap}[spec["type"]](spec)))
+def svg(s):
+    # a figure the writer drew freely: kept only as plain drawing (no script, event handler, foreign content or outside link)
+    import xml.etree.ElementTree as ET
+    ET.register_namespace("", "http://www.w3.org/2000/svg"); ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+    root = ET.fromstring(str(s["svg"])[:60000])
+    if root.tag.split("}")[-1] != "svg": raise ValueError("not an svg")
+    bad = {"script", "foreignObject", "iframe", "image", "use", "animate", "set", "style"}
+    for el in list(root.iter()):
+        for ch in list(el):
+            if ch.tag.split("}")[-1] in bad: el.remove(ch)
+        for k in list(el.attrib):
+            v = el.attrib[k]; name = k.split("}")[-1].lower()
+            if name.startswith("on") or (name == "href" and not v.startswith("#")) or "javascript:" in v.lower() or "url(http" in v.replace(" ", "").lower(): del el.attrib[k]
+    if not root.get("font-family"): root.set("font-family", "'Be Vietnam Pro','Segoe UI',system-ui,sans-serif")
+    root.set("width", "100%"); vb = (root.get("viewBox") or "0 0 860 480").split()
+    root.set("style", f"max-width:{min(float(vb[2]), 960) if len(vb) == 4 else 860}px")
+    return [ET.tostring(root, encoding="unicode")]
+def norm(s):
+    # the usual other spellings a writer uses for a figure's keys, mapped to the ones the drawings read
+    t = {"bar": "bars", "barchart": "bars", "bar_chart": "bars", "pie": "donut", "linechart": "line", "line_chart": "line", "table": "matrix", "mindmap": "tree", "taxonomy": "tree"}.get(str(s.get("type", "")).lower().replace("-", "_"), s.get("type"))
+    s = dict(s, type=t)
+    for a_, b_ in (("columns", "cols"), ("subTitle", "subtitle")):
+        if a_ in s and b_ not in s: s[b_] = s.pop(a_)
+    for ax in ("x", "y"):
+        lab = s.pop(ax + "Label", None) or s.pop(ax + "_label", None)
+        if lab and not isinstance(s.get(ax), dict): s[ax] = {"label": lab}
+    if t in ("bars", "donut") and "items" not in s and isinstance(s.get("labels"), list):
+        s["items"] = [{"label": l, "value": v} for l, v in zip(s["labels"], s.get("values") or [])]
+    def lab(n):
+        if isinstance(n, str): return {"label": n}
+        n = dict(n); n.setdefault("label", n.get("name") or n.get("title") or "")
+        if isinstance(n.get("children"), list): n["children"] = [lab(c) for c in n["children"]]
+        return n
+    for key in ("series", "points", "items", "events", "nodes", "sets", "cards", "stages", "horizons"):
+        if isinstance(s.get(key), list):
+            s[key] = [dict(o, label=o.get("label") or o.get("name") or o.get("title") or "") if isinstance(o, dict) else o for o in s[key]]
+    if t == "matrix":
+        mark = lambda v: ("✓" if v else "—") if isinstance(v, (bool, int, float)) and v in (0, 1, True, False) else str(v)
+        s["cells"] = [[mark(v) for v in r] for r in s.get("cells", []) if isinstance(r, list)]
+    if t == "tree": s["children"] = [lab(c) for c in s.get("children", [])]; s.setdefault("root", s.get("title", ""))
+    if t == "quadrant":
+        for ax in ("x", "y"): s.setdefault(ax, {"label": ""}); s[ax].setdefault("low", ""); s[ax].setdefault("high", "")
+        s.setdefault("quadrants", ["", "", "", ""])
+        pts = [p for p in s.get("points", []) if isinstance(p, dict) and isinstance(p.get("x"), (int, float)) and isinstance(p.get("y"), (int, float))]
+        for ax in ("x", "y"):  # scores on another scale (1-5, 0-10, percent) become 0-1
+            vs = [p[ax] for p in pts]
+            if vs and max(vs) > 1:
+                lo, hi = (1, 5) if min(vs) >= 1 and max(vs) <= 5 else (0, 10) if max(vs) <= 10 else (0, 100)
+                for p in pts: p[ax] = max(0.0, min(1.0, (p[ax] - lo) / (hi - lo)))
+        s["points"] = pts
+    return s
+# Editorial skin (after diagram-design's style guide): warm paper, ink, one accent for the proposed part, muted series
+SKIN = {"#0f172a": "#2d3142", "#334155": "#2d3142", "#475569": "#3a4157", "#64748b": "#4f5d75", "#94a3b8": "#6b7387",
+        "#cbd5e1": "#bfc0c0", "#e2e8f0": "#dcdcd8", "#eef2f7": "#e6e6e2", "#f8fafc": "#efefeb", "#f1f5f9": "#ececE8",
+        "#2563eb": "#bf4520", "#1e40af": "#9e3518", "#dbeafe": "#f4e3dc", "#eff6ff": "#f6ebe6", "#ea580c": "#bf4520", "#c2410c": "#9e3518",
+        "#9a3412": "#9e3518", "#ffedd5": "#f4e3dc", "#fff7ed": "#f3ede4", "#16a34a": "#6b7f5e", "#166534": "#556749", "#15803d": "#556749",
+        "#65a30d": "#7c8f6f", "#dcfce7": "#e6eadf", "#f0fdf4": "#eef0e8", "#ecfdf5": "#eef0e8", "#9333ea": "#6e6479", "#7c3aed": "#6e6479",
+        "#6366f1": "#6e6479", "#4f46e5": "#5e7a9b", "#4338ca": "#4f5d75", "#f3e8ff": "#ebe8ee", "#0891b2": "#5e7a9b", "#0d9488": "#5e7a9b",
+        "#db2777": "#9c6b50", "#be185d": "#9c6b50", "#dc2626": "#9c4a3a", "#b91c1c": "#8a3f31", "#fee2e2": "#f0e2dc", "#fef2f2": "#f4ebe7",
+        "#fecaca": "#e8d3cb", "#ca8a04": "#b8915a", "#d97706": "#b8915a", "#b45309": "#8a6a3c", "#92400e": "#7a5c33", "#fef3c7": "#f3ead9",
+        "#fff": "#fbfaf7"}
+def skin(t):
+    return re.sub(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])", lambda m: SKIN.get(m.group(0).lower(), m.group(0)), t).replace("rx='14'", "rx='6'").replace("rx='12'", "rx='6'")
+spec = norm(json.load(open(sys.argv[1])))
+open(sys.argv[2], "w").write(skin("\n".join({"flow": flow, "matrix": matrix, "bars": bars, "scene": scene, "venn": venn, "timeline": timeline, "quadrant": quadrant, "cards": cards, "radar": radar, "scatter": scatter, "line": line, "heatmap": heatmap, "tree": tree, "funnel": funnel, "trend": trend, "donut": donut, "sankey": sankey, "roadmap": roadmap, "svg": svg}[spec["type"]](spec))))
 ```
 Spec examples: `{"type":"flow","title":"…","subtitle":"…","nodes":[{"id":"a","label":"…","kind":"data|existing|proposed|risk|human"}],"edges":[["a","b","label"],["c","a","retry","back"]],"legend":{"proposed":"phần đề xuất"}}` · `{"type":"matrix","title":"…","rows":[…],"cols":[…],"cells":[["✓","một phần","—"]],"highlight_row":4}` · `{"type":"bars","title":"…","unit":"%","items":[{"label":"…","value":71}],"source":"Nguồn: …"}`.
 
@@ -831,7 +895,7 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v10
+# surveyor-script build v11
 import html, json, os, re, sys
 # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
 # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
@@ -1316,7 +1380,7 @@ try:
     os.makedirs(os.path.dirname(_tf), exist_ok=True); open(_tf, "w").write(THEME)  # an edited report keeps its look
 except OSError: pass
 FONTS = ("<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
-         "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=" + THEMES.get(THEME, THEMES['slate'])[0] + "&display=swap' rel='stylesheet'>")
+         "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=" + THEMES.get(THEME, THEMES['slate'])[0] + "&display=swap' rel='stylesheet'>")
 doc = (f"<!DOCTYPE html><html lang='{LANG}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
        f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}{THEMES.get(THEME, THEMES['slate'])[1]}{EG_STYLE}</style></head><body>"
        f"<div class='layout'>{toc}<main>{body_html}<footer>Tạo bởi QACI Surveyor · số liệu và trích dẫn có trong work/evidence.jsonl</footer></main></div>"
