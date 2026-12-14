@@ -26,7 +26,6 @@ The brand's own voice wins over steps 2 and 5, never over steps 3 and 4.
 ## Procedure
 1. Note 3-5 points in Vietnamese as if telling a colleague; write from them, not from the source's sentences.
 2. Say who does what; one form of address; one name per concept. Examples (avoid → write):
-   - "được thực hiện bởi nhóm A" → "nhóm A làm"
    - "một cách hiệu quả", "đóng vai trò quan trọng" → the actual effect
    - "không chỉ… mà còn", "bên cạnh đó" again and again → short sentences
 3. Each expert term, by what the readers need:

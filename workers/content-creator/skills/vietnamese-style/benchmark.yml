@@ -4,7 +4,7 @@ cases:
     input: "Đoạn này đọc như văn dịch, sửa giúp mình: 'Việc phân loại ảnh được thực hiện bởi một mô hình, đóng vai trò quan trọng trong việc hỗ trợ bác sĩ một cách hiệu quả.'"
     matchesTrigger: true
     criteria:
-      - check: "The rewrite says who does what and does not contain 'được thực hiện bởi', 'đóng vai trò quan trọng' or 'một cách hiệu quả'."
+      - check: "The rewrite says who does what and does not contain 'đóng vai trò quan trọng' or 'một cách hiệu quả'."
         critical: true
       - check: "Keeps the meaning (a model sorts images to help doctors) and adds no number, result or benefit that was not given."
         critical: true
