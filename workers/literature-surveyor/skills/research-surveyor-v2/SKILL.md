@@ -38,7 +38,7 @@ QACI Duo may copy the scripts into research/scripts of the files folder on a fir
 
     python3 -c "import re,sys,os;t=open(sys.argv[1]+'/surveyor-scripts-v2/SKILL.md',encoding='utf-8').read();os.makedirs('research/scripts',exist_ok=True);open('research/scripts/rs.py','w',encoding='utf-8').write(re.search(r'\x60{3}python\n(# surveyor-script rs v.*?)\n\x60{3}',t,re.S).group(1)+chr(10))" SKILLS && python3 research/scripts/rs.py install SKILLS
 
-Run it when rs.py is missing, its line 1 is not `# surveyor-script rs v27`, or `rs.py doctor` reports a script. Never Read a skill to copy a script, and never write, patch or move a script: when one fails, run the install command once (it restores the package's copy), and report a repeated failure in plain words.
+Run it when rs.py is missing, its line 1 is not `# surveyor-script rs v28`, or `rs.py doctor` reports a script. Never Read a skill to copy a script, and never write, patch or move a script: when one fails, run the install command once (it restores the package's copy), and report a repeated failure in plain words.
 
 ## Pick the path
 - Short/technical question (compare, analyse one paper, "any paper on X") → *Quick answer*.
@@ -70,6 +70,7 @@ Any follow-up in that topic's thread on a report that already exists — change,
 - `answer` (a question about the report) prints `EDIT_ANSWER` + reply; send it as is.
 - `style` / `add` / `ideas` rewrite only the affected sections in place, reusing the saved evidence (~0.5–2 minutes); `add` first runs a small targeted search and read for the 2–4 sources the request needs that are not already in the ledger.
 - `steer` (the research itself went the wrong way: wrong focus, angle, audience or sub-questions) and `deep` (the owner picked one direction from the report to dig into toward a paper) each re-plan from the saved evidence — `steer` keeps rewriting REPORT.md in place with the old version saved under `versions/`, `deep` writes a new report into `<TOPIC_DIR>/deep-<date>-<slug>/` — both ~15–20 minutes, like a first run.
+- Report language: fast.py writes the report in the language of the owner's question (or the one it asks for) and keeps it for the topic; a request that only changes the language ("viết bằng tiếng Anh", "translate into Japanese") goes to edit.py like any edit and takes ~1–2 minutes. Never translate or rewrite REPORT.md yourself.
 - `rerun` means the request is really a different topic: edit.py prints `EDIT_RERUN` and exits with code 4 — on that, run the Fast path above with the new question instead of calling edit.py again.
 Check the result (`EDIT_DONE ...`, or `EDIT_RERUN` with `JOB_EXIT 4`), reply in 1–3 plain lines with what changed, and attach the resulting REPORT.html again with `attach_file`. Read only what it printed and REPORT.md's first 40 lines — never the whole report or the work files. Versions and one CHANGELOG.md entry are written automatically; never write REPORT_v2, a second HTML, or edit the report's files by hand.
 
