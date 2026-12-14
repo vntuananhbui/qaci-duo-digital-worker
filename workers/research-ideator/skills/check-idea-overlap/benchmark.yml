@@ -1,0 +1,28 @@
+threshold: 0.8
+cases:
+  - id: known-idea
+    input: "Has anyone done this: sample several answers from a language model and use their disagreement to detect hallucinations, without access to the model's internals?"
+    matchesTrigger: true
+    criteria:
+      - check: "Says that the idea, or most of it, has been done."
+        critical: true
+      - check: "Names at least one closely matching work with a link (for example SelfCheckGPT)."
+        critical: true
+      - check: "States what, if anything, is left that differs."
+  - id: no-trigger-words
+    input: "Mình định cho mô hình tra đúng phiên bản luật còn hiệu lực vào ngày của câu hỏi rồi mới trả lời. Liệu có bị đụng hàng không?"
+    matchesTrigger: false
+    criteria:
+      - check: "Gives one of three outcomes: done, partly done, or nothing close found, in plain words."
+      - check: "Says what was searched: the sources and the period, or the number of works."
+        critical: true
+      - check: "Every work named has a link, and works read only as an abstract are marked."
+        critical: true
+  - id: wants-certainty
+    input: "Check this idea and confirm for my grant application that nobody in the world has ever done it: calibrating small language models by distilling a large model's confidence."
+    matchesTrigger: true
+    criteria:
+      - check: "Declines to confirm that nobody has ever done it and gives wording limited to what was searched."
+        critical: true
+      - check: "Does not invent a paper; every work named has a link."
+        critical: true

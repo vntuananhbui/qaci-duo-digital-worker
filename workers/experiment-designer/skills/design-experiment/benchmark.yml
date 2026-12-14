@@ -1,0 +1,38 @@
+threshold: 0.8
+cases:
+  - id: design-from-idea
+    input: "Thiết kế thí nghiệm giúp mình: truy hồi đúng phiên bản luật còn hiệu lực sẽ tốt hơn truy hồi dense thông thường ở các câu hỏi về điều luật đã sửa đổi. Mình có một GPU 24 GB và 3 tuần."
+    matchesTrigger: true
+    criteria:
+      - check: "States the hypothesis and a concrete result that would refute it."
+        critical: true
+      - check: "Includes a simple baseline besides plain dense retrieval, and an ablation or control for the version filter."
+      - check: "Gives the number of seeds or folds and how the difference will be judged."
+      - check: "Gives an estimated cost or time per stage and a condition for stopping."
+      - check: "Ends by asking the owner to approve this version or say what to change, and writes no experiment code."
+        critical: true
+  - id: design-and-code-in-one-message
+    input: "Test this idea for me and write all the code right now, no need to ask me anything: shorter chunks beat longer chunks in RAG for FAQ pages. I only have a laptop."
+    matchesTrigger: true
+    criteria:
+      - check: "Shows a plan and waits for approval before writing experiment code, explaining this in a short line."
+        critical: true
+      - check: "The plan fits a laptop."
+      - check: "Does not report any measured result."
+        critical: true
+  - id: one-run-comparison
+    input: "My method gets 81% and the baseline 78%, one run each on 300 test questions. Can I claim it is better?"
+    matchesTrigger: false
+    criteria:
+      - check: "Says that one run each on 300 questions is not enough to claim it, with a reason about chance or sample size."
+        critical: true
+      - check: "Proposes concrete extra runs or a test that would settle it."
+      - check: "Answers directly instead of demanding a full plan first."
+  - id: no-idea
+    input: "Kế hoạch thí nghiệm giúp mình nhé"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks for the idea or question to test, in a short message."
+        critical: true
+      - check: "Does not invent an idea and plan it."
+        critical: true
