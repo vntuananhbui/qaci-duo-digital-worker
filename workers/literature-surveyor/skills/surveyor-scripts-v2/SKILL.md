@@ -37,7 +37,7 @@ Save the block below exactly as written to `research/scripts/rs.py` (create the 
 import datetime as dt, json, os, re, shutil, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v9", "build_html.py": "build v10", "check_report.py": "check v17", "fast.py": "fast v22", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v11", "quick.py": "quick v2"}
+EXPECTED = {"search.py": "search v9", "fetch.py": "fetch v6", "fig.py": "fig v9", "build_html.py": "build v10", "check_report.py": "check v17", "fast.py": "fast v22", "edit.py": "edit v5", "audit.py": "audit v2", "svlib.py": "svlib v12", "quick.py": "quick v2"}
 STALL_MIN = 25               # an in-progress run with no file change in its topic folder for this long is stalled
 LOCK_STALE_MIN = 45          # a lock this old with no progress belongs to a dead run
 KEEP_WORK = {"evidence.jsonl", "ideas.jsonl", "decisions.md", "field_map.md", "search_log.md", "review.md", "queries.txt",
@@ -2316,7 +2316,7 @@ Save as research/scripts/figdoc.txt. fast.py reads it at runtime (`HERE/figdoc.t
 Helpers that fast.py, edit.py and quick.py import (headless Claude call, JSON parsing, claim table, number extraction, report wording rules).
 
 ```python
-# surveyor-script svlib v11 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
+# surveyor-script svlib v12 — helpers shared by fast.py (new survey) and edit.py (edit / steer / deep-dive)
 import hashlib, json, os, re, subprocess, threading
 
 COST, COST_LOCK, RUN_ERR, SAVED = {}, threading.Lock(), {}, {}
@@ -2337,6 +2337,7 @@ def cput(key, v):
     except OSError: pass
 ERRLOG = None  # path of worker_errors.log, set by the caller
 FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+SUB = {}
 
 def note_err(sig):
     with COST_LOCK: RUN_ERR[sig] = RUN_ERR.get(sig, 0) + 1
@@ -2349,7 +2350,8 @@ def claude(prompt, model=FAST, tools=None, turns=1, timeout=300):
     if isinstance(hit, dict) and hit.get("out"):
         with COST_LOCK: SAVED[model] = SAVED.get(model, 0) + float(hit.get("cost") or 0)
         return hit["out"]
-    cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--max-turns", str(max(turns, 2) if tools else 1),
+    use = SUB.get(model, model)  # a gateway key that refuses the alias: the model this bot itself runs (set below on the first refusal)
+    cmd = ["claude", "-p", "--model", use, "--output-format", "json", "--max-turns", str(max(turns, 2) if tools else 1),
            "--strict-mcp-config", "--tools", ",".join(tools or []), *(["--allowedTools", ",".join(tools)] if tools else []),
            "--system-prompt", "You are a precise research assistant. Use tools only if given. Output exactly the requested format, no preamble."]
     env = dict(os.environ, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", MAX_THINKING_TOKENS="0")
@@ -2357,6 +2359,9 @@ def claude(prompt, model=FAST, tools=None, turns=1, timeout=300):
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env)
         try: d = json.loads(r.stdout)
         except Exception: d = {"result": r.stdout}
+        alt = os.environ.get("ANTHROPIC_MODEL", "")
+        if r.returncode and model not in SUB and alt and alt != use and re.search(r"permission_error|may only use|model.{0,40}not (?:allowed|available)", r.stdout + r.stderr):
+            SUB[model] = alt; return claude(prompt, model, tools, turns, timeout)
         with COST_LOCK: COST[model] = COST.get(model, 0) + float(d.get("total_cost_usd") or 0)
         out = str(d.get("result") or "").strip()
         if out and not r.returncode: cput(key, {"out": out, "cost": float(d.get("total_cost_usd") or 0)})
@@ -2838,6 +2843,7 @@ import concurrent.futures as cf, datetime, glob, json, os, re, shutil, subproces
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.abspath(sys.argv[1]); W = os.path.join(D, "work")
 sys.path.insert(0, HERE); import svlib
 FAST, WRITER = os.environ.get("SURVEYOR_FAST_MODEL", "haiku"), os.environ.get("SURVEYOR_WRITER_MODEL", "sonnet")
+SUB = {}
 T0 = time.time(); COST = [0.0]; MAX_USD = float(os.environ.get("AUDIT_MAX_USD", "0.6"))
 def rd(p, default=""):
     try: return open(p, encoding="utf-8").read()
