@@ -29,10 +29,12 @@ then follow this page. `npm test` enforces what it can (marked **checked**); rev
 | `souls/<key>.md` | Role, Permission, Your files, Reading order, Skills, Tools | **checked** (exists) |
 | `skills/<name>/SKILL.md` | One job each, written as "how to", ≤3 KB | **checked** (format) |
 | `landing.html` (+ `landing.en.html`) | The worker's page, from `templates/worker/landing.html` | **checked** for `featured: true` |
+| `locales/vi.yaml` | Vietnamese marketplace text; `worker.yaml` stays English (FORMAT.md, "Look and translations") | **checked** when present |
 
 Writing prompts:
 - Short and general. A bug caused by a sentence is fixed by changing or removing that sentence, never by stacking a new rule.
 - Examples are marked as examples; the bot copies anything that looks like a script.
+- Marketplace examples (`examples:`) are real moments: a named business, the exact message, what comes back with its numbers. Only what the soul and skills really do.
 - One rule lives in one place. Soul, BRIEF and skills never contradict each other.
 - No keys, tokens or signed links anywhere (**checked**). Sensitive tools run on the QACI Duo server.
 

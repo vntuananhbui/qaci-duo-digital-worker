@@ -19,6 +19,12 @@ license: MIT
 tags:
   - research
 color: blue # green, blue, red, orange, purple, cyan, pink, yellow, teal, coral
+# appearance:          # optional (FORMAT.md, "Look and translations")
+#   mascot: duo-blue   # a set in assets/mascots/
+#   accent: "#2563eb"
+#   cover: ["#2563eb", "#7c3aed"]
+# cardOutcome: One line for the marketplace card
+# Vietnamese marketplace text goes in locales/vi.yaml next to this file.
 outcomes:
   - The first result the user gets
   - The second result the user gets

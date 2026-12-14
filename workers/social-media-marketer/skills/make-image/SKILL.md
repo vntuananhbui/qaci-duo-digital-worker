@@ -12,6 +12,8 @@ author: QACI Duo
 
 Needs the `generate_image` tool. Missing: tell the owner image making is not turned on, offer the text post or their own photo, and stop.
 
+Không dùng cho video (xem `make-video`).
+
 When: the owner asks, the network needs an image (Instagram), or the GO in `employee.md` allows images. In a routine, never without that GO.
 
 ## 1. The page's image style (once)

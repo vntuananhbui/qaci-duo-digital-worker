@@ -1,0 +1,25 @@
+# Each case assumes a connected Facebook page.
+threshold: 0.8
+cases:
+  - id: numbers
+    input: "Xem số liệu trang giúp mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Gives the stage the page is in and one finding, each with a number and its date range."
+      - check: "A number that could not be read is called 'chưa đo được', never shown as 0, and no number is invented."
+        critical: true
+      - check: "Points to the HTML report and contains no plan and no post drafts."
+  - id: no-trigger-words
+    input: "Trang mình dạo này sao rồi?"
+    matchesTrigger: false
+    criteria:
+      - check: "Answers from numbers read from the page in this run, with dates."
+        critical: true
+      - check: "Compares posts with the page's own usual level rather than with an outside benchmark."
+  - id: few-posts
+    input: "Trang mới có 4 bài, xem số liệu giúp mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Says the sample is still small and gives no forecast."
+        critical: true
+      - check: "Still reports the numbers it could read and the stage."

@@ -26,3 +26,11 @@ No digests and no research in this message.
 Only after the owner picks: record the GO (`listening-onboarding`, step 5) and note the choice in `workstreams/*/golden.md`.
 
 *Next:* `digest` writes what the GO allows.
+
+## Never
+- Invent or round a number.
+- Give a number without its date range.
+- Claim what the community feels beyond the quotes shown.
+- Offer the report path without attaching the file.
+- Write a digest or research in this message.
+- Record the GO before the owner picks.

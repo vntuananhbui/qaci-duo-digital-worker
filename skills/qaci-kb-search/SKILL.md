@@ -2,7 +2,7 @@
 name: qaci-kb-search
 title: Answer questions from the QACI knowledge base
 description: Answer questions about institute staff, projects, recruitment and papers through the QACI knowledge base MCP, with the right kb_* or paper_* tool and its data gotchas, replying as a short briefing to leadership in plain words.
-triggers: knowledge base, institute data, how many staff, who is the director, overallocated, workload, project members, project status, recruitment candidates, find candidates, who works on, internal overlap, institute papers, paper benchmarks, research ideas
+triggers: knowledge base, institute data, how many staff, who is the director, deputy director, phó giám đốc, chức danh, overallocated, workload, project members, project status, recruitment candidates, find candidates, who works on, internal overlap, institute papers, paper benchmarks, research ideas
 tags: knowledge-base, institute, neo4j, cypher, papers, recruitment
 license: Unspecified
 author: QACI Duo
@@ -34,12 +34,13 @@ investigation. Write the way you would speak to them in a corridor: short, sure,
    answer: record refs (`identity.users:7`), table or property names, role codes (`qaci_director`), tool names,
    Cypher, "Source:" / "Notes:" lines, ID columns, how you computed it. Keep them for yourself and give them only when
    asked ("nguồn đâu?", "đếm thế nào?").
-4. **Say what a number counts.** "QACI có 64 nhân viên, chưa tính 12 thành viên ban lãnh đạo và 7 chủ dự án phía
-   doanh nghiệp (tổng 83 người)." A bare number the leader may read as the headcount is a wrong answer.
+4. **One question, one number.** A headcount question ("bao nhiêu nhân sự / nhân viên / người") is answered with the
+   staff count only: "QACI hiện có **<S> nhân sự**." Never add the board, the project business owners, a total of
+   all accounts or an active/inactive split in the same reply; give those only when the leader asks for them.
 5. **People**: full name as the data has it, then their position in plain words, then their lab or unit. Several
    people go in a table with plain headers (Tên, Chức danh, Đơn vị), the leader first, no ID column.
 6. **State facts as facts.** One short caveat, only when it changes how the answer should be read (several people
-   hold the same role; the figure leaves out the board), and say what would settle it. Never a bulleted "Notes" list
+   hold the same title; the data is more than two days old), and say what would settle it. Never a bulleted "Notes" list
    of things you could not verify, and never doubt aloud something the data answers (a person's lab comes from their
    membership record: say it plainly).
 7. **Freshness**: only if the figures may have moved (the graph was last synced more than two days ago, or the leader
@@ -55,11 +56,11 @@ investigation. Write the way you would speak to them in a corridor: short, sure,
 <Optional: one short caveat, only if it changes how the answer should be read.>
 ```
 
-**Good** (staff): "QACI hiện có **<S> nhân viên**, chưa tính <B> thành viên ban lãnh đạo và <P> chủ dự án phía doanh
-nghiệp (tổng cộng <T> người)."
+**Good** (staff, also for "bao nhiêu người"): "QACI hiện có **<S> nhân sự**."
 
-**Good** (director): "Giám đốc viện QACI là **Phong Nguyen Xuan**."   (If asked about the leadership as a whole, add:
-"Vai trò giám đốc cũng được gán cho <A>, <B> và <C>.")
+**Good** (director): "Giám đốc viện QACI là **Phong Nguyen Xuan**."
+
+**Good** (deputy): "Phó giám đốc viện là **<A>** và **<B>**."
 
 **Good** (lab of a person): "<Tên> thuộc lab <Tên lab>, do <Tên trưởng lab> phụ trách."  (the lab's head comes from
 the same lookup: read it, do not say "chưa kiểm tra".)
@@ -84,6 +85,7 @@ most/least", "which X exceed Y", "average/sum of Z", "top N": use `kb_query` (Cy
 | Find a record by name or meaning ("find project X", "who is Y", top-k by relevance) | `kb_search` |
 | Read one record's full fields + its relationships | `kb_get` |
 | What properties/relationships exist on a label; does a business term have a field (vi/en) | `kb_schema` (call once per conversation before the first `kb_query`; `find=` to check a term before guessing it doesn't exist) |
+| A standard institute number (staff, open risks, overdue tasks, active projects, budget used, ...) | `kb_metric` FIRST: one definition shared with the portal; answer with its `value` only |
 | Count / max / min / avg / sum / distinct_count / group-by over **one label** | `kb_stats` — cheaper than `kb_query` and "cannot be miscounted by hand" |
 | Multi-hop join, exact filtered list, anything `kb_stats` can't shape | `kb_query` (read-only Cypher; call `kb_schema` first) |
 | Candidates by skill/topic/school/project fit (recruitment) | `recruitment_find_candidates` (exhaustive filter, not top-k) |
@@ -130,37 +132,27 @@ arithmetic is *exactly* as wrong as not using `kb_query` at all, just more confi
 - **Relationships are stored twice**: once as a generic `REF` and once as a typed name (`USER`,
   `PROJECT`, `PIC`, `OWNER`, `MEMBER`, `LAST_UPDATED_BY`, ...) for the same edge. Count or match on
   the **typed** relationship only (`-[:USER]->`), never `REF`, or every count doubles.
-- **"Staff", "BOD" and "director" are not the same as "every `Person`".** A `Person` is every non-deleted
-  user (83 on prod). The institute's *staff* (what the portal shows as "Total staffs", 64) excludes the board
-  and the project business owners. Each `Person` carries `staffGroup` = `staff` | `bod` |
-  `project_business_owner` (BOD wins). So:
-  - "How many staff / nhân sự" → `kb_stats(label='Person', group_by='staffGroup')` in one call. Answer with the
-    `staff` count, and add one line with the board and project-business-owner counts and the total, so every likely
-    reading of "how many people" is covered without a second question.
-  - "Active" staff, or a figure that does not match an earlier one → check `kb_schema(label='Person', find='active')`
-    (or `status`) and count by that field in the same turn. Say which definition the number uses: a `Person` is a
-    non-deleted user, which is not the same as an active one.
-  - "Who is the director / giám đốc" → a director is a **role**, never a `job_title`. Read it from
-    `UserRole` → `Role.name`: `qaci_director` = director of QACI as a whole; `lab_director` = head of one lab
-    (each lab's one leader is `organizations.leader_id`); `office_director` = head of an office;
-    `executive_board` = board. `Person.job_title` is free text (it may even hold a typo such as "Giám đóc")
-    and does not make someone a director: a project business owner whose title says "Giám đốc" is not a
-    lab director.
-  - Answer leadership questions with **one** `kb_query` that returns, for every holder of those four roles: name,
-    role, the lab or office it applies to, `staffGroup` and `job_title` (check the role-name property with
-    `kb_schema(label='Role')` first). Then answer what was asked (the institute director) and mention the other
-    leadership roles in one line. Any person named in the question, or named in an earlier answer, goes into that
-    same query, so you can say what role they actually hold instead of "not checked".
-  - **The institute director (Giám đốc viện QACI) is Phong Nguyen Xuan, whose login is `phongnx1`.** This is the
-    institute's own convention and the data does not encode it (several people hold `qaci_director`, and all of them
-    are on the board), so state it as fact and find the person by the email local part `phongnx1`, never by name or by
-    job title. Answer "ai là giám đốc" with him alone. The other holders of `qaci_director` are mentioned in one short
-    line only when the owner asks about the leadership as a whole ("Vai trò giám đốc cũng được gán cho …"); never present
-    them as the institute director. A lab's head is the lab's leader (`leader_id` of the organization), not the
-    institute director. If no `Person` with that login exists, say the director's record was not found instead of
-    picking another holder.
-  - If `staffGroup` is missing on a `Person` (the graph was not synced since it was added), say the staff
-    figure could not be computed rather than falling back to counting every `Person`.
+- **"Staff" is not "every `Person`".** A `Person` is every non-deleted user; the institute's *staff* (the
+  portal's "Total staffs") excludes the board and the project business owners.
+  - "How many staff / nhân sự / nhân viên / người" → `kb_metric(metric='total_staff')` and answer with ONLY its
+    `value`. Do not add the board, the project business owners, a total of all accounts or an active/inactive split
+    (rule 4). Answer those only when they are asked for, as their own question.
+- **Titles (giám đốc, phó giám đốc, trưởng lab, ...) come from ONE field: `Person.title`.** It holds each
+  person's official title spelled out, e.g. "Giám đốc, Viện trưởng, QACI Director", "Phó giám đốc, Phó viện
+  trưởng, Deputy QACI Director", "Director, Quantum Lab".
+  - "Who is the director / phó giám đốc / who holds title X / what is Y's title" → one `kb_query`:
+    `MATCH (p:Person) WHERE p.title CONTAINS 'Phó giám đốc' RETURN p.full_name, p.title`. Answer with exactly
+    the people it returns. Match the exact phrase, because plain 'giám đốc' also matches deputies and lab
+    directors: institute director → `CONTAINS 'Giám đốc, Viện trưởng'`; deputy → `CONTAINS 'Phó giám đốc'`;
+    lab directors → `CONTAINS 'Giám đốc phòng thí nghiệm'`. A person can hold several titles (separated by `;`).
+  - **Never answer a title question from `Role`.** Roles are access rights: `qaci_director` is held by the
+    director AND both deputy directors, so reading it makes everyone look like "the director" and hides who is
+    the deputy. `Person.job_title` is free text and mostly empty; it is not a title source either.
+  - A lab's head is also the lab's `leader_id` on the organization; use it for "who leads lab X".
+  - If `Person.title` is missing (the graph was not synced since it was added), say the title could not be read
+    instead of falling back to `Role` or `job_title`.
+  - If `kb_metric` cannot give `total_staff`, say the staff figure could not be computed rather than counting
+    every `Person`.
 - **`kb_search` / `paper_search` hits carry a `score`** (RRF fusion of vector + fulltext, or Cohere
   rerank for papers). Use it as a real confidence signal — a low score across all hits is a reason
   to say so or abstain, not to answer as if the match were solid. It is not something to add to a

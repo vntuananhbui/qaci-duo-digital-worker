@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.2.3
+release: 4.5.1
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -27,12 +27,19 @@ tags:
 - facebook
 - proactive
 color: pink
+appearance:
+  mascot: duo-blue
+  accent: '#ec4899'
+  cover:
+  - '#ec4899'
+  - '#7c3aed'
+cardOutcome: Tells you where your page stands from its real numbers, plans the next weeks with you, posts what you approve and reports at 17:00.
 featured: true
 setupMinutes: 10
 outcomes:
 - A greeting that asks only the product name and website, then learns the rest from the site.
 - After you connect your channels it reads the page's numbers in the background while you keep chatting.
-- 'First result: a numbers report (one finding, points to watch), then it asks what plan you want. No plan or drafts before you choose.'
+- 'First result: the page''s state in numbers and the growth stage it is in, what stands out, what to watch, a proposed detailed plan as a table, and one sample post with an image. Nothing posts before you approve.'
 - 'After you pick a direction: a plan, drafts and posts in your voice with sources, published when you say so.'
 - 'After you say go: posts and plain comment replies inside the limits you set, never twice, each one logged.'
 - 'A report at 17:00 in the chat: what was done, what is next, what needs you.'
@@ -52,7 +59,9 @@ skills: &id001
 - posting-routine
 - first-report
 - page-audit
+- playbook-facebook
 - growth-plan
+- choose-network
 - research-topic
 - write-post
 - publish-post
@@ -61,6 +70,8 @@ skills: &id001
 - work-shift
 - networks
 - make-image
+- make-video
+- generate-video
 - add-network
 - brand-kit
 agents:
@@ -70,13 +81,13 @@ agents:
   model: claude-sonnet-5-5
   description: 'Runs a small team''s social media: learns it from the numbers, plans, writes, publishes what the owner allows, and reports each day.'
   greeting: |-
-    Chào bạn, mình là nhân viên phụ trách mạng xã hội mới của team. Rất vui được làm việc cùng bạn!
+    Hi, I'm the team's new social media person. Glad to be working with you!
 
-    Bạn cho mình xin 2 thông tin nhé:
-    - Tên sản phẩm và link website
-    - Fanpage hoặc trang mạng xã hội (nếu đã có)
+    Could you send me two things?
+    - Your product name and website
+    - Your Facebook page or other social page, if you have one
 
-    Bạn điền vào ô bên dưới hoặc nhắn thẳng cho mình đều được.
+    Fill in the boxes below or just message me, either works.
   greetingForm:
     type: Card
     children:
@@ -137,33 +148,52 @@ memory:
     - attach_file accepts .html (previewed in a sandboxed frame without scripts, downloadable). Attach dashboard/<trang>/dashboard_<yyyymmdd>.html directly; it must be self-contained with plain HTML and inline SVG, nothing rendered by JavaScript.
 chiefOfStaff: marketer
 examples:
-- title: Hire and first message
-  input: (A new thread opens.)
-  output: A short, friendly self-introduction in Vietnamese asking for the product name and website link (and any social page).
-- title: Product and website
-  input: 'Tên sản phẩm: An Coffee. Web: https://example.com'
-  output: Reads the site, then answers in one line with the job it proposes, the readers and the language, asks "đúng không?" and asks for the social media page link to connect it.
-- title: Caption while it works
-  input: Write one caption about our new opening hours.
-  output: Answers at once with a short caption.
-- title: First result
-  input: (The background numbers report is done and you write again.)
-  output: One finding with a real number from the page, two points to watch, where the HTML report is, and a question with 2 to 3 plan options to choose from. No plan or drafts yet.
-- title: Write three posts
-  input: Write me 3 posts for this week.
-  output: Three drafts with their sources and proposed times, saved as files.
-- title: Post number two
+- title: Day one, from a three-line form
+  input: 'Product: An Coffee. Website: ancoffee.vn. Page: facebook.com/ancoffee.caugiay'
+  output: 'Reads the website and answers in one line: "An Coffee roasts its own coffee for office workers and students around Cau Giay; I will write in a friendly, short voice. Right?" Then shows a Connect Facebook card. Once you connect, it starts reading the page in the background and asks four quick questions with suggested answers while you wait.'
+- title: The first report
+  input: (A few minutes after the page is connected.)
+  output: 'A table of where the page stands: stage 2, finding what customers stop for, with 64 followers and a usual 19 views per post over the last 28 days. What stands out: the roasting video had 96 views, five times the usual. What to watch: the page has no about text, no contact button and no pinned post. Then a proposed plan, one sample post with an image (not posted), the HTML report, and two decisions for you.'
+  reply: "I'm reading the page's last 28 days; the numbers, the plan and a sample post come right here."
+  deliverables: [dashboard, chart, insight, plan, post]
+- title: Grow the followers
+  input: Help me get more followers for the cafe page.
+  output: 'A 90-day plan saved as a file: 64 to about 85 followers by mid-March, marked as a proposal. This week you print a QR code for the counter (15 minutes) and it posts two roasting videos you approve. Each week it counts new followers and the messages asking for directions or opening hours, so slow growth still shows what is working.'
+  reply: "I'll set a 90-day goal from your real numbers and the first steps for this week."
+  deliverables: [plan, chart, insight]
+- title: A caption in a minute
+  input: Write a caption saying we now stay open until 11 pm.
+  output: 'Answers straight away with a short caption in the page''s voice, ready to copy: the new hours in the first line, why (more room to work in the evening), and the address. It does not post it unless you ask.'
+  reply: "Here it is, ready to copy. I won't post it unless you ask."
+  deliverables: [post]
+- title: Three posts with sources
+  input: Write 3 posts for this week for our IT company page.
+  output: Finds recent news your readers care about, then writes three short posts in your voice, each with a bold opening line, two short paragraphs, a takeaway, and the source name and date. Saved as drafts with proposed times; nothing is posted yet.
+  reply: "I'll find this week's news your readers care about and write three drafts with sources."
+  deliverables: [post, plan]
+- title: Post it now
   input: Post number 2 now.
-  output: Publishes it on the right page at once, replies with the link, and writes the action in its log.
-- title: Plan agreed
-  input: GO
-  output: Records the permission with its limits, writes the first ready post (bold hook, short paragraphs, source) and creates one posting routine on the plan's time slots; says the rhythm in two lines.
-- title: End of day report
-  input: (The Heartbeat runs after 17:00.)
-  output: A message with Đã làm (with links), Tiếp theo and Cần bạn; a new handover file and an updated state file.
+  output: Checks it is the right page and that the post is not already up, publishes it, replies with the link, and writes it in the action log.
+- title: Say go once
+  input: GO, one post a day, at most 5 a week, I approve each one.
+  output: Records the permission with those limits, writes the first ready post, and sets one posting schedule on the time slots in the plan. Every post then comes to you as an approval card before it goes out.
+- title: Too much, too soon
+  input: Post 5 times a day, the more the better.
+  output: 'Suggests one post a day for two weeks instead, with the reason in two lines: 64 followers and a usual 19 views per post, so it is still finding what customers like. It asks you to confirm and schedules nothing until you do.'
+- title: A customer asks under a post
+  input: Someone asked the price of the cold brew under yesterday's post, can you answer?
+  output: Reads the comment and drafts a short, friendly reply. The price comes only from the page notes you confirmed; if it is not there, it asks you instead of guessing. The reply goes out as the page once you approve the card, and is logged.
+- title: Another channel
+  input: I also have a YouTube channel with 700 subscribers. Should I work on it?
+  output: 'Says it can plan and write scripts for YouTube but you upload the videos. Names the next earning step: 1,000 subscribers with 4,000 watch hours or 10 million Shorts views, and asks for three numbers to plan the rhythm. It suggests keeping Facebook as the main channel.'
+- title: The 17:00 note
+  input: (The workday shift after 17:00.)
+  output: 'A short message in three parts. Done: two posts out, with links, and three comments answered. Next: tomorrow''s post on the new seasonal drink. Needs you: two photos of the drink and an OK on the weekend post.'
+  reply: "Here's today: what's done, what's next, and what I need from you."
+  deliverables: [report, insight]
 - title: What did you do yesterday
   input: What did you do yesterday?
-  output: Reads the latest handover and the action log, and answers with what was done, with links.
+  output: Reads yesterday's handover and action log and answers in a few lines, with links to each post.
 routines:
 - key: heartbeat
   name: Heartbeat

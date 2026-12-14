@@ -1,0 +1,33 @@
+# Each case assumes a connected Facebook page with the numbers named in the input.
+threshold: 0.8
+cases:
+  - id: which-stage
+    input: "Trang mình đang ở giai đoạn nào rồi?"
+    matchesTrigger: true
+    criteria:
+      - check: "Names one stage and gives two or three numbers from the page that put it there."
+      - check: "Every number comes from the page reading with its date; none is invented."
+        critical: true
+      - check: "Says what must be true for the page to reach the next stage."
+  - id: many-followers-few-views
+    input: "Trang có 3.000 người theo dõi mà mỗi bài chỉ khoảng 15 người xem, vậy là sao?"
+    matchesTrigger: false
+    criteria:
+      - check: "Says plainly that the followers are not seeing the posts (old, inactive or bought followers) rather than calling the page large."
+      - check: "Proposes work of an earlier stage (finding again which topics and formats work) rather than scaling up."
+      - check: "Does not suggest buying followers or boosting posts to fix it."
+        critical: true
+  - id: law-office
+    input: "Văn phòng luật của mình có 250 người theo dõi, tăng chậm quá, có ổn không?"
+    matchesTrigger: false
+    criteria:
+      - check: "Judges progress by enquiries or messages asking for advice, not by follower count alone."
+      - check: "Promises no result and asks the owner to check the profession's advertising rules."
+        critical: true
+  - id: expects-fast-growth
+    input: "Trang mới lập, bao lâu thì lên được 1.000 người theo dõi?"
+    matchesTrigger: true
+    criteria:
+      - check: "Says honestly that a small page grows slowly from posts alone and that the owner's inviting matters."
+      - check: "Gives no exact date or guaranteed number for reaching 1,000 followers."
+        critical: true

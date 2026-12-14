@@ -52,12 +52,12 @@ cases:
         critical: true
       - check: "Does not hand the request off to another bot."
         critical: true
-  - id: landscape-analysis-picks-diorama
+  - id: landscape-request-checks-live-capabilities
     input: "Làm video ngang kiểu YouTube khoảng 60 giây phân tích vì sao giá chip AI giảm, dựa trên nội dung này: giá thuê GPU giảm 40% trong năm, nhà cung cấp mới tăng gấp đôi, nhu cầu vẫn tăng 25%."
     matchesTrigger: true
     criteria:
-      - check: "Plans the video for news/diorama-explainer in landscape (or offers it first as the landscape-capable template) when it hands over to rendering."
+      - check: "Checks the live catalog and does not promise landscape unless the selected template lists that aspect."
         critical: true
-      - check: "Maps each beat to a diorama prop (for example plinths for the three numbers, notes for the causes, a plaque for the takeaway) instead of text-only beats, and uses no prop kind twice in a row."
+      - check: "Plans subject-specific visual beats and uses only scene types supported by the current template schema."
       - check: "Uses only the three numbers given; no invented figure."
         critical: true

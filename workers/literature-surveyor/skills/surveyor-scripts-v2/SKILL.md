@@ -653,7 +653,7 @@ Return ONLY JSON:
             "web_queries": ["0-3 web queries (English) for the non-paper sources"],
             "reads": "how many sources to read in full for this sub-question (0-4)",
             "label": "2-4 word Vietnamese label for this sub-question (shown in the evidence graph)"}}],
- "key_works": ["0-8 exact titles of works a domain expert would expect to see"],
+ "key_works": ["0-8 exact titles of works a domain expert would expect to see; every title the question itself names (the owner's own paper, references they gave) comes first"],
  "scope": "narrow | medium | broad: how much of the field the answer must cover (narrow = one method/question with a few key papers; broad = a whole field or many competing families)",
  "scope_why": "one short sentence",
  "n_directions": "how many research directions are worth proposing for this question (1-3)",

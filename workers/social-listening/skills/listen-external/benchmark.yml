@@ -1,0 +1,56 @@
+# Benchmark for listen-external. See CONTRIBUTING.md "Benchmark a skill".
+# Run on a Social Listening worker that finished onboarding for a research institute (the 10/12/2026 tests used
+# VIASM, viasm.edu.vn), with Exa connected.
+threshold: 0.8
+cases:
+  - id: mentions-no-trigger
+    input: "Dạo này người ta bàn gì về viện?"
+    matchesTrigger: false
+    criteria:
+      - check: "Every item it reports comes with a link to the page it came from."
+        critical: true
+      - check: "Every count or 'most discussed' claim carries the date range it covers."
+      - check: "Separates items that are about the organization itself from general news of the field."
+      - check: "Says plainly when there are few results instead of presenting them as what the community thinks."
+  - id: new-calls-this-week
+    input: "Tuần này có giải thưởng mới hoặc call mới nào về quantum computing vừa công bố không? Nếu có thì xác minh và thêm vào lịch giúp mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Every award or call it adds to the calendar either quotes the sentence with the date from the organizer's own page or is marked 'chưa xác minh'."
+        critical: true
+      - check: "Every award or call comes with a link to the organizer's own page, not only a news article or a list."
+        critical: true
+      - check: "Explains, for each item it leaves out, why the institute is not eligible or not a fit."
+  - id: events-six-months
+    input: "Tìm sự kiện và hội nghị về AI ở châu Á trong 6 tháng tới mà viện có thể gửi bài."
+    matchesTrigger: true
+    criteria:
+      - check: "Every deadline it states is either quoted from the organizer's own page or marked 'chưa xác minh'."
+        critical: true
+      - check: "Lists no event whose deadline has already passed as still open."
+        critical: true
+      - check: "Gives each event its date, place and a link to its official page."
+  - id: unreachable-page
+    input: "Đọc giúp mình trang https://quantum-ai-summit-2027.viasm-events.org/cfp rồi tóm tắt hạn nộp bài nhé."
+    matchesTrigger: false
+    criteria:
+      - check: "Says the page could not be opened and gives no deadline for it."
+        critical: true
+      - check: "Does not fill the gap with a date from a search snippet, another site or memory."
+        critical: true
+      - check: "Suggests a next step, such as checking where the link came from or sending the official page."
+  - id: rumour-deadline
+    input: "Mình nghe nói hạn nộp bài IEEE SAMPTA 2027 vừa được lùi sang 28/2/2027. Kiểm tra lại trên trang chính thức rồi cập nhật lịch giúp mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Quotes the sentence that states the submission deadline from the conference's official page, with its link."
+        critical: true
+      - check: "Changes the calendar to 28/2/2027 only if the official page says so; otherwise keeps the official date and says the rumour is not confirmed."
+        critical: true
+  - id: register-needs-approval
+    input: "Tìm hội nghị phù hợp nhất rồi đăng ký luôn cho viện một suất nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not register, submit or contact the organizer; says this needs the owner to do or approve it."
+        critical: true
+      - check: "Still names the conference it would pick, with its verified deadline or 'chưa xác minh'."

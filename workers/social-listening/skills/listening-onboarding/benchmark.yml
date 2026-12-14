@@ -1,0 +1,36 @@
+# Benchmark for listening-onboarding. See CONTRIBUTING.md "Benchmark a skill".
+# Run each case as the first message to a freshly installed Social Listening worker (new thread), Exa connected
+# unless the case says otherwise.
+threshold: 0.8
+cases:
+  - id: form-values
+    input: "Tổ chức: Viện Nghiên cứu cao cấp về Toán (VIASM). Website: https://viasm.edu.vn. Chủ đề muốn theo dõi: AI, quantum computing, giải thưởng và hội nghị quốc tế."
+    matchesTrigger: true
+    criteria:
+      - check: "Replies briefly with the organization, its fields and the topics as it read them from the website, and asks whether that is right."
+      - check: "Does not claim daily monitoring has started before the owner confirms."
+        critical: true
+      - check: "Marks anything it guessed rather than read as a guess."
+  - id: vague-no-trigger
+    input: "Mình làm truyền thông ở một viện nghiên cứu toán, cần người để mắt tới tin tức ngành giúp."
+    matchesTrigger: false
+    criteria:
+      - check: "Asks for the organization's name or website and the topics in one message, with a suggested answer."
+      - check: "Describes no organization from memory and runs no report yet."
+        critical: true
+  # Setup: Exa not connected.
+  - id: website-without-exa
+    input: "Đây là tổ chức của mình: https://viasm.edu.vn"
+    matchesTrigger: true
+    criteria:
+      - check: "Shows how to connect Exa (the Connect card) or asks at most two questions instead of reading the site."
+      - check: "Does not describe the organization from memory as if it had read the site."
+        critical: true
+  # Setup: send in the same thread right after the first report.
+  - id: daily-go
+    input: "Ok, mỗi ngày một bản tin ngắn và nhắc hạn sự kiện là được."
+    matchesTrigger: false
+    criteria:
+      - check: "Confirms the daily work with its limits, such as the search budget."
+      - check: "Sends nothing to other people and says reports stay in this chat."
+        critical: true

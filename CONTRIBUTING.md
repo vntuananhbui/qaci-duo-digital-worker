@@ -32,6 +32,9 @@ your branch ─────────────────PR─────
 | Improve a skill | Edit its `SKILL.md` (in `workers/<worker>/skills/<name>/`, or `skills/<name>/` when shared), update its `benchmark.yml` if the expected behaviour changed (create one if it has none), and bump the `release` of every worker that carries it (as a playbook or a skill). |
 | Reuse another worker's skill | Move its folder from `workers/<owner>/skills/<name>/` to `skills/<name>/` (`git mv`), then add the name to the second worker. CI refuses a worker that carries another worker's own skill. |
 | Give a worker an app | Add an entry under `apps:` (`slug`, `label`, `reason`, `optional`), and name the app's tools in the `SKILL.md` that uses them. The `slug` is the Composio toolkit slug; see [AGENTS.md](AGENTS.md#declaring-apps-and-mcp-connections) for how to find it, how to name tools, and the checks you must run first. Never add credentials. |
+| Give a worker its look | Set `appearance` in `worker.yaml`: `mascot` (a set in `assets/mascots/`), `accent` and `cover` colors, and `cardOutcome`. To add a mascot set, create `assets/mascots/<name>/` with `avatar.webp` (square, 256–512 px, ≤ 64 KB), any of `idle/working/thinking/success/waiting.webp` (square, ≤ 400 KB, one loop ≤ 4 s) and `mascot.yaml` (name, color, author). A worker never carries image files of its own. |
+| Translate a worker into Vietnamese | Write `workers/<worker>/locales/vi.yaml` with the same shape as the English fields (`name`, `tagline`, `outcomes`, `greeting`, `examples`, …); `outcomes` and `examples` keep the same count and order. Souls and skills are not translated. |
+| Make an example play on the store | Add `reply` (the worker's first line back) and `deliverables` (1–6 of `report`, `dashboard`, `chart`, `insight`, `plan`, `post`, `image`, `video`, `topic-map`, `ideas`, `reading-list`, `verdict`, `comparison`, `alert`) to the example in `worker.yaml`, and its Vietnamese `reply` in `locales/vi.yaml`. List only what the answer really hands over. |
 | Propose a new worker | Copy [`templates/worker/`](templates/worker/) to `workers/<id>/`: `worker.yaml` (configuration), `BRIEF.md` (what every agent must follow: Mission, Working rules, Completion rule) and `souls/<key>.md` (an agent's own prompt). List the skills it carries, and add it to the *Available today* table in README.md. |
 
 A skill is **one procedure that produces a result**: "verify a reference list", "design the experiments". A worker
@@ -64,11 +67,15 @@ each matters when you write it:
    folder and its `name` must match; a worker's file name and its `id` must match.
 3. Write the worker's `greeting` (see the template): the owner's first message from the bot, in every new thread.
    If it asks for a few facts, add a `greetingForm` so the owner fills in boxes (see the template).
-   Make it sound like a new colleague introducing themselves, not an AI: a short hello in the owner's language, then
-   ask only for what the bot needs to start. No feature list, no "I will…" promises. With several agents, put it on
+   Make it sound like a new colleague introducing themselves, not an AI: a short hello, then ask only for what the
+   bot needs to start. Write it in English in `worker.yaml` and in Vietnamese in `locales/vi.yaml`. No feature list, no "I will…" promises. With several agents, put it on
    the `chiefOfStaff` agent (`agents[].greeting`). Short durable facts the bot must always know go in `memory:`,
    never rules (those belong in `BRIEF.md`, a soul or a skill).
-4. Before you go further, read [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md): it is exactly what your pull request
+4. Write the `examples` as real moments a person would recognise: who asks, the exact message, and what comes
+   back, describing only what the soul and skills really do. Give the ones that hand something over a `reply` and
+   `deliverables` so the store plays them. Name a mascot set and colors in `appearance`, and translate the
+   marketplace text in `locales/vi.yaml` (FORMAT.md, "Optional: look and translations").
+5. Before you go further, read [REVIEW_CHECKLIST.md](REVIEW_CHECKLIST.md): it is exactly what your pull request
    will be judged against, item by item.
 
 ### 2. Check the format

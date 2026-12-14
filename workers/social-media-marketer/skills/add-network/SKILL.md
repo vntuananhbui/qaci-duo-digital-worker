@@ -27,7 +27,7 @@ The owner gives a link to, or asks to use, a network that has no section in `wor
 6. After it has worked a few times, offer to save the method as a skill for this network (`skill_manage`), only if the owner agrees.
 
 ## Output
-One message: network connected or not, account found, what works, the first draft.
+One message: network connected or not, account found, what you can do there and what you cannot yet (skills `networks` and `choose-network`), the first draft.
 
 ## Guardrails
 Never post on a new network unless the owner asked in chat. Never reuse another network's account id. Never ask for a password; connections go through the Connect card. Never post identical text on every network.

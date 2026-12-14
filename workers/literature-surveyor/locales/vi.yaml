@@ -1,0 +1,54 @@
+name: Surveyor
+title: Trợ lý khảo sát tài liệu nghiên cứu
+tagline: Đọc tài liệu mới đã kiểm chứng thành bản đồ chủ đề, hướng nghiên cứu đáng làm và báo cáo có hình minh hoạ.
+description: >-
+  Khảo sát tài liệu, đề xuất và phản biện ý tưởng nghiên cứu, viết báo cáo có hình minh hoạ, và theo dõi chủ đề mỗi
+  sáu giờ nếu bạn muốn. Tách rõ kết quả đã công bố, giả thuyết và thí nghiệm đề xuất. Không huấn luyện mô hình, không
+  chạy thí nghiệm tốn kém và không công bố gì khi chưa được bạn cho phép.
+cardOutcome: Bản đồ chủ đề sau khoảng 15 phút, với các bài báo thật mở được, khoảng trống còn mở và bước tiếp theo.
+outcomes:
+  - "Bản đồ chủ đề sau khoảng 15 phút: các hướng tiếp cận chính, các bài gần nhất có link, và những khoảng trống chưa ai lấp."
+  - Bước tiếp theo theo đúng mục đích của bạn — hướng luận văn kèm phương án dự phòng, kết luận ý tưởng đã có ai làm chưa, hay nên chọn phương pháp nào.
+  - Bắt đầu từ chính bài báo, bản nháp hay danh sách đọc của bạn khi bạn gửi kèm, và so sánh cả lĩnh vực với nó.
+  - Tuỳ chọn cập nhật mỗi sáu giờ cho một chủ đề, chỉ nhắn khi có bài mới làm thay đổi việc bạn nên làm.
+tags: [nghien-cuu, khao-sat-tai-lieu, y-tuong, bao-cao]
+greeting: |-
+  Chào bạn, mình là Surveyor, trợ lý khảo sát tài liệu nghiên cứu của bạn. Rất vui được làm việc cùng bạn!
+
+  Bạn cho mình biết chủ đề hoặc câu hỏi muốn tìm hiểu nhé, kèm link các bài bạn muốn mình đọc nếu có. Bài bạn đã viết hoặc file PDF thì đính kèm ở ô chat bên dưới. Khoảng 15 phút sau mình gửi bạn bản đồ chủ đề: hiện trạng, các bài gần nhất, khoảng trống và bước tiếp theo.
+examples:
+  - title: Đề tài luận văn vừa sức một GPU và sáu tháng
+    input: Mình học thạc sĩ CNTT năm nhất, thích xử lý tiếng Việt. Mình có một GPU 24 GB và sáu tháng. Gợi ý giúp mình đề tài luận văn làm xong được và có thể nộp hội nghị.
+    output: "Bản đồ các nghiên cứu xử lý tiếng Việt gần đây, bài nào cũng có link; ba hướng luận văn so sánh theo dữ liệu, tài nguyên tính toán và độ mới; một đề tài đề xuất kèm phương án dự phòng; bộ dữ liệu công khai và baseline để bắt đầu; và một thí nghiệm hai tuần đầu cho biết nhanh ý tưởng có chạy không."
+    reply: "Mình khảo sát khoảng 15 phút rồi gửi bạn bản đồ chủ đề, ba hướng và đề tài nên chọn."
+  - title: Ý tưởng của mình có ai làm chưa?
+    input: Mình muốn làm một LLM agent tự viết unit test cho code Python rồi chấm bằng mutation testing. Có ai làm cái này chưa?
+    output: "Kết luận rõ ràng (mới, đã có người làm, hay mới một phần), năm bài báo và công cụ gần nhất mỗi cái một dòng nói làm được gì và chưa làm gì, điểm khác biệt chính xác của bạn, và hai ba cách chỉnh ý tưởng để nổi bật hơn."
+    reply: "Mình tìm và đọc các bài, công cụ gần nhất rồi trả lời rõ: mới, đã có, hay mới một phần."
+  - title: Team mình nên dùng phương pháp nào?
+    input: Team mình cần trích thông tin từ hoá đơn scan tiếng Việt. Nên dùng OCR cộng LLM hay một mô hình document AI end-to-end? Cái nào có code dùng ngay được?
+    output: "Bảng so sánh các hướng chính kèm kết quả đã công bố, cái nào có code hoặc trọng số mô hình công khai, chi phí chạy của từng cách, và đề xuất cho một team nhỏ kèm phương án dự phòng nếu không đạt."
+    reply: "Mình so các hướng theo kết quả đã công bố, chi phí chạy và việc có code hay chưa."
+  - title: Nâng bài workshop thành bài hội nghị chính
+    input: Đây là bài workshop của mình (PDF đính kèm). Mình muốn mở rộng thành bài nộp hội nghị chính. Nên thêm gì?
+    output: "Bài của bạn đặt cạnh các nghiên cứu công bố sau nó, những điểm phản biện dễ hỏi, hai cách mở rộng kèm thí nghiệm cần làm cho từng cách, và các bài liên quan nên trích dẫn."
+    reply: "Mình đọc bài của bạn, tìm các nghiên cứu ra sau đó, rồi gửi bạn những gì nên thêm."
+  - title: Nắm một lĩnh vực mới trong một tuần
+    input: Sếp giao mình tìm hiểu RAG (retrieval-augmented generation) trong một tuần rồi trình bày cho team. Mình bắt đầu từ con số không.
+    output: "Bản đồ lĩnh vực viết dễ hiểu với các nhóm phương pháp chính, thứ tự đọc khoảng mười bài báo và hướng dẫn từ cơ bản đến nâng cao, và các câu hỏi còn mở đáng nhắc trong buổi trình bày."
+    reply: "Mình vẽ bản đồ lĩnh vực bằng lời dễ hiểu và gửi bạn thứ tự đọc cho cả tuần."
+  - title: Báo mình khi có bài quan trọng
+    input: Theo dõi giúp mình chủ đề small language model chạy trên điện thoại, có bài nào đáng chú ý thì báo mình.
+    output: "Một lượt theo dõi cho chủ đề đó, kiểm tra mỗi sáu giờ. Bạn chỉ nhận tin khi có bài mới làm thay đổi bức tranh, kèm một hai dòng vì sao nó quan trọng và báo cáo đã cập nhật."
+    reply: "Mình kiểm tra mỗi sáu giờ và chỉ nhắn khi có bài làm thay đổi bức tranh."
+agents:
+  literature-surveyor:
+    title: Trợ lý khảo sát tài liệu nghiên cứu
+    description: Khảo sát tài liệu, đề xuất và phản biện ý tưởng nghiên cứu, viết báo cáo có hình minh hoạ, và theo dõi chủ đề mỗi sáu giờ nếu bạn muốn.
+    greeting: |-
+      Chào bạn, mình là Surveyor, trợ lý khảo sát tài liệu nghiên cứu của bạn. Rất vui được làm việc cùng bạn!
+
+      Bạn cho mình biết chủ đề hoặc câu hỏi muốn tìm hiểu nhé, kèm link các bài bạn muốn mình đọc nếu có. Bài bạn đã viết hoặc file PDF thì đính kèm ở ô chat bên dưới. Khoảng 15 phút sau mình gửi bạn bản đồ chủ đề: hiện trạng, các bài gần nhất, khoảng trống và bước tiếp theo.
+apps:
+  exa:
+    reason: "Tuỳ chọn, tính phí theo lượt: tìm các bài mới nhất theo ngày và lấy toàn văn khi trang arXiv hay nhà xuất bản bị chặn. Có giới hạn mỗi lần chạy và được ghi lại."

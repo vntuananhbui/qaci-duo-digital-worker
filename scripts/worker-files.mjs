@@ -24,7 +24,7 @@ const fileText = (text) => text.replace(/\r\n/g, "\n").replace(/\n$/, "");
  * The single-document form of a worker folder: { markdown, errors }. `souls` maps an agent key to its soul file's
  * text. `markdown` is null when the files cannot be combined.
  */
-export function assembleWorker({ yaml, brief, souls = {} }) {
+export function assembleWorker({ yaml, brief, souls = {}, locales = {} }) {
   const errors = [];
   let config;
   try {
@@ -35,6 +35,15 @@ export function assembleWorker({ yaml, brief, souls = {} }) {
   if (!config || typeof config !== "object" || Array.isArray(config)) return { markdown: null, errors: [`${WORKER_YAML} must be a mapping`] };
   if ("teamBrief" in config) errors.push(`${WORKER_YAML}: teamBrief is not set here; write it in ${INLINE_ONLY_IN_FILES.teamBrief}`);
   if ("soul" in config) errors.push(`${WORKER_YAML}: soul is not set here; write each agent's soul in ${INLINE_ONLY_IN_FILES.soul}`);
+  if ("locales" in config) errors.push(`${WORKER_YAML}: locales is not set here; write each translation in locales/<lang>.yaml`);
+  const translations = {};
+  for (const [lang, raw] of Object.entries(locales)) {
+    try {
+      translations[lang] = parseYaml(raw);
+    } catch (error) {
+      errors.push(`locales/${lang}.yaml cannot be read: ${String(error.message).split("\n")[0]}`);
+    }
+  }
   const agents = Array.isArray(config.agents) ? config.agents : [];
   for (const [index, agent] of agents.entries()) {
     if (agent && typeof agent === "object" && "soul" in agent) errors.push(`${WORKER_YAML}: agents[${index}].soul is not set here; write it in souls/${agent.key ?? "<key>"}.md`);
@@ -55,6 +64,7 @@ export function assembleWorker({ yaml, brief, souls = {} }) {
     ...(souls[config.id] !== undefined ? { soul: fileText(souls[config.id]) } : {}),
     ...(config.agents ? { agents: agents.map((agent) => (souls[agent.key] !== undefined ? { ...agent, soul: fileText(souls[agent.key]) } : agent)) } : {}),
     teamBrief: text,
+    ...(Object.keys(translations).length ? { locales: translations } : {}),
   };
   const body = WORKER_SECTIONS.map((heading) => `## ${heading}\n\n${section(text, heading)}\n`).join("\n");
   return { markdown: `---\n${stringifyYaml(combined, { lineWidth: 0 })}---\n\n# ${config.name ?? config.id ?? ""}\n\n${body}`, errors: [] };

@@ -1,0 +1,25 @@
+threshold: 0.8
+cases:
+  - id: youtube
+    input: "Mình muốn làm thêm kênh YouTube, kênh đang có 700 người đăng ký."
+    matchesTrigger: true
+    criteria:
+      - check: "Says it can advise on YouTube but does not post or read numbers there."
+      - check: "Names the next earning step correctly: 1,000 subscribers with 4,000 watch hours or 10 million Shorts views."
+      - check: "Gives no date or guarantee for reaching it, and invents no numbers about the channel."
+        critical: true
+  - id: instagram-too-early
+    input: "Thêm Instagram cho quán luôn đi."
+    matchesTrigger: false
+    criteria:
+      - check: "Says whether a second network is worth it yet, with the reason tied to how the Facebook page is doing."
+      - check: "If the owner's wish is followed, starts the connection through a Connect card and does not ask for a password."
+        critical: true
+  - id: zalo
+    input: "Zalo OA của mình làm sao tăng người quan tâm?"
+    matchesTrigger: true
+    criteria:
+      - check: "Explains that Zalo OA is for looking after customers who already know the brand, not for being discovered."
+      - check: "Suggests QR code, link or website as the way people follow."
+      - check: "Asks for the account's numbers instead of making them up, and does not claim to connect to Zalo."
+        critical: true

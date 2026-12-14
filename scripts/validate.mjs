@@ -3,10 +3,12 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { libraryAssets } from "./assets.mjs";
 import { MAX_CATALOG_BYTES, WORKER_FILE, WORKER_LANDING, buildCatalog, landingProblems, skillOf, disallowedFiles, readPlaybook, scanSecrets, splitPackage, validatePackage, validatePlaybook, validateWorker, workerLibraryFiles, workerPackage } from "./lib.mjs";
 import { loadRepository } from "./repo.mjs";
 import { parseBenchmark } from "./benchmark-lib.mjs";
 import { assembleWorker } from "./worker-files.mjs";
+import { isBinaryAsset } from "./assets.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const errors = [];
@@ -42,6 +44,7 @@ for (const path of disallowedFiles(files)) {
   errors.push(`${path}: this file is not allowed (a Digital Worker is workers/<id>/ with worker.yaml, BRIEF.md and souls/<key>.md; its own skills are workers/<id>/skills/<name>/, shared skills are skills/<name>/)`);
 }
 for (const path of files) {
+  if (isBinaryAsset(path)) continue; // mascot images: checked by type, size and shape in loadMascots()
   let content;
   try {
     content = readFileSync(join(root, path), "utf8");
@@ -55,7 +58,7 @@ for (const path of files) {
   for (const hit of scanSecrets(content)) errors.push(`${path}:${hit.line}: looks like ${hit.label}; remove it and use QACI Duo's app connections instead`);
 }
 
-const { playbooks, workers, errors: contentErrors } = loadRepository(root, files);
+const { playbooks, workers, errors: contentErrors, mascots, unusedMascots } = loadRepository(root, files);
 errors.push(...contentErrors);
 
 // The templates must stay valid so a contributor always starts from a file that passes.
@@ -98,7 +101,7 @@ for (const path of files.filter((file) => WORKER_FILE.test(file))) {
   }
 }
 
-const catalog = JSON.stringify(buildCatalog(workers.map((worker) => workerLibraryFiles(worker.markdown, playbooks).entry)));
+const catalog = JSON.stringify(buildCatalog(workers.map((worker) => workerLibraryFiles(worker.markdown, playbooks, libraryAssets(splitPackage(worker.markdown).metadata.appearance?.mascot, mascots, (path) => readFileSync(join(root, path)))).entry)));
 if (Buffer.byteLength(catalog) > MAX_CATALOG_BYTES) errors.push("catalog.json would exceed 256 KB, which QACI Duo refuses");
 
 if (errors.length > 0) {
@@ -112,5 +115,6 @@ if (errors.length > 0) {
   }));
   const loose = [...playbooks.keys()].filter((name) => !used.has(name));
   console.log(`OK: ${workers.length} Digital Worker(s) and ${playbooks.size} playbook(s) are valid; ${files.length} files scanned for secrets.`);
+  if (unusedMascots.length) console.log(`Mascot sets no worker uses yet: ${unusedMascots.join(", ")}`);
   if (loose.length) console.log(`Playbooks not carried by any Digital Worker (still importable through the Skills library): ${loose.join(", ")}`);
 }

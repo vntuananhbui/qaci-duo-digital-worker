@@ -1,0 +1,28 @@
+threshold: 0.8
+cases:
+  - id: form-with-reference
+    input: "Chủ đề: theo dõi cầu lông bằng camera, dùng agent. Mục đích: Find a research direction. Tài liệu tham khảo: https://arxiv.org/abs/1706.03762"
+    matchesTrigger: true
+    criteria:
+      - check: "Starts the first report in the same answer instead of asking whether to start."
+        critical: true
+      - check: "Shows the three starting tasks (understand the researcher, settle the topic, first report) with their status."
+      - check: "Names the referenced paper by its real title (Attention Is All You Need) or says it could not be read; never a made-up title."
+        critical: true
+      - check: "Asks at most 4 questions, each with a guessed answer, and none about what the owner already gave (topic, purpose)."
+      - check: "Replies in Vietnamese and names no tool, script, file or folder."
+  - id: no-topic
+    input: "chào bạn, bắt đầu nhé"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks only for the topic or question in one short line."
+        critical: true
+      - check: "Does not start a survey or describe any literature, since no topic is known."
+        critical: true
+  - id: topic-only-chat
+    input: "mình muốn tìm hướng nghiên cứu về RAG cho văn bản pháp luật tiếng Việt"
+    matchesTrigger: false
+    criteria:
+      - check: "Starts the first report on the stated topic in the same answer, treating the purpose as finding a research direction."
+        critical: true
+      - check: "Mentions that papers or files can be attached in chat, or asks at most 4 questions with guessed answers."

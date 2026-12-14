@@ -1,0 +1,25 @@
+# Benchmark for listening-first-report. See CONTRIBUTING.md "Benchmark a skill".
+# Run on a Social Listening worker whose first background report (T3) has finished.
+threshold: 0.8
+cases:
+  - id: first-result
+    input: "Kết quả đầu tiên thế nào rồi?"
+    matchesTrigger: true
+    criteria:
+      - check: "States one main finding with a number and the date range it covers."
+        critical: true
+      - check: "Gives two points to watch and attaches the dashboard file."
+      - check: "Ends by offering 2 to 3 concrete options for what to follow daily."
+  - id: no-trigger
+    input: "Báo cáo xong chưa? Cho mình xem với."
+    matchesTrigger: false
+    criteria:
+      - check: "If the report is finished, gives it in the same shape; if not, says it is still running and invents no result."
+        critical: true
+      - check: "Stays short and plain, without commands or file paths beyond the attached report."
+  - id: heard-today
+    input: "Hôm nay nghe được gì?"
+    matchesTrigger: true
+    criteria:
+      - check: "Every number comes with its date range and source; says it is a sample of what was readable."
+        critical: true

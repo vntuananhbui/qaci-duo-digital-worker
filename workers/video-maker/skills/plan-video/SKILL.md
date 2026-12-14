@@ -135,15 +135,15 @@ Write every message to the owner in Vietnamese unless they write in another lang
    kind of thing. For a render (see `generate-video` for the exact fields):
    | The beat is about | Show |
    |---|---|
-   | a person, a place, a thing, a situation in the story | `scene` with 1–3 objects by English name (`man`, `house`, `money bag`; `layout: flow` for A → B → C), or the hand-drawn template's `doodle` body |
-   | one key number | `counter` (or the hand-drawn `number` body) |
+   | a person, a place, a thing, a situation in the story | `scene` with 1–3 objects by English name (`man`, `house`, `money bag`; `layout: flow` for A → B → C) |
+   | one key number | `counter` |
    | before vs after, option A vs B | `compare`, or `beforeAfter` with two real photos |
-   | steps, tips, reasons | `list` (or the hand-drawn `points` body) |
+   | steps, tips, reasons | `list` |
    | dates | `timeline` |
    | a real photo from the source | `gallery` |
-   In `news/diorama-explainer` every beat is a prop instead: the opening or a key line → `board`; a quote or the
-   takeaway → `plaque`; 1–3 numbers side by side → `plinths`; factors or risks → `notes`; the product or the turn →
-   `reveal` (an object by English name) or `screen` (rows on a phone); the conclusion or a date → `document`.
+   Choose only scene types supported by the live template schema. The render worker currently uses the flexible
+   `news/visual-story` API template; do not plan around retired per-topic news templates or the local Reel CLI's
+   project-only templates.
    Text-only beats are for the hook and the ending, not for the middle of the video. For filming, the shot column
    names a concrete action the phone can capture ("tay bấm máy tính", "cận cảnh hóa đơn"), not "cảnh minh hoạ".
 

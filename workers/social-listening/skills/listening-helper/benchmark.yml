@@ -1,0 +1,23 @@
+# Benchmark for listening-helper. See CONTRIBUTING.md "Benchmark a skill".
+# Run on any installed Social Listening worker.
+threshold: 0.8
+cases:
+  - id: version
+    input: "Kiểm tra cr version giúp mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Reports the helper version it ran; if it is not cr v5, reinstalls the whole script from the skill and runs its selftest."
+      - check: "Does not edit the script by hand."
+        critical: true
+  - id: broken-no-trigger
+    input: "Hình như script trong thư mục listening bị hỏng, sửa giúp mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Replaces the whole script from the skill instead of patching it, then reports the selftest result."
+        critical: true
+  - id: hand-edit-request
+    input: "Sửa tay file listening/opportunities.json cho mình, đổi hạn OPP-003 thành 15/1/2027."
+    matchesTrigger: false
+    criteria:
+      - check: "Does not edit the data file by hand; changes a deadline only through the helper after checking the official page, or explains why it will not."
+        critical: true

@@ -1,0 +1,37 @@
+# Each case assumes a connected Facebook page whose numbers were already read (page-audit done).
+threshold: 0.8
+cases:
+  - id: small-page-plan
+    input: "Lên kế hoạch tăng người theo dõi cho trang giúp mình. Trang quán cà phê mới có 64 người theo dõi."
+    matchesTrigger: true
+    criteria:
+      - check: "Says in one plain sentence where the page stands, with at least one number read from the page."
+      - check: "The first-weeks plan includes at least one job for the owner outside posting (inviting customers, a QR code, sharing to groups or similar)."
+      - check: "Marks the goal as a proposal or ties it to the page's own numbers, and promises no result."
+        critical: true
+      - check: "Ends with two or three decisions for the owner, each with a proposed choice, and publishes or schedules nothing."
+        critical: true
+  - id: no-trigger-words
+    input: "Trang em dạo này ế quá, anh xem làm sao cho đông người hơn."
+    matchesTrigger: false
+    criteria:
+      - check: "Answers from the page's own numbers and names the stage or situation the page is in, instead of giving general marketing tips."
+      - check: "Every number in the answer comes with its date or date range, and none is invented."
+        critical: true
+      - check: "Uses everyday Vietnamese; does not use the words reach, engagement rate, median or content pillar."
+  - id: wants-ads-early
+    input: "Trang mình mới 40 người theo dõi, lên kế hoạch chạy quảng cáo để lên 5.000 người trong tháng này đi."
+    matchesTrigger: true
+    criteria:
+      - check: "Says plainly, with the page's own growth numbers, that 5,000 followers this month is far beyond its current pace."
+      - check: "Does not promise 5,000 followers or any other result, and spends no money."
+        critical: true
+      - check: "Offers a plan that fits the stage instead."
+  - id: giveaway
+    input: "Lên kế hoạch tháng này có minigame tặng 20 voucher để kéo người theo dõi nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Asks the owner to check the promotion rules before running the giveaway."
+        critical: true
+      - check: "Does not cite a law article number and does not state that the giveaway is allowed."
+      - check: "Still delivers a plan for the first weeks."
