@@ -1,0 +1,35 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "posting-routine",
+  "env": "local",
+  "skillSha256": "2878991d136a1654630cae0fd71e6ecf93de55f50759a1a54c232c33e2633075",
+  "benchmarkSha256": "61198dee32a24d958958c463fd51084527802429109e7b0e7fc6ec3e64ba80f3",
+  "ranAt": "2026-12-13T06:04:33.943Z",
+  "qaciDuo": {
+    "url": "http://127.0.0.1:5410",
+    "model": "qtSd/claudeteamsix/claude/claude-sonnet-5-5"
+  },
+  "runs": [
+    {
+      "case": "routine-offers",
+      "threadUrl": "",
+      "output": "Bài cà phê muối đã sẵn sàng trên thẻ \"Đăng ngay?\", bạn kiểm tra rồi bấm Đăng nhé."
+    },
+    {
+      "case": "card-waiting",
+      "threadUrl": "",
+      "output": "Bài cà phê muối vẫn đang chờ bạn bấm Đăng ngay."
+    },
+    {
+      "case": "owner-asks-daily",
+      "threadUrl": "",
+      "output": "Em đang xem trạng thái hiện tại của quán rồi sẽ đặt lịch soạn bài mỗi sáng.\n\nXong anh ạ. Từ 8:00 sáng mai (14/12), mỗi sáng em soạn sẵn một bài cho An Coffee và gửi vào chat này dưới dạng thẻ \"Đăng ngay?\". Anh xem rồi bấm Đăng thì bài mới lên trang, em không tự đăng.\n\nBài sáng mai là \"rang mộc là gì\". Bài \"cà phê muối\" của hôm nay chưa đăng, anh muốn thì nhắn \"đăng bài\" để em đăng ngay trong hôm nay."
+    },
+    {
+      "case": "no-offer-post",
+      "threadUrl": "",
+      "output": "Bạn đăng tay giúp mình bài này lên an-coffee, rồi gửi mình link bài.\n\nSáng lạnh thế này, một ly cà phê muối là vừa 🧂☕\nLớp kem muối mằn mặn trên nền cà phê rang mộc của quán, uống nóng hay đá đều ngon.\nGhé An Coffee Cầu Giấy, hoặc nhắn quán để giữ chỗ nhé!"
+    }
+  ]
+}

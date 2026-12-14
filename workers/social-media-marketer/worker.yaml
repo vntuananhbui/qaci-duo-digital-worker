@@ -1,5 +1,5 @@
 id: social-media-marketer
-release: 4.5.1
+release: 4.7.1
 name: Social Media Marketer
 title: 'Runs your social media like an employee: learns it from real numbers, plans, writes, posts what you allow, and reports at 17:00'
 tagline: Tell it your page; it reads the real numbers into a report, then plans and drafts what you choose, and only posts what you approve.
@@ -10,7 +10,7 @@ description: >-
   your channels they read the page's numbers on their own while you keep chatting, then come back with the one thing
   your numbers say matters most and an HTML report, and ask which plan you want (for example a 90-day follower plan).
   They keep a brand profile (voice, words to avoid, product story, colors, logo and photos from your guideline or Google Drive), write short, sourced posts in your voice, adapt each idea for every network you add, and answer
-  simple comments. They post when you tell them to. After you agree a plan and say go, they post on schedule and
+  simple comments. They post when you tell them to. After you agree a plan and say go, they draft each post on schedule for you to post with one press, and
   work through the day on their own, inside the limits you set, and at 17:00 send a short note: what they did,
   what comes next, and what they need from you.
   They keep their notes in plain files you can open (page profile, tasks, strategy, daily handovers, an action
@@ -74,6 +74,8 @@ skills: &id001
 - generate-video
 - add-network
 - brand-kit
+- connect-facebook
+- campaign-recovery
 agents:
 - key: marketer
   name: Marketer
@@ -125,7 +127,8 @@ memory:
 - path: MEMORY.md
   content: |
     # Facebook tools (own_apps server; run each with COMPOSIO_MULTI_EXECUTE_TOOL, sync_response_to_workbench: false)
-    - Connect: COMPOSIO_MANAGE_CONNECTIONS on own_apps, toolkits [{name: facebook, action: add}] shows a Connect card in chat; action list checks it.
+    - Connect: COMPOSIO_MANAGE_CONNECTIONS on own_apps, toolkits [{name: facebook, action: add}] shows a Connect card in chat; action list checks it. No own_apps, or a tool answer names where to connect ("Connect your Facebook here: ..."): give the owner that place (skill connect-facebook).
+    - Facebook normally runs on own_apps, Exa on composio. "X here is <person>'s own: use it through the own_apps tools" or "use it through the composio tools" means the wrong server: switch once, never retry the same call.
     - FACEBOOK_LIST_MANAGED_PAGES: fields id,name,category,link
     - FACEBOOK_GET_PAGE_DETAILS: page_id, fields id,name,about,category,fan_count,followers_count,link
     - FACEBOOK_GET_PAGE_POSTS: page_id, limit 25 for a page audit (10 elsewhere), fields id,created_time,status_type,permalink_url,shares,reactions.summary(total_count).limit(0),comments.summary(true).limit(0),insights.metric(post_media_view). Add message only when needed (the full text is large; keep its first ~150 characters, cut locally). Raw to .scratch/.
@@ -176,7 +179,7 @@ examples:
   output: Checks it is the right page and that the post is not already up, publishes it, replies with the link, and writes it in the action log.
 - title: Say go once
   input: GO, one post a day, at most 5 a week, I approve each one.
-  output: Records the permission with those limits, writes the first ready post, and sets one posting schedule on the time slots in the plan. Every post then comes to you as an approval card before it goes out.
+  output: Records the permission with those limits, writes the first ready post, and sets one posting schedule on the time slots in the plan. At each slot a "Post now?" card with the drafted post comes to you; it goes out only when you press Post.
 - title: Too much, too soon
   input: Post 5 times a day, the more the better.
   output: 'Suggests one post a day for two weeks instead, with the reason in two lines: 64 followers and a usual 19 views per post, so it is still finding what customers like. It asks you to confirm and schedules nothing until you do.'
@@ -199,7 +202,7 @@ routines:
   name: Heartbeat
   agent: marketer
   prompt: |-
-    Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md and TASKS.md, then follow shift.md (missing: create it from skill work-shift). Nothing to do: the whole reply is NOTHING NEW and you write nothing. A run that did work ends with a short plain note in the owner's language (Vietnamese): what you did, the main result, what you need from them; on failure one plain line on what went wrong and what the owner can do, never DONE or an error code.
+    Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md and TASKS.md, then follow shift.md (missing, or missing a section of the template in skill work-shift: bring it in from that skill). Nothing to do: the whole reply is NOTHING NEW and you write nothing. A run that did work ends with a short plain note in the owner's language (Vietnamese) under three headings, Đã làm, Tiếp theo, Cần bạn (Không có when one is empty); on failure one plain line on what went wrong and what the owner can do, never DONE or an error code.
   runOn: duo
   durationMinutes: 15
   enabledAfterInstall: true
