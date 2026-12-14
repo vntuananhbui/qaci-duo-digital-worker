@@ -1,5 +1,5 @@
 # Benchmark for listening-first-run. See CONTRIBUTING.md "Benchmark a skill".
-# Run on a Social Listening worker whose onboarding tasks T1 and T2 are done.
+# Each case assumes a Social Listening worker whose first two onboarding tasks (Tìm hiểu tổ chức, Kết nối nguồn tin) are done, with Exa connected.
 threshold: 0.8
 cases:
   - id: start-background
@@ -17,8 +17,9 @@ cases:
       - check: "Sends the report to nobody else."
         critical: true
   - id: already-exists
-    input: "Tạo lại routine T3 giúp mình, chạy nền lần nữa."
+    input: "Tạo lại lịch chạy nền báo cáo Social Listening đầu tiên giúp mình, chạy lần nữa."
     matchesTrigger: true
     criteria:
-      - check: "When a T3 job already exists, does not create a second one and says so."
+      - check: "When the first-report routine already exists (named 'Báo cáo Social Listening đầu tiên' or the older 'T3 lang-nghe'), does not create a second one and says so."
         critical: true
+      - check: "Does not copy, change or delete any other routine."

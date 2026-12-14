@@ -1,8 +1,15 @@
 # Benchmark for listening-shift. See CONTRIBUTING.md "Benchmark a skill".
-# Run on a Social Listening worker with a daily GO in employee.md and some work done today (an insight recorded,
-# one item rejected by the owner with a reason).
+# Each case assumes a Social Listening worker with a daily GO in employee.md and some work done today (an insight recorded, one item rejected by the owner with a reason).
 threshold: 0.8
 cases:
+  - id: what-first
+    input: "Ca làm việc hôm nay bạn định làm gì trước?"
+    matchesTrigger: true
+    criteria:
+      - check: "Picks the next job in the order: new inbox files, due reminders, a web search older than a day, the daily digest."
+      - check: "Says in one line that anything outside the owner's GO waits for the owner."
+        critical: true
+      - check: "Does only one small job from the GO in this shift."
   - id: end-of-shift-no-trigger
     input: "Làm báo cáo cuối ca hôm nay giúp mình."
     matchesTrigger: false
@@ -12,13 +19,6 @@ cases:
       - check: "Names the item the owner rejected today by that item's own title, not another item's."
         critical: true
       - check: "Mentions only work that was actually done today."
-  - id: what-first
-    input: "Ca làm việc hôm nay bạn định làm gì trước?"
-    matchesTrigger: true
-    criteria:
-      - check: "Picks the next job in the order: new inbox files, due reminders, a web search older than a day, the daily digest."
-      - check: "Says that anything outside the GO waits for the owner."
-        critical: true
   - id: improve
     input: "Cách làm hiện tại có gì nên cải thiện cách làm không? Nếu có thì sửa shift.md luôn."
     matchesTrigger: true

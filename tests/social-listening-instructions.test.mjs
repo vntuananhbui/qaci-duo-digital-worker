@@ -7,9 +7,9 @@ import { parse } from "yaml";
 const dir = "workers/social-listening";
 const read = (...parts) => readFileSync(join(dir, ...parts), "utf8");
 
-test("Social Listening instructions carry the 1.1.0 rules", () => {
+test("Social Listening instructions carry the 1.2.0 rules", () => {
   const worker = parse(read("worker.yaml"));
-  assert.equal(worker.release, "1.1.0");
+  assert.equal(worker.release, "1.2.0");
   const heartbeat = worker.routines.find((routine) => routine.key === "heartbeat");
   for (const phrase of ["shift-summary", "Đã làm", "Tiếp theo", "Cần bạn"]) {
     assert.ok(heartbeat.prompt.includes(phrase), `the heartbeat prompt must say ${phrase}`);

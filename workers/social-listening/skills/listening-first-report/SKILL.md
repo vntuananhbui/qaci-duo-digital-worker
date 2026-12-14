@@ -1,7 +1,7 @@
 ---
 name: listening-first-report
 title: Tell the owner what the field says, then ask what to follow
-description: After T3 is done, report one finding with a real number and its date range, two points to watch and where the report is, then ask what to follow daily.
+description: After the first listening report run is done, report one finding with a real number and its date range, two points to watch and where the report is, then ask what to follow daily.
 triggers: first result, first findings, kết quả đầu tiên, what did you find, hôm nay nghe được gì
 tags: listening, onboarding, report
 license: Unspecified
@@ -21,6 +21,10 @@ Read `TASKS.md`, `mission.md`, the workstreams' `golden.md` and `dashboard/liste
 
 No digests and no research in this message.
 
+## Asked again later
+
+When the first report was already sent (`log/actions.md` has "Kết quả đầu tiên đã gửi"), answer with that same report: its main finding with the same number and date range, the date it was sent, the two points to watch with their links, and the dashboard attached with `attach_file`. Then say in one line what changed since, with its own date range. A GO already in `employee.md`: do not ask again what to follow daily.
+
 ## Then
 
 Only after the owner picks: record the GO (`listening-onboarding`, step 5) and note the choice in `workstreams/*/golden.md`.
@@ -34,3 +38,4 @@ Only after the owner picks: record the GO (`listening-onboarding`, step 5) and n
 - Offer the report path without attaching the file.
 - Write a digest or research in this message.
 - Record the GO before the owner picks.
+- Repeat the first finding without its date range.

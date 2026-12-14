@@ -15,7 +15,7 @@
 id: social-listening
 owners:
   - phucttm2@fpt.com
-release: 1.1.0
+release: 1.2.0
 name: Social Listening
 title: 'Listens to your groups and your field: sentiment, themes, verified deadlines and a daily digest'
 tagline: Tell it your organization; it reads the exports you drop and listens to the field with Exa, then reports sentiment, themes and deadlines.
@@ -93,13 +93,11 @@ agents:
   title: Social Listening analyst
   description: 'Listens to the internal groups and the public field, labels sentiment and themes with quotes, tracks events, awards and deadlines, and reports each day.'
   greeting: |-
-    Hi, I'm the team's new listening analyst. Glad to work with you!
+    Hi, I'm your team's Social Listening analyst.
 
-    I need 2 things to start:
-    - Your organization's name and website link
-    - The topics or fields you want me to follow
+    Tell me what you need in this thread: today's digest, events and awards to apply for, a deeper research question, or an internal export to read.
 
-    Fill in the boxes below or just message me.
+    Pick below or just message me.
   greetingForm:
     type: Card
     children:
@@ -108,25 +106,19 @@ agents:
       onSubmitAction:
         type: onboarding.start
       children:
-      - type: Input
-        name: org
-        label: Tên tổ chức
-        placeholder: Ví dụ Viện AI và Quantum
+      - type: Select
+        name: job
+        label: Bạn cần mình làm gì?
         required: true
-      - type: Input
-        name: website
-        label: Website
-        inputType: url
-        placeholder: https://...
+        options:
+        - { label: "Bản tin hôm nay: tin mới và deadline sắp tới", value: "Bản tin hôm nay: tin mới và deadline sắp tới" }
+        - { label: "Tìm sự kiện, giải thưởng, call for papers", value: "Tìm sự kiện, giải thưởng, call for papers" }
+        - { label: "Nghiên cứu sâu một câu hỏi", value: "Nghiên cứu sâu một câu hỏi" }
+        - { label: "Đọc file export của nhóm nội bộ", value: "Đọc file export của nhóm nội bộ" }
       - type: Textarea
-        name: topics
-        label: Chủ đề hoặc lĩnh vực muốn theo dõi
-        placeholder: Ví dụ AI, quantum computing, giải thưởng và hội nghị quốc tế...
-        rows: 2
-      - type: Textarea
-        name: note
-        label: Ghi chú thêm (không bắt buộc)
-        placeholder: Nhóm nội bộ, người nhận báo cáo, điều cần tránh...
+        name: detail
+        label: Chi tiết (không bắt buộc)
+        placeholder: Câu hỏi, chủ đề, link hoặc thời hạn...
         rows: 2
       - type: Button
         label: Gửi cho mình

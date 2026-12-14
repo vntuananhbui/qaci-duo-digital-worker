@@ -1,0 +1,30 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "sentiment-themes",
+  "env": "dev",
+  "skillSha256": "e682d696455a16e6dffb3e9ac1f76c62b662784b164999494f9c5134100952b1",
+  "benchmarkSha256": "ef410dec1247490a1833afcb59dddf2a3de94f55a557dfa75cb004bccc145421",
+  "ranAt": "2026-12-14T01:10:28.409Z",
+  "qaciDuo": {
+    "url": "https://qaci-duo-dev.fpt-qaci.com",
+    "model": ""
+  },
+  "runs": [
+    {
+      "case": "what-people-care-about",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "complaints-no-trigger",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "rising-without-history",
+      "threadUrl": "",
+      "output": ""
+    }
+  ]
+}

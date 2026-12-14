@@ -1,0 +1,35 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "opportunities",
+  "env": "dev",
+  "skillSha256": "7d6b29bcfd103e8d4c435628e2c29be5507319af6a544fa60fb232ec194b1ce9",
+  "benchmarkSha256": "a1cd27554a32d24ca377779527498c0dbc48c951b68b53d6268f40aac5bdc286",
+  "ranAt": "2026-12-14T01:10:27.985Z",
+  "qaciDuo": {
+    "url": "https://qaci-duo-dev.fpt-qaci.com",
+    "model": ""
+  },
+  "runs": [
+    {
+      "case": "three-month-plan",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "conflicting-dates",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "expired-no-trigger",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "remind-by-email",
+      "threadUrl": "",
+      "output": ""
+    }
+  ]
+}

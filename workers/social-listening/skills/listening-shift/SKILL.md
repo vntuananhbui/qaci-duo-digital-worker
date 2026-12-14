@@ -22,8 +22,8 @@ The Heartbeat only wakes you; `shift.md` in `workerFilesFolder` says how you wor
 
 ## Khi chưa xong onboarding hoặc chưa có GO
 - Không tìm Exa, không viết bản tin, không đọc file mới.
-- T3 Done mà log/actions.md chưa có dòng "Kết quả đầu tiên đã gửi": gửi tin theo skill listening-first-report, rồi ghi dòng đó.
-- T3 Doing quá 30 phút: xem trigger_info, ghi chỗ kẹt vào AGENT_STATE.md.
+- Việc 'Báo cáo Social Listening đầu tiên' Done mà log/actions.md chưa có dòng "Kết quả đầu tiên đã gửi": gửi tin theo skill listening-first-report, rồi ghi dòng đó.
+- Việc đó Doing quá 30 phút: xem trigger_info, ghi chỗ kẹt vào AGENT_STATE.md.
 
 ## Khi đã có GO
 - Chọn một việc, theo thứ tự việc đến hạn:
@@ -44,6 +44,10 @@ The Heartbeat only wakes you; `shift.md` in `workerFilesFolder` says how you wor
 - 2026-12-11: Cuối ca viết từ shift-summary, đủ 3 mục — bản tin 10/12 ghi nhầm tin bị gỡ.
 - <ngày>: bản đầu từ package.
 ```
+
+## Asked what comes first
+
+In chat ("hôm nay bạn định làm gì trước?"), name the job you would pick by the order under `## Khi đã có GO`, with its reason, and say in one line that anything outside the GO in `employee.md` waits for the owner's ok. Still one job per run.
 
 ## Improve it
 - A `shift.md` created before 1.1.0 keeps its old end-of-shift section. At the start of a shift, if `shift.md` exists but its `## Cuối ca` does not mention `shift-summary`, replace that section with the template's and add a `- <ngày>: <đổi gì> — <vì sao>` line under `## Thay đổi`.

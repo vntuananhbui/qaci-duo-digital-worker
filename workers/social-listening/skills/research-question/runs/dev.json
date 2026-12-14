@@ -1,0 +1,35 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "research-question",
+  "env": "dev",
+  "skillSha256": "df80c124a021c547b8c1824af75912901d143877647f74c5f865cb2cffbf1551",
+  "benchmarkSha256": "d2c8a912be169edb12343d701fcdc54f58118a0b3645003631ec6229e1738ab9",
+  "ranAt": "2026-12-14T01:10:28.205Z",
+  "qaciDuo": {
+    "url": "https://qaci-duo-dev.fpt-qaci.com",
+    "model": ""
+  },
+  "runs": [
+    {
+      "case": "international-awards",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "compare-no-trigger",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "partner-labs",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "submit-needs-approval",
+      "threadUrl": "",
+      "output": ""
+    }
+  ]
+}
