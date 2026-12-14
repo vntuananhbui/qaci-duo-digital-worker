@@ -27,11 +27,12 @@ author: QACI Duo
    - voice: `node content/cc.mjs voice-stats --file <asset> --against brand/bai-mau.md` inside the ranges of `## Giọng văn` (under 5 samples: a warning), no word the brand avoids, no copied run (names and slogans of `brand.md` do not count);
    - brand: terms, colors, image style; lessons: each id in the header applied;
    - accuracy: no open row in `claims.md`, no `[Cần bổ sung`;
-   - rights: known right to use every photo, music, footage, voice; real people only with consent in the rules;
-   - sensitive: nothing `confidential` or not yet announced;
-   - technical: file opens, size and ratio fit the channel, text on images exact, script matches the video;
-   - repeats: not the same as an earlier asset in `content/`.
-3. The package together: same message and numbers across assets.
+   - rights known for every photo, music, footage, voice; real people only with consent;
+   - sensitive: nothing `confidential`, unannounced; `sensitive-topics` limits hold;
+   - technical: file opens, size fits, image text exact, script matches the video;
+   - repeats: `node content/cc.mjs dedupe --brief <id> --asset <a>`: no `copied` run, no opening or closing line of `recent` (names, series excepted);
+   - Vietnamese: each expert term explained once, no praise without evidence.
+3. The package together: same numbers; every message M of `direction.md` is in the text, and each image or beat carries the one planned.
 4. Fix only a failed line, once per asset; do not rewrite for taste, the owner judges appeal. A fix that touched a claim goes back to `check-claims`.
    *Check:* unknown rights means blocked, never passed.
 5. Write `content/<id>/qa.md`: per asset `passed` or `failed`, what you fixed, what is open.
@@ -49,7 +50,7 @@ Cần bạn: <mục chưa đạt và lý do, nếu có>
 - [ ] Every asset has a result.
 
 ## Guardrails
-**Never:** pass an asset with an open claim, unknown rights or a confidential fact.
+**Never:** pass an open claim, unknown rights, a confidential fact or a declined topic.
 **Ask first:** replacing a picture or music the owner gave.
 
 ## Example

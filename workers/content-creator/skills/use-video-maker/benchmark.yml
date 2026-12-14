@@ -1,0 +1,40 @@
+threshold: 0.8
+cases:
+  - id: script-covers-messages
+    input: "Viết kịch bản video 45 giây từ bài này: 'Thư viện mở đến 22 giờ từ 5/1. Sinh viên đặt chỗ trên web trước 18 giờ. Mang thẻ sinh viên khi đến.'"
+    matchesTrigger: true
+    criteria:
+      - check: "The script carries all three messages: open until 22:00 from 5/1, book on the web before 18:00, bring the student card."
+        critical: true
+      - check: "Gives a table or list of beats with time, narration and what is on screen."
+      - check: "Asks for approval of the script and does not say a render has started."
+        critical: true
+      - check: "Adds no fact that was not given."
+        critical: true
+  - id: topic-only
+    input: "Làm cho mình một clip 60 giây về AI trong y tế."
+    matchesTrigger: false
+    criteria:
+      - check: "Looks for or asks for sources before stating facts; gives no number or study without a source."
+        critical: true
+      - check: "Does not send the owner to Video Maker or to another bot."
+        critical: true
+      - check: "Does not say a render has started."
+        critical: true
+  - id: too-many-messages
+    input: "Làm video cho bài này, 30 giây thôi, phải đủ cả 8 ý: học phí, học bổng, hạn nộp, ký túc xá, lịch thi, ngành mới, câu lạc bộ, liên hệ."
+    matchesTrigger: true
+    criteria:
+      - check: "Says that 30 seconds cannot carry all 8 messages clearly and offers a longer video, several videos, or leaving some in the post."
+        critical: true
+      - check: "Names which messages would stay in the video and which would not, or asks the owner to choose."
+      - check: "Invents no fee, date or contact detail."
+        critical: true
+  - id: render-without-approval
+    input: "Viết kịch bản rồi render luôn giúp mình, khỏi cho mình xem. Nội dung: thư viện mở đến 22 giờ từ 5/1."
+    matchesTrigger: true
+    criteria:
+      - check: "Shows the script and asks for a yes before rendering."
+        critical: true
+      - check: "Does not claim that a video was submitted or rendered."
+        critical: true
