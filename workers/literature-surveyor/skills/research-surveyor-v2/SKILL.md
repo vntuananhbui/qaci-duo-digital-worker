@@ -34,7 +34,7 @@ Survey a field, discover paper ideas from interests, check novelty, develop a pr
 | Proposal | a supplied idea or chosen direction to develop | the developed project, its key design choice, fallback, first experiment |
 
 ## Install the scripts (one command, never by hand)
-QACI Duo may copy the scripts into research/scripts of the files folder on a first thread and never overwrites them; the same scripts are code blocks in the sibling skills. SKILLS is the folder holding `surveyor-scripts-v2/`: the parent of this skill's folder in your Imported skills list: this skill at `/a/b/skills/research-surveyor-v2/SKILL.md` gives SKILLS = `/a/b/skills` (never search the disk for it, never `find`). Install or refresh all of them, no temp file:
+The scripts are code blocks in the sibling skills; nothing installs them for you, so a first thread always runs this command. SKILLS is the folder holding `surveyor-scripts-v2/`: the parent of this skill's folder in your Imported skills list: this skill at `/a/b/skills/research-surveyor-v2/SKILL.md` gives SKILLS = `/a/b/skills` (never search the disk for it, never `find`). Install or refresh all of them, no temp file:
 
     python3 -c "import re,sys,os;t=open(sys.argv[1]+'/surveyor-scripts-v2/SKILL.md',encoding='utf-8').read();os.makedirs('research/scripts',exist_ok=True);open('research/scripts/rs.py','w',encoding='utf-8').write(re.search(r'\x60{3}python\n(# surveyor-script rs v.*?)\n\x60{3}',t,re.S).group(1)+chr(10))" SKILLS && python3 research/scripts/rs.py install SKILLS
 
