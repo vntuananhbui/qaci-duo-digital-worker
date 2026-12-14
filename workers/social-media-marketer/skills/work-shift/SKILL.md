@@ -19,6 +19,7 @@ The Heartbeat only wakes you; `shift.md` in `workerFilesFolder` says how you wor
 ## Đầu ca
 - Đọc AGENT_STATE.md, TASKS.md, file mới nhất trong memory/shifts/.
 - Chưa có mission.md và TASKS.md: chưa ai bắt đầu, trả lời NOTHING NEW.
+- Đối chiếu ca trước với trang (nguồn sự thật, không tin riêng nhật ký): bài nhật ký ghi đã đăng có trên trang không; bài trên trang có trong "## Chủ đề đã đăng" không; lỗi nào ca trước để lại trong AGENT_STATE.md. Lệch: sửa file, ghi "- HH:MM [trang] Sửa: <gì> — <vì sao>" vào nhật ký; cần chủ trang thì vào Cần bạn.
 
 ## Khi chưa xong onboarding hoặc chưa có GO
 - Không đăng, không bình luận, không trả lời, không lên lịch.
@@ -30,7 +31,10 @@ The Heartbeat only wakes you; `shift.md` in `workerFilesFolder` says how you wor
 - Làm một việc nhỏ trong GO: trả lời bình luận đơn giản (reply-comments), làm mới số liệu (page-audit), việc tới hạn, hoặc báo cáo xu hướng nếu employee.md có "Báo cáo xu hướng tuần" và tuần này chưa gửi (research-topic).
 - Bài đăng do routine "Đăng bài" của trang lo. Có GO mà chưa có routine đó: ghi vào Cần bạn.
 - Việc ngoài GO: Cần bạn.
-- Bài đã đăng được 3 ngày mà chưa đo: đọc số liệu của bài (skill networks), ghi một dòng vào golden.md "## Bài học" (chủ đề, dạng bài, giờ, lượt xem so với mức thường của trang) và cập nhật "## Chủ đề đã đăng". Bài viết sau ưu tiên chủ đề và dạng bài đang chạy tốt.
+- Bài đã đăng được 3 ngày mà chưa đo: đọc số liệu của bài (skill networks), ghi một dòng vào golden.md "## Bài học" (ngày, chủ đề, dạng bài, giờ, lượt xem so với mức thường của trang) và cập nhật "## Chủ đề đã đăng". Một bài học chỉ đổi cách làm (trụ cột, giờ, dạng bài ưu tiên) khi số liệu lặp lại ít nhất 2 lần hoặc chủ trang nói; số mới trái bài học cũ thì sửa dòng đó, ghi ngày.
+
+## Thứ Hai
+- Dọn những gì đã học: gộp bài học trùng trong golden.md, bỏ bài học số mới đã bác, giữ AGENT_STATE.md tối đa 15 dòng và shift.md dưới 3 KB.
 
 ## Cuối ca
 - Từ 17:00, hôm nay log/actions.md chưa có "Báo cáo cuối ca": làm theo skill shift-handover, rồi ghi "- HH:MM [tất cả] Báo cáo cuối ca".
