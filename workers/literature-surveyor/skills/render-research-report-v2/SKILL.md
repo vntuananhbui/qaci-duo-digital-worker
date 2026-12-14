@@ -564,10 +564,11 @@ A badminton idea report: literature table with gaps, three ideas scored 1–5, a
 ## Report check script
 
 ```python
-# surveyor-script check v16
+# surveyor-script check v17
 import json, os, re, sys
 d = sys.argv[1] if len(sys.argv) > 1 else "."
-md = open(os.path.join(d, "REPORT.md")).read()
+_vi = os.path.join(d, "work", "REPORT.vi.md")
+md = open(_vi if os.path.exists(_vi) else os.path.join(d, "REPORT.md"), encoding="utf-8").read()
 html = open(os.path.join(d, "REPORT.html")).read()
 body = md.split("## Tài liệu tham khảo")[0]
 sec = re.search(r"(?s)\n## [^\n]*Bức tranh[^\n]*\n(.*?)\n## ", md)
@@ -769,7 +770,7 @@ _ck = rd("work/absence_checked.json")
 if _ck:  # fast.py v17+ records the sentences it checked; a report without that record is not held to it
     try: _rec = json.loads(_ck or "[]")
     except ValueError: _rec = []
-    _wide = isinstance(_rec, dict)  # v18: {"scope": "directions", "checked": [...]} also covers every research direction (QA run 5: "chưa nêu độ trễ đuôi")
+    _wide = isinstance(_rec, dict)
     _okset = {_ns(x) for x in (_rec.get("checked") if _wide else _rec) or [] if isinstance(x, str)}
     _secs = r"Tóm tắt|Hướng làm mới" if _wide else r"Tóm tắt"
     _sum = md.split("\n## ", 1)[0] + "\n" + "\n".join(m.group(0) for m in re.finditer(r"(?ms)^## (?:" + _secs + r")\n.*?(?=^## |\Z)", md)) + "\n" + "\n".join(re.findall(r"(?m)^>\s*\*\*Khuyến nghị:.*$", md)) + "\n" + rd("work/reply.md")
@@ -805,7 +806,6 @@ if _ck:  # fast.py v17+ records the sentences it checked; a report without that 
         if _hit:
             _nm = re.search(r"\[([^\]]{2,80})\]\(" + re.escape(_dm[0]["url"]) + r"\)", md)
             problems.append(f"\"{_ns(_hit)[:90]}\" (research direction {_k + 1}) says no source does something, but its closest work {_nm.group(1) if _nm else str(_dm[0].get('title'))[:60]} already does the core mechanism: name that work and what it already shows, or rerun fast.py")
-# the reply sent to the owner states only code distances the report states (QA run 5: reply "d=13 đến d=19", report "d=11–17")
 def _dists(t):
     out = set()
     for m in re.finditer(r"\bd\s*=\s*(\d+(?:\s*(?:[,/–-]|và|đến|tới|hoặc)\s*(?:d\s*=\s*)?\d+)*)", t):
@@ -831,14 +831,18 @@ sys.exit(1 if problems else 0)
 ## Build script
 
 ```python
-# surveyor-script build v9
+# surveyor-script build v10
 import html, json, os, re, sys
 # Standalone REPORT.md -> REPORT.html with no third-party modules: hero, stat cards, numbered sections with a sticky contents rail,
 # styled tables with status pills, callouts, framed figures, dark mode and print styles. Fonts load from Google Fonts with system fallbacks.
-# v6: an interactive evidence graph (work/graph.json from search.py graph) at the end of the field map (Các cách làm chính or
 # Bức tranh nghiên cứu), self-contained.
 d = sys.argv[1] if len(sys.argv) > 1 else "."
 src = open(os.path.join(d, "REPORT.md"), encoding="utf-8").read()
+try: LANG = open(os.path.join(d, "work", "lang.txt"), encoding="utf-8").read().strip() or "vi"
+except OSError: LANG = "vi" if re.search("[ăâđêôơư]", src.lower()) else "en"
+try: HEADS = json.load(open(os.path.join(d, "work", "lang_heads.json"), encoding="utf-8")) if LANG != "vi" else {}
+except Exception: HEADS = {}
+def HD(vi): return HEADS.get(vi, vi)  # not H: evidence_graph() uses H for the height
 CSS = """:root{--paper:#fff;--band:#f5f7fa;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--hair:#e2e8f0;--acc:#2563eb;--acc-t:#1e40af;--acc2:#0d9488;--ok:#15803d;--okb:#dcfce7;--part:#b45309;--partb:#fef3c7;--no:#64748b;--nob:#f1f5f9;--warn:#b91c1c;--warnb:#fef2f2}
 @media (prefers-color-scheme:dark){:root{--paper:#0b1120;--band:#111a2e;--ink:#e2e8f0;--ink2:#cbd5e1;--mute:#94a3b8;--hair:#1e293b;--acc:#60a5fa;--acc-t:#93c5fd;--acc2:#2dd4bf;--ok:#4ade80;--okb:#052e16;--part:#fbbf24;--partb:#422006;--no:#94a3b8;--nob:#1e293b;--warn:#f87171;--warnb:#2a0f12}figure svg{background:#fff;border-radius:8px}}
 *{box-sizing:border-box}html{-webkit-font-smoothing:antialiased}
@@ -1099,7 +1103,8 @@ def evidence_graph():
     focus = lambda e: bool(e.get("read_selected"))  # chosen to be read in full; a paper read in full later (frontier, recency) is not a focus read
     curl = lambda u: (re.search(r"(\d{4}\.\d{4,5})", u or "") or re.search(r"(10\.\d{4,9}/\S+)", (u or "").lower()) or re.search(r"(.+)", (u or "").rstrip("/").lower())).group(1)
     _md = open(os.path.join(d, "REPORT.md"), encoding="utf-8").read()
-    refsec = _md.split("## Tài liệu tham khảo", 1)[1] if "## Tài liệu tham khảo" in _md else ""
+    _rh = next((h for h in (HD("Tài liệu tham khảo"), "Tài liệu tham khảo") if "## " + h in _md), None)
+    refsec = _md.split("## " + _rh, 1)[1] if _rh else ""
     refnum = {curl(m.group(2)): m.group(1) for m in re.finditer(r"(?m)^(\d+)\.\s.*?\]\((https?://[^)\s]+)\)", refsec)}  # a node carries its reference number
     ev.sort(key=lambda e: (not read(e), not e.get("closest"), -deg.get(gid(e) or "", 0), -(e.get("relevance") or 0)))
     ev = ev[:24]
@@ -1251,7 +1256,7 @@ for o in out:
 body_html = "<header class='hero'><div class='eyebrow'>QACI Surveyor · Báo cáo nghiên cứu</div>" + body_html + ("</section>" if opened else "</header>")
 EG_HTML, EG_STYLE = evidence_graph()
 if EG_HTML:  # inside the field-map section (else before the references), so numbering and contents stay as written
-    at = next((k for k, t in enumerate(secs, 1) if re.search(r"(?i)bức tranh|landscape|các cách làm chính|công trình liên quan", t)), None) or next((k - 1 for k, t in enumerate(secs, 1) if re.search(r"(?i)tham khảo|references", t)), None) or len(secs)
+    at = next((k for k, t in enumerate(secs, 1) if re.search(r"(?i)bức tranh|landscape|các cách làm chính|công trình liên quan|" + "|".join(re.escape(HD(x)) for x in ("Bức tranh nghiên cứu", "Các cách làm chính", "Công trình liên quan")), t)), None) or next((k - 1 for k, t in enumerate(secs, 1) if re.search(r"(?i)tham khảo|references", t)), None) or len(secs)
     nxt = body_html.find(f"<section id='s{at + 1}'") if at else -1
     cut = (nxt if nxt > 0 else len(body_html)) - len("</section>")
     body_html = body_html[:cut] + EG_HTML + body_html[cut:] if body_html[cut:cut + 10] == "</section>" else body_html + EG_HTML
@@ -1312,7 +1317,7 @@ try:
 except OSError: pass
 FONTS = ("<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
          "<link href='https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=" + THEMES.get(THEME, THEMES['slate'])[0] + "&display=swap' rel='stylesheet'>")
-doc = (f"<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+doc = (f"<!DOCTYPE html><html lang='{LANG}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
        f"<title>{html.escape(title.group(1) if title else 'Report')}</title>{FONTS}<style>{CSS}{THEMES.get(THEME, THEMES['slate'])[1]}{EG_STYLE}</style></head><body>"
        f"<div class='layout'>{toc}<main>{body_html}<footer>Tạo bởi QACI Surveyor · số liệu và trích dẫn có trong work/evidence.jsonl</footer></main></div>"
        + (f"<script>{EG_JS}</script>" if EG_HTML else "") + "</body></html>")
