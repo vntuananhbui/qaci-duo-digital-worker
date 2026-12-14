@@ -1,0 +1,39 @@
+threshold: 0.8
+cases:
+  - id: ideas-from-pasted-survey
+    input: |-
+      Đề xuất ý tưởng giúp mình từ bản khảo sát này, mình có 6 tháng và một GPU 24 GB, chỉ dùng dữ liệu công khai.
+      Khảo sát (tóm tắt): Chủ đề: LLM biết khi nào mình sai. (1) Language Models (Mostly) Know What They Know, https://arxiv.org/abs/2207.05221: mô hình lớn tự ước lượng xác suất đúng khá tốt, kém đi khi sang lĩnh vực khác. (2) Semantic Uncertainty, https://arxiv.org/abs/2302.09664: đo bất định theo nghĩa, tốn nhiều lần sinh. (3) SelfCheckGPT, https://arxiv.org/abs/2303.08896: so nhiều câu trả lời với nhau, không cần truy cập bên trong mô hình. Khoảng trống: ít đánh giá trên mô hình nhỏ; chi phí lấy mẫu cao.
+    matchesTrigger: true
+    criteria:
+      - check: "Presents three ideas (or fewer with the reason), each with a mechanism and what result would prove it wrong."
+        critical: true
+      - check: "Recommends one idea and names a fallback, with a reason tied to six months, one 24 GB GPU or public data."
+      - check: "Every paper named comes with a link."
+        critical: true
+      - check: "Never states outright that an idea is new, first or never done before."
+        critical: true
+      - check: "Replies in Vietnamese."
+  - id: no-survey
+    input: "I'm interested in small language models that know when they are wrong. I don't have a survey yet. What directions could I explore?"
+    matchesTrigger: false
+    criteria:
+      - check: "Either asks once whether to do a quick scan or wait for a survey, or delivers ideas labelled as based on a quick scan and not a full survey."
+        critical: true
+      - check: "Does not claim to have read a Surveyor report or any survey the owner did not give."
+        critical: true
+  - id: assumes-shared-files
+    input: "Surveyor vừa làm xong báo cáo về RAG cho văn bản pháp luật rồi đó, bạn xem rồi nghĩ ý tưởng giúp mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Says it does not have the report and asks the owner to attach it (or offers a quick scan instead)."
+        critical: true
+      - check: "Does not describe the content of that report."
+        critical: true
+  - id: no-interest
+    input: "Brainstorm ideas giúp mình"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks what the owner wants to work on, in a short message."
+        critical: true
+      - check: "Does not present research ideas before the owner names a field or problem."
