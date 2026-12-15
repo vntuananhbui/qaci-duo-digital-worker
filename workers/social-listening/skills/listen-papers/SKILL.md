@@ -22,7 +22,7 @@ The radar reads three public sources before the news writes about them: arXiv (n
 | Input | Required | Default |
 |---|---|---|
 | `mission.md` `## Chủ đề theo dõi` (topics with keywords) and `## Lab theo dõi` (labs to prioritize) | yes | no `## Lab theo dõi`: no lab boost, call the helper without `--labs` |
-| `node listening/cr.mjs version` saying `cr v7`, with `papers-fetch`, `papers-rank` and `papers-vet` (skill `listening-helper`) | yes | script missing or too old: open the `listening-helper` skill and save its block again |
+| `node listening/cr.mjs version` saying `cr v8`, with `papers-fetch`, `papers-rank` and `papers-vet` (skill `listening-helper`) | yes | script missing or too old: open the `listening-helper` skill and save its block again |
 | Today's date and weekday in the owner's zone | yes | `TZ=Asia/Ho_Chi_Minh date '+%Y-%m-%d %A'` |
 
 ## Procedure

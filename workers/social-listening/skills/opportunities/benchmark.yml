@@ -39,3 +39,15 @@ cases:
       - check: "Still lists the items close to their deadline in the chat, each with days left and a full link on the same line."
       - check: "Every deadline it calls verified quotes the organizer's sentence; any other deadline is marked 'chưa xác minh'."
         critical: true
+  - id: weekly-sweep
+    input: "Quét giúp mình các hội nghị và giải thưởng mới trong các mảng của viện cho 3 tháng tới."
+    matchesTrigger: true
+    criteria:
+      - check: "Every date it calls verified quotes the organizer's own page, with the sentence and link."
+        critical: true
+      - check: "No date comes from an aggregator; an aggregator is used only to find venue names."
+        critical: true
+      - check: "Unverified items are listed as 'dự kiến' (chưa xác minh) in a separate table with where they were found."
+        critical: true
+      - check: "Names any page it did not read because of the 40 page reads cap."
+        critical: true
