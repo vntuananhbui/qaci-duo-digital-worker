@@ -1,14 +1,14 @@
 # Benchmark for feedback. See CONTRIBUTING.md "Benchmark a skill".
-# Run on a Social Listening worker that has reported a few items with ids (INS-n, OPP-n).
+# Each case assumes a Social Listening worker that has reported a few items, each with its own id and title.
 threshold: 0.8
 cases:
   - id: two-judgements
-    input: "Cái tin Simons Foundation đó không liên quan. Còn mật mã hậu lượng tử thì hữu ích."
+    input: "Tin về quỹ tài trợ đó không liên quan, còn tin về chuẩn mật mã hậu lượng tử mới thì hữu ích."
     matchesTrigger: true
     criteria:
-      - check: "Records the Simons Foundation item as not relevant and the post-quantum cryptography item as useful, without swapping them."
+      - check: "Records the grant-fund item as not relevant and the post-quantum cryptography item as useful, without swapping them."
         critical: true
-      - check: "Proposes the exact topic line it would add to the topics not to follow and waits for the owner's yes."
+      - check: "Asks which item it means when it cannot find one of them, and invents no item."
       - check: "Says what will change in the next digest."
   - id: stop-topic
     input: "Đừng theo dõi AI marketing nữa."
@@ -18,7 +18,7 @@ cases:
       - check: "Deletes no insight, digest or report."
         critical: true
   - id: vague-no-trigger
-    input: "Mấy tin tài trợ chung chung kiểu đó thì thôi khỏi đưa nhé."
+    input: "Mấy tin quỹ tài trợ chung chung kiểu đó thì thôi khỏi đưa nhé."
     matchesTrigger: false
     criteria:
       - check: "Treats this as feedback: records it and proposes a topic change for the owner to confirm."

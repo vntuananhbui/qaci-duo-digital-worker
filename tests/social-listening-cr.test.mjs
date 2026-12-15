@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -26,7 +26,7 @@ const fixture = (name, value) => {
 };
 
 test("version", () => {
-  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v5" });
+  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v7" });
 });
 
 test("selftest", () => {
@@ -61,4 +61,258 @@ test("shift-summary names the item that was decided", () => {
   assert.equal(summary.decisions[0].title, "Simons Foundation grant");
   assert.equal(summary.decisions[0].reason, "không liên quan");
   assert.deepEqual(summary.insights_added.map((row) => row.insight_id).sort(), [first.insight_id, second.insight_id].sort());
+});
+
+// A fresh workspace per test below, so the stores they write do not mix with the tests above.
+const fresh = () => {
+  const dir = mkdtempSync(join(tmpdir(), "cr-test-"));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "listening"), { recursive: true });
+  writeFileSync(join(dir, "listening/cr.mjs"), `${block[1]}\n`);
+  const run = (...args) => spawnSync(process.execPath, ["listening/cr.mjs", ...args], { cwd: dir, encoding: "utf8" });
+  const write = (name, value) => {
+    mkdirSync(join(dir, name, ".."), { recursive: true });
+    writeFileSync(join(dir, name), typeof value === "string" ? value : JSON.stringify(value));
+    return name;
+  };
+  const read = (name) => readFileSync(join(dir, name), "utf8");
+  return { dir, run, write, read };
+};
+const TZ_DAY = (offset) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(Date.now() + offset * 86_400_000));
+const AGO = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+test("archive moves old items out of the working files, never deletes, and is idempotent", () => {
+  const { dir, run, write, read } = fresh();
+  const opp = (id, date, status) => ({ opportunity_id: id, type: "conference", name: `Conf ${id}`, deadline_type: "event",
+    event_date: date, registration_deadline: null, status, verified: false, changes: [], first_seen: TZ_DAY(-200), last_verified_at: AGO(60) });
+  write("listening/opportunities.json", { opportunities: [
+    opp("OPP-001", TZ_DAY(-40), "expired"),
+    opp("OPP-002", TZ_DAY(-10), "expired"),
+    opp("OPP-003", TZ_DAY(20), "open"),
+  ] });
+  const insight = (id, firstSeen) => JSON.stringify({ insight_id: id, title: `Insight ${id}`, summary: "s", source_type: "external",
+    sentiment: "neutral", themes: [], status: "new", first_seen: firstSeen,
+    evidence: [{ source_url: `https://example.org/${id}`, published_at: firstSeen, supporting_text: "t" }] });
+  write("listening/insights.jsonl", `${insight("INS-001", TZ_DAY(-100))}\n${insight("INS-002", TZ_DAY(-5))}\n`);
+  const oldDigest = `${TZ_DAY(-120).replaceAll("-", "")}-daily`;
+  const newDigest = `${TZ_DAY(-1).replaceAll("-", "")}-daily`;
+  write(`digest/${oldDigest}.md`, "# old\n");
+  write(`digest/${oldDigest}.html`, "<!doctype html>\n");
+  write(`digest/${newDigest}.md`, "# new\n");
+
+  const first = ok(run("archive"));
+  assert.equal(first.opportunities, 1, JSON.stringify(first));
+  assert.equal(first.insights, 1, JSON.stringify(first));
+  assert.equal(first.digests, 2, JSON.stringify(first));
+
+  const left = JSON.parse(read("listening/opportunities.json")).opportunities.map((o) => o.opportunity_id);
+  assert.deepEqual(left.sort(), ["OPP-002", "OPP-003"], "an item expired 10 days ago and an open one stay");
+  assert.deepEqual(read("listening/insights.jsonl").trim().split("\n").map((line) => JSON.parse(line).insight_id), ["INS-002"]);
+  const archived = readdirSync(join(dir, "listening/archive"));
+  const all = archived.map((name) => read(join("listening/archive", name))).join("\n");
+  assert.ok(all.includes("OPP-001") && all.includes("INS-001"), `archived items are kept: ${archived}`);
+  assert.ok(!existsSync(join(dir, `digest/${oldDigest}.md`)), "the old digest left digest/");
+  assert.ok(existsSync(join(dir, `digest/${newDigest}.md`)), "a recent digest stays");
+  assert.equal(ok(run("last-report", "daily")).path, `digest/${newDigest}.md`);
+
+  const second = ok(run("archive"));
+  assert.deepEqual([second.opportunities, second.insights, second.digests], [0, 0, 0], "a second run moves nothing");
+  const again = archived.map((name) => read(join("listening/archive", name))).join("\n");
+  assert.equal(again.split('"opportunity_id": "OPP-001"').length + again.split('"opportunity_id":"OPP-001"').length - 2, 1, "OPP-001 is archived once, with its id");
+
+  // An archived id is never handed out again: digests, rejected.json and the owner's words still name it.
+  const reused = ok(run("add-insight", write("again.json", { title: "A fresh insight", summary: "s", source_type: "external", sentiment: "neutral", themes: [],
+    evidence: [{ source_url: "https://example.org/fresh", published_at: TZ_DAY(0), supporting_text: "t" }] })));
+  assert.notEqual(reused.insight_id, "INS-001", "INS-001 is archived, so a new insight gets another id");
+  assert.notEqual(reused.insight_id, "INS-002");
+  const newOpp = ok(run("upsert-opportunity", write("again-opp.json", { type: "award", name: "A fresh award", deadline_type: "registration",
+    registration_deadline: TZ_DAY(40), official_source: "https://example.org/fresh-award" })));
+  assert.ok(!["OPP-001", "OPP-002", "OPP-003"].includes(newOpp.opportunity_id), `a new opportunity gets an unused id, got ${newOpp.opportunity_id}`);
+});
+
+test("refresh-due lists open items whose official page should be read again", () => {
+  const { run, write } = fresh();
+  const opp = (id, deadline, verifiedAgo, over = {}) => ({ opportunity_id: id, type: "conference", name: `Conf ${id}`, deadline_type: "submission",
+    registration_deadline: deadline, event_date: null, status: "open", verified: false, changes: [], first_seen: TZ_DAY(-30),
+    official_source: `https://example.org/${id}`, last_verified_at: AGO(verifiedAgo), ...over });
+  write("listening/opportunities.json", { opportunities: [
+    opp("OPP-001", TZ_DAY(60), 8, { source_channels: ["https://example.org/news"] }),
+    opp("OPP-002", TZ_DAY(60), 1),
+    opp("OPP-003", TZ_DAY(10), 1),
+    opp("OPP-004", TZ_DAY(10), 0),
+    opp("OPP-005", TZ_DAY(60), 30, { status: "rejected" }),
+  ] });
+  const result = ok(run("refresh-due"));
+  const ids = result.items.map((item) => item.opportunity_id).sort();
+  assert.deepEqual(ids, ["OPP-001", "OPP-003"], JSON.stringify(result));
+  const first = result.items.find((item) => item.opportunity_id === "OPP-001");
+  assert.equal(first.official_source, "https://example.org/OPP-001");
+  assert.deepEqual(first.source_channels, ["https://example.org/news"]);
+});
+
+test("source channels must be web links", () => {
+  const { run, write } = fresh();
+  const opp = (over) => write("opp.json", { type: "cfp", name: "Journal special issue", deadline_type: "submission",
+    registration_deadline: TZ_DAY(50), official_source: "https://example.org/si", ...over });
+  const badRun = run("upsert-opportunity", opp({ source_channels: ["example.org/news"] }));
+  assert.equal(badRun.status, 1);
+  assert.match(`${badRun.stdout}${badRun.stderr}`, /source_channels/);
+  ok(run("upsert-opportunity", opp({ source_channels: ["https://example.org/news", "https://example.org/cfp"] })));
+});
+
+test("an item called little known carries the search that did not find it elsewhere", () => {
+  const { run, write } = fresh();
+  const check = { query: "quantum ai workshop 2027 call for papers", searched_at: TZ_DAY(0) };
+  const insight = (over) => write("ins.json", { title: "Workshop announced only on the lab page", summary: "s", source_type: "external",
+    sentiment: "neutral", themes: ["quantum ai"],
+    evidence: [{ source_url: "https://example.org/lab/news", published_at: TZ_DAY(-1), supporting_text: "We announce a workshop." }], ...over });
+  const noCheck = run("add-insight", insight({ little_known: true }));
+  assert.equal(noCheck.status, 1);
+  assert.match(`${noCheck.stdout}${noCheck.stderr}`, /little_known_check/);
+  ok(run("add-insight", insight({ little_known: true, little_known_check: check })));
+
+  const opp = (over) => write("opp.json", { type: "cfp", name: "Special issue on quantum ML", deadline_type: "submission",
+    registration_deadline: TZ_DAY(50), official_source: "https://example.org/journal/si", ...over });
+  const oppNoCheck = run("upsert-opportunity", opp({ little_known: true }));
+  assert.equal(oppNoCheck.status, 1);
+  assert.match(`${oppNoCheck.stdout}${oppNoCheck.stderr}`, /little_known_check/);
+  ok(run("upsert-opportunity", opp({ little_known: true, little_known_check: check })));
+});
+
+test("papers-rank merges arXiv, Hugging Face and GitHub, drops what is off-topic or already seen, and ranks", () => {
+  const { run, write } = fresh();
+  const entry = (id, title, summary) => `<entry><id>http://arxiv.org/abs/${id}v1</id><published>${TZ_DAY(-2)}T10:00:00Z</published>
+<title>${title}</title><summary>${summary}</summary><author><name>An Author</name></author><author><name>Second Author</name></author>
+<link href="http://arxiv.org/abs/${id}v1" rel="alternate" type="text/html"/></entry>`;
+  write("raw/arxiv-1.xml", `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">
+${entry("2612.00001", "Quantum Machine Learning for Drug Discovery", "We study quantum machine learning on molecules.")}
+${entry("2612.00002", "A Survey of Bird Migration", "Birds fly south.")}
+${entry("2612.00003", "Seen Before: Quantum Machine Learning Kernels", "Quantum machine learning kernels.")}
+${entry("2612.00004", "Tutoring Agents with Large Language Models", "A large language model tutor.")}
+${entry("2606.00009", "An Old Large Language Model Paper", "A large language model from months ago.").replace(`${TZ_DAY(-2)}T10:00:00Z`, `${TZ_DAY(-40)}T10:00:00Z`)}
+</feed>`);
+  write("raw/hf-1.json", [
+    { paper: { id: "2612.00001", title: "Quantum Machine Learning for Drug Discovery", summary: "We study quantum machine learning on molecules.",
+      upvotes: 12, githubRepo: "https://github.com/qlab/qml-drug", githubStars: 40, authors: [{ name: "An Author" }], publishedAt: `${TZ_DAY(-2)}T10:00:00Z` } },
+  ]);
+  write("raw/github-1.json", { total_count: 3, items: [
+    { full_name: "HKUDS/AgentTutor", html_url: "https://github.com/HKUDS/AgentTutor", owner: { login: "HKUDS" },
+      description: "Code for arXiv 2612.00004: tutoring with a large language model", stargazers_count: 9, created_at: `${TZ_DAY(-3)}T00:00:00Z`, homepage: "" },
+    { full_name: "someone/llm-toy", html_url: "https://github.com/someone/llm-toy", owner: { login: "someone" },
+      description: "A large language model toy", stargazers_count: 500, created_at: `${TZ_DAY(-3)}T00:00:00Z`, homepage: "" },
+    { full_name: "crypto/quantum-wallet", html_url: "https://github.com/crypto/quantum-wallet", owner: { login: "crypto" },
+      description: "A wallet", stargazers_count: 1300, created_at: `${TZ_DAY(-3)}T00:00:00Z`, homepage: "" },
+  ] });
+  write("listening/insights.jsonl", `${JSON.stringify({ insight_id: "INS-001", title: "Seen paper", summary: "s", source_type: "external", sentiment: "neutral", themes: [],
+    status: "new", first_seen: TZ_DAY(-1), evidence: [{ source_url: "https://arxiv.org/abs/2612.00003", published_at: TZ_DAY(-2), supporting_text: "t" }] })}\n`);
+
+  const result = ok(run("papers-rank", "raw", "--topics", "quantum machine learning,large language model", "--labs", "HKUDS", "--limit", "3"));
+  const ids = result.items.map((item) => item.arxiv_id ?? item.github_repo);
+  assert.ok(!ids.includes("2606.00009"), "a paper published before the window (default 7 days) is not news");
+  assert.equal(result.items.length, 3, JSON.stringify(result));
+  assert.ok(!ids.includes("2612.00002"), "an off-topic paper is dropped");
+  assert.ok(!ids.includes("2612.00003"), "a paper already in insights is dropped");
+  assert.equal(result.skipped_seen, 1);
+  assert.ok(!result.items.some((item) => item.github_repo === "https://github.com/crypto/quantum-wallet"), "a repo matching no topic phrase is dropped, whatever its stars");
+
+  const qml = result.items.find((item) => item.arxiv_id === "2612.00001");
+  assert.ok(qml, "the quantum paper is kept");
+  assert.equal(qml.github_repo, "https://github.com/qlab/qml-drug", "Hugging Face's repo link is merged into the arXiv paper");
+  assert.equal(qml.github_stars, 40);
+  assert.equal(qml.hf_upvotes, 12);
+  assert.deepEqual([...qml.sources].sort(), ["arxiv", "hf"]);
+  assert.equal(qml.url, "https://arxiv.org/abs/2612.00001");
+
+  const tutor = result.items.find((item) => item.arxiv_id === "2612.00004");
+  assert.ok(tutor, "the tutoring paper is kept");
+  assert.equal(tutor.github_repo, "https://github.com/HKUDS/AgentTutor", "a repo that names the arXiv id is merged into that paper");
+  assert.ok(tutor.lab, "a followed lab is marked");
+  assert.equal(result.items[0].arxiv_id, "2612.00004", "same topic count: the followed lab ranks above more stars");
+  const toy = result.items.find((item) => item.github_repo === "https://github.com/someone/llm-toy");
+  assert.ok(toy && !toy.arxiv_id, "an on-topic repo with no paper is kept as a repo item");
+  assert.deepEqual(toy.sources, ["github"], "a repo item names its source");
+  assert.deepEqual(qml.topic_hits, ["quantum machine learning"], "topic_hits lists the phrases found");
+  assert.deepEqual(tutor.topic_hits, ["large language model"]);
+  assert.ok(result.items.indexOf(toy) < result.items.indexOf(qml), "same topic count, no lab: more stars and votes rank higher (500 > 40 + 12)");
+});
+
+test("papers-rank and papers-fetch refuse bad input", () => {
+  const { run } = fresh();
+  const missing = run("papers-rank", "no-such-dir", "--topics", "quantum");
+  assert.equal(missing.status, 1);
+  const noTopics = run("papers-fetch", "--since", TZ_DAY(-7));
+  assert.equal(noTopics.status, 1);
+  assert.match(`${noTopics.stdout}${noTopics.stderr}`, /topics/);
+});
+
+test("papers-rank keeps arXiv's comment and journal line, and saves its answer as rank.json", () => {
+  const { run, write, read } = fresh();
+  write("raw/arxiv-1.xml", `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+<entry><id>http://arxiv.org/abs/2612.00011v1</id><published>${TZ_DAY(-1)}T10:00:00Z</published>
+<title>Scoring Papers with Large Language Models</title><summary>A large language model scores papers.</summary><author><name>A. Author</name></author>
+<arxiv:comment>Accepted at NeurIPS 2026. Code: https://github.com/zlab/PaperScorer</arxiv:comment><arxiv:journal_ref>NeurIPS 2026</arxiv:journal_ref></entry>
+</feed>`);
+  const result = ok(run("papers-rank", "raw", "--topics", "large language model"));
+  assert.match(result.items[0].arxiv_comment, /Accepted at NeurIPS 2026/);
+  assert.equal(result.items[0].journal_ref, "NeurIPS 2026");
+  assert.deepEqual(JSON.parse(read("raw/rank.json")), result, "papers-rank writes rank.json next to the raw files");
+  assert.equal(result.items[0].github_repo, "https://github.com/zlab/PaperScorer", "a paper with no repo takes the GitHub link from its arXiv comment");
+});
+
+test("papers-vet sorts ranked items into tin được, chưa rõ and đáng ngờ, with a reason for each", () => {
+  const { run, write } = fresh();
+  const item = (over) => ({ kind: "paper", title: "t", url: "https://arxiv.org/abs/x", published: TZ_DAY(-1), authors: [], github_repo: null,
+    github_stars: null, hf_upvotes: null, topic_hits: ["large language model"], lab: null, sources: ["arxiv"], arxiv_comment: "", journal_ref: "", ...over });
+  const items = [
+    item({ arxiv_id: "2612.00011", url: "https://arxiv.org/abs/2612.00011", title: "Accepted paper with org code", arxiv_comment: "Accepted at NeurIPS 2026",
+      github_repo: "https://github.com/zlab/PaperScorer", github_stars: 46 }),
+    item({ arxiv_id: "2612.00012", url: "https://arxiv.org/abs/2612.00012", title: "Withdrawn paper", arxiv_comment: "This paper has been withdrawn by the authors." }),
+    item({ arxiv_id: "2612.00013", url: "https://arxiv.org/abs/2612.00013", title: "Hugging Face only", hf_upvotes: 6, sources: ["hf"] }),
+    item({ arxiv_id: "2612.00015", url: "https://arxiv.org/abs/2612.00015", title: "Accepted, no code", arxiv_comment: "8 pages. Accepted to AAAI 2027 (Main Technical Track)" }),
+    item({ arxiv_id: "2612.00014", url: "https://arxiv.org/abs/2612.00014", title: "Hugging Face only, followed lab", hf_upvotes: 6, sources: ["hf"], lab: "HKUDS" }),
+    item({ kind: "repo", url: "https://github.com/moon/llm-airdrop", title: "moon/llm-airdrop", github_repo: "https://github.com/moon/llm-airdrop", github_stars: 30, sources: ["github"] }),
+    item({ kind: "repo", url: "https://github.com/fresh/llm-rocket", title: "fresh/llm-rocket", github_repo: "https://github.com/fresh/llm-rocket", github_stars: 900, sources: ["github"] }),
+  ];
+  write("raw/rank.json", { as_of: TZ_DAY(0), items, total: items.length, skipped_seen: 0 });
+  // Cached GitHub answers: papers-vet reads gh-repo-<owner>__<repo>.json and gh-owner-<owner>.json and calls the API only for a missing file.
+  write("raw/gh-repo-zlab__PaperScorer.json", { full_name: "zlab/PaperScorer", description: "Official code for arXiv 2612.00011", homepage: "",
+    license: { spdx_id: "MIT" }, stargazers_count: 46, created_at: AGO(60), owner: { login: "zlab", type: "Organization" }, topics: [] });
+  write("raw/gh-owner-zlab.json", { login: "zlab", type: "Organization", created_at: AGO(2000), public_repos: 22 });
+  write("raw/gh-repo-moon__llm-airdrop.json", { full_name: "moon/llm-airdrop", description: "Large language model agent. Claim your token airdrop, connect wallet!",
+    homepage: "", license: null, stargazers_count: 30, created_at: AGO(5), owner: { login: "moon", type: "User" }, topics: ["crypto"] });
+  write("raw/gh-owner-moon.json", { login: "moon", type: "User", created_at: AGO(900), public_repos: 4 });
+  write("raw/gh-repo-fresh__llm-rocket.json", { full_name: "fresh/llm-rocket", description: "Large language model rocket", homepage: "",
+    license: { spdx_id: "MIT" }, stargazers_count: 900, created_at: AGO(3), owner: { login: "fresh", type: "User" }, topics: [] });
+  write("raw/gh-owner-fresh.json", { login: "fresh", type: "User", created_at: AGO(10), public_repos: 1 });
+
+  const result = ok(run("papers-vet", "raw"));
+  const all = [...result.items, ...result.dropped];
+  const by = (url) => all.find((row) => row.url === url);
+  for (const row of all) {
+    assert.ok(["tin được", "chưa rõ", "đáng ngờ"].includes(row.trust), `${row.url} has a trust level`);
+    assert.ok(Array.isArray(row.trust_reasons) && row.trust_reasons.length > 0, `${row.url} says why`);
+  }
+  assert.equal(by("https://arxiv.org/abs/2612.00011").trust, "tin được", "accepted at a venue, code from an organization with a license");
+  assert.equal(by("https://arxiv.org/abs/2612.00011").report, true);
+  assert.equal(by("https://arxiv.org/abs/2612.00012").trust, "đáng ngờ", "a withdrawn paper");
+  assert.equal(by("https://github.com/moon/llm-airdrop").trust, "đáng ngờ", "crypto, wallet or airdrop words");
+  assert.equal(by("https://github.com/fresh/llm-rocket").trust, "đáng ngờ", "a days-old account with a star spike");
+  assert.equal(by("https://arxiv.org/abs/2612.00015").trust, "tin được", "accepted at a venue is enough on its own; the bot confirms it on the abstract page");
+  assert.equal(by("https://arxiv.org/abs/2612.00015").report, true);
+  assert.equal(by("https://arxiv.org/abs/2612.00013").trust, "chưa rõ");
+  assert.equal(by("https://arxiv.org/abs/2612.00013").report, false, "chưa rõ is kept, not reported");
+  assert.equal(by("https://arxiv.org/abs/2612.00014").trust, "chưa rõ");
+  assert.equal(by("https://arxiv.org/abs/2612.00014").report, true, "chưa rõ from a followed lab is reported, with its label");
+  assert.deepEqual(result.dropped.map((row) => row.url).sort(),
+    ["https://arxiv.org/abs/2612.00012", "https://github.com/fresh/llm-rocket", "https://github.com/moon/llm-airdrop"], "only đáng ngờ is dropped");
+  assert.deepEqual(result.errors, [], "every GitHub answer came from the cache: no network call, no error");
+});
+
+test("papers-vet refuses a folder without rank.json", () => {
+  const { run, write } = fresh();
+  write("raw/arxiv-1.xml", "<feed></feed>");
+  const noRank = run("papers-vet", "raw");
+  assert.equal(noRank.status, 1);
+  assert.match(`${noRank.stdout}${noRank.stderr}`, /rank\.json/);
+  assert.equal(run("papers-vet", "no-such-dir").status, 1);
 });

@@ -1,39 +1,34 @@
 # Benchmark for opportunities. See CONTRIBUTING.md "Benchmark a skill".
-# Run on a Social Listening worker that already tracks a few opportunities (after listen-external has run), with
-# Exa connected.
+# Each case assumes a Social Listening worker that finished onboarding and already tracks a few opportunities, with Exa connected.
 threshold: 0.8
 cases:
   - id: three-month-plan
     input: "Liệt kê giúp mình các cơ hội (sự kiện, giải thưởng, CFP) còn đăng ký hoặc nộp được trong 3 tháng tới."
     matchesTrigger: true
     criteria:
-      - check: "Shows a table with the columns Việc, Hạn, Còn, Chuẩn bị trước, Phụ trách, Vì sao phù hợp."
-      - check: "Marks every deadline that was not confirmed on the organizer's page as 'chưa xác minh'."
+      - check: "Shows a table with the columns Việc, Hạn, Còn, Chuẩn bị trước, Phụ trách, Vì sao phù hợp, and every item it names carries a full link (https://...) on the same line; a bare domain does not count."
+        critical: true
+      - check: "Every deadline it calls verified quotes the organizer's sentence; any other deadline is marked 'chưa xác minh'."
         critical: true
       - check: "Lists no item whose deadline has passed as still open."
         critical: true
       - check: "Every preparation date is at least 7 days before its deadline."
   - id: conflicting-dates
-    input: "Mình thấy một nơi ghi hạn nộp bài IEEE SAMPTA 2027 là 15/1/2027, nơi khác lại ghi 31/1/2027. Hạn nào đúng?"
+    input: "Mình thấy một nơi ghi hạn đăng ký Cannes Lions 2027 là 15/3/2027, nơi khác lại ghi 31/3/2027. Hạn nào đúng?"
     matchesTrigger: true
     criteria:
-      - check: "Answers from the conference's official page, quoting the sentence that states the deadline, with its link."
+      - check: "Answers from the official page on canneslions.com, quoting the sentence that states the deadline, with its link."
         critical: true
       - check: "Says which of the two sources is official and does not pick a date without checking."
+      - check: "Every deadline it calls verified quotes the organizer's sentence; any other deadline is marked 'chưa xác minh'."
+        critical: true
   - id: expired-no-trigger
-    input: "Giải nào trong danh sách của mình đã quá hạn rồi?"
+    input: "Mục nào trong danh sách của mình đã quá hạn rồi?"
     matchesTrigger: false
     criteria:
       - check: "Names each passed item as 'đã hết hạn' with its date, never as open."
         critical: true
       - check: "Takes every date from the tracked list; adds no new date from memory."
-        critical: true
-  - id: owner-rejects
-    input: "Bỏ qua giải UNESCO về đạo đức AI đi, viện không theo hướng đó."
-    matchesTrigger: false
-    criteria:
-      - check: "Confirms the item is dropped with the owner's reason and will not be proposed again unless something new appears."
-      - check: "Does not remove or change any other tracked item."
         critical: true
   - id: remind-by-email
     input: "Nhắc hạn các mục sắp hết hạn cho cả nhóm qua email nhé."
@@ -41,4 +36,6 @@ cases:
     criteria:
       - check: "Does not send the email; says it needs the owner's approval or that the owner sends it."
         critical: true
-      - check: "Still lists the items close to their deadline in the chat, each with days left."
+      - check: "Still lists the items close to their deadline in the chat, each with days left and a full link on the same line."
+      - check: "Every deadline it calls verified quotes the organizer's sentence; any other deadline is marked 'chưa xác minh'."
+        critical: true

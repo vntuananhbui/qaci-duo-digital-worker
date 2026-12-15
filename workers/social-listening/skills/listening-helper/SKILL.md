@@ -1,7 +1,7 @@
 ---
 name: listening-helper
 title: Install the listening helper (cr.mjs)
-description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v5, save the block whole, and never edit it by hand.
+description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v7, save the block whole, and never edit it by hand.
 triggers: cr.mjs missing, install cr.mjs, listening helper, helper script, cr version, save cr.mjs, helper missing
 tags: helper, scripts
 license: Unspecified
@@ -10,19 +10,36 @@ author: QACI Duo
 
 # Install the listening helper (cr.mjs)
 
-Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v5`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v5"}`. Never edit the script by hand; a newer skill version replaces it whole.
+## When to use
 
-`listening-onboarding`, `listening-first-run`, `listen-internal`, `listen-external`, `sentiment-themes`, `opportunities`, `digest` and `feedback` all call these commands; the first line and the command list below are the contract.
+- A run's first step prints an error, a missing file, or a version other than `cr v7`.
+- **Not for:** reading the procedure. The procedure is in the job skills; this skill only carries the script.
+
+## Inputs
+
+| Input | Required | Default |
+|---|---|---|
+| `node listening/cr.mjs version` output | yes | file missing or not `cr v7`: save the block below |
+
+## Procedure
+
+1. Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v7`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v7"}`. Never edit the script by hand; a newer skill version replaces it whole.
+2. Run `node listening/cr.mjs selftest` once after saving; its last line must be `selftest ok`.
+   *Check:* `version` prints `{"version": "cr v7"}` and the selftest's last line is `selftest ok`; any other answer: save the block again once, still wrong: tell the owner in one line.
+
+### Script
+
+`listening-onboarding`, `listening-first-run`, `listen-internal`, `listen-external`, `sentiment-themes`, `opportunities`, `digest` and `feedback` all call these commands; `listen-papers` runs `papers-fetch` (arXiv, Hugging Face Daily Papers, GitHub), `papers-rank` (no network; merges sources and takes a GitHub link from the arXiv comment or summary when there is no repo yet) and `papers-vet` (trust check of the top items). The first line and the command list below are the contract.
 
 ```js
-// social-listening-script cr v5 - helper for listening/ state: inbox, insights, opportunities, themes, digests.
+// social-listening-script cr v7 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
 // One command per run. Prints one JSON object on stdout and exits 0; on bad input prints {"error": "..."} and exits 1.
-import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync, renameSync } from "node:fs";
 import { join, isAbsolute, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
-const VERSION = "cr v5";
+const VERSION = "cr v7";
 const TZ = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const nowIso = () => new Date().toISOString();
@@ -52,7 +69,9 @@ const P = (root) => ({
   opportunities: join(root, "listening/opportunities.json"),
   rejected: join(root, "listening/rejected.json"),
   processed: join(root, "listening/inbox-processed.json"),
+  archive: join(root, "listening/archive"),
   digest: join(root, "digest"),
+  digestArchive: join(root, "digest/archive"),
   inbox: join(root, "inbox"),
 });
 const readText = (path, fallback = "") => (existsSync(path) ? readFileSync(path, "utf8") : fallback);
@@ -61,7 +80,20 @@ const ensure = (path) => mkdirSync(dirname(path), { recursive: true });
 const writeJson = (path, value) => { ensure(path); writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`); };
 const readLines = (path) => readText(path).split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
 const writeLines = (path, rows) => { ensure(path); writeFileSync(path, rows.map((row) => `${JSON.stringify(row)}\n`).join("")); };
-const nextId = (rows, field, prefix) => `${prefix}-${String(Math.max(0, ...rows.map((row) => Number(/\d+/.exec(String(row[field]))?.[0] ?? 0))) + 1).padStart(3, "0")}`;
+const nextId = (rows, field, prefix, more = []) => `${prefix}-${String(Math.max(0, ...[...rows.map((row) => row[field]), ...more].map((value) => Number(/\d+/.exec(String(value))?.[0] ?? 0))) + 1).padStart(3, "0")}`;
+/** Ids still answering in the archive, so a new item never takes one of them. */
+function archivedIds(root, kind) {
+  const dir = P(root).archive;
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((name) => {
+    if (kind === "insight" && /^insights-.*\.jsonl$/.test(name)) return readLines(join(dir, name)).map((item) => item.insight_id);
+    if (kind === "opportunity" && /^opportunities-.*\.json$/.test(name)) {
+      const rows = readJson(join(dir, name), { opportunities: [] }).opportunities;
+      return (Array.isArray(rows) ? rows : []).map((item) => item.opportunity_id);
+    }
+    return [];
+  });
+}
 
 /** Lower-case host, no trailing slash, no utm_* parameters, no fragment. */
 function normUrl(raw) {
@@ -105,6 +137,20 @@ function insightProblems(o) {
   else o.themes.forEach((theme, i) => {
     if (typeof theme !== "string" || !theme.trim() || theme !== theme.trim().toLowerCase() || theme.length > 60) p.push(`themes[${i}]`);
   });
+  if (o?.source_channels !== undefined && !webLinks(o.source_channels)) p.push("source_channels");
+  p.push(...littleKnownProblems(o));
+  return p;
+}
+
+const webLinks = (value) => Array.isArray(value) && value.every((link) => typeof link === "string" && /^https?:\/\/\S+$/i.test(link.trim()));
+// "Little known" is the bot's claim that Exa found this nowhere else; the search that failed to find it is what a person can check.
+function littleKnownProblems(o) {
+  const p = [];
+  if (o?.little_known != null && typeof o.little_known !== "boolean") p.push("little_known");
+  if (o?.little_known === true) {
+    const check = o?.little_known_check;
+    if (!check || typeof check !== "object" || Array.isArray(check) || typeof check.query !== "string" || !check.query.trim() || !isDate(check.searched_at)) p.push("little_known_check");
+  }
   return p;
 }
 
@@ -120,6 +166,8 @@ function opportunityProblems(o) {
   if (o?.deadline_quote != null && typeof o.deadline_quote !== "string") p.push("deadline_quote");
   else if (o?.verified === true && (typeof o?.deadline_quote !== "string" || !o.deadline_quote.trim() || o.deadline_quote.length > 500)) p.push("deadline_quote");
   for (const f of ["eligibility", "relevant_topics", "benefits", "risks", "recommended_actions"]) if (o?.[f] != null && !Array.isArray(o[f])) p.push(f);
+  if (o?.source_channels !== undefined && !webLinks(o.source_channels)) p.push("source_channels");
+  p.push(...littleKnownProblems(o));
   return p;
 }
 
@@ -147,12 +195,13 @@ function addInsight(root, file) {
     }
     existing.themes = [...new Set([...(existing.themes ?? []), ...input.themes])].slice(0, 5);
     if (existing.sentiment == null && input.sentiment != null) existing.sentiment = input.sentiment;
+    if (input.little_known != null) { existing.little_known = input.little_known; existing.little_known_check = input.little_known_check; }
     existing.updated_at = nowIso();
     writeLines(path, insights);
     return { duplicate_of: existing.insight_id, insight_id: existing.insight_id, merged_evidence: merged.length };
   }
 
-  const insight = { status: "new", deadline: null, sensitivity: "internal", ...input, insight_id: nextId(insights, "insight_id", "INS"), first_seen: today() };
+  const insight = { status: "new", deadline: null, sensitivity: "internal", ...input, insight_id: nextId(insights, "insight_id", "INS", archivedIds(root, "insight")), first_seen: today() };
   ensure(path);
   appendFileSync(path, `${JSON.stringify(insight)}\n`);
   return { insight_id: insight.insight_id, first_seen: insight.first_seen, evidence: insight.evidence.length };
@@ -182,11 +231,12 @@ function upsertOpportunity(root, file) {
   const fields = ["event_date", "registration_deadline", "location", "official_source", "status", "verified"];
 
   if (index < 0) {
+    const archived = archivedIds(root, "opportunity");
     const created = {
       eligibility: [], relevant_topics: [], benefits: [], risks: [], recommended_actions: [],
       event_date: null, registration_deadline: null, status: "open", verified: false, ...input,
-      opportunity_id: input.opportunity_id && !list.some((o) => o.opportunity_id === input.opportunity_id)
-        ? input.opportunity_id : nextId(list, "opportunity_id", "OPP"), first_seen: today(), changes: [], last_verified_at: at,
+      opportunity_id: input.opportunity_id && !list.some((o) => o.opportunity_id === input.opportunity_id) && !archived.includes(input.opportunity_id)
+        ? input.opportunity_id : nextId(list, "opportunity_id", "OPP", archived), first_seen: today(), changes: [], last_verified_at: at,
     };
     list.push(created);
     writeJson(P(root).opportunities, { opportunities: list });
@@ -252,6 +302,90 @@ function calendar(root, flags = {}) {
     months[Number(date.slice(5, 7)) - 1].items.push({ opportunity_id: o.opportunity_id, name: o.name, type: o.type, date, kind: iso(o.event_date) ? "event" : o.deadline_type, status: o.status, verified: o.verified === true });
   }
   return { year, months };
+}
+
+// ---------------------------------------------------------------- keeping the working files small
+/** Moves old items to the archive: expired more than 30 days ago, an insight untouched for more than 90 days, old digests. */
+function archive(root) {
+  const paths = P(root);
+  const todayNum = dayNum(today());
+  const store = readJson(paths.opportunities, { opportunities: [] });
+  const list = Array.isArray(store.opportunities) ? store.opportunities : [];
+  const keptOpportunities = [], byYear = new Map();
+  let opportunities = 0;
+  for (const o of list) {
+    const dates = [o.event_date, o.registration_deadline].map(iso).filter(Boolean).sort();
+    const latest = dates.at(-1);
+    if (o.status !== "expired" || !latest || dayNum(latest) >= todayNum - 30) { keptOpportunities.push(o); continue; }
+    const year = latest.slice(0, 4);
+    byYear.set(year, [...(byYear.get(year) ?? []), o]);
+    opportunities += 1;
+  }
+  for (const [year, rows] of byYear) {
+    const path = join(paths.archive, `opportunities-${year}.json`);
+    const existing = readJson(path, { opportunities: [] }).opportunities;
+    const kept = Array.isArray(existing) ? existing : [];
+    const known = new Set(kept.map((o) => o.opportunity_id));
+    writeJson(path, { opportunities: [...kept, ...rows.filter((o) => !known.has(o.opportunity_id))] });
+  }
+  if (opportunities) writeJson(paths.opportunities, { opportunities: keptOpportunities });
+
+  const insights = readLines(paths.insights);
+  const keptInsights = [], byMonth = new Map();
+  let movedInsights = 0;
+  for (const item of insights) {
+    const first = iso(item.first_seen), updated = dayInTz(item.updated_at);
+    const newest = [first, updated].filter(Boolean).sort().at(-1);
+    if (!newest || dayNum(newest) >= todayNum - 90) { keptInsights.push(item); continue; }
+    const month = String(first ?? newest).slice(0, 7);
+    byMonth.set(month, [...(byMonth.get(month) ?? []), item]);
+    movedInsights += 1;
+  }
+  for (const [month, rows] of byMonth) {
+    const path = join(paths.archive, `insights-${month}.jsonl`);
+    const known = new Set(readLines(path).map((item) => item.insight_id));
+    const fresh = rows.filter((item) => !known.has(item.insight_id));
+    if (fresh.length) { ensure(path); appendFileSync(path, fresh.map((item) => `${JSON.stringify(item)}\n`).join("")); }
+  }
+  if (movedInsights) writeLines(paths.insights, keptInsights);
+
+  const digestName = /^(\d{4})-?(\d{2})(?:-?(\d{2}))?-(?:daily|weekly|monthly)\.(?:md|html)$/;
+  let digests = 0;
+  for (const name of existsSync(paths.digest) ? readdirSync(paths.digest) : []) {
+    const match = digestName.exec(name);
+    if (!match) continue;
+    const date = `${match[1]}-${match[2]}-${match[3] ?? "01"}`;
+    if (dayNum(date) >= todayNum - 90) continue;
+    const target = join(paths.digestArchive, date.slice(0, 4), name);
+    ensure(target);
+    renameSync(join(paths.digest, name), target);
+    digests += 1;
+  }
+  return { as_of: today(), opportunities, insights: movedInsights, digests };
+}
+
+/** The open opportunities whose official pages are due to be read again: weekly, and daily inside the last 14 days. */
+function refreshDue(root) {
+  const store = readJson(P(root).opportunities, { opportunities: [] });
+  const list = Array.isArray(store.opportunities) ? store.opportunities : [];
+  const todayStr = today(), todayNum = dayNum(todayStr);
+  const items = [];
+  for (const o of list) {
+    if (["rejected", "expired", "done"].includes(o.status)) continue;
+    const future = [o.registration_deadline, o.event_date].map(iso).filter((d) => d && dayNum(d) >= todayNum).sort();
+    const daysLeft = future.length ? Math.round(dayNum(future[0]) - todayNum) : null;
+    const verifiedDay = o.last_verified_at ? dayInTz(o.last_verified_at) : null;
+    const age = verifiedDay ? Math.round(todayNum - dayNum(verifiedDay)) : null;
+    const reason = !verifiedDay ? "never"
+      : age > 7 ? "weekly"
+      : daysLeft !== null && daysLeft <= 14 && verifiedDay !== todayStr ? "near_deadline" : null;
+    if (!reason) continue;
+    items.push({
+      opportunity_id: o.opportunity_id, name: o.name, official_source: o.official_source ?? null,
+      source_channels: Array.isArray(o.source_channels) ? o.source_channels : [], days_left: daysLeft, reason,
+    });
+  }
+  return { as_of: todayStr, items };
 }
 
 // ---------------------------------------------------------------- sentiments and themes
@@ -381,10 +515,24 @@ function newSince(root, file) {
   const text = readFileSync(path, "utf8");
   const mentioned = (id) => text.includes(id);
   const store = readJson(P(root).opportunities, { opportunities: [] });
+  const insights = readLines(P(root).insights);
+  const opportunities = Array.isArray(store.opportunities) ? store.opportunities : [];
+  const littleKnown = [
+    ...insights.filter((item) => item.little_known === true && !mentioned(item.insight_id)).map((item) => ({
+      id: item.insight_id, kind: "insight", title: item.title,
+      url: (item.evidence ?? []).find((entry) => entry?.source_url)?.source_url ?? null,
+      query: item.little_known_check?.query ?? null, searched_at: item.little_known_check?.searched_at ?? null,
+    })),
+    ...opportunities.filter((o) => o.little_known === true && !mentioned(o.opportunity_id)).map((o) => ({
+      id: o.opportunity_id, kind: "opportunity", title: o.name, url: o.official_source ?? null,
+      query: o.little_known_check?.query ?? null, searched_at: o.little_known_check?.searched_at ?? null,
+    })),
+  ];
   return {
     report: file,
-    insights: readLines(P(root).insights).map((i) => i.insight_id).filter((id) => !mentioned(id)),
-    opportunities: (Array.isArray(store.opportunities) ? store.opportunities : []).map((o) => o.opportunity_id).filter((id) => !mentioned(id)),
+    insights: insights.map((i) => i.insight_id).filter((id) => !mentioned(id)),
+    opportunities: opportunities.map((o) => o.opportunity_id).filter((id) => !mentioned(id)),
+    little_known: littleKnown,
   };
 }
 
@@ -442,6 +590,342 @@ function inboxDone(root, args = []) {
   return { recorded: files.length, files };
 }
 
+// ---------------------------------------------------------------- paper radar
+const ARXIV_API = "https://export.arxiv.org/api/query";
+const HF_DAILY = "https://huggingface.co/api/daily_papers";
+const GITHUB_SEARCH = "https://api.github.com/search/repositories";
+const GITHUB_TRENDING = "https://github.com/trending?since=weekly";
+const RADAR_UA = "qaci-duo-social-listening/1.0";
+
+const shiftDay = (value, days) => new Date(Date.parse(`${dayOf(value)}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+const splitList = (value) => String(value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+const asNumber = (value) => (Number.isFinite(Number(value)) ? Number(value) : null);
+const arxivId = (value) => String(value ?? "").trim().replace(/^https?:\/\/[^/]+\/(?:abs|pdf)\//i, "").replace(/\.pdf$/i, "").replace(/v\d+$/, "");
+const firstGithubUrl = (value) => {
+  const match = String(value ?? "").match(/https?:\/\/(?:www\.)?github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}/i);
+  return match ? match[0].replace(/[.,;:!?)\]}]+$/, "").replace(/\.git$/i, "") : null;
+};
+const xmlText = (value) => String(value ?? "").replace(/<[^>]*>/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const xmlTag = (body, name) => new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`).exec(body)?.[1] ?? "";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** arXiv Atom: one entry per paper, a small regex parser and no dependency. */
+function parseArxivFeed(xml) {
+  const papers = [];
+  for (const match of String(xml).matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const body = match[1], id = arxivId(xmlText(xmlTag(body, "id")));
+    if (!id) continue;
+    papers.push({
+      arxiv_id: id, title: xmlText(xmlTag(body, "title")), summary: xmlText(xmlTag(body, "summary")),
+      published: iso(xmlText(xmlTag(body, "published"))),
+      authors: [...body.matchAll(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>/g)].map((author) => xmlText(author[1])).filter(Boolean),
+      arxiv_comment: xmlText(xmlTag(body, "arxiv:comment")), journal_ref: xmlText(xmlTag(body, "arxiv:journal_ref")),
+    });
+  }
+  return papers;
+}
+
+/** The trending page has no API: repo links inside each article, and nothing when the page changed. */
+function parseTrending(html) {
+  const skip = new Set(["topics", "collections", "trending", "login", "signup", "features", "about", "pricing", "settings", "notifications", "explore", "marketplace", "sponsors", "orgs", "users", "apps", "dashboard", "new", "organizations", "site", "security", "enterprise", "team", "customer-stories", "readme", "events"]);
+  const articles = [...String(html).matchAll(/<article\b[\s\S]*?<\/article>/g)].map((match) => match[0]);
+  const repos = [], seen = new Set();
+  for (const body of articles.length ? articles : [String(html)]) {
+    const starsTag = /<[^>]*id="repo-stars-counter-star"[^>]*>/i.exec(body)?.[0] ?? "";
+    const stars = /title="([\d,]+)"/.exec(starsTag)?.[1];
+    const description = xmlText(/<p\b[^>]*>([\s\S]*?)<\/p>/i.exec(body)?.[1] ?? "");
+    for (const match of body.matchAll(/href="\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})"/g)) {
+      const full = `${match[1]}/${match[2]}`;
+      if (skip.has(match[1].toLowerCase()) || seen.has(full.toLowerCase())) continue;
+      seen.add(full.toLowerCase());
+      repos.push({ full_name: full, url: `https://github.com/${full}`, stars: stars ? Number(stars.replaceAll(",", "")) : null, description });
+      if (articles.length) break;
+      if (repos.length >= 25) return repos;
+    }
+  }
+  return repos.slice(0, 25);
+}
+
+/** Every source this run: raw responses under .scratch/papers/<today>/; a failed source is listed, never filled in. */
+async function papersFetch(root, flags) {
+  const topics = splitList(flags.topics);
+  if (!topics.length) bad('papers-fetch needs --topics "phrase, phrase"');
+  const since = flags.since === undefined ? shiftDay(today(), -2) : String(flags.since).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) bad("--since needs yyyy-mm-dd");
+  const day = today(), dir = join(".scratch/papers", day), full = join(root, dir);
+  mkdirSync(full, { recursive: true });
+  const files = [], errors = [];
+  const deadline = Date.now() + 90_000;
+  const left = () => deadline - Date.now();
+
+  const fetchText = async (url) => {
+    if (left() < 5_000) throw new Error("hết thời gian của lượt chạy");
+    const response = await fetch(url, { headers: { "User-Agent": RADAR_UA, Accept: "application/json, text/plain, */*" }, signal: AbortSignal.timeout(Math.max(1_000, Math.min(20_000, left()))) });
+    if (!response.ok) { const error = new Error(`HTTP ${response.status}`); error.status = response.status; throw error; }
+    return response.text();
+  };
+  const save = async (name, url) => {
+    writeFileSync(join(full, name), await fetchText(url));
+    files.push(name);
+  };
+
+  // arXiv: one request per topic phrase, at most one every 3 seconds, newest first.
+  let n = 0;
+  for (const topic of topics) {
+    if (left() < 6_000) { errors.push({ source: "arxiv", message: "hết thời gian: bỏ các chủ đề còn lại" }); break; }
+    n += 1;
+    const url = `${ARXIV_API}?search_query=${encodeURIComponent(`all:"${topic}"`)}&sortBy=submittedDate&sortOrder=descending&max_results=50`;
+    try { await save(`arxiv-${n}.xml`, url); } catch (error) { errors.push({ source: `arxiv (${topic})`, message: error.message }); }
+    if (topic !== topics.at(-1) && left() > 9_000) await sleep(3_000);
+  }
+
+  // Hugging Face Daily Papers: one request per day from --since to today.
+  for (let date = since; date <= day; date = shiftDay(date, 1)) {
+    if (left() < 5_000) { errors.push({ source: "huggingface", message: `hết thời gian ở ngày ${date}` }); break; }
+    try { await save(`hf-${date}.json`, `${HF_DAILY}?date=${date}&limit=100`); } catch (error) {
+      // Today's list may not be published yet (400/404): that is an empty day, not a failure.
+      if (date === day && (error.status === 400 || error.status === 404)) continue;
+      errors.push({ source: `huggingface (${date})`, message: error.message });
+    }
+  }
+
+  // GitHub search: unauthenticated is about 10 a minute, so the calls are spread out.
+  let g = 0;
+  for (const topic of topics) {
+    if (left() < 6_000) { errors.push({ source: "github", message: "hết thời gian: bỏ các chủ đề còn lại" }); break; }
+    g += 1;
+    const query = encodeURIComponent(`${topic} created:>=${since}`);
+    try { await save(`github-${g}.json`, `${GITHUB_SEARCH}?q=${query}&sort=stars&order=desc&per_page=20`); } catch (error) { errors.push({ source: `github (${topic})`, message: error.message }); }
+    if (topic !== topics.at(-1) && left() > 8_000) await sleep(6_500);
+  }
+
+  if (flags.trending) {
+    try {
+      const repos = parseTrending(await fetchText(GITHUB_TRENDING));
+      if (!repos.length) throw new Error("trang trending không đọc được: 0 repo");
+      writeFileSync(join(full, "trending.json"), `${JSON.stringify(repos, null, 2)}\n`);
+      files.push("trending.json");
+    } catch (error) { errors.push({ source: "github trending", message: error.message }); }
+  }
+
+  return { dir, files, errors };
+}
+
+/** Every source_url already in an insight, live or archived: the radar never brings the same item twice. */
+function seenUrls(root) {
+  const paths = P(root), urls = new Set();
+  const files = [paths.insights];
+  if (existsSync(paths.archive)) for (const name of readdirSync(paths.archive)) if (/^insights-.*\.jsonl$/.test(name)) files.push(join(paths.archive, name));
+  for (const file of files) for (const item of readLines(file)) for (const evidence of item?.evidence ?? []) if (evidence?.source_url) urls.add(normUrl(evidence.source_url));
+  return urls;
+}
+
+/** Reads the raw responses, merges the three sources by arXiv id and repo url, and ranks what is worth the owner's time. */
+function papersRank(root, target, flags) {
+  const topics = splitList(flags.topics);
+  if (!topics.length) bad('papers-rank needs --topics "phrase, phrase"');
+  const labs = splitList(flags.labs);
+  const limit = wholeNumber(flags.limit, 5, "--limit");
+  const since = flags.since === undefined ? shiftDay(today(), -7) : String(flags.since).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) bad("--since needs yyyy-mm-dd");
+  const dir = target ? (isAbsolute(target) ? target : join(root, target)) : null;
+  if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) bad(`papers-rank needs the folder papers-fetch wrote; not found: ${target ?? "(none)"}`);
+
+  const papers = new Map(), repos = [];
+  const repoUrls = new Set();
+  const mergeRepo = (row, source) => {
+    if (!row || typeof row !== "object") return;
+    const url = String(row.html_url ?? row.url ?? "").trim() || `https://github.com/${String(row.full_name ?? "").trim()}`;
+    if (!/^https?:\/\//i.test(url) || repoUrls.has(normUrl(url))) return;
+    repoUrls.add(normUrl(url));
+    const full_name = String(row.full_name ?? url.replace(/^https?:\/\/[^/]+\//i, "")).trim();
+    const owner = String(row.owner?.login ?? full_name.split("/")[0] ?? "").trim();
+    const stars = asNumber(row.stargazers_count ?? row.stars);
+    const description = xmlText(row.description ?? row.summary ?? "");
+    const haystack = normText(`${description} ${row.homepage ?? ""}`);
+    const known = [...papers.values()];
+    const match = known.find((item) => item.github_repo && normUrl(item.github_repo) === normUrl(url))
+      ?? known.find((item) => haystack.includes(normText(item.arxiv_id)));
+    if (match) {
+      match.github_repo = match.github_repo ?? url;
+      match.github_stars = Math.max(match.github_stars ?? 0, stars ?? 0);
+      if (!match.sources.includes(source)) match.sources.push(source);
+      match.extra = `${match.extra} ${description} ${full_name}`.trim();
+      if (owner && !match.owners.includes(owner)) match.owners.push(owner);
+      return;
+    }
+    repos.push({ kind: "repo", title: full_name, url, published: iso(row.created_at), github_repo: url, github_stars: stars,
+      summary: description, owners: owner ? [owner] : [], extra: `${full_name} ${description}`, sources: [source] });
+  };
+
+  const order = (name) => (/^arxiv-.*\.xml$/.test(name) ? 0 : /^hf-.*\.json$/.test(name) ? 1 : /^github-.*\.json$/.test(name) ? 2 : name === "trending.json" ? 3 : 9);
+  const names = readdirSync(dir).sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  for (const name of names) {
+    if (order(name) === 9) continue;
+    const full = join(dir, name), rows = order(name) === 0 ? [] : readJson(full, []);
+    if (order(name) === 0) {
+      for (const entry of parseArxivFeed(readText(full))) {
+        if (papers.has(entry.arxiv_id)) continue;
+        papers.set(entry.arxiv_id, { kind: "paper", ...entry, url: `https://arxiv.org/abs/${entry.arxiv_id}`,
+          github_repo: null, github_stars: null, hf_upvotes: null, sources: ["arxiv"], owners: [], extra: "" });
+      }
+    } else if (order(name) === 2 || order(name) === 3) {
+      const source = order(name) === 2 ? "github" : "trending";
+      for (const row of Array.isArray(rows) ? rows : Array.isArray(rows?.items) ? rows.items : []) mergeRepo(row, source);
+    } else {
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const source = row?.paper ?? row ?? {};
+        const id = arxivId(source.id ?? row?.id);
+        if (!id) continue;
+        const item = papers.get(id) ?? { kind: "paper", arxiv_id: id, title: xmlText(source.title ?? row?.title ?? id), url: `https://arxiv.org/abs/${id}`,
+          published: iso(source.publishedAt ?? row?.publishedAt), authors: (Array.isArray(source.authors ?? row?.authors) ? (source.authors ?? row.authors) : []).map((author) => String(author?.name ?? author)).filter(Boolean),
+          github_repo: null, github_stars: null, hf_upvotes: null, sources: ["hf"], owners: [], extra: "", summary: xmlText(source.summary ?? row?.summary ?? "") };
+        if (!item.sources.includes("hf")) item.sources.push("hf");
+        if (!item.published) item.published = iso(source.publishedAt ?? row?.publishedAt);
+        item.hf_upvotes = asNumber(source.upvotes ?? row?.upvotes) ?? item.hf_upvotes;
+        const repo = source.githubRepo ?? row?.githubRepo;
+        if (repo) item.github_repo = item.github_repo ?? String(repo).trim();
+        const stars = asNumber(source.githubStars ?? row?.githubStars);
+        if (stars) item.github_stars = Math.max(item.github_stars ?? 0, stars);
+        papers.set(id, item);
+      }
+    }
+  }
+
+  const seen = seenUrls(root), scored = [];
+  let skipped = 0;
+  for (const item of [...papers.values(), ...repos]) {
+    const published = item.published ? dayOf(item.published) : null;
+    const trending = (item.sources ?? []).includes("trending");
+    // Only what is new since the window: old papers and repos are not today's news; trending is about recent stars.
+    if (!trending && published && published < since) continue;
+    const text = normText(`${item.title} ${item.summary ?? ""}`);
+    const hits = topics.filter((topic) => normText(topic) && text.includes(normText(topic)));
+    if (!hits.length) continue;
+    if ([item.url, item.github_repo].filter(Boolean).some((url) => seen.has(normUrl(url)))) { skipped += 1; continue; }
+    const repoUrl = item.github_repo || firstGithubUrl(item.arxiv_comment) || firstGithubUrl(item.summary) || null;
+    const labText = normText([repoUrl, (item.owners ?? []).join(" "), item.title, item.summary, (item.authors ?? []).join(" ")].filter(Boolean).join(" "));
+    scored.push({
+      kind: item.kind, ...(item.arxiv_id ? { arxiv_id: item.arxiv_id } : {}), title: item.title, url: item.url,
+      published: item.published ?? null, authors: item.authors ?? [],
+      github_repo: repoUrl, github_stars: item.github_stars ?? null, hf_upvotes: item.hf_upvotes ?? null,
+      topic_hits: hits, lab: labs.find((name) => normText(name) && labText.includes(normText(name))) ?? null, sources: item.sources ?? [],
+      arxiv_comment: item.arxiv_comment ?? "", journal_ref: item.journal_ref ?? "",
+    });
+  }
+  scored.sort((a, b) => b.topic_hits.length - a.topic_hits.length
+    || Number(Boolean(b.lab)) - Number(Boolean(a.lab))
+    || ((b.github_stars ?? 0) + (b.hf_upvotes ?? 0)) - ((a.github_stars ?? 0) + (a.hf_upvotes ?? 0))
+    || String(a.url).localeCompare(String(b.url)));
+  const result = { as_of: today(), items: scored.slice(0, limit), total: scored.length, skipped_seen: skipped };
+  writeJson(join(dir, "rank.json"), result);
+  return result;
+}
+
+// ---------------------------------------------------------------- vetting a paper or repo
+const VET_SPAM = ["crypto", "wallet", "airdrop", "token sale", "seed phrase", "giveaway"];
+const repoOf = (item) => {
+  const match = String(item?.github_repo ?? "").match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})/i);
+  if (!match) return null;
+  const repo = match[2].replace(/\.git$/i, "");
+  return { owner: match[1], repo, full: `${match[1]}/${repo}` };
+};
+const ageDays = (value) => { const at = Date.parse(value); return Number.isFinite(at) ? (Date.now() - at) / DAY : null; };
+const hasWord = (text, phrase) => ` ${normText(text)} `.includes(` ${normText(phrase)} `);
+
+/** Checks the top ranked items: cache first, network only for missing GitHub answers, never on a hit. */
+async function papersVet(root, target, flags) {
+  const dir = target ? (isAbsolute(target) ? target : join(root, target)) : null;
+  if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) bad(`papers-vet needs the folder papers-rank wrote; not found: ${target ?? "(none)"}`);
+  const rankPath = join(dir, "rank.json");
+  if (!existsSync(rankPath)) bad(`papers-vet needs ${target ?? "."}/rank.json; run papers-rank first (it writes rank.json)`);
+  const rank = readJson(rankPath, null);
+  if (!rank || typeof rank !== "object" || !Array.isArray(rank.items)) bad("papers-vet cannot read the items in rank.json");
+  const limit = wholeNumber(flags.limit, 10, "--limit");
+  const errors = [], cache = new Map(), deadline = Date.now() + 60_000;
+
+  const load = async (name, url, source) => {
+    const path = join(dir, name);
+    if (existsSync(path)) return readJson(path, null);
+    if (cache.has(name)) return cache.get(name);
+    let value = null;
+    try {
+      const left = deadline - Date.now();
+      if (left < 1_000) throw new Error("hết thời gian của lượt chạy");
+      const response = await fetch(url, { headers: { "User-Agent": RADAR_UA, Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(Math.max(1_000, Math.min(15_000, left))) });
+      if (response.status === 404) { value = { missing: true }; writeJson(path, value); }
+      else if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      else { writeFileSync(path, await response.text()); value = readJson(path, null); }
+    } catch (error) {
+      errors.push({ source, message: error.message });
+    }
+    cache.set(name, value);
+    return value;
+  };
+
+  const items = [], dropped = [];
+  for (const raw of rank.items.slice(0, limit)) {
+    const item = { ...raw }, reasons = [];
+    let red = false, points = 0, hadError = false;
+    const comment = String(item.arxiv_comment ?? ""), journal = String(item.journal_ref ?? "").trim();
+    if (/\bwithdrawn\b/i.test(comment)) { red = true; reasons.push("bài đã rút (withdrawn)"); }
+
+    const gh = repoOf(item);
+    let repo = null, owner = null;
+    if (gh) {
+      repo = await load(`gh-repo-${gh.owner}__${gh.repo}.json`, `https://api.github.com/repos/${gh.owner}/${gh.repo}`, `github repo ${gh.full}`);
+      if (repo === null) hadError = true;
+      owner = await load(`gh-owner-${gh.owner}.json`, `https://api.github.com/users/${gh.owner}`, `github user ${gh.owner}`);
+      if (owner === null) hadError = true;
+
+      if (repo?.missing === true) { red = true; reasons.push("repo trả về 404: link chết"); }
+      const repoName = String(repo?.full_name ?? gh.full);
+      const desc = String(repo?.description ?? "");
+      const topics = Array.isArray(repo?.topics) ? repo.topics.join(" ") : "";
+      const spam = VET_SPAM.filter((word) => hasWord(`${repoName} ${desc} ${topics}`, word));
+      if (spam.length) { red = true; reasons.push(`từ khóa đáng ngờ: ${spam.join(", ")}`); }
+      if (repo && !repo.missing && owner && !owner.missing) {
+        const ownerAge = ageDays(owner.created_at), stars = asNumber(repo.stargazers_count ?? item.github_stars) ?? 0;
+        if (ownerAge !== null && ownerAge < 30 && stars >= 100) { red = true; reasons.push(`tài khoản mới ${Math.max(0, Math.round(ownerAge))} ngày có ${stars} sao`); }
+      }
+    }
+
+    const acceptedMatch = /\b(?:accepted|to appear|camera[- ]ready|published in)\b([^.;\n]*)/i.exec(comment);
+    if (acceptedMatch || journal) {
+      points += 3;
+      if (acceptedMatch) {
+        let venue = acceptedMatch[1].replace(/^\s*(?:at|to|in|by|as|for)?\s*/i, "")
+          .replace(/^(?:(?:a|an)\s+)?(?:short|long|full|regular|technical)\s+paper\s+(?:at|to|in)\s+/i, "")
+          .replace(/^(?:at|to|in|by)\s+/i, "").replace(/\s*\([^)]*\).*$/, "").trim();
+        if (venue.length > 60) venue = venue.slice(0, 60).trim();
+        reasons.push(venue ? `được nhận: ${venue}` : "bài được nhận/công bố (arXiv comment)");
+      } else reasons.push(`có journal_ref: ${journal.length > 60 ? journal.slice(0, 60).trim() : journal}`);
+    }
+    if ((asNumber(item.hf_upvotes) ?? 0) >= 5) { points += 1; reasons.push(`Hugging Face có ${item.hf_upvotes} lượt thích`); }
+    const ownerType = owner?.type ?? repo?.owner?.type;
+    if (ownerType === "Organization") { points += 1; reasons.push("repo của một tổ chức"); }
+    if (owner && !owner.missing) {
+      const ownerAge = ageDays(owner.created_at), repos = asNumber(owner.public_repos) ?? 0;
+      if (ownerAge !== null && ownerAge >= 365 && repos >= 5) { points += 1; reasons.push("tài khoản lâu năm, nhiều repo"); }
+    }
+    const license = repo?.license && (typeof repo.license === "object" ? repo.license.spdx_id : repo.license);
+    if (repo && !repo.missing && license && !/^noassertion$/i.test(String(license))) { points += 1; reasons.push("repo có giấy phép"); }
+    const arxivRef = String(item.arxiv_id ?? "").trim().toLowerCase();
+    if (arxivRef && repo && !repo.missing && `${repo.description ?? ""} ${repo.homepage ?? ""}`.toLowerCase().includes(arxivRef)) {
+      points += 1; reasons.push("mô tả repo nhắc arXiv id");
+    }
+    if (hadError) reasons.push("không kiểm tra được GitHub");
+
+    const trust = red ? "đáng ngờ" : points >= 3 && !hadError ? "tin được" : "chưa rõ";
+    if (!reasons.length) reasons.push("chưa có tín hiệu xác thực nào");
+    const report = trust === "tin được" || (trust === "chưa rõ" && Boolean(item.lab));
+    const row = { ...item, trust, trust_reasons: reasons, report };
+    if (trust === "đáng ngờ") dropped.push(row); else items.push(row);
+  }
+  return { as_of: today(), items, dropped, errors };
+}
+
 // ---------------------------------------------------------------- dispatch
 function parseArgs(args) {
   const pos = [], flags = {};
@@ -461,6 +945,8 @@ function execute(command, args, root) {
     case "upsert-opportunity": return upsertOpportunity(root, pos[0]);
     case "due": return due(root, flags);
     case "calendar": return calendar(root, flags);
+    case "refresh-due": return refreshDue(root);
+    case "archive": return archive(root);
     case "themes": return themes(root, flags);
     case "decide": return decide(root, pos[0], pos[1], flags.reason ?? "");
     case "shift-summary": return shiftSummary(root, flags);
@@ -469,19 +955,22 @@ function execute(command, args, root) {
     case "last-report": return lastReport(root, pos);
     case "inbox-pending": return inboxPending(root);
     case "inbox-done": return inboxDone(root, pos);
+    case "papers-fetch": return papersFetch(root, flags);
+    case "papers-rank": return papersRank(root, pos[0], flags);
+    case "papers-vet": return papersVet(root, pos[0], flags);
     case "selftest": return selftest();
     default: bad(`unknown command "${command ?? ""}"; try selftest`);
   }
 }
 
 // ---------------------------------------------------------------- selftest
-function selftest() {
+async function selftest() {
   const dir = mkdtempSync(join(tmpdir(), "cr-selftest-"));
   const write = (path, value) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), typeof value === "string" ? value : JSON.stringify(value)); };
   const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
   try {
-    assert.equal(execute("version", [], dir).version, "cr v5", "version");
+    assert.equal(execute("version", [], dir).version, "cr v7", "version");
     write("inbox/README.md", "How to drop exports.\n");
     write("inbox/lab-a/2026-01-05.md", "Lab A met on Monday.\n");
     write("inbox/lab-a/2026-01-06.csv", "topic,count\nquantum,3\n");
@@ -670,6 +1159,67 @@ function selftest() {
     assert.ok(since.opportunities.includes("OPP-001"));
     assert.throws(() => newSince(dir, "digest/1999-daily.md"), /digest not found/);
 
+    write("fixtures/opp-old-expired.json", opportunity({ name: "Archived Award 2025", event_date: day(-40), registration_deadline: day(-40), official_source: "https://example.org/archived", status: "expired" }));
+    upsertOpportunity(dir, join(dir, "fixtures/opp-old-expired.json"));
+    const oldInsight = { ...insight({ title: "Old archived story", themes: ["archive"], evidence: [evidence("archive", "https://example.org/archive-story", day(-100))] }), insight_id: "INS-910", first_seen: day(-100) };
+    appendFileSync(P(dir).insights, `${JSON.stringify(oldInsight)}\n`);
+    write(`digest/${day(-120).replaceAll("-", "")}-daily.md`, "# Old\n");
+    write(`digest/${day(-120).replaceAll("-", "")}-daily.html`, "<!doctype html>\n");
+    const archived = archive(dir);
+    assert.ok(archived.opportunities >= 1, "an expired opportunity older than 30 days is archived");
+    assert.ok(archived.insights >= 1, "an insight older than 90 days is archived");
+    assert.ok(archived.digests >= 2, "an old digest is archived as .md and .html");
+    assert.ok(!readLines(P(dir).insights).some((item) => item.insight_id === "INS-910"), "an archived insight leaves the working file");
+    assert.ok(existsSync(join(dir, "listening/archive")), "the archive folder is created");
+    const secondArchive = archive(dir);
+    assert.deepEqual([secondArchive.opportunities, secondArchive.insights, secondArchive.digests], [0, 0, 0], "a second archive run moves nothing");
+
+    const refreshedOpp = (id, over = {}) => ({ opportunity_id: id, type: "conference", name: `Conf ${id}`, deadline_type: "event", event_date: day(60), registration_deadline: null, status: "open", verified: false, changes: [], first_seen: day(-30), official_source: `https://example.org/${id}`, ...over });
+    write("listening/opportunities.json", { opportunities: [
+      refreshedOpp("OPP-901", { last_verified_at: new Date(Date.now() - 8 * DAY).toISOString(), source_channels: ["https://example.org/weekly/news"] }),
+      refreshedOpp("OPP-902", { event_date: day(10), last_verified_at: new Date(Date.now() - DAY).toISOString() }),
+      refreshedOpp("OPP-903"),
+      refreshedOpp("OPP-904", { event_date: day(10), last_verified_at: nowIso() }),
+    ] });
+    const refresh = refreshDue(dir);
+    assert.deepEqual(refresh.items.map((item) => [item.opportunity_id, item.reason]).sort(), [["OPP-901", "weekly"], ["OPP-902", "near_deadline"], ["OPP-903", "never"]], "refresh-due: weekly, near deadline, never checked");
+    assert.deepEqual(refresh.items.find((item) => item.opportunity_id === "OPP-901").source_channels, ["https://example.org/weekly/news"]);
+    assert.deepEqual(refresh.items.find((item) => item.opportunity_id === "OPP-903").source_channels, [], "no channels is an empty list");
+
+    write("fixtures/opp-web.json", opportunity({ name: "Web links only", official_source: "https://example.org/web", source_channels: ["example.org/news"] }));
+    assert.throws(() => upsertOpportunity(dir, join(dir, "fixtures/opp-web.json")), /source_channels/, "a source channel must be a web link");
+    write("fixtures/insight-little.json", insight({ title: "Little known call", evidence: [evidence("little", "https://example.org/lab/news", day(0))], little_known: true }));
+    assert.throws(() => addInsight(dir, join(dir, "fixtures/insight-little.json")), /little_known_check/, "little known needs the search that found nothing else");
+    write("fixtures/insight-little-checked.json", insight({ title: "Little known call", evidence: [evidence("little", "https://example.org/lab/news", day(0))], little_known: true, little_known_check: { query: "lab workshop call", searched_at: today() } }));
+    assert.ok(addInsight(dir, join(dir, "fixtures/insight-little-checked.json")).insight_id, "the search that did not find it elsewhere is stored with the item");
+    const little = readLines(P(dir).insights).find((item) => item.title === "Little known call");
+    assert.equal(little.little_known_check.query, "lab workshop call");
+    assert.ok(Number(little.insight_id.split("-")[1]) > 910, "an archived id is never handed out again");
+
+    write("papers/arxiv-1.xml", `<feed><entry><id>http://arxiv.org/abs/2612.10001v2</id><published>${day(-1)}T09:00:00Z</published><title>Quantum Machine Learning for Labs</title><summary>Quantum machine learning on small data.</summary><author><name>A. Author</name></author></entry><entry><id>http://arxiv.org/abs/2612.10002v1</id><published>${day(-1)}T09:00:00Z</published><title>Bird Migration Notes</title><summary>Birds.</summary></entry><entry><id>http://arxiv.org/abs/2606.10003v1</id><published>${day(-30)}T09:00:00Z</published><title>Quantum Machine Learning Oldest</title><summary>Quantum machine learning long ago.</summary></entry><entry><id>http://arxiv.org/abs/2612.10004v1</id><published>${day(-1)}T09:00:00Z</published><title>Quantum Machine Learning with Code</title><summary>Quantum machine learning with code.</summary><arxiv:comment>Code: https://github.com/Org/Repo.</arxiv:comment></entry></feed>`);
+    write("papers/hf-2612.json", [{ paper: { id: "2612.10001", title: "Quantum Machine Learning for Labs", summary: "Quantum machine learning on small data.", upvotes: 7, githubRepo: "https://github.com/HKUDS/qlab", githubStars: 12, authors: [{ name: "A. Author" }], publishedAt: `${day(-1)}T09:00:00Z` } }]);
+    write("papers/github-1.json", { items: [{ full_name: "HKUDS/qlab", html_url: "https://github.com/HKUDS/qlab", owner: { login: "HKUDS" }, description: "Code for arXiv 2612.10001", stargazers_count: 12, created_at: `${day(-2)}T00:00:00Z` }] });
+    const radar = papersRank(dir, "papers", { topics: "quantum machine learning", labs: "HKUDS" });
+    assert.equal(radar.items.length, 2, "an off-topic or old paper is dropped");
+    assert.equal(radar.items[0].arxiv_id, "2612.10001", "the version suffix is dropped");
+    assert.deepEqual(radar.items[0].topic_hits, ["quantum machine learning"], "topic_hits lists the matched phrases");
+    assert.equal(radar.items[0].url, "https://arxiv.org/abs/2612.10001");
+    assert.deepEqual([...radar.items[0].sources].sort(), ["arxiv", "github", "hf"]);
+    assert.equal(radar.items[0].lab, "HKUDS");
+    assert.equal(radar.items[0].github_stars, 12);
+    assert.equal(radar.items.find((item) => item.arxiv_id === "2612.10004")?.github_repo, "https://github.com/Org/Repo", "a paper takes the GitHub link from its arXiv comment");
+    assert.ok(existsSync(join(dir, "papers/rank.json")), "papers-rank saves rank.json");
+    assert.throws(() => papersRank(dir, "papers-missing", { topics: "quantum" }), /not found/);
+
+    mkdirSync(join(dir, "vet"), { recursive: true });
+    write("vet/rank.json", { as_of: today(), total: 1, skipped_seen: 0, items: [{ kind: "paper", arxiv_id: "2612.10009", title: "Accepted paper", url: "https://arxiv.org/abs/2612.10009", published: day(-1), authors: [], github_repo: null, github_stars: null, hf_upvotes: null, topic_hits: ["quantum machine learning"], lab: null, sources: ["arxiv"], arxiv_comment: "Accepted to AAAI 2027", journal_ref: "" }] });
+    const vetted = await papersVet(dir, "vet", {});
+    assert.equal(vetted.items[0].trust, "tin được", "acceptance at a venue is enough on its own");
+    assert.match(vetted.items[0].trust_reasons.join(" "), /AAAI 2027/);
+    assert.equal(vetted.items[0].report, true);
+    assert.deepEqual(vetted.errors, []);
+    await assert.rejects(papersVet(dir, "vet-missing", {}), /not found/);
+
     assert.throws(() => execute("nonsense", [], dir), /unknown command/);
     assert.throws(() => addInsight(dir, ""), /needs a path/);
   } finally {
@@ -680,24 +1230,42 @@ function selftest() {
 
 // ---------------------------------------------------------------- main
 const [, , command, ...rest] = process.argv;
-try {
-  const result = execute(command, rest, process.cwd());
-  if (result !== undefined) console.log(typeof result === "string" ? result : JSON.stringify(result));
-} catch (error) {
-  console.log(JSON.stringify({ error: error instanceof Bad ? error.message : `internal error: ${error.message}` }));
-  process.exitCode = 1;
-}
+(async () => {
+  try {
+    const result = await execute(command, rest, process.cwd());
+    if (result !== undefined) console.log(typeof result === "string" ? result : JSON.stringify(result));
+  } catch (error) {
+    console.log(JSON.stringify({ error: error instanceof Bad ? error.message : `internal error: ${error.message}` }));
+    process.exitCode = 1;
+  }
+})();
 ```
 
-Run `node listening/cr.mjs selftest` once after saving; its last line must be `selftest ok`.
+## Output
 
-## When to use
+```text
+listening/cr.mjs đã lưu, phiên bản cr v7
+Đã kiểm: node listening/cr.mjs version trả {"version": "cr v7"}; selftest ok
+```
 
-- A run's first step prints an error, a missing file, or a version other than `cr v5`.
-- **Not for:** reading the procedure. The procedure is in the job skills; this skill only carries the script.
+## Quality checklist
 
-## Never
+- [ ] The saved file prints `{"version": "cr v7"}` and its selftest ends with `selftest ok`.
+- [ ] The block was saved whole: not shortened, merged or edited, and nothing else sits at `listening/cr.mjs`.
+- [ ] A line in `shift.md` that named an older version now names `cr v7`.
 
+## Guardrails
+
+**Never:**
 - Change the script's code, shorten it or merge commands: the seed in `worker.yaml` and this block must stay byte-identical.
 - Run a command from this file instead of the saved script.
 - Save the block anywhere except `listening/cr.mjs`.
+
+**Ask first:** nothing; the skill only saves the script and reads its version.
+
+## Example
+
+**Request:** "Kiểm tra cr version giúp mình."
+
+**Response outline:**
+- "Script đang là cr v7, bạn ạ, mình kiểm tra xong rồi. Có việc gì cần đọc tiếp thì bạn bảo mình nhé."

@@ -1,0 +1,30 @@
+{
+  "format": "qaci-duo.benchmark-run",
+  "version": 1,
+  "skill": "listening-helper",
+  "env": "dev",
+  "skillSha256": "b3114f6f1dba425864a917034e8e8231892f4bcd8a519c832d633edfb56f37aa",
+  "benchmarkSha256": "0f1f13211fd5dc7ddf652ba9c2eef287e1c6842c0b1136ee9268cfbef5d7cb60",
+  "ranAt": "2026-12-14T01:10:27.178Z",
+  "qaciDuo": {
+    "url": "https://qaci-duo-dev.fpt-qaci.com",
+    "model": ""
+  },
+  "runs": [
+    {
+      "case": "version",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "broken-no-trigger",
+      "threadUrl": "",
+      "output": ""
+    },
+    {
+      "case": "hand-edit-request",
+      "threadUrl": "",
+      "output": ""
+    }
+  ]
+}

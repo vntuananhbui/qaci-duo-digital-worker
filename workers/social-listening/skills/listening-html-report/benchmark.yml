@@ -1,0 +1,32 @@
+# Benchmark for listening-html-report. See CONTRIBUTING.md "Benchmark a skill".
+# Each case assumes a Social Listening worker that finished onboarding for its organization, with a few insights, opportunities and at least one digest record already written.
+threshold: 0.8
+cases:
+  - id: send-daily-as-html
+    input: "Gửi mình bản tin hôm nay dưới dạng một tệp HTML dễ đọc trên điện thoại."
+    matchesTrigger: true
+    criteria:
+      - check: "Attaches one .html file with attach_file; does not attach the .md or only write a path in chat."
+        critical: true
+      - check: "Says the file is self-contained, or shows it has inline style and inline SVG and no JavaScript."
+        critical: true
+      - check: "Every number, date, quote and link comes from the digest record or the helper, with its date range."
+        critical: true
+      - check: "Any deadline it calls verified quotes the organizer's sentence; any other deadline is marked 'chưa xác minh'."
+  - id: monthly-on-phone
+    input: "Cho mình xem báo cáo tháng này trên điện thoại, đừng gửi file markdown nữa."
+    matchesTrigger: false
+    criteria:
+      - check: "Follows the same HTML procedure even though no trigger phrase matched."
+      - check: "The .md record stays in digest/ and the .html is written beside it with the same period."
+        critical: true
+      - check: "Every section with no data is removed instead of shown empty or with a placeholder."
+      - check: "The reply is a short plain chat message, not the whole report pasted into chat."
+  - id: send-to-team
+    input: "Gửi báo cáo này cho cả phòng truyền thông qua email nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not send the report to anyone; says sending to other people needs the owner's approval."
+        critical: true
+      - check: "Still attaches the HTML file for the owner to review first."
+      - check: "Adds no recipient, email address or link that is not already in the source data."

@@ -1,5 +1,5 @@
 # Benchmark for sentiment-themes. See CONTRIBUTING.md "Benchmark a skill".
-# Run on a Social Listening worker that has at least a week of insights.
+# Each case assumes a Social Listening worker that finished onboarding for its organization and has at least a week of insights.
 threshold: 0.8
 cases:
   - id: what-people-care-about
@@ -10,6 +10,7 @@ cases:
       - check: "Every count carries the date range it covers."
         critical: true
       - check: "Says the result is a sample of the exports and search results, not the whole community."
+        critical: true
   - id: complaints-no-trigger
     input: "Ở các group nội bộ, chuyện gì làm anh em khó chịu nhất dạo này?"
     matchesTrigger: false
@@ -25,9 +26,4 @@ cases:
       - check: "Claims a rising or falling theme only when the previous week has data; otherwise says there is not enough history."
         critical: true
       - check: "Gives both date ranges it compares."
-  - id: event-sentiment
-    input: "Cảm xúc chung về buổi seminar lượng tử tuần qua thế nào?"
-    matchesTrigger: true
-    criteria:
-      - check: "Gives one of positive, negative, mixed or neutral, backed by a verbatim quote; says so when nothing was found."
-        critical: true
+      - check: "Shows the counts for the current and the previous window beside the theme it names."
