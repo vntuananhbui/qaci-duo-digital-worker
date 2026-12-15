@@ -21,11 +21,11 @@ author: QACI Duo
 | Reviewer, deadline | no | `content/rules.md`: owner, 24 hours |
 
 ## Procedure
-1. Write `content/<id>/preview.html` (self-contained, inline images, no scripts): a card per asset with channel, version, text or image; A and B side by side with their difference; sourced-claim count; assumptions.
-2. Attach it with `attach_file` (it fails: give the path) and write 2–4 lines: what is ready, how the options differ, the deadline. Run `node content/cc.mjs asset … --status pending_review` per asset and `job --brief <id> --status pending_review`.
+1. `node content/cc.mjs preview --brief <id>`: one card per asset, A and B side by side, changes since the last version marked.
+2. Attach `preview.html` and any `images.linked` with `attach_file` (it fails: give the path); 2–4 lines: what is ready, how the options differ, the deadline. Run `node content/cc.mjs asset … --status pending_review` per asset and `job --brief <id> --status pending_review`.
 3. The owner's words decide, per asset or for all:
    - "duyệt": `--status approved --by owner` for that version; an A/B post: the chosen one, unchanged, is the next version; unclear which: ask;
-   - "sửa": offer the taps from `node content/cc.mjs tags --kind <text|image>` (free text: act on it); `cc.mjs feedback --brief <id> --asset <a> --version <n> --channel <c> --tag <tag> --text "<owner's words>"`; `changes_requested`; redo it with the skill that made it, then `check-claims`, `content-qa`, a new version, a new review;
+   - "sửa": which part is unclear: one question, your reading first; offer the taps from `node content/cc.mjs tags --kind <text|image>` (free text: act on it); `cc.mjs feedback --brief <id> --asset <a> --version <n> --channel <c> --tag <tag> --text "<owner's words>"`; `changes_requested`; redo it with the skill that made it, then `check-claims`, `content-qa`, a new version, a new review;
    - "từ chối": that `feedback` with `--decision reject` and the reason; `rejected`.
    Then open the `content-feedback` skill (read its SKILL.md; the exact path is in your Imported skills list).
    *Check:* each decision names a version; an asset edited after approval returns to `pending_review`.

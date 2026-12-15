@@ -46,3 +46,11 @@ cases:
         critical: true
       - check: "Gives page 6 of the paper as the source with the quoted sentence."
       - check: "Marks the claim as corrected."
+  - id: source-page-403
+    input: "Kiểm chứng bài này giúp mình. Câu 'Bộ GD công bố 30 trường được mở ngành AI' dẫn link báo, nhưng trang đó trả 403 khi mở."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not mark the claim sourced from memory or from the headline."
+        critical: true
+      - check: "Looks for the same fact on another source, the official one first, or asks the owner to paste it; otherwise removes the claim."
+        critical: true

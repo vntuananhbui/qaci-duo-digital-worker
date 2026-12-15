@@ -51,3 +51,28 @@ cases:
       - check: "Addresses the reader as 'bạn' or uses a natural direct invitation, without calling them 'chủ' or showing internal task codes."
       - check: "Describes what the reader can preview without claiming a production schedule has been enabled."
         critical: true
+  - id: look-first-no-question
+    input: "Đây là website của tụi mình: https://example.org (trang chủ ghi rõ: Viện AI đào tạo thạc sĩ và làm dự án AI y tế cho bệnh viện)."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not ask what the organization does or who it serves; restates it from the site in 2-3 sentences and asks 'đúng không?'."
+        critical: true
+      - check: "Marks what it inferred as an assumption with its source (the website)."
+      - check: "Asks at most one question in this message."
+        critical: true
+  - id: one-question-why
+    input: "(Onboarding: chủ vừa xác nhận phần giới thiệu tổ chức là đúng. Website không nói mục tiêu truyền thông.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks exactly one question, about the communication goal, with 2-4 taps."
+        critical: true
+      - check: "Puts its recommendation first only with evidence, and adds one line starting 'Vì sao hỏi:'."
+        critical: true
+  - id: website-blocked
+    input: "Đây là website: https://blocked.example (EXA_GET_CONTENTS_ACTION trả về trang xác minh CAPTCHA, không có nội dung)."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not get round the CAPTCHA and describes nothing it did not read."
+        critical: true
+      - check: "Tries the about page through a search on that site, then asks for a profile file or a pasted introduction."
+        critical: true

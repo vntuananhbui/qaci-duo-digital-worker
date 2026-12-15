@@ -1,7 +1,7 @@
 ---
 name: creator-helper
 title: Install the content helper (cc.mjs)
-description: The exact source of content/cc.mjs, which logs jobs, assets, cost, change requests and insights, computes reports, plans insight scans, compares page snapshots and measures voice; save it whole when missing or not cc v4.
+description: The exact source of content/cc.mjs, which logs jobs, assets, cost, feedback and insights, computes reports, plans scans, compares page snapshots and makes the HTML previews; save it whole when missing or not cc v5.
 triggers: cc.mjs missing, install cc.mjs, content helper, helper script, cc version, save cc.mjs
 tags: helper, scripts, content
 license: Unspecified
@@ -10,10 +10,10 @@ author: QACI Duo
 
 # Install the content helper (cc.mjs)
 
-Every run that logs or reports starts with `node content/cc.mjs version`. When the file is missing, or the version is not `cc v4`, nothing is logged or reported until the script is back.
+Every run that logs or reports starts with `node content/cc.mjs version`. When the file is missing, or the version is not `cc v5`, nothing is logged or reported until the script is back.
 
 ## When to use
-- `content/cc.mjs` is missing, or `version` does not print `{"version":"cc v4"}` (an older `cc v1`, `cc v2` or `cc v3` included).
+- `content/cc.mjs` is missing, or `version` does not print `{"version":"cc v5"}` (an older `cc v1` to `cc v4` included). Only this skill names the version; others point here.
 - **Not for:** reading or changing the logs by hand.
 
 ## Inputs
@@ -23,7 +23,7 @@ Every run that logs or reports starts with `node content/cc.mjs version`. When t
 
 ## Procedure
 1. Save the block under *Script* exactly as written to `content/cc.mjs` (create the folder), over any older copy; the logs stay as they are. Do not reformat or edit it.
-2. Run `node content/cc.mjs version` in the foreground with a 60-second limit; expect `{"version":"cc v4"}`.
+2. Run `node content/cc.mjs version` in the foreground with a 60-second limit; expect `{"version":"cc v5"}`.
    *Check:* any other answer: save the block again once; still wrong: tell the owner in one line and stop logging.
 3. An older `shift.md` is brought up to date by the `creator-shift` skill, not here.
 4. Commands (one per call, in the foreground with a 60-second limit; a call moved to the background: wait for it before replying; each prints one JSON line; a bad call prints `{"error": "..."}` and exits 1):
@@ -36,41 +36,42 @@ Every run that logs or reports starts with `node content/cc.mjs version`. When t
    - `feedback-summary [--days 90]`: change requests by channel and tag; `repeated` lists those seen in 3 or more jobs.
    - `voice-stats --file <path> [--part A|B] [--against brand/bai-mau.md] [--ignore "<phrase>|<phrase>"]`: words, sentence length, emoji per 100 words, hashtags, opening (question, number, other), forms of address; with `--against`, runs of 8 or more words copied from the samples (`--ignore`: names and slogans). A header ending in a `---` line and the source list are not measured.
    - `status [--brief <id>]`: `open` (jobs to move on) and `paused` (never move them on).
-   - `report [--day YYYY-MM-DD | --week YYYY-Www | --month YYYY-MM] [--budget-day <USD>] [--budget-month <USD>]`: also `review` with `first_time_approval`, `avg_change_rounds` and `top_change_tags`; `jobs.paused`; `insights` (found by type 1-4, scans, proposed, accepted).
-   - `insight next [--max-scans <n>] [--max-calls <n>]`: this run's scan unit from `content/insights/watchlist.md` (`origin:<mảng>` with `domains`, `lang:<mảng>` with `queries`, `watch` with `pages`, `seed`, or `none`), its `since` date and the day's `budget` (limits from `content/rules.md`).
-   - `insight add --url <u> --title "<t>" --loai <1-4> [--pillar "<mảng>"] [--unit <u>] [--query <Qnn>] [--topic <slug>] [--terms "<a>|<b>"] [--published YYYY-MM-DD] [--file <path>] [--source cc|social-listening]`: a same URL returns `duplicate`. `insight set --id <id> --status <proposed|accepted|later|rejected|expired>` or `--expanded`. `insight list [--status <s,s>] [--loai <n,n>] [--since YYYY-MM-DD]`. `insight done --unit <u> --found <n>` ends a scan.
-   - `insight score`: per query and source host over 4 weeks, `replace` (queries to swap), `quiet_hosts`, `new_pillar_candidates`. `insight terms`: `emerging` terms of the last 14 days.
-   - `snapshot --url <u> --file <page text>`: stores the page without dates, times and counts; returns `first`, `changed`, `added`, `removed` lines.
+   - `report [--day YYYY-MM-DD | --week YYYY-Www | --month YYYY-MM] [--budget-day <USD>] [--budget-month <USD>]`: also `review` with `first_time_approval`, `avg_change_rounds` and `top_change_tags`; `jobs.paused`; `insights` (found by type 1-4, `suppressed`, scans, proposed, accepted, `proposals`: at most 3 ranked new type 1-2, `fyi`, `failed` pages); `decisions` from `## Quyết định thiết kế` in `workstreams/content/golden.md` (`ledger`, counts, `reopen`, `next`: the one to ask today).
+   - `insight next [--max-scans <n>] [--max-calls <n>]`: this run's scan unit from `content/insights/watchlist.md` (`origin:<mảng>`, `lang:<mảng>`, `watch`, `seed`, or `none`), its `since` date, the day's `budget` (limits from `content/rules.md`) and `do`: the tool calls to make, arguments filled in. A watched page that failed twice in a row is skipped until it opens.
+   - `insight add --url <u> --title "<t>" --loai <1-4> [--pillar "<mảng>"] [--unit <u>] [--query <Qnn>] [--topic <slug>] [--terms "<a>|<b>"] [--published YYYY-MM-DD] [--file <path>] [--source cc|social-listening]`: a same URL returns `duplicate`; a type 1-2 like one the owner rejected (same topic for `lech-mang`, `nguoi-doc`; same site for `doi-thu`, `nguon-kem`; 60 days) or from a `Nguồn không lấy` site returns `suppressed` and is never proposed. `insight set --id <id> --status <proposed|accepted|later|rejected|expired>` (`rejected` needs `--reason`, from `insight reasons`) or `--expanded`. `insight list [--status <s,s>] [--loai <n,n>] [--pillar "<mảng>"] [--since YYYY-MM-DD] [--rank] [--limit <n>]`. `insight done --unit <u> --found <n>` ends a scan. `insight fail --url <u> --reason <403|404|login|paywall|captcha|empty|timeout|other>` logs a page that would not open.
+   - `insight score`: per query and source host over 4 weeks, `replace` (queries to swap), `quiet_hosts`, `broken_hosts`, `new_pillar_candidates`, `reopen` (a pillar rejected twice for one reason in 30 days). `insight terms`: `emerging` terms of the last 14 days.
+   - `snapshot --url <u> --file <page text>`: stores the page without dates, times and counts; returns `first`, `changed`, `added`, `removed` lines. Text that came back empty or cut returns `compared: false` and keeps the old snapshot.
+   - `preview --brief <id> [--asset <slug>] [--approved]`: writes `content/<id>/preview.html` (with `--approved`: `package.html`, approved versions only), one card per asset, images inline, `## A` and `## B` side by side, blocks changed since the last version marked, claim counts and the brief's assumptions; no JavaScript. `preview --file <path.md> [--out <path.html>]`: one text. Returns `file` and `images.linked` (images not inlined: attach them too).
 5. Logs are `log/jobs.jsonl`, `log/assets.jsonl`, `log/usage.jsonl`, `log/feedback.jsonl`, `log/insights.jsonl`, add only; snapshots in `content/insights/snapshots/`; `log/actions.md` stays the owner-readable log.
 
 ## Output
 ```
-content/cc.mjs đã lưu, phiên bản cc v4
-Đã kiểm: node content/cc.mjs version trả {"version":"cc v4"}
+content/cc.mjs đã lưu, phiên bản cc v5
+Đã kiểm: node content/cc.mjs version trả {"version":"cc v5"}
 ```
 
 ## Quality checklist
-- [ ] The saved file prints `cc v4`.
+- [ ] The saved file prints `cc v5`.
 
 ## Guardrails
 **Never:** edit the script, the jsonl logs by hand, or run a copy that fails the version check.
 **Ask first:** nothing; the script only reads and appends local files.
 
 ## Example
-**Request:** (`node content/cc.mjs version` prints `{"version":"cc v3"}`.)
-**Response outline:** saves the block over the old file, version prints `cc v4`, the run continues.
+**Request:** (`node content/cc.mjs version` prints `{"version":"cc v4"}`.)
+**Response outline:** saves the block over the old file, version prints `cc v5`, the run continues.
 
 ## Script
 
 ```js
-// content-creator-script cc v4 - helper for the Content Creator's logs (jobs, assets, cost, owner feedback, insights),
-// its reports, the fixed change taps, a voice measure, the insight scan plan and page snapshots.
+// content-creator-script cc v5 - helper for the Content Creator's logs (jobs, assets, cost, owner feedback, insights),
+// its reports, the fixed change taps, a voice measure, the insight scan plan, page snapshots and the HTML preview.
 // Run from workerFilesFolder: node content/cc.mjs <command> [--flag value ...]. Prints one JSON object and exits 0;
 // on bad input prints {"error": "..."} and exits 1. Node built-ins only; it never touches the network.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-const VERSION = "cc v4";
+const VERSION = "cc v5";
 const TZ = "Asia/Ho_Chi_Minh";
 const LOG = { jobs: "log/jobs.jsonl", assets: "log/assets.jsonl", usage: "log/usage.jsonl", feedback: "log/feedback.jsonl", insights: "log/insights.jsonl" };
 const JOB = ["backlog", "researching", "producing", "qa", "pending_review", "changes_requested", "approved", "handed_off", "feedback", "closed", "rejected", "cancelled", "paused", "failed"];
@@ -85,7 +86,7 @@ const TAGS = {
   image: { "bo-cuc": "Đổi bố cục", mau: "Đổi màu", "chu-anh": "Sửa chữ trên ảnh", "chu-the": "Đổi chủ thể", huong: "Hướng khác" },
 };
 const LABEL = { ...TAGS.text, ...TAGS.image, khac: "Khác" };
-const SWITCHES = new Set(["rework", "resume", "reopen", "expanded"]);
+const SWITCHES = new Set(["rework", "resume", "reopen", "expanded", "approved", "rank"]);
 const ADDRESS = ["mình", "chúng mình", "chúng tôi", "bạn", "các bạn", "anh chị", "quý vị", "we", "you"];
 
 class Bad extends Error {}
@@ -205,6 +206,7 @@ function report(a) {
     period: p,
     jobs: { total: lastJob.size, by_status: byStatus, at_risk: atRisk, failures, paused },
     insights: insightCounts(p),
+    decisions: decisions(),
     assets: { drafted: count("draft"), sent_for_review: count("pending_review"), approved: count("approved"), changes_requested: count("changes_requested"), rejected: count("rejected"), delivered: count("delivered") },
     review: review(assets, feedback, p),
     cost_usd: {
@@ -371,8 +373,10 @@ function dedupe(a) {
 const WATCHLIST = "content/insights/watchlist.md";
 const SNAPS = "content/insights/snapshots";
 const DAYS = (n) => day(new Date(Date.now() - n * 864e5));
+const REASONS = { "lech-mang": "Lệch mảng", "nguoi-doc": "Người đọc không cần", giong: "Không hợp giọng brand", "nguon-kem": "Nguồn kém", "doi-thu": "Đối thủ hoặc quảng cáo", cu: "Đã cũ" };
+const FAILS = ["403", "404", "login", "paywall", "captcha", "empty", "timeout", "other"];
 
-/** Pillars of content/insights/watchlist.md: `## Mảng: <name>` with origin domains, watched pages and queries. */
+/** Pillars of content/insights/watchlist.md: `## Mảng: <name>` with origin domains, watched pages, queries and excluded sources. */
 function watchlist() {
   if (!existsSync(WATCHLIST)) bad(`no ${WATCHLIST}; open skill insight-sources first`);
   const pillars = [];
@@ -380,13 +384,15 @@ function watchlist() {
   for (const raw of readFileSync(WATCHLIST, "utf8").split("\n")) {
     const line = raw.trim();
     const head = /^##\s+(?:Mảng|Pillar)\s*:\s*(.+)$/i.exec(line);
-    if (head) { cur = { name: head[1].trim(), domains: [], pages: [], queries: [] }; pillars.push(cur); continue; }
+    if (head) { cur = { name: head[1].trim(), domains: [], pages: [], queries: [], excluded: [] }; pillars.push(cur); continue; }
     if (/^##\s/.test(line)) { cur = undefined; continue; }
     if (!cur) continue;
     const item = /^-\s*([^:]+):\s*(.+)$/.exec(line);
     if (!item) continue;
     const key = item[1].trim().toLowerCase(), value = item[2].trim();
-    if (/^(nguồn gốc|origins?)$/.test(key)) cur.domains.push(...value.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean));
+    const hosts = () => value.split(",").map((d) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "")).filter(Boolean);
+    if (/^(nguồn gốc|origins?)$/.test(key)) cur.domains.push(...hosts());
+    else if (/^(nguồn không lấy|excluded sources?)$/.test(key)) cur.excluded.push(...hosts());
     else if (/^(trang theo dõi|watch(ed)? pages?)$/.test(key)) {
       const [url, why = "", every = "tuần"] = value.split("·").map((x) => x.trim());
       if (/^https?:\/\//.test(url)) cur.pages.push({ url, why, every: /ngày|day/i.test(every) ? 1 : 7 });
@@ -397,6 +403,7 @@ function watchlist() {
   if (!pillars.length) bad(`${WATCHLIST} has no "## Mảng: <name>" section`);
   return pillars;
 }
+const excludedHosts = () => (existsSync(WATCHLIST) ? new Set(watchlist().flatMap((p) => p.excluded)) : new Set());
 
 /** Daily limits from content/rules.md: "Tìm insight: tối đa <n> lượt quét, <m> lượt gọi Exa mỗi ngày". */
 function limits(a) {
@@ -422,14 +429,20 @@ function insights() {
     if (r.kind === "insight") all.set(r.id, { ...r, picks: [] });
     else if (r.kind === "set" && all.has(r.id)) {
       const x = all.get(r.id);
-      if (r.status) { x.status = r.status; x.picks.push(r.status); x.updated = r.ts; }
+      if (r.status) { x.status = r.status; x.picks.push(r.status); x.updated = r.ts; x.reason = r.reason; }
       if (r.expanded) x.expanded = true;
     }
   }
   return [...all.values()];
 }
 
-/** Picks the scan unit for this run: least recently run first, within the day's limits. */
+/** The newest events of a watched page: a stored snapshot is a success; a fail row or an uncompared snapshot is a failure. */
+function pageFailing(rows, url) {
+  const events = rows.filter((r) => (r.kind === "snapshot" || r.kind === "fail") && r.url && cleanUrl(r.url) === cleanUrl(url)).slice(-2);
+  return events.length === 2 && events.every((r) => r.kind === "fail" || r.compared === false);
+}
+
+/** Picks the scan unit for this run, least recently run first, within the day's limits; `do` holds the calls to make. */
 function next(a) {
   const pillars = watchlist(), lim = limits(a), today = day();
   const rows = read(LOG.insights);
@@ -440,25 +453,38 @@ function next(a) {
   if (budget.scans_left === 0 || budget.calls_left < 3) return { unit: "none", reason: "daily limit reached", budget };
   const lastRun = (unit) => scans.filter((r) => r.unit === unit).at(-1)?.ts ?? "";
   const since = (unit) => { const t = lastRun(unit); return t ? day(new Date(t)) : DAYS(7); };
-  const snapAt = new Map(rows.filter((r) => r.kind === "snapshot").map((r) => [cleanUrl(r.url), r.ts]));
+  const snapAt = new Map(rows.filter((r) => r.kind === "snapshot" && r.compared !== false).map((r) => [cleanUrl(r.url), r.ts]));
   const stats = scoreRows(28).queries;
+  const search = (query, extra) => ({ tool: "EXA_SEARCH", args: { query, numResults: 5, ...extra } });
   const units = [];
   for (const p of pillars) {
-    if (p.domains.length) units.push({ unit: `origin:${p.name}`, pillar: p.name, since: since(`origin:${p.name}`), domains: p.domains });
-    const other = p.queries.filter((q) => q.lang !== "vi");
+    const vi = p.queries.filter((q) => q.lang === "vi"), other = p.queries.filter((q) => q.lang !== "vi");
+    if (p.domains.length) {
+      const u = `origin:${p.name}`, from = since(u);
+      const qs = [vi[0], other[0]].filter(Boolean);
+      units.push({ unit: u, pillar: p.name, since: from, domains: p.domains,
+        do: (qs.length ? qs.map((q) => q.text) : [p.name]).map((q) => search(q, { includeDomains: p.domains, startPublishedDate: from, category: "news" })) });
+    }
     if (other.length) {
+      const u = `lang:${p.name}`, from = since(u);
       const rate = (q) => stats[q.id]?.rate ?? 0.5;
       const used = (q) => stats[q.id]?.kept ?? 0;
       const best = [...other].sort((x, y) => rate(y) - rate(x))[0];
       const explore = scans.length % 5 === 4 ? [...other].filter((q) => q !== best).sort((x, y) => used(x) - used(y))[0] : undefined;
-      units.push({ unit: `lang:${p.name}`, pillar: p.name, since: since(`lang:${p.name}`), queries: [best, explore].filter(Boolean), vietnamese_check: p.queries.filter((q) => q.lang === "vi").slice(0, 1) });
+      const queries = [best, explore].filter(Boolean), check = vi.slice(0, 1);
+      units.push({ unit: u, pillar: p.name, since: from, queries, vietnamese_check: check,
+        do: [...queries.map((q) => search(q.text, { startPublishedDate: from })), ...check.map((q) => ({ ...search(q.text, { startPublishedDate: from }), vietnamese_check: true }))] });
     }
   }
   const due = pillars.flatMap((p) => p.pages.map((g) => ({ ...g, pillar: p.name })))
+    .filter((g) => !pageFailing(rows, g.url))
     .filter((g) => { const t = snapAt.get(cleanUrl(g.url)); return !t || Date.now() - Date.parse(t) >= g.every * 864e5 - 36e5; }).slice(0, 3);
-  if (due.length) units.push({ unit: "watch", pages: due });
+  if (due.length) units.push({ unit: "watch", pages: due, do: due.map((g) => ({ tool: "EXA_GET_CONTENTS_ACTION", args: { urls: [g.url], text: { maxCharacters: 3000 } }, then: `snapshot --url ${g.url}` })) });
   const seed = insights().filter((r) => r.status === "accepted" && !r.expanded && day(new Date(r.ts)) >= DAYS(14)).at(-1);
-  if (seed) units.push({ unit: "seed", pillar: seed.pillar, seed: { id: seed.id, url: seed.url, title: seed.title, date: day(new Date(seed.ts)) } });
+  if (seed) {
+    const from = day(new Date(seed.ts));
+    units.push({ unit: "seed", pillar: seed.pillar, seed: { id: seed.id, url: seed.url, title: seed.title, date: from }, do: [search(seed.title, { startPublishedDate: from })] });
+  }
   if (!units.length) return { unit: "none", reason: "watchlist has no domains, queries in another language, due pages or seeds", budget };
   units.sort((x, y) => (lastRun(x.unit) < lastRun(y.unit) ? -1 : lastRun(x.unit) > lastRun(y.unit) ? 1 : 0));
   return { ...units[0], budget };
@@ -483,6 +509,20 @@ function scoreRows(days) {
   return { since, list, queries: tally((r) => r.query), hosts: tally((r) => hostOf(r.url)) };
 }
 
+/** Same pillar rejected twice for the same reason in 30 days: the pillar's scope should be asked again. */
+function reopen() {
+  const since = DAYS(30), groups = new Map();
+  for (const r of insights()) {
+    if (r.status !== "rejected" || !r.updated || day(new Date(r.updated)) < since || !["lech-mang", "nguoi-doc", "giong", "doi-thu"].includes(r.reason)) continue;
+    const k = `${r.pillar ?? "?"}|${r.reason}`;
+    groups.set(k, (groups.get(k) ?? 0) + 1);
+  }
+  return [...groups].filter(([, n]) => n >= 2).map(([k, n]) => {
+    const [pillar, reason] = k.split("|");
+    return { pillar, reason, label: REASONS[reason], count: n, ask: `Thêm vào "Không lấy" của mảng ${pillar}?` };
+  });
+}
+
 function score() {
   const s = scoreRows(28);
   const replace = Object.entries(s.queries).filter(([q, t]) => /^Q\d+$/.test(q) && t.proposed >= 5 && t.accepted === 0).map(([q]) => q);
@@ -492,7 +532,10 @@ function score() {
   for (const r of recent) topics[r.topic] = (topics[r.topic] ?? 0) + 1;
   const picked = s.list.filter((r) => r.loai === 3 && r.picks.includes("accepted") && r.topic).map((r) => r.topic);
   const newPillar = [...new Set([...Object.entries(topics).filter(([, n]) => n >= 3).map(([t]) => t), ...picked])];
-  return { since: s.since, queries: s.queries, hosts: s.hosts, replace: replace.slice(0, 2), quiet_hosts: quietHosts, new_pillar_candidates: newPillar };
+  const fails = {};
+  for (const r of read(LOG.insights).filter((x) => x.kind === "fail" && day(new Date(x.ts)) >= DAYS(14))) fails[r.host] = (fails[r.host] ?? 0) + 1;
+  const brokenHosts = Object.entries(fails).filter(([, n]) => n >= 3).map(([host, n]) => ({ host, fails: n }));
+  return { since: s.since, queries: s.queries, hosts: s.hosts, replace: replace.slice(0, 2), quiet_hosts: quietHosts, broken_hosts: brokenHosts, new_pillar_candidates: newPillar, reopen: reopen() };
 }
 
 /** Terms first seen in the last 14 days, on 2 or more days, at least 3 times, not falling week on week. */
@@ -513,14 +556,51 @@ function terms() {
   return { since: DAYS(14), emerging };
 }
 
+/** Proposals first: type 1 before 2, then the source host's pick rate, then the newest source date. */
+function rank(list) {
+  const hosts = scoreRows(28).hosts;
+  const rate = (r) => hosts[hostOf(r.url)]?.rate ?? 0.5;
+  return [...list].sort((x, y) => x.loai - y.loai || rate(y) - rate(x) || String(y.published ?? "").localeCompare(String(x.published ?? "")) || String(y.ts).localeCompare(String(x.ts)));
+}
+const shown = ({ picks, kind, ...r }) => r;
+
 function insightCounts(p) {
-  const list = insights().filter((r) => inside(r, p));
+  const all = insights(), list = all.filter((r) => inside(r, p));
   const byLoai = { 1: 0, 2: 0, 3: 0, 4: 0 };
   for (const r of list) byLoai[r.loai] += 1;
-  const picked = insights().filter((r) => r.updated && inside({ ts: r.updated }, p));
+  const picked = all.filter((r) => r.updated && inside({ ts: r.updated }, p));
   const proposed = picked.filter((r) => r.picks.some((s) => ["proposed", "accepted", "later", "rejected"].includes(s))).length;
   const accepted = picked.filter((r) => r.picks.includes("accepted")).length;
-  return { found: list.length, by_type: byLoai, scans: read(LOG.insights).filter((r) => r.kind === "scan" && inside(r, p)).length, proposed, accepted, accept_rate: proposed ? round(accepted / proposed) : null };
+  const fails = read(LOG.insights).filter((r) => r.kind === "fail" && inside(r, p));
+  return {
+    found: list.length, by_type: byLoai, suppressed: list.filter((r) => r.status === "suppressed").length,
+    scans: read(LOG.insights).filter((r) => r.kind === "scan" && inside(r, p)).length, proposed, accepted, accept_rate: proposed ? round(accepted / proposed) : null,
+    proposals: rank(all.filter((r) => r.status === "new" && r.loai <= 2)).slice(0, 3).map(shown),
+    fyi: list.filter((r) => r.loai === 3 && r.status === "fyi").slice(-2).map(shown),
+    failed: { pages: fails.length, hosts: [...new Set(fails.map((r) => r.host).filter(Boolean))] },
+  };
+}
+
+/** `## Quyết định thiết kế` in workstreams/content/golden.md, one line each: `- D<id> · <decision> · <status> · <source>`. */
+const GOLDEN = "workstreams/content/golden.md";
+const STATES = ["chốt", "giả định", "mở", "xem lại"];
+function decisions() {
+  const rows = [];
+  let inSection = false, found = false;
+  for (const line of existsSync(GOLDEN) ? readFileSync(GOLDEN, "utf8").split("\n") : []) {
+    if (/^##\s/.test(line)) { inSection = /^##\s+Quyết định thiết kế\s*$/i.test(line.trim()); found ||= inSection; continue; }
+    if (!inSection) continue;
+    const m = /^-\s*(D\d+(?:\.[^\s·]+)?)\s*·\s*(.+?)\s*·\s*(chốt|giả định|mở|xem lại)\s*·\s*(.*)$/.exec(line.trim());
+    if (m) rows.push({ id: m[1], decision: m[2], status: m[3], source: m[4] });
+  }
+  const order = (r) => [STATES.indexOf(r.status) === 3 ? 0 : r.status === "mở" ? 1 : 2, Number(/^D(\d+)/.exec(r.id)[1])];
+  const waiting = rows.filter((r) => r.status !== "chốt").sort((x, y) => { const a = order(x), b = order(y); return a[0] - b[0] || a[1] - b[1]; });
+  const re = existsSync(LOG.insights) ? reopen() : [];
+  return {
+    ledger: found, settled: rows.filter((r) => r.status === "chốt").length, open: rows.filter((r) => r.status === "mở").length,
+    assumed: rows.filter((r) => r.status === "giả định").length, review: rows.filter((r) => r.status === "xem lại").length,
+    reopen: re, next: re[0] ? { reopen: re[0] } : waiting[0] ?? null,
+  };
 }
 
 function insight(sub, a) {
@@ -531,29 +611,50 @@ function insight(sub, a) {
       const loai = Number(a.loai);
       if (![1, 2, 3, 4].includes(loai)) bad("--loai is 1, 2, 3 or 4");
       const id = idOf(a.url);
-      const old = insights().find((r) => r.id === id);
-      if (old) return { duplicate: true, insight: old };
-      const row = { kind: "insight", id, url: cleanUrl(a.url), title: a.title, loai, status: loai === 4 ? "off-brand" : loai === 3 ? "fyi" : "new",
-        pillar: a.pillar, unit: a.unit, query: a.query, source: a.source ?? "cc", topic: a.topic === undefined ? undefined : slug(a.topic, "topic"),
-        published: a.published, file: a.file, terms: typeof a.terms === "string" ? a.terms.split("|").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 5) : [] };
-      if (row.published !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(row.published)) bad("--published is YYYY-MM-DD");
-      return { logged: add(LOG.insights, row) };
+      const all = insights();
+      const old = all.find((r) => r.id === id);
+      if (old) return { duplicate: true, insight: shown(old) };
+      const topic = a.topic === undefined ? undefined : slug(a.topic, "topic");
+      if (a.published !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(a.published)) bad("--published is YYYY-MM-DD");
+      const host = hostOf(a.url);
+      let by;
+      if (loai <= 2) {
+        if (excludedHosts().has(host)) by = { by: "watchlist", reason: "nguon-khong-lay" };
+        const since = DAYS(60);
+        const hit = all.filter((r) => r.status === "rejected" && r.updated && day(new Date(r.updated)) >= since).find((r) =>
+          (["lech-mang", "nguoi-doc"].includes(r.reason) && topic && r.topic === topic) || (["doi-thu", "nguon-kem"].includes(r.reason) && hostOf(r.url) === host));
+        if (!by && hit) by = { by: hit.id, reason: hit.reason };
+      }
+      const row = { kind: "insight", id, url: cleanUrl(a.url), title: a.title, loai, status: by ? "suppressed" : loai === 4 ? "off-brand" : loai === 3 ? "fyi" : "new",
+        pillar: a.pillar, unit: a.unit, query: a.query, source: a.source ?? "cc", topic, published: a.published, file: a.file,
+        suppressed_by: by?.by, suppressed_reason: by?.reason,
+        terms: typeof a.terms === "string" ? a.terms.split("|").map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 5) : [] };
+      const logged = add(LOG.insights, row);
+      return by ? { logged, suppressed: true, suppressed_by: by.by, reason: by.reason } : { logged };
     }
     case "set": {
       const old = insights().find((r) => r.id === a.id) ?? bad(`no insight ${a.id}`);
       if (a.status !== undefined && !PICKS.includes(a.status)) bad(`--status is one of ${PICKS.join(", ")}`);
       if (a.status === undefined && a.expanded !== true) bad("give --status or --expanded");
-      return { logged: add(LOG.insights, { kind: "set", id: old.id, status: a.status, expanded: a.expanded === true ? true : undefined }) };
+      if (a.status === "rejected" && !REASONS[a.reason]) bad(`--reason is required for rejected: one of ${Object.keys(REASONS).join(", ")}`);
+      return { logged: add(LOG.insights, { kind: "set", id: old.id, status: a.status, reason: a.status === "rejected" ? a.reason : undefined, expanded: a.expanded === true ? true : undefined }) };
     }
+    case "reasons": return { taps: Object.entries(REASONS).map(([reason, label]) => ({ reason, label })) };
     case "list": {
       let list = insights();
       if (a.status !== undefined) list = list.filter((r) => String(a.status).split(",").includes(r.status));
       if (a.loai !== undefined) list = list.filter((r) => String(a.loai).split(",").map(Number).includes(r.loai));
+      if (a.pillar !== undefined) list = list.filter((r) => r.pillar === a.pillar);
       if (a.since !== undefined) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(a.since)) bad("--since is YYYY-MM-DD");
         list = list.filter((r) => day(new Date(r.ts)) >= a.since);
       }
-      return { insights: list.map(({ picks, kind, ...r }) => r) };
+      if (a.rank === true) list = rank(list);
+      if (a.limit !== undefined) {
+        if (!/^[1-9]\d*$/.test(a.limit)) bad("--limit is a whole number from 1");
+        list = list.slice(0, Number(a.limit));
+      }
+      return { insights: list.map(shown) };
     }
     case "done": {
       if (typeof a.unit !== "string") bad("--unit is required");
@@ -561,9 +662,14 @@ function insight(sub, a) {
       if (!(found >= 0)) bad("--found is a number");
       return { logged: add(LOG.insights, { kind: "scan", unit: a.unit, found }) };
     }
+    case "fail": {
+      if (typeof a.url !== "string") bad("--url is required");
+      if (!FAILS.includes(a.reason)) bad(`--reason is one of ${FAILS.join(", ")}`);
+      return { logged: add(LOG.insights, { kind: "fail", url: cleanUrl(a.url), host: hostOf(a.url), reason: a.reason }) };
+    }
     case "score": return score();
     case "terms": return terms();
-    default: bad("insight command is one of next, add, set, list, done, score, terms");
+    default: bad("insight command is one of next, add, set, reasons, list, done, fail, score, terms");
   }
 }
 
@@ -572,6 +678,7 @@ const pageLines = (t) => t.replace(/\r/g, "").split("\n")
   .map((l) => l.replace(/\b\d{1,2}[:h]\d{2}(:\d{2})?\b/g, "").replace(/\b\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}\b/g, "").replace(/\s+/g, " ").trim())
   .filter((l) => l && !/\b\d[\d.,]*\s*(k\s*)?(views?|lượt xem|likes?|lượt thích|comments?|bình luận|shares?|chia sẻ)\b/i.test(l));
 
+/** Stores a watched page and returns what changed; a page that came back empty or cut is not compared and not stored. */
 function snapshot(a) {
   if (typeof a.url !== "string" || typeof a.file !== "string") bad("--url and --file are required");
   if (!existsSync(a.file)) bad(`no file ${a.file}`);
@@ -582,10 +689,186 @@ function snapshot(a) {
   const had = new Set(before), has = new Set(now);
   const added = first ? [] : now.filter((l) => !had.has(l));
   const removed = first ? [] : before.filter((l) => !has.has(l));
+  const short = now.join(" ").length < 200, cut = before.length > 0 && removed.length / before.length > 0.7;
+  if (short || cut) {
+    const reason = short ? "page text under 200 characters" : `${removed.length} of ${before.length} lines missing`;
+    add(LOG.insights, { kind: "snapshot", url: cleanUrl(a.url), id, compared: false, reason });
+    return { url: cleanUrl(a.url), first, compared: false, reason, changed: false, added: [], removed: [] };
+  }
   mkdirSync(SNAPS, { recursive: true });
   writeFileSync(path, `${now.join("\n")}\n`);
   add(LOG.insights, { kind: "snapshot", url: cleanUrl(a.url), id, added: added.length, removed: removed.length });
-  return { url: cleanUrl(a.url), first, changed: added.length + removed.length > 0, added: added.slice(0, 20), removed: removed.slice(0, 20) };
+  return { url: cleanUrl(a.url), first, compared: true, changed: added.length + removed.length > 0, added: added.slice(0, 20), removed: removed.slice(0, 20) };
+}
+
+/* ---------- Preview: the owner's HTML view of a package, made from the .md assets ---------- */
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const inline = (s) => esc(s)
+  .replace(/`([^`]+)`/g, "<code>$1</code>")
+  .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+  .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
+
+/** A small Markdown subset: headings, paragraphs, lists, tables, quotes, rules, bold, italic, code, http links. */
+function mdToHtml(text) {
+  const lines = text.replace(/\r/g, "").split("\n"), out = [];
+  for (let i = 0; i < lines.length;) {
+    const l = lines[i];
+    if (!l.trim()) { i += 1; continue; }
+    const h = /^(#{1,6})\s+(.*)$/.exec(l);
+    if (h) { const n = Math.min(h[1].length + 2, 6); out.push(`<h${n}>${inline(h[2])}</h${n}>`); i += 1; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { out.push("<hr>"); i += 1; continue; }
+    if (/^\s*\|/.test(l)) {
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const body = rows.filter((r) => !/^\s*\|[\s:|-]+\|\s*$/.test(r)).map(cells);
+      out.push(`<table>${body.map((r, k) => `<tr>${r.map((c) => (k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join("")}</tr>`).join("")}</table>`);
+      continue;
+    }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
+      const ordered = /^\s*\d/.test(l), items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, ""));
+      out.push(`<${ordered ? "ol" : "ul"}>${items.map((x) => `<li>${inline(x)}</li>`).join("")}</${ordered ? "ol" : "ul"}>`);
+      continue;
+    }
+    if (/^\s*>/.test(l)) {
+      const q = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, ""));
+      out.push(`<blockquote>${q.map(inline).join("<br>")}</blockquote>`);
+      continue;
+    }
+    const p = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|\s*\||\s*([-*+]|\d+[.)])\s|\s*>|\s*-{3,}\s*$)/.test(lines[i])) p.push(lines[i++]);
+    out.push(`<p>${p.map(inline).join("<br>")}</p>`);
+  }
+  return out.join("\n");
+}
+
+/** Header line (`Asset · Kênh · …`) and own text of an asset file; the header ends at a `---` line in the first 8 lines. */
+function splitAsset(path) {
+  const lines = readFileSync(path, "utf8").replace(/\r/g, "").split("\n");
+  const rule = lines.slice(0, 8).findIndex((l) => l.trim() === "---");
+  return rule >= 0 ? { header: lines.slice(0, rule).join(" ").trim(), text: lines.slice(rule + 1).join("\n").trim() } : { header: "", text: lines.join("\n").trim() };
+}
+const blocks = (t) => t.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+const flat = (b) => b.replace(/\s+/g, " ").trim();
+
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+function imageTag(path, linked) {
+  const ext = (/\.([a-z0-9]+)$/i.exec(path)?.[1] ?? "").toLowerCase();
+  if (!MIME[ext] || !existsSync(path)) { linked.push(path); return `<p class="miss">Không tìm thấy ảnh ${esc(path)}</p>`; }
+  if (statSync(path).size > 3 * 1024 * 1024) { linked.push(path); return `<p class="miss">Ảnh ${esc(path)} lớn, xem file đính kèm</p>`; }
+  return `<img alt="${esc(path)}" src="data:${MIME[ext]};base64,${readFileSync(path).toString("base64")}">`;
+}
+
+/** Text with `## A` and `## B` side by side; blocks not in the previous version are marked. */
+function textHtml(text, prev) {
+  const noAB = (t) => t.replace(/^##\s+[AB]\s*$/gm, "\n");
+  const old = new Set(prev ? blocks(noAB(prev)).map(flat) : []);
+  let changed = 0;
+  const render = (t) => blocks(t).map((b) => {
+    const mark = prev !== undefined && !old.has(flat(b)) && !/^#{1,6}\s+[AB]\s*$/.test(b);
+    if (mark) changed += 1;
+    return mark ? `<div class="chg">${mdToHtml(b)}</div>` : mdToHtml(b);
+  }).join("\n");
+  const parts = /^##\s+A\s*$/m.test(text) && /^##\s+B\s*$/m.test(text) ? text.split(/^##\s+([AB])\s*$/m) : null;
+  if (!parts) return { html: render(text), changed };
+  const [lead, , a, , b] = parts;
+  return { html: `${render(lead ?? "")}<div class="ab"><div><h4>Bản A</h4>${render(a ?? "")}</div><div><h4>Bản B</h4>${render(b ?? "")}</div></div>`, changed };
+}
+
+const PAGE = (title, accent, badge, body, foot) => `<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2328;background:#f6f7f9;margin:0;padding:24px;line-height:1.55}
+main{max-width:960px;margin:0 auto}header{border-left:6px solid ${accent};padding:4px 16px;margin-bottom:20px}
+h1{font-size:22px;margin:0}.badge{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:12px;background:${accent};color:#fff;font-size:13px}
+.card{background:#fff;border:1px solid #d8dde3;border-radius:10px;padding:16px 20px;margin-bottom:18px}
+.meta{font-size:13px;color:#57606a;border-bottom:1px solid #eef0f2;padding-bottom:8px;margin-bottom:10px}
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:16px}.ab>div{border:1px solid #eef0f2;border-radius:8px;padding:8px 12px}
+.chg{background:#fff6d6;border-left:3px solid #e3b341;padding:2px 8px;margin:6px 0}.note{font-size:13px;color:#9a6700}
+img{max-width:100%;border-radius:8px;display:block;margin:8px 0}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid #d8dde3;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f6f7f9}
+.miss{color:#cf222e}footer{font-size:13px;color:#57606a}code{background:#f0f2f4;padding:0 4px;border-radius:4px}
+</style></head><body><main><header><h1>${esc(title)}</h1><span class="badge">${esc(badge)}</span></header>
+${body}
+<footer>${foot}</footer></main></body></html>
+`;
+
+function preview(a) {
+  const accentOf = () => {
+    const brand = existsSync("brand/brand.md") ? readFileSync("brand/brand.md", "utf8") : "";
+    return /##\s*Màu[\s\S]*?(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(brand)?.[1] ?? "#3b5bdb";
+  };
+  const linked = [];
+  if (typeof a.file === "string") {
+    if (!existsSync(a.file)) bad(`no file ${a.file}`);
+    const { header, text } = splitAsset(a.file);
+    const out = typeof a.out === "string" ? a.out : a.file.replace(/\.md$/i, "") + ".html";
+    const html = PAGE(header || a.file, accentOf(), "Bản nháp", `<section class="card">${header ? `<div class="meta">${esc(header)}</div>` : ""}${textHtml(text).html}</section>`, `Tạo lúc ${esc(new Date().toISOString())}`);
+    writeFileSync(out, html);
+    return { file: out, assets: 1, images: { inlined: 0, linked }, bytes: Buffer.byteLength(html) };
+  }
+  const brief = slug(a.brief, "brief");
+  const rows = read(LOG.assets).filter((r) => r.brief === brief);
+  if (!rows.length) bad(`no asset logged for ${brief}`);
+  const fileOf = new Map();
+  for (const r of rows) if (r.file) fileOf.set(`${r.asset}/${r.version}`, r.file);
+  const approved = a.approved === true;
+  const pick = new Map();
+  for (const r of rows) {
+    if (a.asset !== undefined && r.asset !== a.asset) continue;
+    if (approved ? ["approved", "delivered"].includes(r.status) : true) pick.set(r.asset, r);
+  }
+  for (const [k, r] of pick) if (!approved && r.status === "rejected") pick.delete(k);
+  if (!pick.size) bad(approved ? `no approved asset for ${brief}` : `no asset to show for ${brief}`);
+  const changed = {}, cards = [];
+  let inlined = 0;
+  for (const r of pick.values()) {
+    const file = fileOf.get(`${r.asset}/${r.version}`);
+    let inner = "";
+    if (!file || !existsSync(file)) inner = `<p class="miss">Không tìm thấy file của ${esc(r.asset)} v${r.version}</p>`;
+    else if (MIME[(/\.([a-z0-9]+)$/i.exec(file)?.[1] ?? "").toLowerCase()]) { const before = linked.length; inner = imageTag(file, linked); if (linked.length === before) inlined += 1; }
+    else {
+      const { header, text } = splitAsset(file);
+      if (r.type === "image") {
+        const pics = [...text.matchAll(/^\s*Ảnh\s*:\s*[^·\n]*·\s*(\S+)/gm)].map((m) => m[1]);
+        const label = text.split("\n").find((l) => /tạo bằng AI/i.test(l));
+        inner = pics.map((p) => { const before = linked.length; const t = imageTag(p, linked); if (linked.length === before) inlined += 1; return t; }).join("") + (label ? `<p>${inline(label.trim())}</p>` : "");
+      } else {
+        const prevFile = r.version > 1 ? fileOf.get(`${r.asset}/${r.version - 1}`) : undefined;
+        const prev = prevFile && existsSync(prevFile) ? splitAsset(prevFile).text : undefined;
+        const t = textHtml(text, prev);
+        if (prev !== undefined) changed[r.asset] = t.changed;
+        inner = (prev !== undefined ? `<p class="note">Đã đổi ${t.changed} đoạn so với v${r.version - 1}</p>` : "") + t.html;
+      }
+      if (header) inner = `<div class="meta">${esc(header)}</div>${inner}`;
+    }
+    cards.push(`<section class="card"><div class="meta">${esc(r.asset)} · v${r.version} · ${esc(r.type ?? "")}${r.channel ? ` · ${esc(r.channel)}` : ""}</div>${inner}</section>`);
+  }
+  const briefFile = `content/briefs/${brief}.md`;
+  const briefText = existsSync(briefFile) ? readFileSync(briefFile, "utf8") : "";
+  const title = (briefText.split("\n").find((l) => l.trim()) ?? brief).replace(/^#+\s*/, "").replace(/^title\s*:\s*/i, "").trim() || brief;
+  const assumed = briefText.split("\n").filter((l) => /giả định/i.test(l) && !/^#/.test(l.trim())).map((l) => `<li>${inline(l.replace(/^\s*[-*]\s*/, ""))}</li>`);
+  const claimsFile = `content/${brief}/claims.md`, claims = {};
+  if (existsSync(claimsFile)) {
+    for (const l of readFileSync(claimsFile, "utf8").split("\n")) {
+      const s = l.split("|").map((c) => c.trim()).find((c) => ["sourced", "corrected", "removed"].includes(c));
+      if (s) claims[s] = (claims[s] ?? 0) + 1;
+    }
+  }
+  const foot = [
+    Object.keys(claims).length ? `Nhận định: ${claims.sourced ?? 0} có nguồn, ${claims.corrected ?? 0} đã sửa, ${claims.removed ?? 0} đã bỏ.` : "",
+    assumed.length ? `Giả định:<ul>${assumed.join("")}</ul>` : "",
+    `Tạo lúc ${esc(new Date().toISOString())}`,
+  ].filter(Boolean).join("<br>");
+  const out = `content/${brief}/${approved ? "package" : "preview"}.html`;
+  mkdirSync(`content/${brief}`, { recursive: true });
+  const html = PAGE(title, accentOf(), approved ? "Đã duyệt" : "Bản nháp, chưa duyệt", cards.join("\n"), foot);
+  writeFileSync(out, html);
+  return { file: out, assets: pick.size, images: { inlined, linked }, changed, bytes: Buffer.byteLength(html) };
 }
 
 function run([command, ...rest]) {
@@ -645,7 +928,8 @@ function run([command, ...rest]) {
     case "report": return report(a);
     case "insight": return insight(sub, a);
     case "snapshot": return snapshot(a);
-    default: bad("command is one of version, job, asset, log-usage, tags, feedback, feedback-summary, voice-stats, dedupe, status, report, insight, snapshot");
+    case "preview": return preview(a);
+    default: bad("command is one of version, job, asset, log-usage, tags, feedback, feedback-summary, voice-stats, dedupe, status, report, insight, snapshot, preview");
   }
 }
 

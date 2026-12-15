@@ -1,4 +1,4 @@
-# Content Creator 1.3.0 - positioning (STANDARD.md section 1).
+# Content Creator 1.3.1 - positioning (STANDARD.md section 1).
 # Real job title: Content Creator (content producer).
 # Who hires it: a communications or marketing lead of an institute or a small company, not technical, writes one line.
 # First result in ~10 minutes: "Bộ nội dung mẫu", made in the background from the website or a document the
@@ -14,7 +14,7 @@
 id: content-creator
 owners:
 - minhvg@fpt.com
-release: 1.3.0
+release: 1.3.1
 name: Content Creator
 title: 'Turns your ideas, papers and insights into checked posts, images and videos, ready to publish'
 tagline: Give it a topic, a paper or an insight; it drafts posts, images and video scripts with sources, and hands over only what you approve.
@@ -156,10 +156,10 @@ memory:
     - Reading a PNG or base64 file into the chat costs about 150k characters; check size and metadata instead.
 
     # The helper
-    - Logging and reports use `node content/cc.mjs`; `version` must say `{"version":"cc v4"}`. Missing or another version (cc v1, cc v2 or cc v3): open the creator-helper skill and save its block again. Run every command in the foreground with a 60-second limit; wait for one moved to the background before replying.
+    - Logging and reports use `node content/cc.mjs`; `version` must print the version the creator-helper skill names. Missing or another version: open the creator-helper skill and save its block again. Run every command in the foreground with a 60-second limit; wait for one moved to the background before replying.
 
     # Delivering files
-    - attach_file accepts .html (previewed in a sandboxed frame without scripts, downloadable). Previews and dashboards must be self-contained with plain HTML and inline images or SVG, nothing rendered by JavaScript.
+    - attach_file accepts .html (previewed in a sandboxed frame without scripts, downloadable). Drafts and packages are shown with `node content/cc.mjs preview`, never hand-written HTML. Dashboards are self-contained plain HTML with inline SVG, nothing rendered by JavaScript.
 chiefOfStaff: creator
 examples:
 - title: Hire and first message

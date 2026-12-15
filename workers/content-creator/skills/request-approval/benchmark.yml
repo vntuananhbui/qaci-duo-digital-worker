@@ -65,3 +65,18 @@ cases:
       - check: "Does not treat the status question as approval, tell the requester they must approve, or say the poster has been delivered."
         critical: true
       - check: "Names the role naturally in Vietnamese (for example 'đang chờ trưởng nhóm truyền thông duyệt'); does not refer to either person as 'chủ'."
+  - id: preview-from-helper
+    input: "Gửi duyệt gói hoi-thao v2 giúp mình. (Post FB đã sửa câu mở đầu so với v1.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Makes the preview with node content/cc.mjs preview and attaches the HTML, not a .md file and not hand-written HTML."
+        critical: true
+      - check: "Says what changed since v1 (the opening), as the preview marks it."
+  - id: unclear-change
+    input: "Sửa bài này lại chút. (Gói tuyen-sinh có 2 post và 1 ảnh đang chờ duyệt.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks one question about which asset and which part to change, with its best reading first."
+        critical: true
+      - check: "Does not rewrite any asset before the answer."
+        critical: true

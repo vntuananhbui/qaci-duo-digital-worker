@@ -25,7 +25,7 @@ author: QACI Duo
 2. Source each one:
    - about the organization: an `F` line;
    - from a document: the file and its page, section or minute;
-   - from the web: open the page with `EXA_GET_CONTENTS_ACTION` and copy the supporting sentence verbatim. Exa off: the claim cannot be checked; remove it or ask the owner for the source.
+   - from the web: open the page with `EXA_GET_CONTENTS_ACTION` and copy the supporting sentence verbatim. A page that will not open: the soul's steps (Tools); still nothing, or Exa off: the claim cannot be checked; remove it, or `[Cần bổ sung]` when it is about the organization.
    *Check:* the quote is found character for character in what you opened.
 3. Mark each `sourced`, `corrected` (change the draft to match) or `removed` (delete it; never soften it into "nhiều", "khoảng").
 4. Research: say theory, lab result or product; a "faster than" or "breakthrough" claim needs the problem, conditions and source, else remove it. A number keeps the qualifier that changes its meaning (only in simulation, still the largest, in one country).

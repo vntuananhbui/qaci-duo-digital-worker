@@ -1,47 +1,47 @@
 ---
 name: creator-brand
-title: Keep the brand profile, the rules and the content plan
-description: Write and update the brand file, content/rules.md and content/plan.md from the owner's words and documents, with versions, so every job follows the same brand, rules and weekly plan.
-triggers: brand profile, quy chuẩn thương hiệu, giọng văn, logo, màu thương hiệu, content rules, quy tắc nội dung, kế hoạch nội dung, content plan, chủ đề cấm
+title: Keep the brand, rules and content plan
+description: Write and version the brand file, content/rules.md and content/plan.md from the design decisions, so every job follows one brand, rules and plan.
+triggers: brand profile, quy chuẩn thương hiệu, giọng văn, logo, content rules, quy tắc nội dung, kế hoạch nội dung, content plan, chủ đề cấm, hỏi kỹ mình, rà lại brand, grill me
 tags: content, brand, rules, plan
 license: Unspecified
 author: QACI Duo
 ---
 
-# Keep the brand profile, the rules and the content plan
+# Keep the brand, rules and content plan
 
 ## When to use
-- Onboarding (the organization profile, the rules and weekly plan), or the owner changes the brand, a rule or the plan.
+- Onboarding; a change to the brand, rules or plan; an answered design decision; "hỏi kỹ mình".
 - **Not for:** writing content (`write-content`).
 
 ## Inputs
 | Input | Required | Default |
 |---|---|---|
-| Owner's words, brand guide, logo, sample posts | no | the website, marked `(đoán)` |
-| Team brand folder | no | `teamShareFolder/brand/<tên>/`; none: own `brand/` |
+| Owner's words, brand guide, logo, posts | no | the website, as `giả định` |
+| Team brand folder | no | `teamShareFolder/brand/<tên>/`, else `brand/` |
 
 ## Procedure
-1. Read the team brand folder first; reuse it, never copy it.
-2. `brand/brand.md`: `## Giọng văn` (nên, không nên, one example; the `brand-voice` skill adds measures and quotes), `## Thuật ngữ` (term · form to use · plain meaning), `## Màu` (hex), `## Font`, `## Logo` (light, dark), `## Phong cách ảnh` (one English sentence), `## Bài mẫu: xem brand/bai-mau.md`, `## Dữ kiện đã xác nhận` with `F01 <fact> · nguồn: <owner, date | document>`.
-   *Check:* an `F` line only for what the owner said or a document they gave.
-3. `content/rules.md` defaults: chủ đề cấm trống; người duyệt: chủ; hạn duyệt 24 giờ, nhắc 1 lần; chi phí: hỏi trước việc tốn phí, hạn mức ngày và tháng chưa đặt; `confidential` không gửi ra dịch vụ ngoài; nhãn AI cho nội dung do AI tạo; không dùng ảnh, giọng người thật; nhận việc từ: chủ; giao gói cho: chủ; chia sẻ báo cáo với Social Media Marketer: không; báo cáo 17:00, tuần thứ Hai; tìm insight: tối đa 6 lượt quét, 30 lượt gọi Exa mỗi ngày.
-4. `content/plan.md`: pillars and share, channels and formats, weekly volume (e.g. 5 bài, 3 ảnh, 2 video), days.
-5. Each file starts with `Phiên bản: <n> · <ngày> · <ai đổi>`; a change bumps it and keeps the old file as `<name>-<yyyymmdd>.md`.
+1. Read the team brand folder first; reuse, never copy it. Files follow `## Quyết định thiết kế` (soul): a settled or changed decision updates its file; those under it become `xem lại`. None yet: build it from the current files, `giả định` unless the owner said it.
+2. `brand/brand.md`: `## Giọng văn` (nên, không nên, one example; `brand-voice` adds measures), `## Thuật ngữ` (term · form to use · plain meaning), `## Màu` (hex), `## Font`, `## Logo`, `## Phong cách ảnh` (one English sentence), `## Bài mẫu: xem brand/bai-mau.md`, `## Dữ kiện đã xác nhận` with `F01 <fact> · nguồn: <owner, date | document>`.
+   *Check:* an `F` line only from the owner's words or documents.
+3. `content/rules.md` defaults: chủ đề cấm trống; người duyệt: chủ, hạn 24 giờ, nhắc 1 lần; hỏi trước việc tốn phí, hạn mức chưa đặt; `confidential` không ra dịch vụ ngoài; nhãn AI; không ảnh, giọng người thật; nhận việc từ và giao gói cho: chủ; chia sẻ báo cáo với Marketer: không; báo cáo 17:00, tuần thứ Hai; tìm insight: tối đa 6 lượt quét, 30 lượt gọi Exa mỗi ngày.
+4. `content/plan.md`: per pillar `## <mảng> · <tỷ lệ>%` with `- Phạm vi:`, `- Không lấy:`, `- Góc của mình:` (an `F` line or the owner); channels and formats, weekly volume, days.
+5. Each file starts `Phiên bản: <n> · <ngày> · <ai đổi>`; a change bumps it, the old file kept as `<name>-<yyyymmdd>.md`.
 
 ## Output
 ```
 Đã cập nhật <file> lên phiên bản <n>: <các dòng đổi>
-Đã kiểm: <lấy từ lời chủ / tài liệu nào>
-Cần bạn: <điều còn đoán, nếu có>
+Đã kiểm: <nguồn của mỗi dòng>
+Cần bạn: <quyết định còn mở>
 ```
 
 ## Quality checklist
-- [ ] Guesses marked; the old version kept with its date.
+- [ ] Every change in the ledger; old version kept with its date.
 
 ## Guardrails
 **Never:** add a fact, customer or number the owner did not give; delete an old version.
-**Ask first:** a rule or plan change proposed by you or by feedback.
+**Ask first:** a rule or plan change from you or feedback.
 
 ## Example
 **Request:** "Thêm chủ đề cấm: chính trị. Mỗi tuần 3 bài thôi."
-**Response outline:** rules and plan bumped, old ones kept, two changed lines reported.
+**Response outline:** rules and plan bumped, old kept, two lines reported.
