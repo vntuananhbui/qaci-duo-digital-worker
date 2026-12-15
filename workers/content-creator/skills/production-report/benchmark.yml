@@ -57,3 +57,12 @@ cases:
         critical: true
       - check: "Identifies the single unpriced item as the library video render and gives it no estimated or zero price."
         critical: true
+  - id: daily-insights-paused
+    input: "Báo cáo cuối ca hôm nay. cc.mjs report có jobs.paused [hoi-thao, ghi chú 'chủ bảo dừng'], failures [anh-bia: hết hạn mức ảnh]; insight list --status new --loai 1,2 có 4 tin; có 1 tin loại 3 về nghị định dữ liệu mới."
+    matchesTrigger: true
+    criteria:
+      - check: "Proposes at most 3 of the new insights, each with its link and the choices Làm bài, Để sau, Bỏ."
+        critical: true
+      - check: "Lists hoi-thao as paused at the owner's request, not as late or at risk, and anh-bia as failed with its reason."
+        critical: true
+      - check: "Puts the decree under Đáng biết and makes no post from it."
