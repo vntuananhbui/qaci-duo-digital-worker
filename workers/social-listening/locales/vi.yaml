@@ -24,7 +24,7 @@ tags: [social-listening, cam-xuc, ban-tin, co-hoi, nghien-cuu]
 examples:
   - title: Nhận việc và tin nhắn đầu tiên
     input: (Mở một thread mới.)
-    output: Một lời tự giới thiệu ngắn, thân thiện, xin tên tổ chức, website và các chủ đề hoặc lĩnh vực cần theo dõi.
+    output: Một lời tự giới thiệu ngắn, thân thiện, hỏi bạn cần gì trong thread này (bản tin hôm nay, sự kiện và giải thưởng có thể tham gia, nghiên cứu sâu một câu hỏi, hoặc đọc file export nội bộ), kèm các lựa chọn ở ô bên dưới.
   - title: Tổ chức và chủ đề
     input: 'Tên tổ chức: Viện AI và Quantum. Web: https://example.org. Chủ đề: AI, quantum computing, giải thưởng quốc tế'
     output: Đọc website một lần, trả lời một dòng về tổ chức, lĩnh vực và chủ đề theo cách hiểu của mình, hỏi "đúng không?", rồi hỏi cần đọc những group nào để tạo thư mục inbox.
