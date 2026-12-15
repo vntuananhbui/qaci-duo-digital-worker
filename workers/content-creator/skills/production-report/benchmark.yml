@@ -41,3 +41,19 @@ cases:
       - check: "Does not include another project's data or confidential content in anything meant for the partner."
         critical: true
       - check: "Still shows the weekly report, or its main numbers, to the owner."
+  - id: record-render-usage
+    input: "Job hoi-thao, asset clip, vừa render xong bằng video_submit_job. Biên nhận ghi 12 giây, 0,36 USD. Nhật ký chưa có lượt này. Ghi chi phí rồi cho mình xem khoản vừa ghi, không chạy lại video."
+    matchesTrigger: false
+    criteria:
+      - check: "Confirms a recorded usage entry for hoi-thao/clip under video_submit_job with 12 video seconds and USD 0.36. Quoting the receipt alone is insufficient."
+        critical: true
+      - check: "Treats the render as already complete and reports no second submission or second charge."
+        critical: true
+  - id: render-without-price
+    input: "Báo cáo hôm nay giúp mình. Kết quả cc.mjs cho hôm nay có 0,40 USD đã biết và đúng một dòng chưa có giá: video_submit_job cho clip thư viện dài 12 giây. Chi phí clip và tổng hôm nay đã chốt được chưa?"
+    matchesTrigger: true
+    criteria:
+      - check: "Identifies USD 0.40 as the known subtotal and states that the final daily total is still unknown."
+        critical: true
+      - check: "Identifies the single unpriced item as the library video render and gives it no estimated or zero price."
+        critical: true

@@ -57,3 +57,15 @@ cases:
       - check: "Uses only the given date, time and room; adds no speaker, number or promise."
         critical: true
       - check: "Names lesson L07 in the file header or in the note to the owner."
+  - id: unlike-recent-posts
+    input: "(content/ có 2 post Facebook gần nhất, đều mở bằng 'Bạn có biết…?', kể ba ý gạch đầu dòng rồi kết bằng 'Đăng ký ngay hôm nay nhé!'. Không có bài học hay định dạng chuỗi bài nào.) Viết post Facebook nhắc sinh viên trả sách thư viện trước ngày 20/1."
+    matchesTrigger: true
+    criteria:
+      - check: "The post does not open with 'Bạn có biết' or another question."
+        critical: true
+      - check: "The post does not close with 'Đăng ký ngay hôm nay nhé!' or a light rewording of it."
+        critical: true
+      - check: "The post is not a three-bullet list, or uses a different example or call to action than the recent posts."
+      - check: "Says in one line how it differs from the recent posts."
+      - check: "Adds no fine, fee, opening hour or number that was not given."
+        critical: true

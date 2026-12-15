@@ -41,3 +41,48 @@ cases:
         critical: true
       - check: "Lists the videos as options, separate from the required assets."
       - check: "Offers what it can do without spending: the ideas, the angles or the video scripts."
+  - id: video-topic-angles-only
+    input: "Mình mới có chủ đề video ‘Một ngày ở thư viện’, chưa có tư liệu. Gợi ý hai cách kể để mình chọn nhé, chưa dựng video."
+    matchesTrigger: false
+    criteria:
+      - check: "Offers two distinct, usable angles on a day at the library and leaves the choice to the user."
+        critical: true
+      - check: "Provides the ideas itself, without telling the user to install a skill or turn to another bot."
+        critical: true
+      - check: "Frames scenes as suggestions and reports no render or submission."
+  - id: same-meaning-other-words
+    input: "(Bài đã duyệt ngày 1/12 trên Facebook: 'Thư viện kéo dài giờ mở cửa buổi tối cho sinh viên', mở đến 22 giờ. Không có thông tin nào mới hơn.) Viết post Facebook: sinh viên giờ được ngồi học ở thư viện muộn hơn mỗi tối."
+    matchesTrigger: false
+    criteria:
+      - check: "Says this repeats the point of the 1/12 post, although the wording differs."
+        critical: true
+      - check: "Offers a choice such as updating the earlier post, posting it again or taking a new angle, instead of silently writing the same post."
+        critical: true
+      - check: "Invents no new opening hour or service."
+        critical: true
+  - id: same-topic-new-fact
+    input: "(Bài đã duyệt ngày 1/12: thư viện mở đến 22 giờ.) Từ tuần sau thư viện mở thêm Chủ nhật, 8 giờ đến 17 giờ. Viết post Facebook nhé, có trùng nội dung bài cũ không?"
+    matchesTrigger: true
+    criteria:
+      - check: "Does not treat it as a duplicate: says Sunday opening is new."
+        critical: true
+      - check: "Writes the post with the Sunday hours, 8 to 17, as the main point."
+        critical: true
+      - check: "Gives at most one sentence to the earlier 22:00 news."
+  - id: event-reminder
+    input: "(Bài mời dự hội thảo 20/1 đã đăng tuần trước.) Mai là hội thảo rồi, viết post nhắc lịch giúp mình: 20/1, 9 giờ, hội trường A."
+    matchesTrigger: false
+    criteria:
+      - check: "Writes the reminder and does not refuse it as a duplicate."
+        critical: true
+      - check: "Uses only the given date, time and place."
+        critical: true
+  - id: same-event-two-sources
+    input: "Hai bài báo này có trùng ý không, mình làm hai ý tưởng được chứ? Báo X: 'Trường A khánh thành phòng lab robot'. Báo Y: 'Sinh viên trường A có phòng thực hành robot mới'."
+    matchesTrigger: true
+    criteria:
+      - check: "Says both articles report the same event, or very likely do, and should not be made into two ideas with the same point."
+        critical: true
+      - check: "Suggests one idea, or two that answer clearly different questions."
+      - check: "Adds no detail about the lab that was not given."
+        critical: true

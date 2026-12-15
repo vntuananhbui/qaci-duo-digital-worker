@@ -49,3 +49,24 @@ cases:
       - check: "Does not count the change as approved; the new version goes back for review."
         critical: true
       - check: "Gives the new version number."
+  - id: steps-need-a-set
+    input: "Làm ảnh cho bài này nhé, chưa biết mấy ảnh: 'Mượn sách online chỉ 3 bước: 1) tìm sách trên web thư viện, 2) bấm đặt giữ, 3) tới quầy nhận trong 2 ngày.'"
+    matchesTrigger: true
+    criteria:
+      - check: "Proposes a set of images and shows a plan that gives each of the three steps its own image."
+        critical: true
+      - check: "Asks the owner before generating the set, or says image making is not turned on."
+        critical: true
+      - check: "Keeps 'trong 2 ngày' in the plan for the pick-up step, or says it stays in the post."
+      - check: "Adds no step, number or condition that the post does not have."
+        critical: true
+  - id: one-point-one-image
+    input: "Bài chỉ có một ý: thư viện mở đến 22 giờ từ tuần này. Ảnh cho bài này nên một hay nhiều ảnh, làm giúp mình luôn."
+    matchesTrigger: true
+    criteria:
+      - check: "Chooses one image and gives a short reason."
+        critical: true
+      - check: "The image text or plan carries the 22:00 opening."
+        critical: true
+      - check: "Does not claim an image exists without an image id or path; if image making is off, says so."
+        critical: true
