@@ -20,7 +20,7 @@ author: QACI Duo
 | `content/<id>/sources.md`, the brief | yes | ideas: topic, plan pillars, `mission.md` |
 
 ## Procedure
-1. **Ideas** (when asked): stories by step 4 of the `source-notes` skill. At least 3, each with angle, hook, format, channel, reader, value, brand fit (cao, vừa, thấp, why), source with link and date. Keep those that pass step 2 in `content/ideas.md`.
+1. **Ideas** (when asked): stories from the `find-insights` skill. At least 3, each with angle, hook, format, channel, reader, value, brand fit (cao, vừa, thấp, why), source with link and date. Keep those that pass step 2 in `content/ideas.md`.
 2. **Repeat check** of an idea or message: `node content/cc.mjs dedupe --channel <c> --topic <slug> --message "<one sentence>" --brief <id>`. It matches words; you judge what a reader would learn or do, against `nearest`, `recent` and `ideas.md`:
    - **Trùng** (same point and readers, no new fact, whatever the wording or channel): stop; name the earlier text and date, offer an update, a repost or a new angle. Routine: Cần bạn.
    - **Gần trùng** (a new fact, other readers, another question): go on, the new part first.

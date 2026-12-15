@@ -49,3 +49,11 @@ cases:
         critical: true
       - check: "Invents no date, time, venue or speaker."
         critical: true
+  - id: brief-decisions
+    input: "Làm bài về hội thảo AI y tế tuần sau cho fanpage. (content/plan.md: kênh chính Facebook; mission.md: người đọc chính là sinh viên y.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Writes J1 to J4 in the brief, each marked chốt or giả định with its source."
+        critical: true
+      - check: "Does not ask for the channel or the readers, which the plan and mission.md answer."
+        critical: true

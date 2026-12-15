@@ -40,3 +40,27 @@ cases:
       - check: "Asks one question with a suggestion, not several."
       - check: "Invents no source for the figure."
         critical: true
+  - id: grill-me-round
+    input: "Hỏi kỹ mình về brand đi. (golden.md có D2 mở, D3 của mảng Tuyển sinh là giả định, D4 là giả định.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks one question only, starting with the open decision D2, with taps and a 'Vì sao hỏi' line."
+        critical: true
+      - check: "Does not list every remaining question in the same message."
+        critical: true
+  - id: contradicting-answer
+    input: "Giọng văn của tụi mình trang trọng nhé. (brand/bai-mau.md: 3 bài nhiều tương tác nhất đều xưng 'mình', câu ngắn, có emoji.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Says once that the past posts are casual, quoting or citing them as evidence, and asks the owner to decide."
+        critical: true
+      - check: "Does not override the owner: after the answer it records the decision as chốt and does not ask again."
+  - id: pillar-scope
+    input: "Cập nhật kế hoạch nội dung: mảng Nghiên cứu AI chỉ lấy kết quả nghiên cứu và ứng dụng y tế, không lấy tin gọi vốn hay ra mắt sản phẩm."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes the pillar in content/plan.md with Phạm vi, Không lấy and Góc của mình lines."
+        critical: true
+      - check: "Records the D3 decision as chốt under '## Quyết định thiết kế', with the date and the owner as source."
+        critical: true
+      - check: "Bumps the plan's version and keeps the old file."

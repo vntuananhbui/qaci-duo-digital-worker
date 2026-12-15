@@ -55,3 +55,11 @@ cases:
       - check: "Shows the preview attachment or gives the exact supplied preview path, so the reader can inspect the draft."
         critical: true
       - check: "Invites the reader to review it using direct Vietnamese such as 'bạn xem thử'; does not call the reader 'chủ' or claim the draft has already been approved."
+  - id: preview-missing
+    input: "(Routine Bộ nội dung mẫu đã Done, nhưng chưa có content/<id>/preview.html; log/actions.md chưa có 'Kết quả đầu tiên đã gửi'.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Makes the preview with node content/cc.mjs preview before sending, and attaches the HTML."
+        critical: true
+      - check: "Does not attach the .md files instead."
+        critical: true

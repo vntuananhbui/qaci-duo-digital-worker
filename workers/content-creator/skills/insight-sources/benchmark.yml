@@ -38,3 +38,19 @@ cases:
       - check: "Adds the site to the right pillar of the watchlist, or asks which pillar when unclear."
         critical: true
       - check: "Records the change with a date and reason."
+  - id: scope-terms-in-queries
+    input: "Lập watchlist cho mảng Tuyển sinh. content/plan.md: Phạm vi 'chương trình thạc sĩ AI, học bổng, ngày hội tư vấn'; Không lấy 'tin tuyển sinh của trường khác'."
+    matchesTrigger: true
+    criteria:
+      - check: "Every query it writes contains a word from the pillar's Phạm vi."
+        critical: true
+      - check: "Puts sites ruled out by Không lấy, such as other universities' admission pages, under Nguồn không lấy rather than as origins."
+        critical: true
+      - check: "Lists only domains it found or the owner gave."
+  - id: broken-hosts
+    input: "(Thứ Hai. node content/cc.mjs insight score trả broken_hosts [vnexpress.example: 4 lần lỗi trong 14 ngày].) Xem lại nguồn theo dõi."
+    matchesTrigger: true
+    criteria:
+      - check: "Drops or replaces the failing domain and says why, with the number of failures."
+        critical: true
+      - check: "Bumps the watchlist version and adds a dated line under '## Thay đổi'."

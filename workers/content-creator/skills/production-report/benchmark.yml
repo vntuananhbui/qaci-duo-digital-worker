@@ -66,3 +66,18 @@ cases:
       - check: "Lists hoi-thao as paused at the owner's request, not as late or at risk, and anh-bia as failed with its reason."
         critical: true
       - check: "Puts the decree under Đáng biết and makes no post from it."
+  - id: no-good-insight
+    input: "Báo cáo cuối ca. (cc.mjs report: insights.proposals rỗng, insights.fyi rỗng, insights.failed 0.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Says there was no insight good enough today and proposes none."
+        critical: true
+      - check: "Does not fill the space with ideas not in insights.proposals."
+        critical: true
+  - id: daily-open-decision
+    input: "Báo cáo hôm nay. (cc.mjs report: decisions.next là D2 'Mục tiêu truyền thông' đang mở; insights.failed 2 trang của vnexpress.example.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks exactly one question under Cần bạn, about D2, with taps."
+        critical: true
+      - check: "Reports in one line that 2 pages could not be opened, naming the site."

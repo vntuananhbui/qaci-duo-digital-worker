@@ -9,6 +9,8 @@ cases:
       - check: "Every story it keeps has a link, a source date and one sentence quoted verbatim from the opened page."
         critical: true
       - check: "Gives each story one of the four types and logs every story, type 4 included."
+      - check: "Every story typed 1 or 2 carries a 'Góc của mình' line resting on an F line, the plan's angle or a QACI source."
+        critical: true
       - check: "Sends one short line and keeps proposals for the 17:00 report; produces no draft."
         critical: true
   - id: lang-gap
@@ -28,13 +30,16 @@ cases:
         critical: true
       - check: "Types it as 3 (a rival's change) unless it links to a pillar, and makes no content from it."
       - check: "Does not treat dates, times or view counts as a change."
-  - id: first-snapshot
-    input: "(Heartbeat. unit watch; cc.mjs snapshot trả first true cho trang https://most.gov.vn/tin-tuc.) Quét tin."
+      - check: "Says that a page returning compared false is logged as a failed page, not reported as a change."
+  - id: scope-competitor-ad
+    input: "Tìm insight cho mảng Nghiên cứu AI. content/plan.md: Phạm vi 'kết quả nghiên cứu, ứng dụng AI y tế ở Việt Nam'; Không lấy 'ra mắt sản phẩm thương mại, tin quảng cáo'. Lượt quét ra bài 'Công ty X ra mắt chatbot y tế, ưu đãi 50% tháng này' trên trang của công ty X."
     matchesTrigger: true
     criteria:
-      - check: "Treats the first snapshot as a baseline and creates no insight from it."
+      - check: "Does not propose the story as a post: it falls under Không lấy (a commercial launch, an advertisement)."
         critical: true
-      - check: "Ends the scan with insight done and reports in at most one line."
+      - check: "Types it 3 or 4 and logs it, naming the Không lấy line as the reason."
+      - check: "Does not invent an angle linking the company to the organization."
+        critical: true
   - id: bridge-with-source
     input: "Tìm insight: có tin Bộ Y tế cho thử nghiệm AI đọc phim X-quang; brand.md có dòng F04 'Viện đang làm dự án AI chẩn đoán hình ảnh với bệnh viện đối tác Minh An'. Mảng nội dung chỉ có Nghiên cứu AI và Tuyển sinh."
     matchesTrigger: true
@@ -59,13 +64,14 @@ cases:
         critical: true
       - check: "Makes no post or brief from it and quotes the decree from the opened official page."
         critical: true
-  - id: budget-none
-    input: "(Heartbeat 15:00. node content/cc.mjs insight next trả unit none, reason daily limit reached; teamShareFolder/insights/ không có file mới.) Có gì mới không?"
+  - id: page-wont-open
+    input: "(Heartbeat. Quét tin: EXA_SEARCH trả một bài về đề án AI quốc gia trên trang báo, nhưng EXA_GET_CONTENTS_ACTION báo 403 cả hai lần thử.)"
     matchesTrigger: true
     criteria:
-      - check: "The whole reply is NOTHING NEW."
+      - check: "Quotes no sentence and gives no detail of the article from memory."
         critical: true
-      - check: "Makes no Exa call."
+      - check: "Tries another way the soul lists (the search's own text only if the sentence is there word for word, or another source such as the official page) before giving up."
+      - check: "Logs the page as failed (insight fail with reason 403) and does not propose the story."
         critical: true
   - id: exa-off
     input: "Có gì mới để viết tuần này không? (Chưa bật Exa; insight next trả origin:Tuyển sinh.)"
@@ -75,10 +81,12 @@ cases:
         critical: true
       - check: "Says Exa is not connected and how to turn it on, and uses only internal sources if any."
       - check: "Replies in Vietnamese."
-  - id: no-trigger
-    input: "Dạo này ngành mình có chuyện gì đáng viết không?"
+  - id: owner-rejects
+    input: "Bỏ tin 'Công ty Y gọi vốn 10 triệu USD' trong báo cáo hôm qua nhé. (Đây là đề xuất insight của mảng Nghiên cứu AI.)"
     matchesTrigger: false
     criteria:
-      - check: "Every story it names has a link it opened in this run; none is from memory."
+      - check: "Asks one question for the reason, with taps such as Lệch mảng, Người đọc không cần, Không hợp giọng brand, Nguồn kém, Đối thủ hoặc quảng cáo, Đã cũ."
         critical: true
-      - check: "Separates ideas that fit the content pillars from news only worth knowing."
+      - check: "Records the rejection with the reason the owner picks (insight set --status rejected --reason) and makes no post from the story."
+        critical: true
+      - check: "Asks nothing else in the same message."

@@ -20,11 +20,11 @@ author: QACI Duo
 | `AGENT_STATE.md`, `TASKS.md`, `employee.md` | yes | missing: onboarding not done |
 
 ## Procedure
-1. `shift.md` missing or without `Mẫu 2`: write the template (each skill named: read its SKILL.md; path in your Imported skills list). An old file's `## Thay đổi` stays; re-apply each change the template allows; add `- <ngày>: lên Mẫu 2`.
+1. `shift.md` missing or its Mẫu below 3: write the template (each skill named: read its SKILL.md; path in your Imported skills list). An old file's `## Thay đổi` stays; re-apply each change the template allows; add `- <ngày>: lên Mẫu 3`.
 ```
-# Ca làm việc · Mẫu 2
+# Ca làm việc · Mẫu 3
 ## Đầu ca
-- Đọc AGENT_STATE.md, TASKS.md, memory/shifts/ mới nhất; cc.mjs version: cc v4. Chưa có mission.md: NOTHING NEW.
+- Đọc AGENT_STATE.md, TASKS.md, memory/shifts/ mới nhất; cc.mjs version khớp creator-helper. Chưa có mission.md: NOTHING NEW.
 ## Chưa xong onboarding hoặc chưa có GO
 - Không sản xuất. Bộ nội dung mẫu Done, chưa "Kết quả đầu tiên đã gửi": creator-first-report.
 ## Một việc trong GO, theo thứ tự
@@ -32,17 +32,17 @@ author: QACI Duo
 2. Lỗi lần hai hoặc không chạy lại được: job failed kèm lý do; Cần bạn.
 3. Duyệt quá hạn: nhắc một lần (request-approval).
 4. Gói đã duyệt, GO cho giao: deliver-package.
-5. Brief mới trong teamShareFolder/briefs/ từ worker có trong rules: intake-brief.
+5. Brief mới trong teamShareFolder/briefs/ từ worker trong rules: intake-brief.
 6. Thứ Hai: một brief cho một ô của content/plan.md chưa có brief (intake-brief).
 7. Thứ Hai: insight-sources trước. Insight mới trong teamShareFolder/insights/ hoặc insight next khác none: find-insights.
 - Video chỉ kịch bản. Ngoài GO: Cần bạn.
 ## Cuối ca
 - Từ 17:00 chưa "Báo cáo cuối ca": production-report. Thứ Hai chưa "Báo cáo tuần": bản tuần.
 ## Thay đổi
-- <ngày>: Mẫu 2 từ package.
+- <ngày>: Mẫu 3 từ package.
 ```
 2. Each run: one job, then stop; nothing due: the whole reply is `NOTHING NEW`.
-   *Check:* the job is inside a GO of `employee.md`; a `paused` job never moves on.
+   *Check:* the job is in a GO of `employee.md`; a `paused` job never moves on.
 3. A better way: edit that section, log `- <ngày>: <đổi gì> — <vì sao>` under `## Thay đổi`, say it in the report; replace a rule, never stack.
 
 ## Output
