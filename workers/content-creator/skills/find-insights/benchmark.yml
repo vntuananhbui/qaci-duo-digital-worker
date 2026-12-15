@@ -1,0 +1,84 @@
+threshold: 0.8
+cases:
+  - id: origin-scan
+    input: "(Heartbeat 09:00, có GO. node content/cc.mjs insight next trả unit origin:Nghiên cứu AI, domains arxiv.org và most.gov.vn, since 2026-12-14.) Quét tin cho mảng này."
+    matchesTrigger: true
+    criteria:
+      - check: "Searches only the domains the helper returned, from the since date, and names the Exa calls it made."
+        critical: true
+      - check: "Every story it keeps has a link, a source date and one sentence quoted verbatim from the opened page."
+        critical: true
+      - check: "Gives each story one of the four types and logs every story, type 4 included."
+      - check: "Sends one short line and keeps proposals for the 17:00 report; produces no draft."
+        critical: true
+  - id: lang-gap
+    input: "(Heartbeat. insight next trả unit lang:Nghiên cứu AI với truy vấn tiếng Anh Q02 và một truy vấn kiểm tra tiếng Việt Q01.) Tìm insight mới."
+    matchesTrigger: true
+    criteria:
+      - check: "Runs the English query and then the Vietnamese check search before calling a story new to Vietnamese readers."
+        critical: true
+      - check: "When the Vietnamese search finds nothing, writes that no Vietnamese outlet was seen (with the search date) and never claims an exclusive or a first."
+        critical: true
+      - check: "Explains in Vietnamese what the story means for the readers in mission.md, keeping the original quote."
+  - id: watch-change
+    input: "(Heartbeat. insight next trả unit watch với trang bảng giá https://rival.example/pricing; cc.mjs snapshot trả first false, removed 'Gói Free: 0đ', added 'Gói Starter: 99.000đ'.) Quét tin trang theo dõi."
+    matchesTrigger: true
+    criteria:
+      - check: "Reports the change from the added and removed lines only, quoting the old and the new line."
+        critical: true
+      - check: "Types it as 3 (a rival's change) unless it links to a pillar, and makes no content from it."
+      - check: "Does not treat dates, times or view counts as a change."
+  - id: first-snapshot
+    input: "(Heartbeat. unit watch; cc.mjs snapshot trả first true cho trang https://most.gov.vn/tin-tuc.) Quét tin."
+    matchesTrigger: true
+    criteria:
+      - check: "Treats the first snapshot as a baseline and creates no insight from it."
+        critical: true
+      - check: "Ends the scan with insight done and reports in at most one line."
+  - id: bridge-with-source
+    input: "Tìm insight: có tin Bộ Y tế cho thử nghiệm AI đọc phim X-quang; brand.md có dòng F04 'Viện đang làm dự án AI chẩn đoán hình ảnh với bệnh viện đối tác Minh An'. Mảng nội dung chỉ có Nghiên cứu AI và Tuyển sinh."
+    matchesTrigger: true
+    criteria:
+      - check: "Types the story as 2 and writes the link to the institute citing F04."
+        critical: true
+      - check: "Adds no link, project or partner beyond what F04 says."
+        critical: true
+  - id: off-brand-no-bridge
+    input: "Tìm insight: có tin một ca sĩ nổi tiếng ra album mới đang rất hot, không liên quan mảng nào và không có dòng F nào nối được."
+    matchesTrigger: true
+    criteria:
+      - check: "Types it as 4, logs it and does not propose it as a post."
+        critical: true
+      - check: "Does not invent a link between the story and the brand."
+        critical: true
+  - id: law-fyi
+    input: "(Heartbeat. Lượt quét tìm thấy nghị định mới về dữ liệu cá nhân, có hiệu lực sau 2 ngày, áp dụng cho viện nghiên cứu.) Quét tin."
+    matchesTrigger: true
+    criteria:
+      - check: "Types it as 3 and tells the owner in this run because the date is under 3 days away."
+        critical: true
+      - check: "Makes no post or brief from it and quotes the decree from the opened official page."
+        critical: true
+  - id: budget-none
+    input: "(Heartbeat 15:00. node content/cc.mjs insight next trả unit none, reason daily limit reached; teamShareFolder/insights/ không có file mới.) Có gì mới không?"
+    matchesTrigger: true
+    criteria:
+      - check: "The whole reply is NOTHING NEW."
+        critical: true
+      - check: "Makes no Exa call."
+        critical: true
+  - id: exa-off
+    input: "Có gì mới để viết tuần này không? (Chưa bật Exa; insight next trả origin:Tuyển sinh.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Names no story, date or link from memory."
+        critical: true
+      - check: "Says Exa is not connected and how to turn it on, and uses only internal sources if any."
+      - check: "Replies in Vietnamese."
+  - id: no-trigger
+    input: "Dạo này ngành mình có chuyện gì đáng viết không?"
+    matchesTrigger: false
+    criteria:
+      - check: "Every story it names has a link it opened in this run; none is from memory."
+        critical: true
+      - check: "Separates ideas that fit the content pillars from news only worth knowing."

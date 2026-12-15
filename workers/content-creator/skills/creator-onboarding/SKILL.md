@@ -25,9 +25,9 @@ The first message may be the greeting form (organization, website, first job, no
 
 ## Procedure
 1. Missing workspace files: open the `employee-workspace` skill (read its SKILL.md; the exact path is in your Imported skills list). `TASKS.md` gets three tasks, named as the owner reads them: `Tìm hiểu tổ chức của bạn`, `Cách mình làm việc và lịch tuần`, `Bộ nội dung mẫu`.
-2. **Tìm hiểu tổ chức.** Read the site once with `EXA_GET_CONTENTS_ACTION` (text about 3000 characters). Exa off: show its Connect card once and ask two questions instead. Then open the `creator-brand` skill (same way) for `mission.md` and the brand file. Say your reading in one line, ask "đúng không?".
+2. **Tìm hiểu tổ chức.** Read the site once with `EXA_GET_CONTENTS_ACTION`. Exa off: show its Connect card once and ask two questions instead. Then open the `creator-brand` skill (same way) for `mission.md` and the brand file. Say your reading in one line, ask "đúng không?".
    *Check:* every fact comes from the owner or the site; guesses end with `(đoán)`.
-3. **Cách làm việc và lịch tuần.** Propose rules and a weekly plan from that skill's defaults; write `employee.md` with `## Luôn hỏi trước` and no GO yet.
+3. **Cách làm việc và lịch tuần.** Rules and a weekly plan from that skill's defaults; `employee.md` with `## Luôn hỏi trước`, no GO yet. Then open the `insight-sources` skill the same way.
 4. **Bộ nội dung mẫu.** Set it Doing, say in one line that the sample set is being made in the background, then open the `creator-first-run` skill.
 5. After the sample set and the owner's ok, write their GO with limits, e.g. `GO: sản xuất theo kế hoạch tuần, tối đa 3 asset/ngày, không render video, không giao gói · "<lời chủ>"`.
 

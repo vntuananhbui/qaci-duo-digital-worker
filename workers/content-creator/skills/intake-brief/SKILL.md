@@ -11,7 +11,7 @@ author: QACI Duo
 # Turn a request into a brief
 
 ## When to use
-- A new job from the owner, `teamShareFolder/briefs/`, `teamShareFolder/insights/` or a due slot of `content/plan.md`; or a change to an asset.
+- A new job from the owner, `teamShareFolder/briefs/`, an insight the owner picked (`content/insights/` or `teamShareFolder/insights/`) or a due slot of `content/plan.md`; or a change to an asset.
 - **Not for:** ideas without a job (`content-direction`).
 
 ## Inputs

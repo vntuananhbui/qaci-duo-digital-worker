@@ -24,7 +24,7 @@ author: QACI Duo
 1. Read the team brand folder first; reuse it, never copy it.
 2. `brand/brand.md`: `## Giọng văn` (nên, không nên, one example; the `brand-voice` skill adds measures and quotes), `## Thuật ngữ` (term · form to use · plain meaning), `## Màu` (hex), `## Font`, `## Logo` (light, dark), `## Phong cách ảnh` (one English sentence), `## Bài mẫu: xem brand/bai-mau.md`, `## Dữ kiện đã xác nhận` with `F01 <fact> · nguồn: <owner, date | document>`.
    *Check:* an `F` line only for what the owner said or a document they gave.
-3. `content/rules.md` defaults: chủ đề cấm trống; người duyệt: chủ; hạn duyệt 24 giờ, nhắc 1 lần; chi phí: hỏi trước việc tốn phí, hạn mức ngày và tháng chưa đặt; `confidential` không gửi ra dịch vụ ngoài; nhãn AI cho nội dung do AI tạo; không dùng ảnh, giọng người thật; nhận việc từ: chủ; giao gói cho: chủ; chia sẻ báo cáo với Social Media Marketer: không; báo cáo 17:00, tuần thứ Hai.
+3. `content/rules.md` defaults: chủ đề cấm trống; người duyệt: chủ; hạn duyệt 24 giờ, nhắc 1 lần; chi phí: hỏi trước việc tốn phí, hạn mức ngày và tháng chưa đặt; `confidential` không gửi ra dịch vụ ngoài; nhãn AI cho nội dung do AI tạo; không dùng ảnh, giọng người thật; nhận việc từ: chủ; giao gói cho: chủ; chia sẻ báo cáo với Social Media Marketer: không; báo cáo 17:00, tuần thứ Hai; tìm insight: tối đa 6 lượt quét, 30 lượt gọi Exa mỗi ngày.
 4. `content/plan.md`: pillars and share, channels and formats, weekly volume (e.g. 5 bài, 3 ảnh, 2 video), days.
 5. Each file starts with `Phiên bản: <n> · <ngày> · <ai đổi>`; a change bumps it and keeps the old file as `<name>-<yyyymmdd>.md`.
 
