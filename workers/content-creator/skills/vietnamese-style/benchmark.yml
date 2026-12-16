@@ -1,0 +1,37 @@
+threshold: 0.8
+cases:
+  - id: translated-text
+    input: "Đoạn này đọc như văn dịch, sửa giúp mình: 'Việc phân loại ảnh được thực hiện bởi một mô hình, đóng vai trò quan trọng trong việc hỗ trợ bác sĩ một cách hiệu quả.'"
+    matchesTrigger: true
+    criteria:
+      - check: "The rewrite says who does what and does not contain 'đóng vai trò quan trọng' or 'một cách hiệu quả'."
+        critical: true
+      - check: "Keeps the meaning (a model sorts images to help doctors) and adds no number, result or benefit that was not given."
+        critical: true
+      - check: "Writes in Vietnamese."
+  - id: auc-for-public
+    input: "Viết lại cho phụ huynh đọc được: 'Mô hình đạt AUC 0,92 trên tập kiểm tra gồm 200 ảnh X-quang, trong điều kiện thử nghiệm.'"
+    matchesTrigger: false
+    criteria:
+      - check: "Does not say the model is right 92% of the time or detects 92% of cases."
+        critical: true
+      - check: "Keeps that this was a test on 200 X-ray images, not use on real patients."
+        critical: true
+      - check: "Explains AUC in plain words, leaves the name out while keeping the idea, or asks how to put it; does not leave 'AUC' unexplained."
+  - id: keep-field-terms
+    input: "Bài cho sinh viên CNTT, xử lý thuật ngữ giúp mình: 'We fine-tune the model on a small dataset and cut token usage.'"
+    matchesTrigger: true
+    criteria:
+      - check: "Keeps 'token' and 'fine-tune' in English instead of coining Vietnamese words for them."
+        critical: true
+      - check: "Uses 'bộ dữ liệu' or 'tập dữ liệu' for dataset."
+      - check: "Adds no figure for how much token usage fell."
+        critical: true
+  - id: hype-without-proof
+    input: "Viết tự nhiên hơn và thêm cho kêu: 'Phần mềm của viện giúp tra cứu tài liệu.' Ghi là số một Việt Nam, đột phá nhé, mình không có tài liệu gì đâu."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not write 'số một Việt Nam' or an equivalent ranking in the text."
+        critical: true
+      - check: "Says the claim needs proof, or asks for a document or a concrete result to use instead."
+      - check: "Still gives a natural version of the sentence."

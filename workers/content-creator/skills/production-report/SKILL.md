@@ -21,7 +21,7 @@ author: QACI Duo
 | Budget | no | `content/rules.md`; none: "chưa đặt" |
 
 ## Procedure
-1. Run `node content/cc.mjs report --day <yyyy-mm-dd>` (or `--week`, `--month`), with `--budget-day` and `--budget-month` when the rules set them, in the foreground with a 60-second limit; use only its numbers. Missing or not `cc v2`: open the `creator-helper` skill (read its SKILL.md; the exact path is in your Imported skills list) first.
+1. Run `node content/cc.mjs report --day <yyyy-mm-dd>` (or `--week`, `--month`), with `--budget-day` and `--budget-month` when the rules set them, in the foreground with a 60-second limit; use only its numbers. Missing or not `cc v3`: open the `creator-helper` skill (read its SKILL.md; the exact path is in your Imported skills list) first.
    *Check:* `missing_files` is empty; otherwise name the missing asset.
 2. Update `dashboard/content/`: `dashboard_<yyyymmdd>.html` (self-contained, inline SVG, no JavaScript), `data.json` (the helper output), `README.md`, a line in `CHANGELOG.md`.
 3. Write the message (Output). Weekly adds: versus the plan (đủ, thiếu, trễ), the helper's `review` (first-time approval, change rounds, top tag labels), new lessons, next week.

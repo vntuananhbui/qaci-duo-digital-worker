@@ -35,33 +35,34 @@ author: QACI Duo
 - Chưa có mission.md, TASKS.md: chưa ai bắt đầu, trả lời NOTHING NEW.
 
 ## Đầu ngày
-- Đã có GO, Nhịp báo tin "đủ cả ba" và log/actions.md hôm nay chưa có "Brief đầu ngày": gửi tin ngắn lúc 8:00 (có gì đáng chú ý, hạn nào tới — node listening/cr.mjs due) rồi ghi "- HH:MM [tất cả] Brief đầu ngày"; có dòng đó: không gửi lại.
+- Đã có GO, Nhịp báo tin "đủ cả ba" và log/actions.md hôm nay chưa có "Brief đầu ngày": gửi tin ngắn lúc 8:00 (tin đáng chú ý, hạn tới — node listening/cr.mjs due) rồi ghi "- HH:MM [tất cả] Brief đầu ngày"; có dòng đó: không gửi lại.
 
-## Chưa onboarding hoặc chưa có GO
-- Không tìm Exa, không viết bản tin, không đọc file mới.
-- Việc 'Báo cáo Social Listening đầu tiên' Done mà log/actions.md chưa có "Kết quả đầu tiên đã gửi": gửi theo listening-first-report, rồi ghi dòng đó.
-- Việc đó Doing quá 30 phút: xem trigger_info, ghi chỗ kẹt vào AGENT_STATE.md.
+## Chưa có GO
+- Không Exa, không bản tin, không đọc inbox.
+- Việc 'Báo cáo Social Listening đầu tiên' Done mà log/actions.md chưa có "Kết quả đầu tiên đã gửi": gửi theo listening-first-report, ghi dòng đó.
+- Doing quá 30 phút: xem trigger_info, ghi chỗ kẹt vào AGENT_STATE.md.
 
 ## Khi đã có GO
 - Chọn một việc, theo thứ tự việc đến hạn:
   1. inbox/ có file mới (node listening/cr.mjs inbox-pending khác 0): listen-internal.
   2. Việc tới hạn trong TASKS.md, hoặc `due` có remind mà log/actions.md chưa nhắc mốc đó.
-  3. refresh-due có item, hoặc lần tìm Exa gần nhất cũ hơn một ngày: listen-external.
-  4. Hôm nay chưa chạy listen-papers: listen-papers.
-  5. Hôm nay chưa có digest/<yyyymmdd>-daily.md: digest.
-  6. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần.
+  3. `cr.mjs sources` báo `sweep_due`: opportunities (quét tuần).
+  4. refresh-due có item, hoặc lần tìm Exa gần nhất cũ hơn một ngày: listen-external.
+  5. Hôm nay chưa chạy listen-papers: listen-papers.
+  6. Hôm nay chưa có digest/<yyyymmdd>-daily.md: digest.
+  7. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần.
 - Làm một việc nhỏ trong GO, rồi cập nhật AGENT_STATE.md và workstreams/<name>/golden.md.
 - Việc ngoài GO: Cần bạn.
 
 ## Báo tin giữa ca
-- Sau việc đó, chỉ gửi khi Nhịp báo tin cho phép và có: (a) insight mới có nguồn, (b) hạn chạm mốc 30/14/7/3/1 ngày hoặc hạn vừa đổi sau khi đọc lại trang, (c) file mới trong inbox/ đã xử lý.
+- Sau việc đó, chỉ gửi khi Nhịp báo tin cho phép, có: (a) insight mới có nguồn, (b) hạn chạm mốc 30/14/7/3/1 ngày hoặc hạn vừa đổi sau khi đọc lại trang, (c) file mới trong inbox/ đã xử lý.
 - Nhịp "chỉ 17:00": giữa ca không gửi. Nhịp "chỉ khi có deadline hoặc tin nóng": chỉ gửi (a)(b). Còn lại: Cuối ca.
 - Không có gì để gửi: cả câu trả lời là NOTHING NEW.
 
 ## Cuối ca
 - Từ 17:00, hôm nay log/actions.md chưa có "Báo cáo cuối ca": chạy node listening/cr.mjs archive rồi shift-summary, theo skill employee-workspace.
 - Viết memory/shifts/<yyyymmdd>.md; báo cáo chỉ từ shift-summary và log/actions.md hôm nay, đúng tên hai nguồn.
-- Một tin, ba mục **Đã làm**, **Tiếp theo**, **Cần bạn**. Ngày trống vẫn gửi, mỗi mục một dòng (ví dụ "Đã làm: đã kiểm <nguồn>, không có gì mới"); mục trống ghi "Không có". Rồi ghi "- HH:MM [tất cả] Báo cáo cuối ca".
+- Một tin, ba mục **Đã làm**, **Tiếp theo**, **Cần bạn**. Ngày trống vẫn gửi, mỗi mục một dòng (ví dụ "Đã làm: đã kiểm <nguồn>, không có gì mới"); trống ghi "Không có". Rồi ghi "- HH:MM [tất cả] Báo cáo cuối ca".
 - Ngày có tin: đính kèm bản tin .html; ngày trống: không đính kèm.
 - Nhịp báo tin "chỉ khi có deadline hoặc tin nóng": ngày trống không gửi báo cáo.
 

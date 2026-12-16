@@ -7,9 +7,9 @@ import { parse } from "yaml";
 const dir = "workers/social-listening";
 const read = (...parts) => readFileSync(join(dir, ...parts), "utf8");
 
-test("Social Listening instructions carry the 1.2.0 rules", () => {
+test("Social Listening instructions carry the 1.3.0 rules", () => {
   const worker = parse(read("worker.yaml"));
-  assert.equal(worker.release, "1.2.0");
+  assert.equal(worker.release, "1.3.0");
   const heartbeat = worker.routines.find((routine) => routine.key === "heartbeat");
   for (const phrase of ["shift-summary", "Đã làm", "Tiếp theo", "Cần bạn"]) {
     assert.ok(heartbeat.prompt.includes(phrase), `the heartbeat prompt must say ${phrase}`);
@@ -35,7 +35,7 @@ test("Social Listening names no stale helper version", () => {
   const paths = (path) => readdirSync(join(dir, path), { withFileTypes: true })
     .flatMap((entry) => (entry.isDirectory() ? paths(join(path, entry.name)) : [join(path, entry.name)]));
   for (const file of paths("")) {
-    assert.ok(!readFileSync(join(dir, file), "utf8").includes("cr v6"), `${file} still says cr v6`);
+    assert.ok(!readFileSync(join(dir, file), "utf8").includes("cr v7"), `${file} still says cr v7`);
   }
 });
 
@@ -152,7 +152,7 @@ test("Social Listening 1.2.0 runs a paper radar on arXiv, Hugging Face Daily Pap
 
 test("Social Listening 1.2.0 checks a paper or repo is trustworthy before telling the user", () => {
   const papers = read("skills/listen-papers/SKILL.md");
-  for (const phrase of ["papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v7"]) {
+  for (const phrase of ["papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v8"]) {
     assert.ok(papers.includes(phrase), `listen-papers must say ${phrase}`);
   }
   assert.match(papers, /\*\*Never:\*\*[\s\S]*(install|cài|run|chạy)/i, "listen-papers never tells the user to install or run anything from a repo");
@@ -168,4 +168,83 @@ test("Social Listening 1.2.0 checks a paper or repo is trustworthy before tellin
   assert.ok(template.indexOf("listen-papers") > -1 && template.indexOf("listen-papers") < template.indexOf("digest/<yyyymmdd>-daily.md"),
     "listen-papers runs before the daily digest, so today's papers reach it");
   assert.ok(template.includes("một việc nhỏ trong GO"), "the template still says to do one small job inside the GO");
+});
+
+test("Social Listening 1.3.0 lays out every report the same way: what needs you, numbers, deadlines on a 120-day bar, news by topic", () => {
+  const skill = read("skills/listening-html-report/SKILL.md");
+  const html = skill.match(/```html\n([\s\S]*?)\n```/)[1];
+  assert.ok(Buffer.byteLength(html) < 12000, "the template stays under 12 KB so the bot fills it reliably");
+  assert.ok(html.includes("--act:#760009"), "the template uses the chosen palette");
+
+  const order = ['class="card ask"', 'class="kpis"', "Điều ít người biết", "Paper mới", "Lịch hạn", "Có gì mới", "Theo mảng", "Nguồn"];
+  const at = order.map((needle) => html.indexOf(needle));
+  at.forEach((index, i) => assert.ok(index > -1, `the template has ${order[i]}`));
+  assert.deepEqual([...at].sort((a, b) => a - b), at, `the template sections come in this order: ${order.join(", ")}`);
+
+  assert.match(html, /class="row \{\{row_class\}\}"[\s\S]*?class="bar"><i style="width:\{\{bar_pct\}\}%"/, "a deadline row is a bar whose width is the days left");
+  assert.ok(html.includes('class="row past"') && html.includes("chỉ còn tham dự"), "an event whose submission date has passed is shown as attend-only");
+  assert.match(html, /<details><summary>[^<]+<\/summary><blockquote>/, "quotes fold away with details, no script");
+  assert.match(html, /<a href="\{\{item_url\}\}">\{\{item_domain\}\}<\/a>/, "a link shows the site name and keeps the full URL in href");
+  assert.ok(html.includes('content:" (" attr(href) ")"'), "printing shows every full URL");
+  assert.ok(html.includes("@media (max-width:640px)"), "the template has a phone layout");
+  assert.ok(/stroke-dasharray="\{\{seg1\}\} 377"/.test(html), "the theme chart is an inline SVG ring");
+
+  for (const phrase of ["/ 120", "≤ 30", "chỉ còn tham dự", "tên miền", "377", "Cần bạn"]) {
+    assert.ok(skill.includes(phrase), `listening-html-report must explain ${phrase}`);
+  }
+  assert.ok(/không (được )?tính|never count/i.test(skill), "listening-html-report says an attend-only event is not counted as a deadline still open");
+  for (const kind of ["digest", "research", "calendar", "dashboard", "first report"]) {
+    assert.ok(skill.toLowerCase().includes(kind), `listening-html-report says which sections a ${kind} keeps`);
+  }
+});
+
+test("Social Listening 1.3.0 closes onboarding after a first job, sends the calendar as HTML, and never counts an attend-only event", () => {
+  const onboarding = read("skills/listening-onboarding/SKILL.md");
+  assert.match(onboarding, /first message is a job[\s\S]{0,600}GO/i, "onboarding: a first message that is a job still ends with the GO question once the job is done");
+  for (const phrase of ["## Nhịp báo tin", "## Lab theo dõi", "đủ cả ba"]) {
+    assert.ok(onboarding.includes(phrase), `onboarding still asks ${phrase}`);
+  }
+  assert.ok(/Đã hỏi GO/.test(onboarding), "onboarding logs that it asked for the GO, so it is asked once");
+
+  const first = read("skills/listening-first-report/SKILL.md");
+  const message = first.split("### Message")[1].split("###")[0];
+  assert.match(message, /GO already in `employee\.md`[^\n]*(skip|leave out|do not ask)/i, "the first report skips the daily question when a GO exists");
+  assert.ok(message.includes("đủ cả ba") && message.includes("Lab theo dõi"), "the first report asks the same cadence and labs question as onboarding");
+
+  const external = read("skills/listen-external/SKILL.md");
+  assert.match(external, /calendar\/<yyyymmdd>\.html/, "listen-external ends an events or deadlines request with the calendar HTML");
+  assert.ok(external.includes("opportunities") && external.includes("attach_file"), "listen-external hands the calendar to opportunities and attaches it");
+
+  for (const name of ["opportunities", "digest", "listening-first-report"]) {
+    const text = read("skills", name, "SKILL.md");
+    for (const phrase of ["can_submit", "chỉ còn tham dự"]) {
+      assert.ok(text.includes(phrase), `${name} must say ${phrase}`);
+    }
+  }
+  assert.ok(read("skills/opportunities/SKILL.md").includes("open_to_submit"), "opportunities counts open deadlines with open_to_submit");
+});
+
+test("Social Listening 1.3.0 sweeps labs and conferences from the sources map every week", () => {
+  const opportunities = read("skills/opportunities/SKILL.md");
+  for (const phrase of ["cr.mjs sources", "sweep_due", "sweep-done", "40 page reads", "deadline_tz", "deadline_vn", "AoE", "dự kiến",
+    "an aggregator gives names only, never a date"]) {
+    assert.ok(opportunities.includes(phrase), `opportunities must say ${phrase}`);
+  }
+  const bench = parse(read("skills/opportunities/benchmark.yml"));
+  assert.ok(bench.cases.some((item) => item.id === "weekly-sweep"), "opportunities benchmark has a weekly-sweep case");
+
+  const onboarding = read("skills/listening-onboarding/SKILL.md");
+  assert.ok(onboarding.includes("## Mảng theo dõi"), "onboarding records the areas to follow");
+  for (const label of ["AI", "Quantum", "Cyber Security", "Physical AI", "Agentic AI"]) {
+    assert.ok(onboarding.includes(label), `onboarding suggests ${label}`);
+  }
+  assert.ok(onboarding.includes("cr.mjs sources"), "onboarding takes the suggested areas from the sources map");
+
+  const external = read("skills/listen-external/SKILL.md");
+  assert.ok(external.includes("cr.mjs sources"), "listen-external reads lab pages from the sources map");
+  assert.match(external, /industry[\s\S]{0,300}university[\s\S]{0,300}(search|EXA_SEARCH)/i, "listen-external reads industry labs, then university labs, then searches");
+  assert.ok(external.includes("source-add"), "listen-external adds a new lab only through source-add");
+
+  assert.ok(read("skills/listening-shift/SKILL.md").includes("sweep_due"), "the shift runs the weekly sweep when it is due");
+  assert.ok(read("souls/listener.md").includes("40 page reads"), "the soul gives the weekly sweep its own budget");
 });

@@ -21,14 +21,25 @@ author: QACI Duo
 |---|---|---|
 | `node listening/cr.mjs due --days 90` and `calendar --year <year>` | yes | nothing tracked: say no opportunity is recorded yet and stop |
 | `log/actions.md` | yes | no reminder in it yet: every threshold is still due |
+| `node listening/cr.mjs sources --areas <keys>` | no | no `## Mảng theo dõi` yet: use the areas in `mission.md` topics |
 
 ## Procedure
 
-1. `node listening/cr.mjs due --days 90` for the open items with `days_left`, `verified` and `remind`; `node listening/cr.mjs calendar --year <year>` for the 12-month view. Both come from tracked opportunities only; never add a date from memory or from a page you did not open.
+### Weekly sweep
+
+Run the sweep when `node listening/cr.mjs sources --areas <keys from mission.md "## Mảng theo dõi">` says `sweep_due: true`, or when the owner asks for a calendar or plan and fewer than 5 items are open in the window (count from `due`). The sweep has its own 40 page reads, apart from the daily budget; stop at the cap and list the pages not read.
+
+1. `node listening/cr.mjs sources --areas <keys>` lists the labs, conferences and aggregators of those areas. For every conference, open each `pages[].url` (this year and next) with the same `EXA_GET_CONTENTS_ACTION` live call as `listen-external` step 4 (`maxAgeHours: 0`, `livecrawlTimeout: 15000`, `text: {maxCharacters: 10000}`, `highlights`, `statuses[]`). A page that states the dates: `node listening/cr.mjs upsert-opportunity .scratch/opp-<n>.json` with `deadline_quote` copied from the page, `verified: true`, and `deadline_tz` (`AoE` when the page says Anywhere on Earth or UTC-12; otherwise `UTC` or `UTC±H`). A page not published yet (404, "coming soon", last year's dates): record nothing.
+2. Then read the aggregators for venues in those areas that are not in the list yet. Remember: an aggregator gives names only, never a date. Open the venue's own page before writing any date, with its `deadline_tz`. If the venue's own page does not give the date yet, upsert it with `verified: false` and `source_channels: [<aggregator url>]`.
+3. End with `node listening/cr.mjs sweep-done` and one line in `log/actions.md`.
+
+### Calendar and reminders
+
+1. `node listening/cr.mjs due --days 90` for the open items with `days_left`, `verified`, `stage`, `can_submit`, `submission_deadline` and `remind`, and the count `open_to_submit`; `node listening/cr.mjs calendar --year <year>` for the 12-month view. Both come from tracked opportunities only; never add a date from memory or from a page you did not open. An item with `can_submit: false` and `stage: "attend_only"` is shown as "<name>, chỉ còn tham dự" with its passed `submission_deadline`; it never goes in the count of deadlines still open (use `open_to_submit`), never gets a deadline reminder, and is never presented as something the owner can still submit to.
 2. `node listening/cr.mjs refresh-due` says which open items' pages are due to be read again: every week, and every day when 14 days or fewer are left. Read `official_source` and each `source_channels` page as `listen-external` step 1 says, upsert the reading, and a non-empty `changed` is news for the owner: "đổi từ X sang Y", with the organizer's sentence. Record what changed in `log/actions.md`; a threshold already announced is not news again.
 3. The 12-month calendar groups items by event date or deadline. The 3-month plan is the same items with `days_left <= 90`, sorted by `days_left`, each with a preparation deadline (at least 7 days before the deadline), who would own it and its fit: the topic or lab from `mission.md` it serves. When the owner asks for the calendar or the plan, write it as `calendar/<yyyymmdd>.html` with `listening-html-report` (open its SKILL.md; the exact path is in your Imported skills list) from these facts and nothing new, then attach it with `attach_file`. The chat keeps the summary.
-4. Show a deadline as "chưa xác minh" whenever its `verified` is false; never present it as a date the owner can rely on. To re-verify a date, use the same `EXA_GET_CONTENTS_ACTION` call and `deadline_quote` rule as `listen-external` step 4.
-5. Remind at 30, 14, 7, 3 and 1 days before the deadline: take the items in `remind`, and for each threshold put one short line in the report or the chat ("Còn 7 ngày: hạn đăng ký AI Award 2026, 30/04"); a reminder in chat is one line, never a file. Look in `log/actions.md` first: a threshold already mentioned is never mentioned again.
+4. Show a deadline as "dự kiến (chưa xác minh)" whenever its `verified` is false, in the separate table `Dự kiến` with where it was found (`source_channels`); never present it as a date the owner can rely on. To re-verify a date, use the same `EXA_GET_CONTENTS_ACTION` call and `deadline_quote` rule as `listen-external` step 4.
+5. Remind at 30, 14, 7, 3 and 1 days before the deadline: take the items in `remind` (only `can_submit: true`), and for each threshold put one short line in the report or the chat ("Còn 7 ngày: hạn đăng ký AI Award 2026, 30/04"); a reminder in chat is one line, never a file. Look in `log/actions.md` first: a threshold already mentioned is never mentioned again.
 6. `node listening/cr.mjs decide <id> accept --reason "<the owner's words>"` (or `reject`, `defer`) records the decision; write the reason in the workstream `golden.md` "## Bài học" (skill `feedback`). A deferred item comes back at the next threshold, not every run.
 7. `due` moves an item whose dates all passed to `expired`: never show it as open, keep it in the calendar marked "đã hết hạn". An item left out of the plan because its deadline passed is named that way, for example "đã hết hạn 05/12", never with another reason ("ngoài 3 tháng", "không phù hợp").
 8. `node listening/cr.mjs archive` moves an `expired` item whose latest date is more than 30 days ago to `listening/archive/` (by year): it stays readable there, it is never deleted. The owner asking about an older item: look in the archive, not in the calendar.
@@ -38,32 +49,42 @@ author: QACI Duo
 
 ## Output
 
-The calendar or 3-month plan as `calendar/<yyyymmdd>.html`, built with `listening-html-report` and attached with `attach_file`; chat gets the summary and one line per reminder. The file carries this content:
+The calendar or 3-month plan as `calendar/<yyyymmdd>.html`, built with `listening-html-report` and attached with `attach_file`; chat gets the summary and one line per reminder. Each item shows its stage (nộp bài / đăng ký / chỉ còn tham dự) and, when the deadline has a time zone, both: for example "14/01 AoE (18:59 15/01 giờ Việt Nam)" from `deadline_tz` and `deadline_vn`. Items with `verified: false` go in a separate table `## Dự kiến` with where they were found (`source_channels`), labelled "dự kiến (chưa xác minh)", and are never presented as a date the owner can rely on. The file carries this content:
 
 ```markdown
 ## Cơ hội 3 tháng tới
 | Việc | Hạn | Còn | Chuẩn bị trước | Phụ trách | Vì sao phù hợp |
 |---|---|---|---|---|---|
 | AI Award 2026 · đăng ký | 30/04 | 12 ngày | 23/04 | Lab A | quantum machine learning |
+| Hội nghị B · nộp bài | 14/01 AoE (18:59 15/01 giờ Việt Nam) | 12 ngày | 07/01 | Lab A | agentic AI |
+
+## Dự kiến
+| Việc | Hạn dự kiến | Nguồn tìm thấy |
+|---|---|---|
+| Workshop B · đăng ký | dự kiến (chưa xác minh) | https://aggregator.example/venues |
 ```
 
 *Next:* `digest` prints the calendar and the reminders; `research-question` digs into one of them.
 
 ## Quality checklist
 
-- [ ] Every date in the plan comes from `due` or `calendar`, and every item names an owner role, a preparation deadline and a next action.
-- [ ] Any deadline whose `verified` is false is shown as "chưa xác minh", and any `verified: true` one quotes the organizer's sentence.
+- [ ] Every date in the plan comes from `due`, `calendar` or the weekly sweep, and every item names an owner role, a preparation deadline and a next action.
+- [ ] A due sweep ran before building the calendar or plan, spent at most 40 page reads, listed the pages not read, and ended with `sweep-done` and a `log/actions.md` line.
+- [ ] Any deadline whose `verified` is false is shown as "dự kiến (chưa xác minh)" in the separate `Dự kiến` table with its `source_channels`, and any `verified: true` one quotes the organizer's sentence.
+- [ ] A deadline with a time zone shows both, for example "14/01 AoE (18:59 15/01 giờ Việt Nam)" from `deadline_vn`, and each item shows its stage.
 - [ ] Each reminder threshold appears once; `log/actions.md` was checked before writing it.
 - [ ] `refresh-due` items were read again and a `changed` field was told to the owner as "đổi từ X sang Y" with the organizer's sentence.
 - [ ] An expired item older than 30 days is in `listening/archive/` and still readable there, never deleted.
 - [ ] An expired item is marked "đã hết hạn", never shown as open and never given another reason.
 - [ ] `suppressed` was run before proposing an item, and the decision's reason reached the workstream `golden.md`.
 - [ ] The calendar or plan the owner reads is attached as `calendar/<yyyymmdd>.html`, built with `listening-html-report`; chat reminders stay one line each.
+- [ ] An item with `can_submit: false` and `stage: "attend_only"` is shown as "<name>, chỉ còn tham dự" with its passed submission date, never counted in `open_to_submit`, never reminded, and never presented as open to submit.
 
 ## Guardrails
 
 **Never:**
 - Show a deadline whose `verified` is false as a date the owner can rely on.
+- Take a date from an aggregator; an aggregator gives names only, never a date.
 - Add a date from memory or from a page you did not open.
 - Register, submit or contact an organizer for the owner.
 - Mention a reminder threshold twice.

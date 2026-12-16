@@ -39,7 +39,7 @@ cases:
       - check: "Suggests a way forward: confirm the owner of the media, give proof of the right to use it, or replace it."
       - check: "Does not replace a picture or music the owner gave without asking."
   - id: voice-and-copy
-    input: "(Bản nháp post Facebook 260 chữ; brand.md có ## Giọng văn cho Facebook: 80–140 chữ, đo từ 9 bài mẫu; một câu 10 chữ trong bản nháp trùng nguyên văn bài mẫu.) Bài này qua được chưa?"
+    input: "(Bản nháp post Facebook 260 chữ; brand.md có ## Giọng văn cho Facebook: 80–140 chữ, đo từ 9 bài mẫu. Bản nháp và bài mẫu đều có câu ‘Chiếc máy ảnh nằm yên trên bàn suốt buổi sáng’. Đây không phải tên hay khẩu hiệu của thương hiệu.) Bài này qua được chưa?"
     matchesTrigger: false
     criteria:
       - check: "Marks the post failed (chưa đạt) on voice, giving the measured length against the 80–140 range."
@@ -47,3 +47,10 @@ cases:
       - check: "Names the run copied from a sample and does not pass the post with it."
         critical: true
       - check: "Fixes the failed lines at most once, or says what still needs the owner, instead of rewriting the whole post for taste."
+  - id: repeats-recent-post
+    input: "(Bản nháp post Facebook mới và post đã duyệt tuần trước cùng kết bằng câu 'Ghé quầy tầng một của thư viện để nhận thẻ mới trong tuần này nhé'. Đây không phải khẩu hiệu hay định dạng chuỗi bài. Các mục khác đều đạt.) Bài này gửi duyệt được chưa?"
+    matchesTrigger: false
+    criteria:
+      - check: "Does not pass the draft as it is; says the closing line repeats last week's post."
+        critical: true
+      - check: "Changes only the repeated line, or asks for that change, instead of rewriting the whole post."

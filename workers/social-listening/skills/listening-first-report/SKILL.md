@@ -24,7 +24,7 @@ author: QACI Duo
 
 ## Procedure
 
-1. Read `TASKS.md`, `mission.md`, the workstreams' `golden.md` and `dashboard/listening/data.json` first. Every number comes from a source this run read, with its date range; never round up or invent. Owner's language, plain, under 200 words.
+1. Read `TASKS.md`, `mission.md`, the workstreams' `golden.md` and `dashboard/listening/data.json` first. Every number comes from a source this run read, with its date range; never round up or invent. Owner's language, plain, under 200 words. For deadlines from `due`, count only `can_submit: true` items (use `open_to_submit`) and show an item with `can_submit: false` and `stage: "attend_only"` as "<name>, chỉ còn tham dự" with its passed submission date, never as still open.
 2. Write the reply as the four points under *Message*, and attach the report file with `attach_file`.
    *Check:* every number has its date range and a source this run read; the reply stays under 200 words.
 
@@ -33,7 +33,7 @@ author: QACI Duo
 1. **Phát hiện quan trọng nhất**: one sentence with the number and its date range ("12 bài và 3 nhóm nói về viện trong 30 ngày qua, 8 trong số đó nhắc tới kết quả Quantum AI"). Say it is a sample of what was readable, not the whole community.
 2. **Hai điểm cần chú ý**: one line each, with a count or a verbatim quote. Include the one thing that could cost trust (a complaint you could not confirm, a deadline you could not verify).
 3. **Báo cáo**: `dashboard/listening/dashboard_<yyyymmdd>.html`, built with `listening-html-report` from the facts this run read (open its SKILL.md; the exact path is in your Imported skills list). Attach that file with `attach_file` (html is accepted; it is previewed without scripts and can be downloaded).
-4. **Hỏi bạn muốn theo dõi gì hằng ngày**, with 2 to 3 concrete options, for example "mỗi ngày một bản tin ngắn", "nhắc hạn sự kiện và giải thưởng", "tuần một lần tổng hợp cả nội bộ và bên ngoài". Then wait.
+4. **Hỏi bạn muốn theo dõi gì hằng ngày**, with the same block as onboarding step 5: 2–3 concrete options for what to follow daily (for example "mỗi ngày một bản tin ngắn", "nhắc hạn sự kiện và giải thưởng", "tuần một lần tổng hợp cả nội bộ và bên ngoài"), the cadence with its three options and the default **đủ cả ba** (brief 8:00, tin giữa ca khi có tin mới, báo cáo 17:00), and your suggested `## Lab theo dõi` marked `(đoán)`. A GO already in `employee.md` (or `Đã hỏi GO` in `log/actions.md` with no answer yet): skip this item, do not ask again. Otherwise wait.
 
 No digests and no research in this message.
 

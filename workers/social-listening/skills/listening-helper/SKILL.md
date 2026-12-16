@@ -1,7 +1,7 @@
 ---
 name: listening-helper
 title: Install the listening helper (cr.mjs)
-description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v7, save the block whole, and never edit it by hand.
+description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v8, save the block whole, and never edit it by hand.
 triggers: cr.mjs missing, install cr.mjs, listening helper, helper script, cr version, save cr.mjs, helper missing
 tags: helper, scripts
 license: Unspecified
@@ -12,34 +12,34 @@ author: QACI Duo
 
 ## When to use
 
-- A run's first step prints an error, a missing file, or a version other than `cr v7`.
+- A run's first step prints an error, a missing file, or a version other than `cr v8`.
 - **Not for:** reading the procedure. The procedure is in the job skills; this skill only carries the script.
 
 ## Inputs
 
 | Input | Required | Default |
 |---|---|---|
-| `node listening/cr.mjs version` output | yes | file missing or not `cr v7`: save the block below |
+| `node listening/cr.mjs version` output | yes | file missing or not `cr v8`: save the block below |
 
 ## Procedure
 
-1. Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v7`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v7"}`. Never edit the script by hand; a newer skill version replaces it whole.
+1. Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v8`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v8"}`. Never edit the script by hand; a newer skill version replaces it whole.
 2. Run `node listening/cr.mjs selftest` once after saving; its last line must be `selftest ok`.
-   *Check:* `version` prints `{"version": "cr v7"}` and the selftest's last line is `selftest ok`; any other answer: save the block again once, still wrong: tell the owner in one line.
+   *Check:* `version` prints `{"version": "cr v8"}` and the selftest's last line is `selftest ok`; any other answer: save the block again once, still wrong: tell the owner in one line.
 
 ### Script
 
-`listening-onboarding`, `listening-first-run`, `listen-internal`, `listen-external`, `sentiment-themes`, `opportunities`, `digest` and `feedback` all call these commands; `listen-papers` runs `papers-fetch` (arXiv, Hugging Face Daily Papers, GitHub), `papers-rank` (no network; merges sources and takes a GitHub link from the arXiv comment or summary when there is no repo yet) and `papers-vet` (trust check of the top items). The first line and the command list below are the contract.
+`listening-onboarding`, `listening-first-run`, `listen-internal`, `listen-external`, `sentiment-themes`, `opportunities`, `digest` and `feedback` all call these commands; `opportunities` also uses `sources [--areas a,b] [--year YYYY]` (the default map of labs, conferences and aggregators merged with `listening/sources.json`), `source-add <file.json>` and `sweep-done`, and `due` adds `deadline_vn` (the registration deadline at 23:59 in `deadline_tz`, in Vietnam time) and `source_channels` to each open item; `listen-papers` runs `papers-fetch` (arXiv, Hugging Face Daily Papers, GitHub), `papers-rank` (no network; merges sources and takes a GitHub link from the arXiv comment or summary when there is no repo yet) and `papers-vet` (trust check of the top items). The first line and the command list below are the contract.
 
 ```js
-// social-listening-script cr v7 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
+// social-listening-script cr v8 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
 // One command per run. Prints one JSON object on stdout and exits 0; on bad input prints {"error": "..."} and exits 1.
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync, renameSync } from "node:fs";
 import { join, isAbsolute, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
-const VERSION = "cr v7";
+const VERSION = "cr v8";
 const TZ = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const nowIso = () => new Date().toISOString();
@@ -49,6 +49,21 @@ const dayOf = (v) => String(v ?? "").slice(0, 10);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(String(v ?? "").trim());
 const iso = (v) => (isDate(v) ? dayOf(v) : null);
 const dayNum = (v) => Date.parse(`${dayOf(v)}T00:00:00Z`) / DAY;
+const pad2 = (n) => String(n).padStart(2, "0");
+const tzOffset = (tz) => {
+  if (tz === "AoE") return -12;
+  if (tz === "UTC") return 0;
+  const match = /^UTC([+-])(0?[0-9]|1[0-4])$/.exec(String(tz ?? ""));
+  return match ? (match[1] === "-" ? -1 : 1) * Number(match[2]) : null;
+};
+/** The registration deadline's 23:59 in its own zone, written in Vietnam time. */
+function deadlineVn(dateValue, tz) {
+  const date = iso(dateValue), offset = tzOffset(tz);
+  if (!date || offset === null) return null;
+  const [y, m, d] = date.split("-").map(Number);
+  const at = new Date(Date.UTC(y, m - 1, d, 23 + (7 - offset), 59));
+  return `${at.getUTCFullYear()}-${pad2(at.getUTCMonth() + 1)}-${pad2(at.getUTCDate())} ${pad2(at.getUTCHours())}:${pad2(at.getUTCMinutes())}`;
+}
 const DECISIONS = { accept: "accepted", reject: "rejected", defer: "deferred" };
 const INSIGHT_SOURCES = new Set(["internal", "external", "cross_source"]);
 const SENSITIVITY = new Set(["public", "internal", "confidential"]);
@@ -73,6 +88,7 @@ const P = (root) => ({
   digest: join(root, "digest"),
   digestArchive: join(root, "digest/archive"),
   inbox: join(root, "inbox"),
+  sources: join(root, "listening/sources.json"),
 });
 const readText = (path, fallback = "") => (existsSync(path) ? readFileSync(path, "utf8") : fallback);
 const readJson = (path, fallback) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return fallback; } };
@@ -167,6 +183,7 @@ function opportunityProblems(o) {
   else if (o?.verified === true && (typeof o?.deadline_quote !== "string" || !o.deadline_quote.trim() || o.deadline_quote.length > 500)) p.push("deadline_quote");
   for (const f of ["eligibility", "relevant_topics", "benefits", "risks", "recommended_actions"]) if (o?.[f] != null && !Array.isArray(o[f])) p.push(f);
   if (o?.source_channels !== undefined && !webLinks(o.source_channels)) p.push("source_channels");
+  if (o?.deadline_tz != null && tzOffset(o.deadline_tz) === null) p.push("deadline_tz must be AoE, UTC or UTC±H");
   p.push(...littleKnownProblems(o));
   return p;
 }
@@ -279,15 +296,20 @@ function due(root, flags = {}) {
       expired.push({ opportunity_id: o.opportunity_id, name: o.name, event_date: o.event_date, registration_deadline: o.registration_deadline });
       continue;
     }
-    const dueDate = future[0] ?? null;
+    const submission = iso(o.registration_deadline);
+    const event = iso(o.event_date);
+    const canSubmit = !!submission && dayNum(submission) >= todayNum;
+    const stage = canSubmit ? "submit" : submission ? "attend_only" : "event";
+    const dueDate = canSubmit ? submission : event;
     const daysLeft = dueDate ? Math.round(dayNum(dueDate) - todayNum) : null;
     if (daysLeft !== null && daysLeft > days) continue;
-    open.push({ opportunity_id: o.opportunity_id, name: o.name, type: o.type, due: dueDate, days_left: daysLeft, status: o.status, verified: o.verified === true, official_source: o.official_source ?? null });
-    if (daysLeft !== null && ([30, 14, 7, 3, 1].includes(daysLeft) || daysLeft <= 3)) remind.push({ opportunity_id: o.opportunity_id, name: o.name, due: dueDate, days_left: daysLeft, verified: o.verified === true });
+    open.push({ opportunity_id: o.opportunity_id, name: o.name, type: o.type, due: dueDate, days_left: daysLeft, stage, can_submit: canSubmit, submission_deadline: submission, deadline_vn: deadlineVn(o.registration_deadline, o.deadline_tz), source_channels: Array.isArray(o.source_channels) ? o.source_channels : [], status: o.status, verified: o.verified === true, official_source: o.official_source ?? null });
+    if (canSubmit && daysLeft !== null && ([30, 14, 7, 3, 1].includes(daysLeft) || daysLeft <= 3)) remind.push({ opportunity_id: o.opportunity_id, name: o.name, due: dueDate, days_left: daysLeft, verified: o.verified === true });
   }
   if (touched) writeJson(P(root).opportunities, { opportunities: list });
   open.sort((a, b) => (a.days_left ?? Infinity) - (b.days_left ?? Infinity));
-  return { as_of: today(), window_days: days, open, expired, remind };
+  const openToSubmit = open.filter((item) => item.can_submit).length;
+  return { as_of: today(), window_days: days, open, expired, remind, open_to_submit: openToSubmit };
 }
 
 function calendar(root, flags = {}) {
@@ -926,6 +948,181 @@ async function papersVet(root, target, flags) {
   return { as_of: today(), items, dropped, errors };
 }
 
+// ---------------------------------------------------------------- sources map
+const DEFAULT_SOURCES = {
+  areas: [
+    {"key":"ai","label":"AI","keywords":["machine learning","large language model","foundation model","computer vision"]},
+    {"key":"agentic-ai","label":"Agentic AI","keywords":["AI agent","agentic","multi-agent","tool use","computer use"]},
+    {"key":"physical-ai","label":"Physical AI","keywords":["robotics","humanoid","embodied AI","vision-language-action","world model"]},
+    {"key":"quantum","label":"Quantum","keywords":["quantum computing","quantum error correction","qubit","quantum algorithm"]},
+    {"key":"cyber","label":"Cyber Security","keywords":["cyber security","vulnerability","post-quantum cryptography","threat intelligence"]}
+  ],
+  labs: [
+    {"id":"google-deepmind","name":"Google DeepMind","org":"Google","kind":"industry","areas":["ai","agentic-ai","physical-ai"],"url":"https://deepmind.google/discover/blog/"},
+    {"id":"openai","name":"OpenAI Research","org":"OpenAI","kind":"industry","areas":["ai","agentic-ai"],"url":"https://openai.com/news/research/"},
+    {"id":"anthropic","name":"Anthropic Research","org":"Anthropic","kind":"industry","areas":["ai","agentic-ai"],"url":"https://www.anthropic.com/research"},
+    {"id":"meta-fair","name":"Meta FAIR","org":"Meta","kind":"industry","areas":["ai"],"url":"https://ai.meta.com/research/"},
+    {"id":"microsoft-research","name":"Microsoft Research","org":"Microsoft","kind":"industry","areas":["ai","agentic-ai"],"url":"https://www.microsoft.com/en-us/research/"},
+    {"id":"nvidia-research","name":"NVIDIA Research","org":"NVIDIA","kind":"industry","areas":["ai","physical-ai"],"url":"https://research.nvidia.com/"},
+    {"id":"mistral","name":"Mistral AI","org":"Mistral AI","kind":"industry","areas":["ai"],"url":"https://mistral.ai/news"},
+    {"id":"deepseek","name":"DeepSeek","org":"DeepSeek","kind":"industry","areas":["ai"],"url":"https://github.com/deepseek-ai"},
+    {"id":"qwen","name":"Qwen","org":"Alibaba","kind":"industry","areas":["ai","agentic-ai"],"url":"https://qwenlm.github.io/blog/"},
+    {"id":"stanford-sail","name":"Stanford AI Lab (SAIL)","org":"Stanford University","kind":"university","areas":["ai"],"url":"https://ai.stanford.edu/"},
+    {"id":"stanford-hai","name":"Stanford HAI","org":"Stanford University","kind":"university","areas":["ai"],"url":"https://hai.stanford.edu/news"},
+    {"id":"berkeley-bair","name":"BAIR","org":"UC Berkeley","kind":"university","areas":["ai"],"url":"https://bair.berkeley.edu/blog/"},
+    {"id":"mit-csail","name":"MIT CSAIL","org":"MIT","kind":"university","areas":["ai","physical-ai","cyber"],"url":"https://www.csail.mit.edu/news"},
+    {"id":"cmu-mld","name":"CMU Machine Learning Department","org":"Carnegie Mellon University","kind":"university","areas":["ai"],"url":"https://www.ml.cmu.edu/"},
+    {"id":"mila","name":"Mila","org":"Mila - Quebec AI Institute","kind":"institute","areas":["ai"],"url":"https://mila.quebec/en/news"},
+    {"id":"vector-institute","name":"Vector Institute","org":"Vector Institute","kind":"institute","areas":["ai"],"url":"https://vectorinstitute.ai/"},
+    {"id":"ntu-mmlab","name":"NTU MMLab / S-Lab","org":"Nanyang Technological University","kind":"university","areas":["ai"],"url":"https://www.mmlab-ntu.com/"},
+    {"id":"hkuds","name":"HKUDS (Data Intelligence Lab)","org":"The University of Hong Kong","kind":"university","areas":["ai","agentic-ai"],"url":"https://github.com/HKUDS"},
+    {"id":"microsoft-autogen","name":"AutoGen","org":"Microsoft","kind":"industry","areas":["agentic-ai"],"url":"https://github.com/microsoft/autogen"},
+    {"id":"langchain","name":"LangChain","org":"LangChain","kind":"industry","areas":["agentic-ai"],"url":"https://blog.langchain.com/"},
+    {"id":"princeton-nlp","name":"Princeton NLP","org":"Princeton University","kind":"university","areas":["agentic-ai","ai"],"url":"https://princeton-nlp.github.io/"},
+    {"id":"swe-agent","name":"SWE-agent","org":"Princeton University and Stanford University","kind":"university","areas":["agentic-ai"],"url":"https://github.com/SWE-agent"},
+    {"id":"stanford-nlp","name":"Stanford NLP Group","org":"Stanford University","kind":"university","areas":["agentic-ai","ai"],"url":"https://nlp.stanford.edu/"},
+    {"id":"cmu-webarena","name":"WebArena","org":"Carnegie Mellon University","kind":"university","areas":["agentic-ai"],"url":"https://github.com/web-arena-x"},
+    {"id":"osu-nlp","name":"OSU NLP Group","org":"The Ohio State University","kind":"university","areas":["agentic-ai"],"url":"https://github.com/OSU-NLP-Group"},
+    {"id":"metagpt","name":"MetaGPT","org":"FoundationAgents","kind":"industry","areas":["agentic-ai"],"url":"https://github.com/FoundationAgents/MetaGPT"},
+    {"id":"salesforce-ai","name":"Salesforce AI Research","org":"Salesforce","kind":"industry","areas":["agentic-ai","ai"],"url":"https://www.salesforce.com/blog/category/ai-research/"},
+    {"id":"nvidia-gear","name":"NVIDIA GEAR Lab","org":"NVIDIA","kind":"industry","areas":["physical-ai"],"url":"https://research.nvidia.com/labs/gear/"},
+    {"id":"gemini-robotics","name":"Gemini Robotics","org":"Google DeepMind","kind":"industry","areas":["physical-ai"],"url":"https://deepmind.google/models/gemini-robotics/"},
+    {"id":"physical-intelligence","name":"Physical Intelligence","org":"Physical Intelligence","kind":"industry","areas":["physical-ai"],"url":"https://www.physicalintelligence.company/blog"},
+    {"id":"skild-ai","name":"Skild AI","org":"Skild AI","kind":"industry","areas":["physical-ai"],"url":"https://www.skild.ai/"},
+    {"id":"figure-ai","name":"Figure","org":"Figure AI","kind":"industry","areas":["physical-ai"],"url":"https://www.figure.ai/news"},
+    {"id":"toyota-research","name":"Toyota Research Institute","org":"Toyota","kind":"industry","areas":["physical-ai"],"url":"https://www.tri.global/news"},
+    {"id":"world-labs","name":"World Labs","org":"World Labs","kind":"industry","areas":["physical-ai","ai"],"url":"https://www.worldlabs.ai/blog"},
+    {"id":"unitree","name":"Unitree Robotics","org":"Unitree","kind":"industry","areas":["physical-ai"],"url":"https://www.unitree.com/"},
+    {"id":"agibot","name":"AgiBot","org":"AgiBot","kind":"industry","areas":["physical-ai"],"url":"https://www.agibot.com/"},
+    {"id":"stanford-svl","name":"Stanford Vision and Learning Lab","org":"Stanford University","kind":"university","areas":["physical-ai","ai"],"url":"https://svl.stanford.edu/"},
+    {"id":"berkeley-rail","name":"Berkeley RAIL","org":"UC Berkeley","kind":"university","areas":["physical-ai"],"url":"https://rail.eecs.berkeley.edu/"},
+    {"id":"cmu-ri","name":"CMU Robotics Institute","org":"Carnegie Mellon University","kind":"university","areas":["physical-ai"],"url":"https://www.ri.cmu.edu/news/"},
+    {"id":"google-quantum-ai","name":"Google Quantum AI","org":"Google","kind":"industry","areas":["quantum"],"url":"https://quantumai.google/"},
+    {"id":"ibm-quantum","name":"IBM Quantum","org":"IBM","kind":"industry","areas":["quantum"],"url":"https://www.ibm.com/quantum/blog"},
+    {"id":"azure-quantum","name":"Azure Quantum","org":"Microsoft","kind":"industry","areas":["quantum"],"url":"https://quantum.microsoft.com/"},
+    {"id":"aws-quantum","name":"AWS Center for Quantum Computing","org":"Amazon","kind":"industry","areas":["quantum"],"url":"https://aws.amazon.com/blogs/quantum-computing/"},
+    {"id":"quantinuum","name":"Quantinuum","org":"Quantinuum","kind":"industry","areas":["quantum","cyber"],"url":"https://www.quantinuum.com/news"},
+    {"id":"ionq","name":"IonQ","org":"IonQ","kind":"industry","areas":["quantum"],"url":"https://ionq.com/news"},
+    {"id":"psiquantum","name":"PsiQuantum","org":"PsiQuantum","kind":"industry","areas":["quantum"],"url":"https://www.psiquantum.com/news"},
+    {"id":"quera","name":"QuEra","org":"QuEra Computing","kind":"industry","areas":["quantum"],"url":"https://www.quera.com/news"},
+    {"id":"pasqal","name":"Pasqal","org":"Pasqal","kind":"industry","areas":["quantum"],"url":"https://www.pasqal.com/news/"},
+    {"id":"quandela","name":"Quandela","org":"Quandela","kind":"industry","areas":["quantum"],"url":"https://www.quandela.com/news/"},
+    {"id":"caltech-iqim","name":"IQIM","org":"Caltech","kind":"university","areas":["quantum"],"url":"https://iqim.caltech.edu/"},
+    {"id":"mit-cqe","name":"MIT Center for Quantum Engineering","org":"MIT","kind":"university","areas":["quantum"],"url":"https://cqe.mit.edu/"},
+    {"id":"waterloo-iqc","name":"Institute for Quantum Computing","org":"University of Waterloo","kind":"university","areas":["quantum"],"url":"https://uwaterloo.ca/institute-for-quantum-computing/"},
+    {"id":"qutech","name":"QuTech","org":"TU Delft","kind":"university","areas":["quantum"],"url":"https://qutech.nl/news/"},
+    {"id":"nus-cqt","name":"Centre for Quantum Technologies","org":"National University of Singapore","kind":"university","areas":["quantum"],"url":"https://www.cqt.sg/"},
+    {"id":"princeton-quantum","name":"Princeton Quantum Initiative","org":"Princeton University","kind":"university","areas":["quantum"],"url":"https://quantum.princeton.edu/"},
+    {"id":"google-project-zero","name":"Project Zero","org":"Google","kind":"industry","areas":["cyber"],"url":"https://googleprojectzero.blogspot.com/"},
+    {"id":"google-threat-intel","name":"Google Threat Intelligence (Mandiant)","org":"Google","kind":"industry","areas":["cyber"],"url":"https://cloud.google.com/blog/topics/threat-intelligence"},
+    {"id":"msrc","name":"Microsoft Security Response Center","org":"Microsoft","kind":"industry","areas":["cyber"],"url":"https://msrc.microsoft.com/blog/"},
+    {"id":"cisco-talos","name":"Cisco Talos","org":"Cisco","kind":"industry","areas":["cyber"],"url":"https://blog.talosintelligence.com/"},
+    {"id":"securelist","name":"Kaspersky GReAT (Securelist)","org":"Kaspersky","kind":"industry","areas":["cyber"],"url":"https://securelist.com/"},
+    {"id":"viettel-cyber","name":"Viettel Cyber Security","org":"Viettel","kind":"industry","areas":["cyber"],"url":"https://viettelcybersecurity.com/"},
+    {"id":"nist-csrc","name":"NIST Computer Security Resource Center","org":"NIST","kind":"government","areas":["cyber","quantum"],"url":"https://csrc.nist.gov/news"},
+    {"id":"cisa","name":"CISA","org":"U.S. Cybersecurity and Infrastructure Security Agency","kind":"government","areas":["cyber","agentic-ai"],"url":"https://www.cisa.gov/news-events/news"},
+    {"id":"cmu-cylab","name":"CyLab","org":"Carnegie Mellon University","kind":"university","areas":["cyber"],"url":"https://www.cylab.cmu.edu/news/"},
+    {"id":"eth-comsec","name":"COMSEC","org":"ETH Zurich","kind":"university","areas":["cyber"],"url":"https://comsec.ethz.ch/"},
+    {"id":"rub-casa","name":"CASA","org":"Ruhr University Bochum","kind":"university","areas":["cyber"],"url":"https://casa.rub.de/en/"}
+  ],
+  conferences: [
+    {"id":"icml","name":"ICML","areas":["ai","agentic-ai"],"dates_url":"https://icml.cc/Conferences/{Y}/Dates"},
+    {"id":"neurips","name":"NeurIPS","areas":["ai","agentic-ai"],"dates_url":"https://neurips.cc/Conferences/{Y}/Dates"},
+    {"id":"iclr","name":"ICLR","areas":["ai","agentic-ai"],"dates_url":"https://iclr.cc/Conferences/{Y}/Dates"},
+    {"id":"cvpr","name":"CVPR","areas":["ai","physical-ai"],"dates_url":"https://cvpr.thecvf.com/Conferences/{Y}/Dates"},
+    {"id":"ijcai","name":"IJCAI","areas":["ai","agentic-ai"],"dates_url":"https://{Y}.ijcai.org/"},
+    {"id":"aaai","name":"AAAI","areas":["ai","agentic-ai"],"dates_url":"https://aaai.org/conference/aaai/aaai-{YY}/"},
+    {"id":"colm","name":"COLM","areas":["agentic-ai","ai"],"dates_url":"https://colmweb.org/"},
+    {"id":"icra","name":"ICRA","areas":["physical-ai"],"dates_url":"https://{Y}.ieee-icra.org/"},
+    {"id":"rss","name":"Robotics: Science and Systems (RSS)","areas":["physical-ai"],"dates_url":"https://roboticsconference.org/"},
+    {"id":"corl","name":"CoRL","areas":["physical-ai"],"dates_url":"https://www.corl.org/"},
+    {"id":"qip","name":"QIP","areas":["quantum"],"dates_url":"https://qipconference.org/{Y}/"},
+    {"id":"ieee-qce","name":"IEEE Quantum Week (QCE)","areas":["quantum"],"dates_url":"https://qce.quantum.ieee.org/{Y}/"},
+    {"id":"usenix-security","name":"USENIX Security","areas":["cyber"],"dates_url":"https://www.usenix.org/conference/usenixsecurity{YY}/call-for-papers"},
+    {"id":"ndss","name":"NDSS","areas":["cyber","quantum"],"dates_url":"https://www.ndss-symposium.org/ndss{Y}/"},
+    {"id":"acm-ccs","name":"ACM CCS","areas":["cyber"],"dates_url":"https://www.sigsac.org/ccs/CCS{Y}/"},
+    {"id":"ieee-sp","name":"IEEE S&P","areas":["cyber"],"dates_url":"https://www.ieee-security.org/TC/SP{Y}/cfpapers.html"}
+  ],
+  aggregators: [
+    {"id":"ccfddl","name":"CCF Deadlines","areas":["ai","agentic-ai","physical-ai","cyber"],"url":"https://github.com/ccfddl/ccf-deadlines"},
+    {"id":"sec-deadlines","name":"Security & Privacy Deadlines","areas":["cyber"],"url":"https://sec-deadlines.github.io/"},
+    {"id":"hf-ai-deadlines","name":"Hugging Face AI Deadlines","areas":["ai","agentic-ai"],"url":"https://huggingface.co/spaces/huggingface/ai-deadlines"},
+    {"id":"quantum-info","name":"quantum.info conference list","areas":["quantum"],"url":"https://quantum.info/conf/{Y}.html"}
+  ]
+};
+const AREA_KEYS = DEFAULT_SOURCES.areas.map((area) => area.key);
+const fillYear = (template, year) => String(template ?? "").replace(/\{(YY|Y)\}/g, (_, token) => (token === "YY" ? String(year).slice(-2) : String(year)));
+const localSources = (root) => {
+  const raw = readJson(P(root).sources, {});
+  const store = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const list = (kind) => (Array.isArray(store[kind]) ? store[kind] : []).filter((item) => item && typeof item === "object" && item.id);
+  return { raw: store, labs: list("labs"), conferences: list("conferences"), aggregators: list("aggregators"), last_sweep: typeof store.last_sweep === "string" ? store.last_sweep : null };
+};
+const mergeEntries = (defaults, locals) => {
+  const byId = new Map();
+  for (const entry of defaults) byId.set(entry.id, { ...entry, origin: "default" });
+  for (const entry of locals) byId.set(entry.id, { ...entry, origin: "local" });
+  return [...byId.values()];
+};
+
+function sourcesMap(root, flags = {}) {
+  const yearValue = flags.year === undefined ? today().slice(0, 4) : String(flags.year);
+  if (!/^\d{4}$/.test(yearValue)) bad("--year needs YYYY");
+  const year = Number(yearValue);
+  const requested = flags.areas === undefined ? [...AREA_KEYS] : splitList(flags.areas);
+  if (!requested.length) bad(`--areas needs at least one of: ${AREA_KEYS.join(", ")}`);
+  for (const key of requested) if (!AREA_KEYS.includes(key)) bad(`unknown area "${key}"; valid areas: ${AREA_KEYS.join(", ")}`);
+  const pick = (defaults, locals) => mergeEntries(defaults, locals)
+    .filter((entry) => Array.isArray(entry.areas) && entry.areas.some((key) => requested.includes(key)))
+    .map((entry) => ({ ...entry, areas: entry.areas.filter((key) => requested.includes(key)) }));
+  const local = localSources(root);
+  const labs = pick(DEFAULT_SOURCES.labs, local.labs);
+  const conferences = pick(DEFAULT_SOURCES.conferences, local.conferences).map((entry) => ({
+    ...entry, pages: [year, year + 1].map((value) => ({ year: value, url: fillYear(entry.dates_url, value) })),
+  }));
+  const aggregators = pick(DEFAULT_SOURCES.aggregators, local.aggregators).map((entry) => ({ ...entry, url: fillYear(entry.url, year) }));
+  const areas = DEFAULT_SOURCES.areas.filter((area) => requested.includes(area.key));
+  const lastSweep = local.last_sweep;
+  const age = lastSweep ? dayNum(today()) - dayNum(lastSweep) : NaN;
+  return { as_of: today(), year, areas, labs, conferences, aggregators, last_sweep: lastSweep, sweep_due: !Number.isFinite(age) || age >= 7 };
+}
+
+function addSource(root, file) {
+  if (!file) bad("source-add needs a path to a JSON file");
+  const input = readJson(file, undefined);
+  if (!input || typeof input !== "object" || Array.isArray(input)) bad(`cannot read a JSON object from ${file}`);
+  if (!["lab", "conference", "aggregator"].includes(input.type)) bad("type must be lab, conference or aggregator");
+  if (typeof input.id !== "string" || !/^[a-z0-9][a-z0-9-]{1,59}$/.test(input.id)) bad("id must be 2-60 lowercase letters, digits or hyphens");
+  if (typeof input.name !== "string" || !input.name.trim() || input.name.length > 120) bad("name must be non-empty and at most 120 characters");
+  if (!Array.isArray(input.areas) || !input.areas.length) bad("areas must be a non-empty list of area keys");
+  for (const area of input.areas) if (typeof area !== "string" || !AREA_KEYS.includes(area)) bad(`areas has unknown key "${area}"; valid areas: ${AREA_KEYS.join(", ")}`);
+  const https = (value) => typeof value === "string" && /^https:\/\//.test(value);
+  if (input.type === "lab") {
+    if (typeof input.org !== "string" || !input.org.trim()) bad("org must be non-empty");
+    if (!["industry", "university", "institute", "government"].includes(input.kind)) bad("kind must be industry, university, institute or government");
+    if (!https(input.url)) bad("url must start with https://");
+  } else if (input.type === "conference") {
+    if (!https(input.dates_url)) bad("dates_url must start with https://");
+  } else if (!https(input.url)) bad("url must start with https://");
+  const local = localSources(root);
+  const key = { lab: "labs", conference: "conferences", aggregator: "aggregators" }[input.type];
+  const list = Array.isArray(local.raw[key]) ? [...local.raw[key]] : [];
+  const entry = { ...input };
+  delete entry.type;
+  const index = list.findIndex((item) => item?.id === entry.id);
+  const created = index < 0;
+  if (created) list.push(entry); else list[index] = entry;
+  writeJson(P(root).sources, { labs: [], conferences: [], aggregators: [], last_sweep: null, ...local.raw, [key]: list });
+  return { created, type: input.type, id: entry.id };
+}
+
+function sweepDone(root) {
+  const local = localSources(root);
+  const last_sweep = today();
+  writeJson(P(root).sources, { labs: [], conferences: [], aggregators: [], last_sweep: null, ...local.raw, last_sweep });
+  return { last_sweep };
+}
+
 // ---------------------------------------------------------------- dispatch
 function parseArgs(args) {
   const pos = [], flags = {};
@@ -943,6 +1140,9 @@ function execute(command, args, root) {
     case "version": return { version: VERSION };
     case "add-insight": return addInsight(root, pos[0]);
     case "upsert-opportunity": return upsertOpportunity(root, pos[0]);
+    case "sources": return sourcesMap(root, flags);
+    case "source-add": return addSource(root, pos[0]);
+    case "sweep-done": return sweepDone(root);
     case "due": return due(root, flags);
     case "calendar": return calendar(root, flags);
     case "refresh-due": return refreshDue(root);
@@ -970,7 +1170,7 @@ async function selftest() {
   const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
   try {
-    assert.equal(execute("version", [], dir).version, "cr v7", "version");
+    assert.equal(execute("version", [], dir).version, "cr v8", "version");
     write("inbox/README.md", "How to drop exports.\n");
     write("inbox/lab-a/2026-01-05.md", "Lab A met on Monday.\n");
     write("inbox/lab-a/2026-01-06.csv", "topic,count\nquantum,3\n");
@@ -1080,6 +1280,7 @@ async function selftest() {
     assert.equal(dueNow.open.length, 1, "one open opportunity in the window");
     assert.equal(dueNow.open[0].days_left, 14);
     assert.equal(dueNow.open[0].verified, false, "the reported state carries whether the date was verified");
+    assert.deepEqual([dueNow.open[0].stage, dueNow.open[0].can_submit, dueNow.open_to_submit], ["submit", true, 1], "an open deadline is counted for submission");
     assert.equal(dueNow.expired[0]?.name, "Old Award 2019", "the opportunity whose dates passed is expired");
     assert.equal(due(dir, { days: 7 }).remind.length, 0, "14 days out is outside a 7-day window");
     write("fixtures/opp-soon.json", opportunity({ name: "Soon Award", registration_deadline: day(3), official_source: "https://example.org/soon" }));
@@ -1220,6 +1421,9 @@ async function selftest() {
     assert.deepEqual(vetted.errors, []);
     await assert.rejects(papersVet(dir, "vet-missing", {}), /not found/);
 
+    const map = sourcesMap(dir, { year: "2027" });
+    assert.equal(map.conferences.find((item) => item.id === "icml").pages[0].url, "https://icml.cc/Conferences/2027/Dates", "sources resolves a conference dates page for the year");
+    assert.equal(deadlineVn("2027-01-14", "AoE"), "2027-01-15 18:59", "an AoE deadline converts to Vietnam time");
     assert.throws(() => execute("nonsense", [], dir), /unknown command/);
     assert.throws(() => addInsight(dir, ""), /needs a path/);
   } finally {
@@ -1244,15 +1448,15 @@ const [, , command, ...rest] = process.argv;
 ## Output
 
 ```text
-listening/cr.mjs đã lưu, phiên bản cr v7
-Đã kiểm: node listening/cr.mjs version trả {"version": "cr v7"}; selftest ok
+listening/cr.mjs đã lưu, phiên bản cr v8
+Đã kiểm: node listening/cr.mjs version trả {"version": "cr v8"}; selftest ok
 ```
 
 ## Quality checklist
 
-- [ ] The saved file prints `{"version": "cr v7"}` and its selftest ends with `selftest ok`.
+- [ ] The saved file prints `{"version": "cr v8"}` and its selftest ends with `selftest ok`.
 - [ ] The block was saved whole: not shortened, merged or edited, and nothing else sits at `listening/cr.mjs`.
-- [ ] A line in `shift.md` that named an older version now names `cr v7`.
+- [ ] A line in `shift.md` that named an older version now names `cr v8`.
 
 ## Guardrails
 
@@ -1268,4 +1472,4 @@ listening/cr.mjs đã lưu, phiên bản cr v7
 **Request:** "Kiểm tra cr version giúp mình."
 
 **Response outline:**
-- "Script đang là cr v7, bạn ạ, mình kiểm tra xong rồi. Có việc gì cần đọc tiếp thì bạn bảo mình nhé."
+- "Script đang là cr v8, bạn ạ, mình kiểm tra xong rồi. Có việc gì cần đọc tiếp thì bạn bảo mình nhé."

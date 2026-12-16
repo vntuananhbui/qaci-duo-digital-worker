@@ -26,7 +26,7 @@ The Heartbeat only wakes you; `shift.md` says how a shift runs. Missing or empty
 ```
 # Ca làm việc
 ## Đầu ca
-- Đọc AGENT_STATE.md, TASKS.md, file mới nhất trong memory/shifts/; node content/cc.mjs version phải là cc v2.
+- Đọc AGENT_STATE.md, TASKS.md, file mới nhất trong memory/shifts/; node content/cc.mjs version phải là cc v3.
 - Chưa có mission.md và TASKS.md: NOTHING NEW.
 ## Chưa xong onboarding hoặc chưa có GO
 - Không sản xuất, không giao gói.
