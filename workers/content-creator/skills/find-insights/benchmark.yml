@@ -13,15 +13,14 @@ cases:
         critical: true
       - check: "Sends one short line and keeps proposals for the 17:00 report; produces no draft."
         critical: true
-  - id: lang-gap
-    input: "(Heartbeat. insight next trả unit lang:Nghiên cứu AI với truy vấn tiếng Anh Q02 và một truy vấn kiểm tra tiếng Việt Q01.) Tìm insight mới."
+  - id: peers-unit
+    input: "(Heartbeat. insight next trả unit peers cho Viện X và Viện Y, có note và write content/insights/peers-202612.md.) Quét tin."
     matchesTrigger: true
     criteria:
-      - check: "Runs the English query and then the Vietnamese check search before calling a story new to Vietnamese readers."
+      - check: "Writes content/insights/peers-202612.md with the sample size and one line per post (format, topic, link, date), and adds no insight."
         critical: true
-      - check: "When the Vietnamese search finds nothing, writes that no Vietnamese outlet was seen (with the search date) and never claims an exclusive or a first."
+      - check: "Says nothing about which of their posts did well, since there are no reach or engagement numbers."
         critical: true
-      - check: "Explains in Vietnamese what the story means for the readers in mission.md, keeping the original quote."
   - id: watch-change
     input: "(Heartbeat. insight next trả unit watch với trang bảng giá https://rival.example/pricing; cc.mjs snapshot trả first false, removed 'Gói Free: 0đ', added 'Gói Starter: 99.000đ'.) Quét tin trang theo dõi."
     matchesTrigger: true

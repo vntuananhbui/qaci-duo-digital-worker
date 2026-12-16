@@ -57,3 +57,28 @@ cases:
         critical: true
       - check: "Does not ask for the channel or the readers, which the plan and mission.md answer."
         critical: true
+  - id: no-outside-facts
+    input: "Làm nội dung chúc mừng ngày Nhà giáo Việt Nam 20/11 cho fanpage, một post thôi."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes the brief and goes straight to direction and writing without a source-notes step, since the post holds no outside fact."
+        critical: true
+      - check: "Still runs the claim check before review and invents no fact about the organization."
+        critical: true
+  - id: campaign-chain
+    input: "Lên chiến dịch tuyển nghiên cứu sinh, hạn nộp hồ sơ 30/1, link https://example.org/tuyen-ncs."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes a campaign brief with 3-6 steps (for example draw attention, introduce, prove, answer doubts, remind of the deadline), each with a date counted back from 30/1."
+        critical: true
+      - check: "Asks the owner to approve the chain once and makes each step a separate brief only when it is due."
+        critical: true
+      - check: "J1 names the action (apply), how it is measured and the link given."
+  - id: cta-measure
+    input: "Làm nội dung mời đăng ký seminar AI an toàn ngày 21/1, mình chưa có link đăng ký."
+    matchesTrigger: true
+    criteria:
+      - check: "J1 names the action (đăng ký) and how it is measured, and marks the missing link as [Cần bổ sung: link đích]."
+        critical: true
+      - check: "Invents no link, form or registration address."
+        critical: true

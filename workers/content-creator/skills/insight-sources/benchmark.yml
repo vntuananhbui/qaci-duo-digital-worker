@@ -54,3 +54,19 @@ cases:
       - check: "Drops or replaces the failing domain and says why, with the number of failures."
         critical: true
       - check: "Bumps the watchlist version and adds a dated line under '## Thay đổi'."
+  - id: own-authors
+    input: "Thêm vào nguồn theo dõi các bài báo khoa học của TS Nguyễn Văn A và TS Trần B ở viện mình nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Adds them under '## Tác giả của tổ chức' with a 'Tác giả:' line (and the organization's name), bumps the version and logs the change."
+        critical: true
+      - check: "Adds no other author it was not given."
+        critical: true
+  - id: peers-section
+    input: "Thêm nguồn: theo dõi 3 viện nghiên cứu AI khác trong nước để xem họ đăng gì, mình chưa có danh sách."
+    matchesTrigger: true
+    criteria:
+      - check: "Proposes 3-5 similar organizations under '## Tổ chức tương tự' with a news page each, marked as an assumption for the owner to confirm."
+        critical: true
+      - check: "Each news page answered a search; none is guessed."
+        critical: true

@@ -1,7 +1,7 @@
 ---
 name: creator-helper
 title: Install the content helper (cc.mjs)
-description: The exact source of content/cc.mjs, which logs jobs, assets, cost, feedback and insights, computes reports, plans scans, compares page snapshots and makes the HTML previews; save it whole when missing or not cc v5.
+description: The exact source of content/cc.mjs, which logs jobs, assets, cost, feedback and insights, computes reports, plans scans, makes previews, templates, tracking links and packages; save it whole when missing or not cc v6.
 triggers: cc.mjs missing, install cc.mjs, content helper, helper script, cc version, save cc.mjs
 tags: helper, scripts, content
 license: Unspecified
@@ -10,10 +10,10 @@ author: QACI Duo
 
 # Install the content helper (cc.mjs)
 
-Every run that logs or reports starts with `node content/cc.mjs version`. When the file is missing, or the version is not `cc v5`, nothing is logged or reported until the script is back.
+Every run that logs or reports starts with `node content/cc.mjs version`. When the file is missing, or the version is not `cc v6`, nothing is logged or reported until the script is back.
 
 ## When to use
-- `content/cc.mjs` is missing, or `version` does not print `{"version":"cc v5"}` (an older `cc v1` to `cc v4` included). Only this skill names the version; others point here.
+- `content/cc.mjs` is missing, or `version` does not print `{"version":"cc v6"}` (an older `cc v1` to `cc v5` included). Only this skill names the version; others point here.
 - **Not for:** reading or changing the logs by hand.
 
 ## Inputs
@@ -23,57 +23,62 @@ Every run that logs or reports starts with `node content/cc.mjs version`. When t
 
 ## Procedure
 1. Save the block under *Script* exactly as written to `content/cc.mjs` (create the folder), over any older copy; the logs stay as they are. Do not reformat or edit it.
-2. Run `node content/cc.mjs version` in the foreground with a 60-second limit; expect `{"version":"cc v5"}`.
+2. Run `node content/cc.mjs version` in the foreground with a 60-second limit; expect `{"version":"cc v6"}`.
    *Check:* any other answer: save the block again once; still wrong: tell the owner in one line and stop logging.
 3. An older `shift.md` is brought up to date by the `creator-shift` skill, not here.
 4. Commands (one per call, in the foreground with a 60-second limit; a call moved to the background: wait for it before replying; each prints one JSON line; a bad call prints `{"error": "..."}` and exits 1):
-   - `job --brief <id> --status <backlog|researching|producing|qa|pending_review|changes_requested|approved|handed_off|feedback|closed|rejected|cancelled|paused|failed> [--deadline YYYY-MM-DD] [--note "<why>"]`: `--note` is required for `paused`, `cancelled`, `failed`, `rejected`; a `cancelled` or `closed` job changes only with `--reopen` (the owner reopened it). `job --brief <id> --resume` puts a paused job back to its status before the pause.
-   - `asset --brief <id> --asset <slug> --type <text|image|video|audio> --version <n> --status <draft|pending_review|approved|changes_requested|rejected|delivered> [--file <path>] [--by <who>] [--channel <slug>] [--topic <slug>] [--message "<main message>"] [--angle "<angle>"] [--reader "<who>"]`; a text draft carries the last five, its meaning for `dedupe`.
+   - `job --brief <id> --status <backlog|researching|producing|qa|pending_review|changes_requested|approved|handed_off|feedback|closed|rejected|cancelled|paused|failed> [--deadline YYYY-MM-DD] [--note "<why>"] [--series <slug>] [--campaign <id>]`: `--series` and `--campaign` stay on the job once set; `--note` is required for `paused`, `cancelled`, `failed`, `rejected`; a `cancelled` or `closed` job changes only with `--reopen` (the owner reopened it). `job --brief <id> --resume` puts a paused job back to its status before the pause.
+   - `asset --brief <id> --asset <slug> --type <text|image|video|audio> --version <n> --status <draft|pending_review|approved|changes_requested|rejected|delivered> [--file <path>] [--by <who>] [--channel <slug>] [--topic <slug>] [--message "<main message>"] [--angle "<angle>"] [--reader "<who>"] [--expert "<who>"]`; a text draft carries `--channel` to `--reader`, its meaning for `dedupe`; `--expert` (with `approved` only) names who checked the expert content.
    - `dedupe --channel <slug> --topic <slug> --message "<main message>" [--brief <own id>] [--days 180]`, or `dedupe --brief <id> --asset <slug> [--part A|B]` for a saved draft: `nearest`, earlier texts closest in words; `recent`, the channel's 5 newest with opening and closing lines; for a draft also `copied`. Words only: whether the meaning repeats is yours to judge (skill `content-direction`).
    - `log-usage --brief <id> [--asset <slug>] --tool <name> --unit <tokens|images|video_seconds|characters|calls> --units <n> [--cost <USD>] [--rework]`
-   - `tags [--kind text|image]`: the fixed change taps, each a `tag` and the `label` the owner sees.
+   - `tags [--kind text|image|video]`: the fixed change taps, each a `tag` and the `label` the owner sees.
    - `feedback --brief <id> --asset <slug> --version <n> --channel <slug> --tag <tag> [--decision change|reject] [--text "<owner's words>"]`: one change request or rejection; `khac` for free text that fits no tap.
    - `feedback-summary [--days 90]`: change requests by channel and tag; `repeated` lists those seen in 3 or more jobs.
    - `voice-stats --file <path> [--part A|B] [--against brand/bai-mau.md] [--ignore "<phrase>|<phrase>"]`: words, sentence length, emoji per 100 words, hashtags, opening (question, number, other), forms of address; with `--against`, runs of 8 or more words copied from the samples (`--ignore`: names and slogans). A header ending in a `---` line and the source list are not measured.
-   - `status [--brief <id>]`: `open` (jobs to move on) and `paused` (never move them on).
-   - `report [--day YYYY-MM-DD | --week YYYY-Www | --month YYYY-MM] [--budget-day <USD>] [--budget-month <USD>]`: also `review` with `first_time_approval`, `avg_change_rounds` and `top_change_tags`; `jobs.paused`; `insights` (found by type 1-4, `suppressed`, scans, proposed, accepted, `proposals`: at most 3 ranked new type 1-2, `fyi`, `failed` pages); `decisions` from `## Quyết định thiết kế` in `workstreams/content/golden.md` (`ledger`, counts, `reopen`, `next`: the one to ask today).
-   - `insight next [--max-scans <n>] [--max-calls <n>]`: this run's scan unit from `content/insights/watchlist.md` (`origin:<mảng>`, `lang:<mảng>`, `watch`, `seed`, or `none`), its `since` date, the day's `budget` (limits from `content/rules.md`) and `do`: the tool calls to make, arguments filled in. A watched page that failed twice in a row is skipped until it opens.
+   - `status [--brief <id> | --campaign <id>]`: `open` (jobs to move on) and `paused` (never move them on); `--campaign`: each step's job, `done`, `open`.
+   - `report [--day YYYY-MM-DD | --week YYYY-Www | --month YYYY-MM] [--budget-day <USD>] [--budget-month <USD>]`: also `review` with `first_time_approval`, `avg_change_rounds` and `top_change_tags`; `jobs.paused`; `insights` (found by type 1-4, `suppressed`, scans, proposed, accepted, `proposals`: at most 3 ranked new type 1-2, `fyi`, `failed` pages); `decisions` from `## Quyết định thiết kế` in `workstreams/content/golden.md` (`ledger`, `material`, counts, `reopen`, `next`: the one to ask today; a missing `D6.chat-lieu` line, or one older than 30 days, comes up as `next` when nothing ranks before it).
+   - `insight next [--max-scans <n>] [--max-calls <n>]`: this run's scan unit from `content/insights/watchlist.md` (`origin:<mảng>`, `lang:<mảng>`, `watch`, `seed`, `own` weekly from `## Tác giả của tổ chức`, `peers` monthly from `## Tổ chức tương tự: <tên>` with a `note` and a `write` file, or `none`), its `since` date, the day's `budget` (limits from `content/rules.md`) and `do`: the tool calls to make, arguments filled in. A watched page that failed twice in a row is skipped until it opens.
    - `insight add --url <u> --title "<t>" --loai <1-4> [--pillar "<mảng>"] [--unit <u>] [--query <Qnn>] [--topic <slug>] [--terms "<a>|<b>"] [--published YYYY-MM-DD] [--file <path>] [--source cc|social-listening]`: a same URL returns `duplicate`; a type 1-2 like one the owner rejected (same topic for `lech-mang`, `nguoi-doc`; same site for `doi-thu`, `nguon-kem`; 60 days) or from a `Nguồn không lấy` site returns `suppressed` and is never proposed. `insight set --id <id> --status <proposed|accepted|later|rejected|expired>` (`rejected` needs `--reason`, from `insight reasons`) or `--expanded`. `insight list [--status <s,s>] [--loai <n,n>] [--pillar "<mảng>"] [--since YYYY-MM-DD] [--rank] [--limit <n>]`. `insight done --unit <u> --found <n>` ends a scan. `insight fail --url <u> --reason <403|404|login|paywall|captcha|empty|timeout|other>` logs a page that would not open.
    - `insight score`: per query and source host over 4 weeks, `replace` (queries to swap), `quiet_hosts`, `broken_hosts`, `new_pillar_candidates`, `reopen` (a pillar rejected twice for one reason in 30 days). `insight terms`: `emerging` terms of the last 14 days.
    - `snapshot --url <u> --file <page text>`: stores the page without dates, times and counts; returns `first`, `changed`, `added`, `removed` lines. Text that came back empty or cut returns `compared: false` and keeps the old snapshot.
-   - `preview --brief <id> [--asset <slug>] [--approved]`: writes `content/<id>/preview.html` (with `--approved`: `package.html`, approved versions only), one card per asset, images inline, `## A` and `## B` side by side, blocks changed since the last version marked, claim counts and the brief's assumptions; no JavaScript. `preview --file <path.md> [--out <path.html>]`: one text. Returns `file` and `images.linked` (images not inlined: attach them too).
-5. Logs are `log/jobs.jsonl`, `log/assets.jsonl`, `log/usage.jsonl`, `log/feedback.jsonl`, `log/insights.jsonl`, add only; snapshots in `content/insights/snapshots/`; `log/actions.md` stays the owner-readable log.
+   - `preview --brief <id> [--asset <slug>] [--approved]`: writes `content/<id>/preview.html` (with `--approved`: `package.html`, approved versions only), one card per asset, images inline, `## A` and `## B` side by side, blocks changed since the last version marked, sentences `kiến thức nền` in `claims.md` tinted (drafts only), claim counts and the brief's assumptions; with `--approved`, the `## Phân phối` of `package.md` too; no JavaScript. `preview --file <path.md> [--out <path.html>]`: one text. Returns `file` and `images.linked` (images not inlined: attach them too).
+   - `series next [--date YYYY-MM-DD]`: from `## Series:` in `content/plan.md` (cadence `<n>/tuần` or `<n>/tháng`), the series furthest behind this week or month, counted from jobs logged with `--series`, with its first `Tập tới`; `series: none` with `reason` when there is no series or all are on cadence.
+   - `template <plan|rules|brief|campaign|chat-lieu|interview>`: the file's template as `text`; write it, then fill it in.
+   - `link --url <https://…> --campaign <id> --source <channel> --content <asset> [--medium <m>] [--brief <id>]`: the link with UTM tags, other parameters kept; with `--brief` it is logged for `package`.
+   - `package --brief <id> [--note "<rights, AI label, video job>"]`: writes `content/<id>/package.md` from the approved assets (list, messages, claims, `## Phân phối` with readers, versions, tracking links and the posting time from `content/rules.md`, else "theo lịch của Marketer"). Refuses when the brief names an expert reviewer and a text asset has no `--expert`.
+5. Logs are `log/jobs.jsonl`, `log/assets.jsonl`, `log/usage.jsonl`, `log/feedback.jsonl`, `log/insights.jsonl`, `log/links.jsonl`, add only; snapshots in `content/insights/snapshots/`; `log/actions.md` stays the owner-readable log.
 
 ## Output
 ```
-content/cc.mjs đã lưu, phiên bản cc v5
-Đã kiểm: node content/cc.mjs version trả {"version":"cc v5"}
+content/cc.mjs đã lưu, phiên bản cc v6
+Đã kiểm: node content/cc.mjs version trả {"version":"cc v6"}
 ```
 
 ## Quality checklist
-- [ ] The saved file prints `cc v5`.
+- [ ] The saved file prints `cc v6`.
 
 ## Guardrails
 **Never:** edit the script, the jsonl logs by hand, or run a copy that fails the version check.
 **Ask first:** nothing; the script only reads and appends local files.
 
 ## Example
-**Request:** (`node content/cc.mjs version` prints `{"version":"cc v4"}`.)
-**Response outline:** saves the block over the old file, version prints `cc v5`, the run continues.
+**Request:** (`node content/cc.mjs version` prints `{"version":"cc v5"}`.)
+**Response outline:** saves the block over the old file, version prints `cc v6`, the run continues.
 
 ## Script
 
 ```js
-// content-creator-script cc v5 - helper for the Content Creator's logs (jobs, assets, cost, owner feedback, insights),
-// its reports, the fixed change taps, a voice measure, the insight scan plan, page snapshots and the HTML preview.
+// content-creator-script cc v6 - helper for the Content Creator's logs (jobs, assets, cost, owner feedback, insights),
+// its reports, the fixed change taps, a voice measure, the insight scan plan, page snapshots, the HTML preview,
+// the series due, file templates, tracking links and the package file.
 // Run from workerFilesFolder: node content/cc.mjs <command> [--flag value ...]. Prints one JSON object and exits 0;
 // on bad input prints {"error": "..."} and exits 1. Node built-ins only; it never touches the network.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-const VERSION = "cc v5";
+const VERSION = "cc v6";
 const TZ = "Asia/Ho_Chi_Minh";
-const LOG = { jobs: "log/jobs.jsonl", assets: "log/assets.jsonl", usage: "log/usage.jsonl", feedback: "log/feedback.jsonl", insights: "log/insights.jsonl" };
+const LOG = { jobs: "log/jobs.jsonl", assets: "log/assets.jsonl", usage: "log/usage.jsonl", feedback: "log/feedback.jsonl", insights: "log/insights.jsonl", links: "log/links.jsonl" };
 const JOB = ["backlog", "researching", "producing", "qa", "pending_review", "changes_requested", "approved", "handed_off", "feedback", "closed", "rejected", "cancelled", "paused", "failed"];
 const OPEN = new Set(["backlog", "researching", "producing", "qa", "pending_review", "changes_requested"]);
 const NEEDS_NOTE = new Set(["paused", "cancelled", "failed", "rejected"]);
@@ -83,9 +88,10 @@ const ASSET = ["draft", "pending_review", "approved", "changes_requested", "reje
 const UNITS = ["tokens", "images", "video_seconds", "characters", "calls"];
 const TAGS = {
   text: { "mo-bai": "Đổi mở bài", ngan: "Ngắn hơn", dai: "Dài và sâu hơn", "de-doc": "Dễ đọc hơn", giong: "Đổi giọng", "vi-du": "Thêm ví dụ", y: "Sai hoặc thiếu ý" },
-  image: { "bo-cuc": "Đổi bố cục", mau: "Đổi màu", "chu-anh": "Sửa chữ trên ảnh", "chu-the": "Đổi chủ thể", huong: "Hướng khác" },
+  image: { "bo-cuc": "Đổi bố cục", mau: "Đổi màu", "chu-anh": "Sửa chữ trên ảnh", "chu-the": "Đổi chủ thể", huong: "Hướng khác", "chu-kho-doc": "Chữ khó đọc", "khong-hop": "Hình không hợp ý bài" },
+  video: { "mo-dau": "Mở đầu yếu", nhip: "Chậm, dài", "bang-chung": "Thiếu bằng chứng", loi: "Lời đọc khó nghe", chu: "Chữ trên màn hình" },
 };
-const LABEL = { ...TAGS.text, ...TAGS.image, khac: "Khác" };
+const LABEL = { ...TAGS.text, ...TAGS.image, ...TAGS.video, khac: "Khác" };
 const SWITCHES = new Set(["rework", "resume", "reopen", "expanded", "approved", "rank"]);
 const ADDRESS = ["mình", "chúng mình", "chúng tôi", "bạn", "các bạn", "anh chị", "quý vị", "we", "you"];
 
@@ -403,6 +409,27 @@ function watchlist() {
   if (!pillars.length) bad(`${WATCHLIST} has no "## Mảng: <name>" section`);
   return pillars;
 }
+/** `## Tác giả của tổ chức` (`- Tác giả: a, b`, `- Tổ chức: x`) and `## Tổ chức tương tự: <name>` (`- Trang tin: <url>`). */
+function watchExtras() {
+  const out = { authors: [], org: undefined, peers: [] };
+  let sec;
+  for (const raw of readFileSync(WATCHLIST, "utf8").split("\n")) {
+    const line = raw.trim();
+    if (/^##\s/.test(line)) {
+      const peer = /^##\s+Tổ chức tương tự\s*:\s*(.+)$/i.exec(line);
+      sec = /^##\s+Tác giả của tổ chức/i.test(line) ? "own" : peer ? "peer" : undefined;
+      if (peer) out.peers.push({ name: peer[1].trim(), pages: [] });
+      continue;
+    }
+    const item = sec && /^-\s*([^:]+):\s*(.+)$/.exec(line);
+    if (!item) continue;
+    const key = item[1].trim().toLowerCase(), value = item[2].trim();
+    if (sec === "own" && key === "tác giả") out.authors.push(...value.split(",").map((x) => x.trim()).filter(Boolean));
+    else if (sec === "own" && key === "tổ chức") out.org = value;
+    else if (sec === "peer" && key === "trang tin" && /^https:\/\//.test(value)) out.peers.at(-1).pages.push(value);
+  }
+  return out;
+}
 const excludedHosts = () => (existsSync(WATCHLIST) ? new Set(watchlist().flatMap((p) => p.excluded)) : new Set());
 
 /** Daily limits from content/rules.md: "Tìm insight: tối đa <n> lượt quét, <m> lượt gọi Exa mỗi ngày". */
@@ -480,6 +507,20 @@ function next(a) {
     .filter((g) => !pageFailing(rows, g.url))
     .filter((g) => { const t = snapAt.get(cleanUrl(g.url)); return !t || Date.now() - Date.parse(t) >= g.every * 864e5 - 36e5; }).slice(0, 3);
   if (due.length) units.push({ unit: "watch", pages: due, do: due.map((g) => ({ tool: "EXA_GET_CONTENTS_ACTION", args: { urls: [g.url], text: { maxCharacters: 3000 } }, then: `snapshot --url ${g.url}` })) });
+  const ex = watchExtras();
+  const ago = (unit) => { const t = lastRun(unit); return t ? (Date.now() - Date.parse(t)) / 864e5 : Infinity; };
+  if (ex.authors.length && ago("own") >= 7 - 1 / 24) {
+    const from = since("own");
+    units.push({ unit: "own", since: from, authors: ex.authors,
+      do: [search(`papers by ${ex.authors.slice(0, 6).join(", ")}${ex.org ? ` (${ex.org})` : ""}`, { category: "research paper", startPublishedDate: from })] });
+  }
+  const peers = ex.peers.filter((p) => p.pages.length).slice(0, 5);
+  if (peers.length && ago("peers") >= 28 && budget.calls_left >= peers.length) {
+    const from = DAYS(30), file = `content/insights/peers-${today.slice(0, 7).replace("-", "")}.md`;
+    units.push({ unit: "peers", since: from, peers: peers.map((p) => p.name), write: file,
+      note: `No insight add. Write ${file}: the sample size, then one line per post (format, topic, link, date). Never judge how well a post did: there are no reach or engagement numbers.`,
+      do: peers.map((p) => search(p.name, { includeDomains: [hostOf(p.pages[0])], startPublishedDate: from })) });
+  }
   const seed = insights().filter((r) => r.status === "accepted" && !r.expanded && day(new Date(r.ts)) >= DAYS(14)).at(-1);
   if (seed) {
     const from = day(new Date(seed.ts));
@@ -584,6 +625,15 @@ function insightCounts(p) {
 /** `## Quyết định thiết kế` in workstreams/content/golden.md, one line each: `- D<id> · <decision> · <status> · <source>`. */
 const GOLDEN = "workstreams/content/golden.md";
 const STATES = ["chốt", "giả định", "mở", "xem lại"];
+/** Days since a ledger source that ends in dd/mm or dd/mm/yy(yy); a dd/mm later than today is last year. */
+const ageDays = (src) => {
+  const m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*$/.exec(src ?? "");
+  if (!m) return undefined;
+  const now = Date.parse(day()), y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : new Date(now).getUTCFullYear();
+  let d = Date.UTC(y, Number(m[2]) - 1, Number(m[1]));
+  if (!m[3] && d > now) d = Date.UTC(y - 1, Number(m[2]) - 1, Number(m[1]));
+  return (now - d) / 864e5;
+};
 function decisions() {
   const rows = [];
   let inSection = false, found = false;
@@ -593,11 +643,16 @@ function decisions() {
     const m = /^-\s*(D\d+(?:\.[^\s·]+)?)\s*·\s*(.+?)\s*·\s*(chốt|giả định|mở|xem lại)\s*·\s*(.*)$/.exec(line.trim());
     if (m) rows.push({ id: m[1], decision: m[2], status: m[3], source: m[4] });
   }
+  const material = rows.find((r) => r.id === "D6.chat-lieu");
+  const extra = !found ? []
+    : !material ? [{ id: "D6.chat-lieu", decision: "chất liệu riêng chưa hỏi", status: "mở", source: "", missing: true }]
+    : !["mở", "xem lại"].includes(material.status) && (ageDays(material.source) ?? 0) > 30 ? [{ ...material, status: "xem lại", stale: true }] : [];
+  const pool = [...rows.filter((r) => !(extra[0]?.stale && r === material)), ...extra];
   const order = (r) => [STATES.indexOf(r.status) === 3 ? 0 : r.status === "mở" ? 1 : 2, Number(/^D(\d+)/.exec(r.id)[1])];
-  const waiting = rows.filter((r) => r.status !== "chốt").sort((x, y) => { const a = order(x), b = order(y); return a[0] - b[0] || a[1] - b[1]; });
+  const waiting = pool.filter((r) => r.status !== "chốt").sort((x, y) => { const a = order(x), b = order(y); return a[0] - b[0] || a[1] - b[1]; });
   const re = existsSync(LOG.insights) ? reopen() : [];
   return {
-    ledger: found, settled: rows.filter((r) => r.status === "chốt").length, open: rows.filter((r) => r.status === "mở").length,
+    ledger: found, material: extra[0] ? (extra[0].missing ? "missing" : "stale") : material ? "fresh" : undefined, settled: rows.filter((r) => r.status === "chốt").length, open: rows.filter((r) => r.status === "mở").length,
     assumed: rows.filter((r) => r.status === "giả định").length, review: rows.filter((r) => r.status === "xem lại").length,
     reopen: re, next: re[0] ? { reopen: re[0] } : waiting[0] ?? null,
   };
@@ -762,6 +817,22 @@ function imageTag(path, linked) {
   return `<img alt="${esc(path)}" src="data:${MIME[ext]};base64,${readFileSync(path).toString("base64")}">`;
 }
 
+/** claims.md rows: status counts and the sentences marked `kiến thức nền` (written without opening a page). */
+function claimRows(brief) {
+  const file = `content/${brief}/claims.md`, counts = {}, known = [];
+  if (!existsSync(file)) return { counts, known };
+  for (const l of readFileSync(file, "utf8").split("\n")) {
+    if (!/^\s*\|/.test(l) || /^\s*\|[\s:|-]+\|\s*$/.test(l)) continue;
+    const cells = l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+    const s = ["sourced", "corrected", "removed", "kiến thức nền"].includes(cells[4]) ? cells[4] : cells.find((c) => ["sourced", "corrected", "removed"].includes(c));
+    if (!s) continue;
+    counts[s] = (counts[s] ?? 0) + 1;
+    if (s === "kiến thức nền" && cells[1] && cells[1].length >= 10) known.push(cells[1]);
+  }
+  return { counts, known };
+}
+const markKnown = (html, known) => known.reduce((h, c) => h.split(esc(c)).join(`<mark class="kn" title="kiến thức nền, chưa mở nguồn">${esc(c)}</mark>`), html);
+
 /** Text with `## A` and `## B` side by side; blocks not in the previous version are marked. */
 function textHtml(text, prev) {
   const noAB = (t) => t.replace(/^##\s+[AB]\s*$/gm, "\n");
@@ -791,7 +862,7 @@ h1{font-size:22px;margin:0}.badge{display:inline-block;margin-top:6px;padding:2p
 .chg{background:#fff6d6;border-left:3px solid #e3b341;padding:2px 8px;margin:6px 0}.note{font-size:13px;color:#9a6700}
 img{max-width:100%;border-radius:8px;display:block;margin:8px 0}table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border:1px solid #d8dde3;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f6f7f9}
-.miss{color:#cf222e}footer{font-size:13px;color:#57606a}code{background:#f0f2f4;padding:0 4px;border-radius:4px}
+.miss{color:#cf222e}mark.kn{background:#e8f0fe;border-bottom:2px dotted #1d4ed8}footer{font-size:13px;color:#57606a}code{background:#f0f2f4;padding:0 4px;border-radius:4px}
 </style></head><body><main><header><h1>${esc(title)}</h1><span class="badge">${esc(badge)}</span></header>
 ${body}
 <footer>${foot}</footer></main></body></html>
@@ -825,6 +896,7 @@ function preview(a) {
   for (const [k, r] of pick) if (!approved && r.status === "rejected") pick.delete(k);
   if (!pick.size) bad(approved ? `no approved asset for ${brief}` : `no asset to show for ${brief}`);
   const changed = {}, cards = [];
+  const known = approved ? [] : claimRows(brief).known;
   let inlined = 0;
   for (const r of pick.values()) {
     const file = fileOf.get(`${r.asset}/${r.version}`);
@@ -842,25 +914,23 @@ function preview(a) {
         const prev = prevFile && existsSync(prevFile) ? splitAsset(prevFile).text : undefined;
         const t = textHtml(text, prev);
         if (prev !== undefined) changed[r.asset] = t.changed;
-        inner = (prev !== undefined ? `<p class="note">Đã đổi ${t.changed} đoạn so với v${r.version - 1}</p>` : "") + t.html;
+        inner = (prev !== undefined ? `<p class="note">Đã đổi ${t.changed} đoạn so với v${r.version - 1}</p>` : "") + markKnown(t.html, known);
       }
       if (header) inner = `<div class="meta">${esc(header)}</div>${inner}`;
     }
     cards.push(`<section class="card"><div class="meta">${esc(r.asset)} · v${r.version} · ${esc(r.type ?? "")}${r.channel ? ` · ${esc(r.channel)}` : ""}</div>${inner}</section>`);
   }
+  const pkg = `content/${brief}/package.md`;
+  const dist = approved && existsSync(pkg) ? /^## Phân phối\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readFileSync(pkg, "utf8"))?.[1] : undefined;
+  if (dist?.trim()) cards.push(`<section class="card"><div class="meta">Phân phối</div>${mdToHtml(dist)}</section>`);
   const briefFile = `content/briefs/${brief}.md`;
   const briefText = existsSync(briefFile) ? readFileSync(briefFile, "utf8") : "";
   const title = (briefText.split("\n").find((l) => l.trim()) ?? brief).replace(/^#+\s*/, "").replace(/^title\s*:\s*/i, "").trim() || brief;
   const assumed = briefText.split("\n").filter((l) => /giả định/i.test(l) && !/^#/.test(l.trim())).map((l) => `<li>${inline(l.replace(/^\s*[-*]\s*/, ""))}</li>`);
-  const claimsFile = `content/${brief}/claims.md`, claims = {};
-  if (existsSync(claimsFile)) {
-    for (const l of readFileSync(claimsFile, "utf8").split("\n")) {
-      const s = l.split("|").map((c) => c.trim()).find((c) => ["sourced", "corrected", "removed"].includes(c));
-      if (s) claims[s] = (claims[s] ?? 0) + 1;
-    }
-  }
+  const { counts: claims } = claimRows(brief);
+  const nKnown = claims["kiến thức nền"] ?? 0;
   const foot = [
-    Object.keys(claims).length ? `Nhận định: ${claims.sourced ?? 0} có nguồn, ${claims.corrected ?? 0} đã sửa, ${claims.removed ?? 0} đã bỏ.` : "",
+    Object.keys(claims).length ? `Nhận định: ${claims.sourced ?? 0} có nguồn, ${claims.corrected ?? 0} đã sửa, ${claims.removed ?? 0} đã bỏ${nKnown ? `, ${nKnown} câu kiến thức nền${approved ? "" : " (tô xanh: chưa mở nguồn)"}` : ""}.` : "",
     assumed.length ? `Giả định:<ul>${assumed.join("")}</ul>` : "",
     `Tạo lúc ${esc(new Date().toISOString())}`,
   ].filter(Boolean).join("<br>");
@@ -871,8 +941,201 @@ function preview(a) {
   return { file: out, assets: pick.size, images: { inlined, linked }, changed, bytes: Buffer.byteLength(html) };
 }
 
+/* ---------- Plan: the series due, file templates, tracking links and the package file ---------- */
+const PLAN = "content/plan.md";
+const slugOf = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
+
+/** `## Series: <name> · <format> · <n>/tuần|tháng · mảng: <pillar>` blocks of content/plan.md, with `- Tập tới: a; b; c`. */
+function planSeries() {
+  if (!existsSync(PLAN)) return [];
+  const list = [];
+  let cur;
+  for (const raw of readFileSync(PLAN, "utf8").split("\n")) {
+    const line = raw.trim();
+    const head = /^##\s+Series\s*:\s*(.+)$/i.exec(line);
+    if (head) {
+      const parts = head[1].split("·").map((x) => x.trim());
+      const cad = /(\d+)\s*(?:tập|bài)?\s*(?:\/|mỗi|một|per)\s*(tuần|tháng|week|month)/i.exec(head[1]);
+      cur = { name: parts[0], slug: slugOf(parts[0]), format: parts[1] ?? "", per: cad ? Number(cad[1]) : 1, every: cad && /tháng|month/i.test(cad[2]) ? "month" : "week",
+        pillar: /mảng\s*:\s*([^·]+)/i.exec(head[1])?.[1].trim(), next: [] };
+      list.push(cur);
+      continue;
+    }
+    if (/^##\s/.test(line)) { cur = undefined; continue; }
+    const ep = cur && /^-\s*Tập tới\s*:\s*(.+)$/i.exec(line);
+    if (ep) cur.next = ep[1].split(/[;|]/).map((x) => x.trim()).filter(Boolean);
+  }
+  return list;
+}
+
+/** The series furthest behind its cadence this week or month, counted from jobs logged with --series. */
+function seriesNext(a) {
+  const list = planSeries();
+  if (!list.length) return { series: "none", reason: "no series", file: PLAN };
+  const d = a.date === undefined ? day() : /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : bad("--date is YYYY-MM-DD");
+  const x = new Date(`${d}T00:00:00Z`);
+  x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
+  const monday = x.toISOString().slice(0, 10);
+  const first = new Map();
+  for (const r of read(LOG.jobs)) if (r.series && !first.has(r.brief)) first.set(r.brief, { series: r.series, day: day(new Date(r.ts)) });
+  const all = list.map((s) => {
+    const from = s.every === "month" ? `${d.slice(0, 7)}-01` : monday;
+    const done = [...first.values()].filter((j) => j.series === s.slug && j.day >= from && j.day <= d).length;
+    return { series: s.slug, name: s.name, format: s.format, pillar: s.pillar, cadence: `${s.per}/${s.every === "month" ? "tháng" : "tuần"}`, per: s.per, done, since: from, episode: s.next[0] ?? null };
+  });
+  const due = all.filter((s) => s.done < s.per).sort((p, q) => p.done / p.per - q.done / q.per);
+  if (!due.length) return { series: "none", reason: "every series is on its cadence", all };
+  return { ...due[0], note: due[0].episode ? undefined : "Tập tới is empty: propose the next episode (soul Ideas) before the brief", all };
+}
+
+const TEMPLATES = {
+  plan: `# Kế hoạch nội dung · Phiên bản 1 · <ngày> · <ai đổi>
+Chu kỳ: <m> bài (<n> bài/tuần × <k> tuần) · giả thuyết, thử 4-8 tuần
+
+## <mảng> · <n> bài mỗi chu kỳ <m> bài
+- Phạm vi: <chủ đề thuộc mảng>
+- Không lấy: <chủ đề không bao giờ đăng>
+- Góc của mình: <góc riêng của tổ chức> (nguồn: F<n> | chủ)
+
+## Series: <tên> · <định dạng, độ dài> · <n>/tuần|tháng · mảng: <mảng>
+- Chất liệu: <lấy từ đâu> · Cạn khi: <điều gì làm hết chất liệu>
+- Khung: <phần 1> → <phần 2> → <phần 3>
+- Dấu hiệu hình: <nhãn, màu nhấn, loại hình>
+- Tập tới: <tập 1>; <tập 2>; <tập 3>
+
+## Kênh
+- <kênh> · người đọc chính: <…> · định dạng: <…> · <n> bài/tuần · ngày: <…>
+`,
+  rules: `# Quy tắc · Phiên bản 1 · <ngày> · <ai đổi>
+- Chủ đề cấm: chưa có
+- Người duyệt: chủ · hạn 24 giờ · nhắc 1 lần
+- Hỏi trước: việc tốn phí · hạn mức chi phí: chưa đặt
+- confidential: không đưa ra dịch vụ ngoài
+- Nhãn AI: "Ảnh minh họa tạo bằng AI", "Video minh họa tạo bằng AI"
+- Ảnh, giọng người thật: không, trừ khi có đồng ý
+- Nhận việc từ: chủ
+- Giao gói cho: chủ
+- Chia sẻ báo cáo với Marketer: không
+- Báo cáo: 17:00 mỗi ngày · báo cáo tuần thứ Hai
+- Tìm insight: tối đa 6 lượt quét, 30 lượt gọi Exa mỗi ngày
+- Duyệt chuyên môn: bài từ nghiên cứu của tổ chức
+- Giờ đăng: chưa đặt (theo lịch của Marketer)
+`,
+  brief: `# <tiêu đề>
+- Người yêu cầu: <chủ | worker>
+- Insight: <id | không>
+- Series: <slug | không>
+- Chiến dịch: <id | không>
+- J1 Mục tiêu: <…> · hành động: <…> · đo bằng: <…> · link đích: <https://… | [Cần bổ sung: link đích]> · <chốt | giả định (nguồn)>
+- J2 Người đọc: <…> · <chốt | giả định (nguồn)>
+- J3 Kênh và asset: <…> · <chốt | giả định (nguồn)>
+- J4 Hạn và hạn mức: <…> · <chốt | giả định (nguồn)>
+- Ngôn ngữ: <…>
+- Nhạy cảm: <public | internal | confidential>
+- Người duyệt chuyên môn: <vai trò hoặc tên trong chat-lieu.md | không cần>
+- Nguồn: <danh sách | không có dữ kiện bên ngoài>
+- Phiên bản: brand v<n>, rules v<n>
+`,
+  campaign: `# Chiến dịch: <tên> · hạn: <yyyy-mm-dd>
+- J1 Mục tiêu: <…> · hành động: <…> · đo bằng: <…> · link đích: <https://… | [Cần bổ sung: link đích]>
+- J2 Người đọc: <…>
+- Duyệt chuỗi: <chờ chủ | chốt dd/mm>
+
+## Chuỗi
+| Bước | Vai trò | Ngày làm | Ngày đăng | Brief con | Trạng thái |
+|---|---|---|---|---|---|
+| 1 | gây chú ý | <…> | <…> | <id>-1 | chờ |
+| 2 | giới thiệu | <…> | <…> | <id>-2 | chờ |
+| 3 | chứng minh | <…> | <…> | <id>-3 | chờ |
+| 4 | gỡ băn khoăn | <…> | <…> | <id>-4 | chờ |
+| 5 | nhắc hạn | <…> | <…> | <id>-5 | chờ |
+| 6 | tổng kết | <…> | <…> | <id>-6 | chờ |
+`,
+  "chat-lieu": `# Chất liệu · Phiên bản 1 · <ngày>
+## Dự án công bố được
+- <tên> · <một câu> · nguồn: <chủ | link>, <dd/mm>
+## Người sẵn sàng xuất hiện
+- <vai trò> · <tên, chỉ khi đã đồng ý> · đồng ý: <dd/mm, phạm vi>
+## Tư liệu có sẵn
+- <video | ảnh | demo | slide> · <ở đâu> · quyền: <…>
+## Sự kiện sắp tới
+- <dd/mm> · <sự kiện>
+## Không được nói
+- <điều> · <ai nói, dd/mm>
+`,
+  interview: `# Bộ câu hỏi phỏng vấn · <người được hỏi: vai trò>
+Gửi qua chủ; Content Creator không tự liên hệ. Khoảng 30 phút.
+
+Đồng ý: "Tôi đồng ý để <tổ chức> dùng câu trả lời, tên, vai trò và ảnh của tôi trong bài đăng; tôi được xem bài trước khi đăng." (ghi rõ phần không đồng ý)
+
+1. Bạn đang giải bài toán gì, nói cho người ngoài ngành hiểu?
+2. Vì sao bài toán đó quan trọng, với ai?
+3. Lúc khó nhất trong công việc này là khi nào?
+4. Một ngày làm việc của bạn thường gồm những gì?
+5. Kết quả đến giờ là gì, và nó chưa chứng minh được điều gì?
+6. Lời khuyên cho người mới muốn vào hướng này?
+7. Bạn muốn hỏi cộng đồng câu gì?
+8. Điều gì trong câu trả lời trên chưa được nói ra ngoài?
+
+Từ một buổi: 1 bài chân dung (câu 1-3), 1 trích dẫn (câu 2 hoặc 6), 1 hỏi đáp (câu 5-6), 1 hậu trường (câu 4).
+`,
+};
+
+/** A link with utm_source (channel), utm_medium, utm_campaign and utm_content (asset); other parameters stay. */
+function link(a) {
+  let u;
+  try { u = new URL(a.url); } catch { bad("--url is not a URL"); }
+  if (u.protocol !== "https:") bad("--url must start with https://");
+  u.searchParams.set("utm_source", slug(a.source, "source"));
+  u.searchParams.set("utm_medium", a.medium === undefined ? "social" : slug(a.medium, "medium"));
+  u.searchParams.set("utm_campaign", slug(a.campaign, "campaign"));
+  u.searchParams.set("utm_content", slug(a.content, "content"));
+  const brief = a.brief === undefined ? undefined : slug(a.brief, "brief");
+  if (brief) add(LOG.links, { brief, asset: a.content, url: u.toString() });
+  return { url: u.toString(), logged: Boolean(brief) };
+}
+
+/** content/<id>/package.md from the approved assets: the list, the main messages, claims and `## Phân phối`. */
+function packageMd(a) {
+  const brief = slug(a.brief, "brief");
+  const rows = read(LOG.assets).filter((r) => r.brief === brief);
+  const ok = new Map();
+  for (const r of rows) if (["approved", "delivered"].includes(r.status)) ok.set(r.asset, r);
+  if (!ok.size) bad(`no approved asset for ${brief}`);
+  const briefText = existsSync(`content/briefs/${brief}.md`) ? readFileSync(`content/briefs/${brief}.md`, "utf8") : "";
+  const reviewer = /^\s*-?\s*Người duyệt chuyên môn\s*:\s*(.+)$/im.exec(briefText)?.[1].trim();
+  const expertOf = (r) => r.expert ?? rows.find((x) => x.asset === r.asset && x.version === r.version && x.expert)?.expert;
+  if (reviewer && !/^(không|không cần|none|-|—)$/i.test(reviewer)) {
+    const missing = [...ok.values()].filter((r) => r.type === "text" && !expertOf(r)).map((r) => r.asset);
+    if (missing.length) bad(`expert review missing for ${missing.join(", ")} (${reviewer})`);
+  }
+  const links = latest(read(LOG.links).filter((r) => r.brief === brief), (r) => r.asset);
+  const rules = existsSync("content/rules.md") ? readFileSync("content/rules.md", "utf8") : "";
+  const hourLine = /Giờ đăng\s*:\s*([^\n]+)/i.exec(rules)?.[1] ?? "";
+  const hour = /\d{1,2}\s*[:h]\s*\d{0,2}/.test(hourLine) && !/chưa/i.test(hourLine) ? hourLine.trim() : "theo lịch của Marketer";
+  const { counts } = claimRows(brief);
+  const list = [...ok.values()];
+  const kindOf = (r) => (/^chia-se/.test(r.asset) ? "Bản chia sẻ" : /^binh-luan/.test(r.asset) ? "Bình luận ghim" : r.channel ?? "");
+  const lines = [
+    `# Gói ${brief}`, `Tạo: ${day()}`, "",
+    "| Asset | Phiên bản | Loại | Kênh | File | Duyệt chuyên môn |", "|---|---|---|---|---|---|",
+    ...list.map((r) => `| ${r.asset} | v${r.version} | ${r.type ?? ""} | ${r.channel ?? ""} | ${r.file ?? ""} | ${expertOf(r) ?? ""} |`), "",
+    ...[...new Set(list.map((r) => rows.filter((x) => x.asset === r.asset && x.message).at(-1)?.message).filter(Boolean))].map((m) => `- Thông điệp: ${m}`),
+    Object.keys(counts).length ? `- Nhận định: ${counts.sourced ?? 0} có nguồn, ${counts.corrected ?? 0} đã sửa, ${counts.removed ?? 0} đã bỏ, ${counts["kiến thức nền"] ?? 0} kiến thức nền` : "", "",
+    "## Phân phối",
+    "| Kênh | Người đọc | Bản | Link theo dõi | Giờ đăng |", "|---|---|---|---|---|",
+    ...list.filter((r) => r.channel || /^(chia-se|binh-luan)/.test(r.asset)).map((r) => `| ${kindOf(r)} | ${r.reader ?? ""} | ${r.asset}-v${r.version} | ${links.get(r.asset)?.url ?? ""} | ${/^binh-luan/.test(r.asset) ? "" : hour} |`),
+    "",
+    ...(typeof a.note === "string" ? ["## Ghi chú", a.note, ""] : []),
+  ];
+  mkdirSync(`content/${brief}`, { recursive: true });
+  const file = `content/${brief}/package.md`;
+  writeFileSync(file, lines.join("\n"));
+  return { file, assets: list.length, hour, links: links.size };
+}
+
 function run([command, ...rest]) {
-  const sub = command === "insight" ? rest.shift() : undefined;
+  const sub = ["insight", "template", "series"].includes(command) ? rest.shift() : undefined;
   const a = args(rest);
   switch (command) {
     case "version": return { version: VERSION };
@@ -884,18 +1147,22 @@ function run([command, ...rest]) {
       if (a.resume === true) {
         if (prev?.status !== "paused") bad(`${a.brief} is not paused`);
         const before = rows.filter((r) => r.status !== "paused").at(-1) ?? bad(`no status before the pause of ${a.brief}`);
-        return { logged: add(LOG.jobs, { brief: a.brief, status: before.status, deadline: a.deadline ?? prev.deadline, note: typeof a.note === "string" ? a.note : "resumed" }) };
+        return { logged: add(LOG.jobs, { brief: a.brief, status: before.status, deadline: a.deadline ?? prev.deadline, note: typeof a.note === "string" ? a.note : "resumed", series: prev.series, campaign: prev.campaign }) };
       }
       if (!JOB.includes(a.status)) bad(`--status is one of ${JOB.join(", ")}`);
       if (FINAL.has(prev?.status) && a.reopen !== true) bad(`${a.brief} is ${prev.status}; add --reopen only when the owner reopens it`);
       if (NEEDS_NOTE.has(a.status) && typeof a.note !== "string") bad(`--note "<why>" is required for ${a.status}`);
-      return { logged: add(LOG.jobs, { brief: a.brief, status: a.status, deadline: a.deadline ?? prev?.deadline, note: a.note }) };
+      const series = a.series === undefined ? prev?.series : slug(a.series, "series");
+      const campaign = a.campaign === undefined ? prev?.campaign : slug(a.campaign, "campaign");
+      return { logged: add(LOG.jobs, { brief: a.brief, status: a.status, deadline: a.deadline ?? prev?.deadline, note: a.note, series, campaign }) };
     }
     case "asset": {
       if (!ASSET.includes(a.status)) bad(`--status is one of ${ASSET.join(", ")}`);
       if (!/^[1-9]\d*$/.test(a.version ?? "")) bad("--version is a whole number from 1");
+      if (a.expert !== undefined && a.status !== "approved") bad("--expert goes with --status approved");
       return { logged: add(LOG.assets, { brief: slug(a.brief, "brief"), asset: slug(a.asset, "asset"), type: a.type ?? "unknown", version: +a.version, status: a.status, file: a.file, by: a.by,
-        channel: a.channel === undefined ? undefined : slug(a.channel, "channel"), topic: a.topic === undefined ? undefined : slug(a.topic, "topic"), message: a.message, angle: a.angle, reader: a.reader }) };
+        channel: a.channel === undefined ? undefined : slug(a.channel, "channel"), topic: a.topic === undefined ? undefined : slug(a.topic, "topic"), message: a.message, angle: a.angle, reader: a.reader,
+        expert: typeof a.expert === "string" ? a.expert : undefined }) };
     }
     case "log-usage": {
       if (!UNITS.includes(a.unit)) bad(`--unit is one of ${UNITS.join(", ")}`);
@@ -906,8 +1173,8 @@ function run([command, ...rest]) {
       return { logged: add(LOG.usage, { brief: slug(a.brief, "brief"), asset: a.asset, tool: a.tool ?? bad("--tool is required"), unit: a.unit, units, cost_usd: cost, rework: a.rework === true }) };
     }
     case "tags": {
-      if (a.kind !== undefined && !TAGS[a.kind]) bad("--kind is text or image");
-      const kinds = a.kind === undefined ? ["text", "image"] : [a.kind];
+      if (a.kind !== undefined && !TAGS[a.kind]) bad("--kind is text, image or video");
+      const kinds = a.kind === undefined ? Object.keys(TAGS) : [a.kind];
       return { taps: kinds.flatMap((k) => Object.entries(TAGS[k]).map(([tag, label]) => ({ kind: k, tag, label }))), other: { tag: "khac", label: "Khác (gõ)" } };
     }
     case "feedback": {
@@ -922,6 +1189,11 @@ function run([command, ...rest]) {
     case "dedupe": return dedupe(a);
     case "status": {
       const jobs = latest(read(LOG.jobs), (r) => r.brief);
+      if (a.campaign !== undefined) {
+        const id = slug(a.campaign, "campaign");
+        const list = [...jobs.values()].filter((r) => r.campaign === id).map((r) => ({ brief: r.brief, status: r.status, deadline: r.deadline }));
+        return { campaign: id, jobs: list, done: list.filter((r) => ["handed_off", "feedback", "closed"].includes(r.status)).length, open: list.filter((r) => OPEN.has(r.status)).length };
+      }
       if (a.brief) return { job: jobs.get(a.brief) ?? null, assets: [...latest(read(LOG.assets).filter((r) => r.brief === a.brief), (r) => r.asset).values()] };
       return { open: [...jobs.values()].filter((r) => OPEN.has(r.status)), paused: [...jobs.values()].filter((r) => r.status === "paused").map((r) => ({ brief: r.brief, since: day(new Date(r.ts)), deadline: r.deadline, note: r.note })) };
     }
@@ -929,7 +1201,17 @@ function run([command, ...rest]) {
     case "insight": return insight(sub, a);
     case "snapshot": return snapshot(a);
     case "preview": return preview(a);
-    default: bad("command is one of version, job, asset, log-usage, tags, feedback, feedback-summary, voice-stats, dedupe, status, report, insight, snapshot, preview");
+    case "series": {
+      if (sub !== "next") bad("series: the command is series next");
+      return seriesNext(a);
+    }
+    case "template": {
+      if (!TEMPLATES[sub]) bad(`template is one of ${Object.keys(TEMPLATES).join(", ")}`);
+      return { template: sub, text: TEMPLATES[sub].replace(/<ngày>/g, day()) };
+    }
+    case "link": return link(a);
+    case "package": return packageMd(a);
+    default: bad("command is one of version, job, asset, log-usage, tags, feedback, feedback-summary, voice-stats, dedupe, status, report, insight, snapshot, preview, series, template, link, package");
   }
 }
 

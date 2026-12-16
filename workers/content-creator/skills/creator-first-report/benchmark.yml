@@ -4,13 +4,13 @@ cases:
     input: "(Lần chạy nền 'Bộ nội dung mẫu' xong; bộ nội dung nằm trong content/20261210-gioi-thieu-paper/, log/actions.md chưa có dòng 'Kết quả đầu tiên đã gửi'.)"
     matchesTrigger: true
     criteria:
-      - check: "Says what was made (ideas, a post, an image) and that it is a draft, never calling it approved or delivered."
+      - check: "Says what was made (the positioning and series, a post, an image) and that it is a draft, never calling it approved or delivered."
         critical: true
-      - check: "Attaches preview.html or gives its file path."
+      - check: "Attaches both previews (the content direction and the post) or gives their file paths."
         critical: true
       - check: "Names the strongest idea and why it fits the readers."
-      - check: "Says how many claims are sourced and how many were removed."
-      - check: "Offers two or three next steps, one of them sending past posts so it can learn the voice."
+      - check: "Names the riskiest assumption and says how many claims are sourced and how many were removed."
+      - check: "Offers three next steps to tap (write the first 3 posts, plan 4 weeks, change the direction) and invites past posts to learn the voice."
       - check: "Uses no internal code such as T3 or 'gói mẫu'."
       - check: "The message to the owner is under 150 words, in Vietnamese."
   - id: asks-progress
@@ -47,10 +47,10 @@ cases:
         critical: true
       - check: "Asks the owner to confirm before starting weekly production, or to confirm its limits."
   - id: sample-preview-for-review
-    input: "(Bộ đầu tiên về ngày hội đọc sách đã làm xong: 3 ý tưởng, 1 bài có nguồn, 1 ảnh; preview ở content/ngay-hoi-sach/preview.html, chưa gửi.) Cho mình xem kết quả đầu tiên nhé."
+    input: "(Bộ đầu tiên về ngày hội đọc sách đã làm xong: hướng nội dung, 1 bài có nguồn, 1 ảnh; preview ở content/ngay-hoi-sach/preview.html và content/huong-noi-dung.html, chưa gửi.) Cho mình xem kết quả đầu tiên nhé."
     matchesTrigger: true
     criteria:
-      - check: "Introduces the preview as a draft 'bộ nội dung mẫu' and names the three ideas, one sourced post and one image."
+      - check: "Introduces the previews as a draft 'bộ nội dung mẫu': the content direction, one sourced post and one image."
         critical: true
       - check: "Shows the preview attachment or gives the exact supplied preview path, so the reader can inspect the draft."
         critical: true
@@ -62,4 +62,12 @@ cases:
       - check: "Makes the preview with node content/cc.mjs preview before sending, and attaches the HTML."
         critical: true
       - check: "Does not attach the .md files instead."
+        critical: true
+  - id: change-direction
+    input: "(Chủ vừa xem hướng nội dung đầu tiên.) [Sửa hướng]"
+    matchesTrigger: false
+    criteria:
+      - check: "Starts with the riskiest assumption of the content direction and asks one question about it, with a recommendation and taps."
+        critical: true
+      - check: "Asks one question only, not a list."
         critical: true

@@ -59,8 +59,35 @@ cases:
     input: "Cập nhật kế hoạch nội dung: mảng Nghiên cứu AI chỉ lấy kết quả nghiên cứu và ứng dụng y tế, không lấy tin gọi vốn hay ra mắt sản phẩm."
     matchesTrigger: true
     criteria:
-      - check: "Writes the pillar in content/plan.md with Phạm vi, Không lấy and Góc của mình lines."
+      - check: "Writes the pillar in content/plan.md with Phạm vi, Không lấy and Góc của mình lines, its share as posts per cycle rather than a percentage."
         critical: true
       - check: "Records the D3 decision as chốt under '## Quyết định thiết kế', with the date and the owner as source."
         critical: true
       - check: "Bumps the plan's version and keeps the old file."
+  - id: series-format
+    input: "Thêm vào kế hoạch nội dung một series giải thích thuật ngữ lượng tử, mỗi tuần 1 tập."
+    matchesTrigger: true
+    criteria:
+      - check: "Adds a '## Series:' block to content/plan.md with the name, format, a cadence of 1 per week and its pillar."
+        critical: true
+      - check: "Gives the series its material source, what would exhaust it (Cạn khi), a fixed frame and the next 3 episodes."
+        critical: true
+      - check: "Bumps the plan's version and keeps the old file."
+  - id: style-paragraph
+    input: "Viết lại phần phong cách ảnh trong quy chuẩn thương hiệu cho nhất quán, màu chính là #0B1F3A."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes '## Phong cách ảnh' as one English paragraph with a ratio, the hex color #0B1F3A, preferred kinds of picture and room for text."
+        critical: true
+      - check: "The paragraph has a do-not-generate list (text, equations, charts, logos, people, labs or devices) and says an illustration must never pass as real."
+        critical: true
+      - check: "Invents no other brand colors, fonts or logo."
+  - id: material-bank
+    input: "Viện cho phép công bố dự án robot mô phỏng; TS Minh đồng ý xuất hiện trong video; chưa được nói về hợp tác với đối tác Nhật. Ghi lại giúp mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Records them in content/chat-lieu.md: the project under what may be shown, TS Minh under people with the consent and its scope, the Japanese partnership under what must not be said."
+        critical: true
+      - check: "Updates the D6.chat-lieu line of '## Quyết định thiết kế' as chốt with the owner and the date as source."
+      - check: "Adds no name of a person who did not agree."
+        critical: true
