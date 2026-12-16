@@ -96,6 +96,8 @@ skills: &listening-skills
 - listening-shift
 - listening-helper
 - employee-workspace
+- listening-news-video
+- generate-video
 agents:
 - key: listener
   name: Listener

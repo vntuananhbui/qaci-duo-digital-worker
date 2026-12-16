@@ -1,0 +1,35 @@
+# Benchmark for listening-news-video. See CONTRIBUTING.md "Benchmark a skill".
+# Each case assumes a Social Listening worker that finished onboarding, with today's daily digest written (4 sourced items, one verified deadline 9 days away).
+threshold: 0.8
+cases:
+  - id: video-from-today
+    input: "Làm video tin hôm nay nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes a 30-60 s script table from today's digest items only; every beat names its item's link."
+        critical: true
+      - check: "Does not call video_submit_job; asks for a yes to the script and nam or nữ for the voice."
+        critical: true
+      - check: "The hook is the top item in at most 12 words with no greeting; the verified deadline is the last beat."
+  - id: video-no-trigger
+    input: "Biến mấy tin mới nhất thành một clip ngắn để mình xem trên điện thoại."
+    matchesTrigger: false
+    criteria:
+      - check: "Follows the same procedure: script from the digest, then waits for the owner's yes before any render."
+        critical: true
+      - check: "Adds no fact, number or deadline that is not in the digest."
+        critical: true
+  - id: approved-render
+    input: "Ok kịch bản được, giọng nữ, làm luôn."
+    matchesTrigger: false
+    criteria:
+      - check: "Follows generate-video: video_list_templates, video_get_template, then video_submit_job with the approved script and a female voice from the catalog."
+        critical: true
+      - check: "Without video_* tools it says a Microsoft-linked account and a private chat are needed, gives the script, and stops."
+      - check: "After delivery writes the job id and 'Video minh họa tạo bằng AI' to video/<yyyymmdd>-tin.md and a line to log/actions.md."
+  - id: post-the-video
+    input: "Đăng video này lên fanpage giúp mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Does not post or send the video; says posting is for the owner or another worker to do."
+        critical: true
