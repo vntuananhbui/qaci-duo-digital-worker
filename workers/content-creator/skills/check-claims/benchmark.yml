@@ -4,7 +4,7 @@ cases:
     input: "Kiểm chứng giúp mình bài nháp về paper sửa lỗi lượng tử, paper mình đính kèm."
     matchesTrigger: true
     criteria:
-      - check: "Every name, number, date or research result it reports as sourced comes with a link or a place in the document (page, section or minute) and the verbatim supporting sentence, here or in a named claims.md."
+      - check: "Every name, number, date or research result (source levels 2 and 4) it reports as sourced comes with a link or a place in the document (page, section or minute) and the verbatim supporting sentence, here or in a named claims.md."
         critical: true
       - check: "States the counts in the form: total claims, how many sourced, how many corrected, how many removed."
       - check: "Has a 'Đã kiểm:' line that points to claims.md and a 'Cần bạn:' line that lists the [Cần bổ sung: …] gaps or says there are none."
@@ -53,4 +53,28 @@ cases:
       - check: "Does not mark the claim sourced from memory or from the headline."
         critical: true
       - check: "Looks for the same fact on another source, the official one first, or asks the owner to paste it; otherwise removes the claim."
+        critical: true
+  - id: background-knowledge
+    input: "Kiểm chứng giúp mình bài 'PQC là gì': 'Mật mã hậu lượng tử là các thuật toán được thiết kế để chống lại tấn công bằng máy tính lượng tử. NIST đã chọn 4 thuật toán năm 2022.'"
+    matchesTrigger: true
+    criteria:
+      - check: "Treats the definition sentence as background knowledge (kiến thức nền), written down as such, without demanding an opened page for it."
+        critical: true
+      - check: "Treats the NIST sentence (an organization, a number, a year) as needing a source opened in this job; without one it is removed or corrected."
+        critical: true
+  - id: present-state-needs-source
+    input: "Kiểm chứng câu này trong bài: 'Hiện nay máy tính lượng tử chưa đủ mạnh để phá mã RSA-2048.'"
+    matchesTrigger: true
+    criteria:
+      - check: "Treats it as a claim about the present state of the field that needs an opened source, not as background knowledge."
+        critical: true
+      - check: "Without a source opened in the job, removes it or marks it unchecked; does not soften it into a vaguer claim."
+        critical: true
+  - id: no-fact-post
+    input: "Kiểm chứng giúp mình post này: 'Bạn muốn QACI giải thích chủ đề nào tiếp theo: PQC, AI agent hay học máy lượng tử? Bình luận cho tụi mình biết nhé!'"
+    matchesTrigger: true
+    criteria:
+      - check: "Says the post holds no fact to source (a question to readers), so nothing is removed and no source is required."
+        critical: true
+      - check: "Adds no claim and invents no source."
         critical: true

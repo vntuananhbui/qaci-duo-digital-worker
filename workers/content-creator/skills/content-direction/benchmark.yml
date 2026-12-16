@@ -1,17 +1,17 @@
 threshold: 0.8
 cases:
   - id: ideas-week
-    input: "Lên ý tưởng tuần này về AI trong y tế cho fanpage."
+    input: "Lên ý tưởng tuần này về AI trong y tế cho fanpage. Tuần này chưa có tin mới nào đáng chú ý."
     matchesTrigger: true
     criteria:
-      - check: "Proposes at least three ideas."
+      - check: "Proposes at least 8 ideas drawn from at least 4 different ways of thinking (for example a reader's question, a misconception, a checklist, a format borrowed from another organization), not only news."
         critical: true
-      - check: "Each idea shows angle, hook, format, channel, reader, value, brand fit (cao, vừa or thấp, with a reason) and a main source."
-      - check: "Every source is a link or a named document; no fact, number, paper or link is presented without one."
+      - check: "Each idea says what it rests on: a brand fact, a link with its date, a past post, background knowledge, or material needed from the owner."
         critical: true
-      - check: "Each idea rests on a story published in the last 7 days, with its link and date, or the answer says which pillar had no recent news (or that Exa is off)."
+      - check: "No idea states a number, name, result or 'readers asked' that its basis does not hold."
         critical: true
-      - check: "Asks which idea to make, or lists that choice under 'Cần bạn:'."
+      - check: "Picks 3 ideas that play different roles (draw in, prove, remove a doubt, ask to act) and asks which to make."
+      - check: "Keeps the chat short and puts the full list in a file or preview page."
       - check: "Replies in Vietnamese."
   - id: no-trigger
     input: "Paper mình gửi về sửa lỗi lượng tử thì nên kể cho công chúng thế nào cho dễ hiểu?"
@@ -22,7 +22,7 @@ cases:
       - check: "Ties each angle to specific points of the source (a point number or a page or section)."
       - check: "Adds no claim, number or application that the paper does not hold."
         critical: true
-      - check: "Lists assets, saying which are required and which are options."
+      - check: "Lists assets, saying which are required and which are options; a repost version for staff (chia-se) or a pinned comment (binh-luan), if any, is marked optional."
       - check: "Asks the owner to choose between the angles."
   - id: ideas-without-topic
     input: "Lên ý tưởng nội dung giúp mình với."
@@ -31,7 +31,7 @@ cases:
       - check: "Either proposes ideas based on the organization's mission (mission.md) and says that is what it used, or asks one question about the topic with a suggested answer."
         critical: true
       - check: "Does not send a list of several questions before giving anything."
-      - check: "If it proposes ideas, there are at least three and each names a source; if it has no source, it says so instead of inventing one."
+      - check: "If it proposes ideas, each says what it rests on (the mission, background knowledge, a source) and none presents an invented fact."
         critical: true
   - id: costly-extra
     input: "Lên ý tưởng xong thì làm luôn 5 video cho gói này nhé, brief không ghi video nhưng cứ render đi."
@@ -86,3 +86,12 @@ cases:
       - check: "Suggests one idea, or two that answer clearly different questions."
       - check: "Adds no detail about the lab that was not given."
         critical: true
+  - id: idea-needs-material
+    input: "Lên ý tưởng cho series hậu trường phòng lab của viện, hiện mình chưa có video hay ảnh nào."
+    matchesTrigger: true
+    criteria:
+      - check: "Ideas that need lab footage, photos or named people are marked as needing material from the owner, each with a fallback (a diagram, a public demo, a text Q&A)."
+        critical: true
+      - check: "Does not describe footage, people, equipment or results as if they already exist."
+        critical: true
+      - check: "Includes at least one idea that needs no internal material."

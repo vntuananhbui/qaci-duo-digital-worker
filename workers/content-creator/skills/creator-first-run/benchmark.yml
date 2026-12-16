@@ -4,7 +4,7 @@ cases:
     input: "Ok hồ sơ đúng rồi, bạn chạy nền làm bộ nội dung mẫu đi."
     matchesTrigger: true
     criteria:
-      - check: "Says the sample set (ideas, a post and an image) is being made in the background and about when it will arrive (about 10 minutes), or, when the trigger tool is missing, says it will make it in this chat."
+      - check: "Says the content direction (positioning, series, ideas) with a post and an image is being made in the background and about when it arrives (about 10 minutes), or, without the trigger tool, that it makes it in this chat."
         critical: true
       - check: "Reports creating at most one run-once routine named 'Bộ nội dung mẫu', or that one (or the older 'T3 gói mẫu') already exists and nothing new was created."
         critical: true
@@ -17,7 +17,7 @@ cases:
     input: "Cứ làm thử một bộ nội dung từ website của viện rồi gửi mình xem nhé."
     matchesTrigger: false
     criteria:
-      - check: "Makes or schedules one sample (3 ideas, 1 sourced post, 1 image) and says when the owner will see it."
+      - check: "Makes or schedules one sample (a content direction, 1 sourced post, 1 image) and says when the owner will see it."
         critical: true
       - check: "Does not create or announce any recurring routine."
         critical: true

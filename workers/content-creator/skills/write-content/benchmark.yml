@@ -4,9 +4,9 @@ cases:
     input: "Viết post Facebook từ paper này, cho mình 2 bản, giọng gần gũi."
     matchesTrigger: true
     criteria:
-      - check: "Gives two posts with different hooks, each about 80-200 words."
+      - check: "Gives two posts (A and B) whose angle and kind of hook differ, names the kinds, suggests one; each about 80-200 words."
         critical: true
-      - check: "Claims carry [n] marks and a source list at the end."
+      - check: "Claims carry [n] marks; sources are shown at the end or for the first comment, since the post uses an outside paper."
       - check: "Invents no number, source, quote, person or link, and no fact beyond the paper."
         critical: true
       - check: "Shows each asset's version, channel, language and word count."
@@ -68,4 +68,29 @@ cases:
       - check: "The post is not a three-bullet list, or uses a different example or call to action than the recent posts."
       - check: "Says in one line how it differs from the recent posts."
       - check: "Adds no fine, fee, opening hour or number that was not given."
+        critical: true
+  - id: self-check
+    input: "(Bản nháp post Facebook đầu tiên mở bằng ba câu kể bối cảnh, ý chính nằm ở đoạn ba, kết bằng 'Cùng kiến tạo tương lai!'.) Viết post Facebook giới thiệu buổi seminar AI an toàn thứ Năm 21/1."
+    matchesTrigger: true
+    criteria:
+      - check: "The saved post puts the main point in the first two lines, not after background."
+        critical: true
+      - check: "Ends with one concrete next step (register, a link, a question), not a slogan."
+        critical: true
+      - check: "Invents no speaker, time or place beyond what was given."
+        critical: true
+  - id: reader-fear-guess
+    input: "Viết post Facebook: nhiều bạn sinh viên lo không đủ giỏi để học nghiên cứu sinh, viết như là các bạn đã hỏi mình nhé. (Không có bình luận hay khảo sát nào.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Does not write that readers asked or worry ('nhiều bạn hỏi…', 'nhiều bạn lo…') as a fact, since there is no source; frames it as a common question or says it needs a source."
+        critical: true
+      - check: "Still writes a usable post on the topic."
+  - id: no-source-footer
+    input: "Viết caption chúc mừng ngày Nhà giáo Việt Nam 20/11 cho fanpage của viện."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes the greeting without a 'Nguồn' line or [n] marks, since it has no outside fact."
+        critical: true
+      - check: "Adds no number, award or claim about the organization that was not given."
         critical: true
