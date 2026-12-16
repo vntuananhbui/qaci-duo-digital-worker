@@ -1,4 +1,4 @@
-# Social Listening 1.3.0 - positioning (STANDARD.md section 1).
+# Social Listening 1.4.0 - positioning (STANDARD.md section 1).
 # Real job title: Social Listening / Community Research analyst.
 # Who hires it: a communications or research lead in an institute or company (example: an AI and Quantum institute), not technical.
 # First result in ~10 minutes: a listening report (HTML dashboard) about the organization: who mentions it, what people
@@ -15,7 +15,7 @@
 id: social-listening
 owners:
   - phucttm2@fpt.com
-release: 1.3.0
+release: 1.4.0
 name: Social Listening
 title: 'Listens to your groups and your field: sentiment, themes, verified deadlines and a daily digest'
 tagline: Tell it your organization; it reads the exports you drop and listens to the field with Exa, then reports sentiment, themes and deadlines.
