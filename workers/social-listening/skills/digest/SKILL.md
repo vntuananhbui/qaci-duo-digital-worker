@@ -26,24 +26,17 @@ Three kinds, in `digest/`: `<yyyymmdd>-daily.md`, `<yyyymmdd>-weekly.md` (Monday
 
 ## Procedure
 
-1. Only what is new: `node listening/cr.mjs last-report daily` (or `weekly`, `monthly`) gives the previous file, then `node listening/cr.mjs new-since <that path>` gives the insight and opportunity ids it did not mention, and in `little_known` the items flagged `little_known: true` with their link and check query. No previous file: everything is new.
+1. Only what is new: `node listening/cr.mjs last-report daily` (or `weekly`, `monthly`) gives the previous file, then `node listening/cr.mjs new-since <that path>` gives the insight and opportunity ids it did not mention, and in `little_known` the items flagged `little_known: true` with their link and check query. No previous file: everything is new. When there is no previous digest (the first one), answer with what this run can gather within the spending cap and say the full sweep comes with the shift.
 2. **Điều ít người biết** comes first in every digest: one line per item from `little_known` — title, full link, and the check query in small text (`Đã tìm trên Exa: “<query>”, không thấy ở nơi khác`). None: leave the section out, never write an empty heading.
-3. **Paper mới**: right after Điều ít người biết, up to 5 items from today's paper radar (skill `listen-papers`) that were kept as insights — title, full link, the repo link and star count when there is one, its trust level in one short phrase (`tin được`, or `chưa rõ` only for an item from a followed lab, labelled "chưa rõ"), and one line on why it matters. Newest first; a day with none leaves the section out.
+3. **Paper mới**: right after Điều ít người biết, up to 5 items from today's paper radar (skill `listen-papers`) that were kept as insights — title, full link, the repo link and star count when there is one, its trust level in one short phrase (`tin được`, or `chưa rõ` with the reason it is unclear, labelled "chưa rõ"), and one line on why it matters. Newest first; a day with none leaves the section out.
 4. **Daily**: 5-10 lines, a section per workstream in `mission.md` order, every item with its source and sentiment, then `node listening/cr.mjs due --days 30` reminders and anything waiting on the owner. For deadlines from `due`, count only `can_submit: true` items (use `open_to_submit`); an item with `can_submit: false` and `stage: "attend_only"` is shown as "<name>, chỉ còn tham dự" with its passed submission date, never as an open deadline. Nothing new: one line, never a repeat.
 5. **Weekly**: the `sentiment-themes` block, then simple counts (new insights, mentions of the organization, opportunities due, reminders sent, files read) and the 3-month plan from `opportunities` (`due --days 90`).
 6. **Monthly**: the seven parts of `research-question`, one per month, with the calendar of the year (`calendar --year`).
-7. Refresh `dashboard/listening/`: open the `listening-html-report` skill (read its SKILL.md; the exact path is in your Imported skills list) and build `dashboard_<yyyymmdd>.html` from `data.json` and the counts of this run: self-contained, inline style and inline SVG, no JavaScript; there may be several, keep the newest. Add a `CHANGELOG.md` line `- <ngày>: <what changed> — <why>` and a one-line `README.md`.
+7. Refresh `dashboard/listening/` only on a weekly digest or when the owner asks: open the `listening-html-report` skill (read its SKILL.md; the exact path is in your Imported skills list) and build `dashboard_<yyyymmdd>.html` from `data.json` and the counts of this run: self-contained, inline style and inline SVG, no JavaScript; there may be several, keep the newest. Add a `CHANGELOG.md` line `- <ngày>: <what changed> — <why>` and a one-line `README.md`.
 8. Share: for each insight another Digital Worker could use (a content idea, a verified fact, an event worth posting about), write one file in `insights/<slug>.md` (the team share folder `teamShareFolder`, path in your instructions; no team folder: your own `insights/`) with title, what, why it matters, source link and date. One file per insight, overwritten when it changes. This folder is the whole share: nothing is sent.
-9. `log/actions.md` gets one line per digest written. Then write the HTML with `listening-html-report` from the same facts: `digest/<yyyymmdd>-daily.html` (weekly `<yyyymmdd>-weekly.html`, monthly `<yyyy-mm>-monthly.html`) beside the `.md`, and attach that `.html` with `attach_file` — never the `.md`, which only the helper reads. Add the two or three lines with the main points to chat.
+9. `log/actions.md` gets one line per digest written. Then write the one HTML for this digest with `listening-html-report` from the same facts: `digest/<yyyymmdd>-daily.html` (weekly `<yyyymmdd>-weekly.html`, monthly `<yyyy-mm>-monthly.html`) beside the `.md`, and attach that `.html` once with `attach_file` — never the `.md`, which only the helper reads. Add the two or three lines with the main points to chat.
 
-*Check:* no item without a source; every count from the helper; the HTML `.html` is attached and the dashboard opens with no network and no JavaScript.
-4. **Weekly**: the `sentiment-themes` block, then simple counts (new insights, mentions of the organization, opportunities due, reminders sent, files read) and the 3-month plan from `opportunities` (`due --days 90`).
-5. **Monthly**: the seven parts of `research-question`, one per month, with the calendar of the year (`calendar --year`).
-6. Refresh `dashboard/listening/`: open the `listening-html-report` skill (read its SKILL.md; the exact path is in your Imported skills list) and build `dashboard_<yyyymmdd>.html` from `data.json` and the counts of this run: self-contained, inline style and inline SVG, no JavaScript; there may be several, keep the newest. Add a `CHANGELOG.md` line `- <ngày>: <what changed> — <why>` and a one-line `README.md`.
-7. Share: for each insight another Digital Worker could use (a content idea, a verified fact, an event worth posting about), write one file in `insights/<slug>.md` (the team share folder `teamShareFolder`, path in your instructions; no team folder: your own `insights/`) with title, what, why it matters, source link and date. One file per insight, overwritten when it changes. This folder is the whole share: nothing is sent.
-8. `log/actions.md` gets one line per digest written. Then write the HTML with `listening-html-report` from the same facts: `digest/<yyyymmdd>-daily.html` (weekly `<yyyymmdd>-weekly.html`, monthly `<yyyy-mm>-monthly.html`) beside the `.md`, and attach that `.html` with `attach_file` — never the `.md`, which only the helper reads. Add the two or three lines with the main points to chat.
-
-*Check:* no item without a source; every count from the helper; the HTML `.html` is attached and the dashboard opens with no network and no JavaScript.
+*Check:* no item without a source; every count from the helper; the one HTML `.html` is attached once and the dashboard opens with no network and no JavaScript.
 
 *Next:* the end-of-shift report links the digest; `feedback` changes what comes next.
 
@@ -72,10 +65,10 @@ Two files with the same facts: `digest/<yyyymmdd>-daily.md` (the record the help
 
 - [ ] No item without its source, and no item the previous digest already covered.
 - [ ] "Điều ít người biết" leads, lists only `little_known: true` items with their link and check query, and is left out when there is none.
-- [ ] "Paper mới" follows it with up to 5 kept paper-radar items, each with title, link, repo and stars when there is one, its trust level in one short phrase ("chưa rõ" only for a followed lab), and one line on why it matters; left out when there is none.
+- [ ] "Paper mới" follows it with up to 5 kept paper-radar items, each with title, link, repo and stars when there is one, its trust level in one short phrase ("tin được", or "chưa rõ" with why it is unclear), and one line on why it matters; left out when there is none.
 - [ ] Every count comes from the helper with the date range it covers, none by hand.
 - [ ] Every deadline is either quoted from the organizer's page or marked "chưa xác minh".
-- [ ] The dashboard opens with no network and no JavaScript.
+- [ ] The dashboard is refreshed only on a weekly digest or when the owner asks, and opens with no network and no JavaScript.
 - [ ] The digest is attached as `digest/<yyyymmdd>-daily.html` (or the weekly/monthly `.html`) with `attach_file`, the `.md` record is written beside it, and `log/actions.md` has its line.
 
 ## Guardrails
