@@ -26,7 +26,7 @@ const fixture = (name, value) => {
 };
 
 test("version", () => {
-  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v7" });
+  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v8" });
 });
 
 test("selftest", () => {
@@ -148,6 +148,31 @@ test("refresh-due lists open items whose official page should be read again", ()
   const first = result.items.find((item) => item.opportunity_id === "OPP-001");
   assert.equal(first.official_source, "https://example.org/OPP-001");
   assert.deepEqual(first.source_channels, ["https://example.org/news"]);
+});
+
+test("due keeps an event whose submission deadline has passed as attend-only, never as a deadline still open", () => {
+  const { run, write } = fresh();
+  const opp = (id, over) => ({ opportunity_id: id, type: "conference", name: `Conf ${id}`, deadline_type: "submission",
+    event_date: null, registration_deadline: null, status: "open", verified: true, deadline_quote: "x", changes: [],
+    first_seen: TZ_DAY(-60), official_source: `https://example.org/${id}`, ...over });
+  write("listening/opportunities.json", { opportunities: [
+    opp("OPP-001", { registration_deadline: TZ_DAY(-150), event_date: TZ_DAY(30) }),
+    opp("OPP-002", { registration_deadline: TZ_DAY(14), event_date: TZ_DAY(80) }),
+    opp("OPP-003", { deadline_type: "event", event_date: TZ_DAY(7) }),
+  ] });
+  const result = ok(run("due", "--days", "90"));
+  const by = Object.fromEntries(result.open.map((item) => [item.opportunity_id, item]));
+  assert.equal(by["OPP-001"].can_submit, false, JSON.stringify(result));
+  assert.equal(by["OPP-001"].stage, "attend_only");
+  assert.equal(by["OPP-001"].due, TZ_DAY(30), "an attend-only item counts its days to the event");
+  assert.equal(by["OPP-001"].submission_deadline, TZ_DAY(-150), "it still says when submission closed");
+  assert.equal(by["OPP-002"].can_submit, true);
+  assert.equal(by["OPP-002"].stage, "submit");
+  assert.equal(by["OPP-002"].due, TZ_DAY(14));
+  assert.equal(by["OPP-003"].stage, "event", "an event with no submission date is an event, not a deadline");
+  assert.ok(!result.remind.some((item) => item.opportunity_id === "OPP-001"), "no deadline reminder for an event you can only attend");
+  assert.ok(result.remind.some((item) => item.opportunity_id === "OPP-002"));
+  assert.equal(result.open_to_submit, 1, "open_to_submit counts only deadlines still open");
 });
 
 test("source channels must be web links", () => {
@@ -315,4 +340,111 @@ test("papers-vet refuses a folder without rank.json", () => {
   assert.equal(noRank.status, 1);
   assert.match(`${noRank.stdout}${noRank.stderr}`, /rank\.json/);
   assert.equal(run("papers-vet", "no-such-dir").status, 1);
+});
+
+// 1.3.0 sources map: a default map of labs, conferences and aggregators for five areas, plus the user's own additions.
+const json = (result, ...args) => {
+  assert.equal(result.status, 0, `${args.join(" ")}: ${result.stdout}${result.stderr}`);
+  return JSON.parse(result.stdout);
+};
+
+test("sources lists five areas, labs, conferences with this year's and next year's dates page, and aggregators", () => {
+  const { run } = fresh();
+  const all = json(run("sources", "--year", "2027"), "sources");
+  assert.deepEqual(all.areas.map((area) => area.key).sort(), ["agentic-ai", "ai", "cyber", "physical-ai", "quantum"]);
+  assert.ok(all.labs.length >= 50, "the default map carries the big labs");
+  const icml = all.conferences.find((item) => item.id === "icml");
+  assert.deepEqual(icml.pages, [
+    { year: 2027, url: "https://icml.cc/Conferences/2027/Dates" },
+    { year: 2028, url: "https://icml.cc/Conferences/2028/Dates" },
+  ]);
+  assert.equal(all.conferences.find((item) => item.id === "aaai").pages[0].url, "https://aaai.org/conference/aaai/aaai-27/");
+  const ids = [...all.labs, ...all.conferences, ...all.aggregators].map((item) => item.id);
+  assert.equal(new Set(ids).size, ids.length, "ids are unique");
+  for (const item of [...all.labs, ...all.aggregators]) assert.match(item.url, /^https:\/\//, `${item.id} has an https url`);
+  for (const item of all.conferences) for (const page of item.pages) assert.match(page.url, /^https:\/\/[^{}]+$/, `${item.id} resolves its dates page`);
+  for (const lab of all.labs) assert.ok(["industry", "university", "institute", "government"].includes(lab.kind), `${lab.id} has a kind`);
+});
+
+test("sources filters by area and refuses an unknown area", () => {
+  const { run } = fresh();
+  const quantum = json(run("sources", "--areas", "quantum"), "sources --areas quantum");
+  assert.ok(quantum.labs.length > 0 && quantum.labs.every((lab) => lab.areas.includes("quantum")));
+  assert.ok(quantum.labs.some((lab) => lab.id === "quandela"));
+  assert.ok(!quantum.labs.some((lab) => lab.id === "unitree"));
+  assert.ok(quantum.conferences.every((item) => item.areas.includes("quantum")));
+  const two = json(run("sources", "--areas", "quantum,cyber"), "sources --areas quantum,cyber");
+  assert.ok(two.labs.some((lab) => lab.id === "google-project-zero") && two.labs.some((lab) => lab.id === "quandela"));
+  const wrong = run("sources", "--areas", "biology");
+  assert.equal(wrong.status, 1);
+  assert.match(`${wrong.stdout}${wrong.stderr}`, /biology/);
+});
+
+test("source-add keeps the user's lab in listening/sources.json, validates it, and updates by id", () => {
+  const { run, write, read } = fresh();
+  const lab = { type: "lab", id: "hku-ping-luo", name: "Ping Luo group", org: "The University of Hong Kong", kind: "university", areas: ["physical-ai"], url: "https://example.org/ping-luo" };
+  const added = json(run("source-add", write("lab.json", lab)), "source-add");
+  assert.equal(added.id, "hku-ping-luo");
+  assert.equal(added.created, true);
+  const listed = json(run("sources", "--areas", "physical-ai"), "sources").labs.find((item) => item.id === "hku-ping-luo");
+  assert.equal(listed.origin, "local");
+  assert.equal(json(run("sources"), "sources").labs.find((item) => item.id === "google-deepmind").origin, "default");
+  assert.ok(read("listening/sources.json").includes("hku-ping-luo"));
+
+  const again = json(run("source-add", write("lab2.json", { ...lab, name: "Ping Luo lab" })), "source-add again");
+  assert.equal(again.created, false);
+  const labs = json(run("sources"), "sources").labs.filter((item) => item.id === "hku-ping-luo");
+  assert.equal(labs.length, 1);
+  assert.equal(labs[0].name, "Ping Luo lab");
+
+  const conference = { type: "conference", id: "humanoids", name: "IEEE-RAS Humanoids", areas: ["physical-ai"], dates_url: "https://example.org/humanoids{Y}/" };
+  json(run("source-add", write("conf.json", conference)), "source-add conference");
+  assert.equal(json(run("sources", "--year", "2027"), "sources").conferences.find((item) => item.id === "humanoids").pages[0].url, "https://example.org/humanoids2027/");
+
+  for (const [name, bad, pattern] of [
+    ["http.json", { ...lab, id: "x1", url: "http://example.org" }, /https/],
+    ["area.json", { ...lab, id: "x2", areas: ["biology"] }, /biology/],
+    ["noname.json", { ...lab, id: "x3", name: "" }, /name/],
+    ["kind.json", { ...lab, id: "x4", kind: "startup" }, /kind/],
+    ["type.json", { ...lab, id: "x5", type: "person" }, /type/],
+  ]) {
+    const result = run("source-add", write(name, bad));
+    assert.equal(result.status, 1, `${name} must be refused`);
+    assert.match(`${result.stdout}${result.stderr}`, pattern);
+  }
+});
+
+test("the weekly sweep is due until sweep-done records it", () => {
+  const { run } = fresh();
+  const before = json(run("sources"), "sources");
+  assert.equal(before.sweep_due, true);
+  assert.equal(before.last_sweep, null);
+  const done = json(run("sweep-done"), "sweep-done");
+  assert.match(done.last_sweep, /^\d{4}-\d{2}-\d{2}$/);
+  const after = json(run("sources"), "sources");
+  assert.equal(after.sweep_due, false);
+  assert.equal(after.last_sweep, done.last_sweep);
+});
+
+test("due gives an AoE or UTC deadline in Vietnam time and keeps where an unverified item was found", () => {
+  const { run, write } = fresh();
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const next = (date) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const deadline = day(20);
+  const opportunity = (name, over) => ({ type: "cfp", name, deadline_type: "submission", registration_deadline: deadline, official_source: `https://example.org/${name}`, verified: false, ...over });
+  json(run("upsert-opportunity", write("aoe.json", opportunity("aoe-conf", { deadline_tz: "AoE" }))), "upsert AoE");
+  json(run("upsert-opportunity", write("utc.json", opportunity("utc-conf", { deadline_tz: "UTC" }))), "upsert UTC");
+  json(run("upsert-opportunity", write("vn.json", opportunity("vn-conf", { deadline_tz: "UTC+7" }))), "upsert UTC+7");
+  json(run("upsert-opportunity", write("none.json", opportunity("plain-conf", { source_channels: ["https://sec-deadlines.github.io/"] }))), "upsert plain");
+  const bad = run("upsert-opportunity", write("pst.json", opportunity("pst-conf", { deadline_tz: "PST" })));
+  assert.equal(bad.status, 1);
+  assert.match(`${bad.stdout}${bad.stderr}`, /deadline_tz/);
+
+  const open = json(run("due", "--days", "90"), "due").open;
+  const by = (name) => open.find((item) => item.name === name);
+  assert.equal(by("aoe-conf").deadline_vn, `${next(deadline)} 18:59`, "23:59 AoE is 18:59 the next day in Vietnam");
+  assert.equal(by("utc-conf").deadline_vn, `${next(deadline)} 06:59`);
+  assert.equal(by("vn-conf").deadline_vn, `${deadline} 23:59`);
+  assert.equal(by("plain-conf").deadline_vn, null, "no timezone, no conversion");
+  assert.deepEqual(by("plain-conf").source_channels, ["https://sec-deadlines.github.io/"]);
 });

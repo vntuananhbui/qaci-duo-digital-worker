@@ -1,20 +1,20 @@
 ---
 name: listening-html-report
-title: Turn a report or dashboard into one polished HTML file
-description: Build the one self-contained HTML file every report and dashboard is sent as, from the facts the other skill gathered, then check it and attach it.
+title: Turn every report or dashboard into one shared HTML layout
+description: Build the one self-contained HTML file every report and dashboard is sent as, from the facts the calling skill gathered, then check it and attach it.
 triggers: báo cáo html, dashboard, gửi báo cáo, xuất báo cáo, trình bày báo cáo, html report, report file, xem báo cáo
 tags: listening, report, html
 license: Unspecified
 author: QACI Duo
 ---
 
-# Turn a report or dashboard into one polished HTML file
+# Turn every report or dashboard into one shared HTML layout
 
 The owner is not technical and does not read Markdown. Every report and dashboard reaches them as one `.html` file attached with `attach_file`: QACI Duo previews it without scripts and lets them download it. This skill fixes the look, so every report looks the same and is readable on a phone.
 
 ## When to use
 
-- A skill has gathered the facts of a report or dashboard (digest, research report, opportunity calendar, first listening report) and the owner should read it.
+- A skill has gathered the facts of a report or dashboard (`digest`, research report, opportunity `calendar`, `dashboard`, `first report`) and the owner should read it.
 - **Not for:** gathering facts, choosing what goes in the report, or the short chat message — the calling skill does that; not for a one-line reply.
 
 ## Inputs
@@ -22,7 +22,7 @@ The owner is not technical and does not read Markdown. Every report and dashboar
 | Input | Required | Default |
 |---|---|---|
 | The facts the calling skill gathered: the Markdown record it wrote, the helper JSON, the notes in `.scratch/` | yes | no facts: write nothing and say in chat what is missing |
-| The report kind, organization from `mission.md`, the period, today's date in the owner's time zone | yes | today from `TZ=Asia/Ho_Chi_Minh date '+%d/%m/%Y'` |
+| The report kind, organization from `mission.md`, the period, today's date and time in the owner's time zone | yes | today and time from `TZ=Asia/Ho_Chi_Minh date` |
 | The `.md` record path (`digest/<yyyymmdd>-daily.md`, `research/<slug>/report.md`, …) | yes | none: the calling skill always writes one first |
 
 ## Procedure
@@ -35,23 +35,35 @@ The owner is not technical and does not read Markdown. Every report and dashboar
    - research: `research/<slug>/report.html`
    - opportunity calendar or 3-month plan: `calendar/<yyyymmdd>.html`
    - dashboard: `dashboard/listening/dashboard_<yyyymmdd>.html`
-3. Copy the template at the bottom of this file into the `.html` path and fill it:
-   - `{{title}}`, `{{kind}}`, `{{org}}`, `{{period}}`, `{{generated}}`: the report kind in Vietnamese (for example "Bản tin ngày", "Báo cáo nghiên cứu", "Lịch cơ hội"), the organization from `mission.md`, the period it covers, and today's date.
-   - 2-4 key-number cards: each number from the helper or the record, with its date range in the label.
-   - the "Điều ít người biết" section first, right after the key numbers: one card per item the calling skill flagged `little_known: true`, with its title, full `https://` link, date, and the line `Đã tìm trên Exa: “<query>”, không thấy ở nơi khác` (the `little_known_check.query` stored with it, in small text). No such item: remove the section and its heading.
-   - the "Paper mới" section next, when today's paper-radar items were kept: cards like items, each with its title, full `https://` link, the repo link and star count when there is one, the trust label as plain text in a badge (`<span class="badge ok">tin được</span>`, or `<span class="badge warn">chưa rõ</span>` for a followed-lab item, never a script), and one line on why it matters. No such item: remove the section and its heading.
-   - one section per workstream or per part of the report; items as cards: title, full `https://` link as the link text, sentiment badge (tích cực, tiêu cực, trái chiều, trung tính) and the item's date. Use the sentiment word from `listening/insights.jsonl`, never a new judgement, and the matching badge class (`pos`, `neg`, `mixed` or `neutral`).
-   - the deadline table: one row per opportunity from `due` or `calendar`. A verified deadline shows the badge "đã xác minh" and quotes the organizer's sentence from `deadline_quote`; any other shows "chưa xác minh" and no quote.
-   - the bar chart: 2-4 bars for the sentiment or theme counts, computed from the data. Height = round(value / largest value × 150), y = 190 − height, label y = y − 8. Bars stay inside the 480 × 220 viewBox.
-   - the sources list at the end: one entry per source this run read, with its link and date.
-   Replace every `{{placeholder}}`. Remove a section, card, table row or bar that has no data instead of leaving it blank or writing "không có dữ liệu". Keep the report in Vietnamese, in the owner's everyday words.
-4. *Check:* before attaching, run these three commands on the file and read the output:
-   - `grep -ciE '<script|@import|src="http' "<file>"` prints `0`
-   - `grep -c '{{' "<file>"` prints `0`
-   - `wc -c "<file>"` prints a number under about `1000000` (1 MB)
-   Any other output: fix the file and run the check again. The first command must also stay 0 if you add anything.
-5. Attach the `.html` file with `attach_file`, using its full path inside `workerFilesFolder`. Never attach the `.md` for the owner and never write a path in chat as the way to read it.
-6. Write a short plain chat message, two to four lines: what the report is, the period, the one or two main numbers, and the one thing that needs the owner. The report itself stays in the attached file.
+   - first report: `dashboard/listening/dashboard_<yyyymmdd>.html`
+3. Copy the template at the bottom of this file into the `.html` path and fill it. Take today's date and time from `TZ=Asia/Ho_Chi_Minh date`, not from memory.
+4. Keep the sections in this fixed order: Cần bạn, key numbers (`.kpis`), Điều ít người biết, Paper mới, Lịch hạn, Có gì mới, Theo mảng, Nguồn. Remove any section with no data (and the "Cần bạn" block when nothing needs the user). Repeat a block (`article.sig`, `.row`, `li`, `.topic`) once per item. Replace every `{{placeholder}}`; never leave a blank section or write "không có dữ liệu".
+5. Which sections each kind keeps:
+
+   | Kind | Sections kept |
+   |---|---|
+   | daily/weekly/monthly `digest` | all that have data |
+   | `research` report | Cần bạn, key numbers, Có gì mới (one `.topic` per report part), Nguồn |
+   | opportunity `calendar` / 3-month plan | Cần bạn, key numbers, Lịch hạn (all 90–365 days, bar capped at 100%), Nguồn |
+   | `dashboard` | all that have data |
+   | `first report` | all that have data |
+
+6. **Cần bạn:** one sentence, the single thing the user must decide or do — the nearest open deadline they have not answered, or a risk — with its link. `ask_text`, `ask_url`, `ask_link_text` (the site's domain or the item name). Nothing needs the owner: remove the block.
+7. **Key numbers:** 2–4 cards, each number from the helper or the record with its date range in the label. The insight card's stacked bar: each `*_pct` = count / total × 100, one decimal; drop the `<i>` of a sentiment with 0. The "Hạn gần nhất" card uses the nearest deadline still open. A "Hạn còn nộp được" card counts only deadlines whose submission date is today or later: an attend-only event is never counted.
+8. **Điều ít người biết:** one `article.sig` per item the calling skill flagged `little_known: true`, with title, full `https://` link, date, summary and the line `Đã tìm trên Exa: “<query>”, không thấy ở nơi khác` using the `little_known_check.query` stored with it. No such item: remove the section and its heading.
+9. **Paper mới:** when today's paper-radar items were kept, one `article.sig` per paper with title, full `https://` link, repo link and star count when there is one, trust label as text in a badge (`<span class="chip ok">tin được</span>`, or `<span class="chip warn">chưa rõ</span>` for a followed-lab item, never a script), and one line on why it matters. No such item: remove the section and its heading.
+10. **Lịch hạn:** one `.row` per deadline from `due`/`calendar`. `bar_pct` = days_left / 120 × 100, rounded, capped at 100; the heading says the 120-day horizon. `row_class` = `near` when days_left ≤ 30, otherwise empty. A verified deadline keeps the `<details>` with the organizer's sentence from `deadline_quote`; an unverified one uses the row with the `chưa xác minh` chip and no quote. An event whose submission deadline has passed but the event itself is ahead uses the `row past` variant, "chỉ còn tham dự", days_left counted to the event date, and is not counted in any deadline number. `deadline_extra` is a second date from the source (full paper, registration) or is removed with its ` · `.
+11. **Links:** `href` is the full `https://` URL; the link text is the site's domain name (tên miền, e.g. `cisa.gov`) or the item name. Printing shows every full URL through the template's print rule.
+12. **Có gì mới:** one `.topic` per workstream/topic, items newest first. Each item has title, full `https://` link as its domain text, date, summary and a sentiment chip whose word and class come from `listening/insights.jsonl`: tích cực `pos`, tiêu cực `neg`, trái chiều `mixed`, trung tính `neu` — never a new judgement. The `<details>` "Câu gốc" only when the stored item has a quote; otherwise remove it.
+13. **Theo mảng:** a ring chart of 1–4 themes. seg_i = value_i / total × 377, one decimal; off_i = sum of the seg before it (the first circle has no offset). Remove the circle and legend line of unused themes. `coverage_gap` names what was searched and not found (e.g. no page names the organization), or is removed.
+14. **Nguồn:** the sources list at the end, one `<li>` per source this run read, with its full link, title and date, and `source_count` from the same list. Keep the report in Vietnamese, in the owner's everyday words.
+15. *Check:* before attaching, run these three commands on the file and read the output:
+    - `grep -ciE '<script|@import|src="http' "<file>"` prints `0`
+    - `grep -c '{{' "<file>"` prints `0`
+    - `wc -c "<file>"` prints a number under about `1000000` (1 MB)
+    Any other output: fix the file and run the check again. The first command must also stay 0 if you add anything.
+16. Attach the `.html` file with `attach_file`, using its full path inside `workerFilesFolder`. Never attach the `.md` for the owner and never write a path in chat as the way to read it.
+17. Write a short plain chat message, two to four lines: what the report is, the period, the one or two main numbers, and the one thing that needs the owner. The report itself stays in the attached file.
 
 *Next:* `digest` links the file in its log line; the end-of-shift report names the same file.
 
@@ -61,13 +73,13 @@ One self-contained `.html` file at the path above, attached with `attach_file`, 
 
 ## Quality checklist
 
-- [ ] The file starts with `<!doctype html>`, has `<html lang="vi">`, `<meta charset="utf-8">`, the viewport meta and exactly one inline `<style>`.
+- [ ] The file starts with `<!doctype html>`, has `<html lang="vi">`, `<meta charset="utf-8">`, the viewport meta and one inline `<style>`.
 - [ ] No `<script>`, no external CSS, font, image or CDN; only the inline style and inline SVG.
-- [ ] Every placeholder is replaced and every empty section is removed.
-- [ ] Every number, date, quote and link appears in the source data; every link is a full `https://` URL.
-- [ ] Every verified deadline quotes the organizer's sentence; every other one says "chưa xác minh".
-- [ ] "Điều ít người biết" comes first after the key numbers, each card carries its full link and its `little_known_check.query`, and the section is removed when there is no such item.
-- [ ] "Paper mới" follows it with cards like items (title, full link, repo and stars when there is one, trust label "tin được" or "chưa rõ" as text, one line on why it matters), and is removed when there is no such item.
+- [ ] Sections follow the fixed order, every placeholder is replaced, and every empty section is removed.
+- [ ] Every number, date, quote and link appears in the source data; every link is a full `https://` URL whose text is the domain name (tên miền) or the item name.
+- [ ] Every verified deadline shows the organizer's quote; every other one says "chưa xác minh"; an attend-only event says "chỉ còn tham dự" and is not counted as an open deadline.
+- [ ] "Điều ít người biết" carries each card's full link and its `little_known_check.query`, and is removed when there is no such item.
+- [ ] "Paper mới" has cards like items (title, full link, repo and stars when there is one, trust label "tin được" or "chưa rõ" as text, one line on why it matters), and is removed when there is no such item.
 - [ ] The check commands print 0, 0 and a size under 1 MB, and the file is attached, not just named.
 
 ## Guardrails
@@ -82,8 +94,9 @@ One self-contained `.html` file at the path above, attached with `attach_file`, 
 
 **Response outline:**
 - Open the `listening-html-report` skill, take the facts `digest` already gathered, write `digest/20261208-daily.html` beside `digest/20261208-daily.md`.
-- Fill the template, remove the sections with no data, run the check (0, 0, under 1 MB), attach the `.html`.
-- "Bản tin hôm nay đây ạ (tệp đính kèm). Trong ngày có 4 tin mới; đáng chú ý nhất là buổi công bố kết quả Quantum AI · https://…. Còn 12 ngày tới hạn AI Award 2026, bạn xem giúp mình có đăng ký không."
+- Fill the template: Cần bạn names the nearest open deadline; the two key numbers are 12 insight mới (bar 58.3% tích cực) and 14 ngày to the nearest deadline; the deadline row says 14 / 120; one `.topic` per workstream, newest first; the ring shows two themes; sources at the end.
+- Run the check (0, 0, under 1 MB), attach the `.html`.
+- "Bản tin hôm nay đây ạ (tệp đính kèm). Trong ngày có 12 insight mới; đáng chú ý nhất là có 2 bài nghiên cứu mới về mô hình ngôn ngữ lớn. Còn 14 ngày tới hạn AI Award 2026, bạn xem giúp mình có đăng ký không."
 
 ## Template
 
@@ -95,142 +108,153 @@ Copy this whole block into the `.html` file and fill every placeholder.
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{title}}</title>
+<title>{{title}} · {{org}} · {{generated_date}}</title>
 <style>
-:root { --ink: #14212b; --muted: #4d5f6d; --line: #d8e0e6; --bg: #f6f8fa; --card: #ffffff; --teal: #0d9488; --pos: #15803d; --neg: #b91c1c; --mixed: #a16207; --neutral: #475569; }
-* { box-sizing: border-box; }
-body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.55; }
-main { max-width: 900px; margin: 0 auto; }
-header { border-bottom: 3px solid var(--teal); padding-bottom: 16px; margin-bottom: 24px; }
-h1 { font-size: 1.7rem; margin: 0 0 4px; line-height: 1.25; }
-h2 { font-size: 1.2rem; margin: 28px 0 12px; }
-h3 { font-size: 1rem; margin: 0 0 6px; }
-p { margin: 0 0 8px; }
-.meta { color: var(--muted); font-size: .9rem; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 20px 0 8px; }
-.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.kpi b { display: block; font-size: 1.9rem; color: var(--teal); line-height: 1.1; }
-.kpi span { color: var(--muted); font-size: .9rem; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 0 12px; }
-.card a { color: #0b5f8a; word-break: break-word; }
-.badge { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .78rem; font-weight: 600; }
-.pos { background: #dcfce7; color: var(--pos); }
-.neg { background: #fee2e2; color: var(--neg); }
-.mixed { background: #fef3c7; color: var(--mixed); }
-.neutral { background: #e2e8f0; color: var(--neutral); }
-.ok { background: #ccfbf1; color: #0f766e; }
-.warn { background: #fef3c7; color: var(--mixed); }
-table { width: 100%; border-collapse: collapse; background: var(--card); font-size: .92rem; }
-th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { background: #eef4f6; }
-blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); font-size: .88rem; }
-.chart { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
-.chart svg { display: block; width: 100%; max-width: 640px; height: auto; }
-.bar { fill: var(--teal); }
-.bar-label { fill: var(--ink); font-size: 13px; }
-.axis { stroke: var(--line); stroke-width: 1; }
-.axis-text { fill: var(--muted); font-size: 12px; }
-.check { margin: 8px 0 0; color: var(--muted); font-size: .82rem; }
-footer { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: .9rem; }
-footer ol { padding-left: 20px; }
-@media (max-width: 560px) { body { padding: 16px 10px 32px; } h1 { font-size: 1.4rem; } th, td { padding: 7px 6px; } }
-@media print { body { background: #fff; color: #000; padding: 0; } .card, .kpi, .chart, table { box-shadow: none; } a { color: #000; text-decoration: none; } h2 { page-break-after: avoid; } .card, tr { page-break-inside: avoid; } }
+:root{--bg:#eff4ff;--card:#fff;--ink:#0d1c2e;--soft:#4a5568;--line:#dce9ff;--well:#f8f9ff;--act:#760009;--link:#006399;--pos:#15803d;--pos-t:#dcfce7;--neg:#b91c1c;--neg-t:#fee2e2;--mixed:#a16207;--mixed-t:#fef3c7;--neu:#475569;--neu-t:#e2e8f0;--ok:#0f766e;--ok-t:#ccfbf1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:960px;margin:0 auto;padding:20px 14px 48px;display:grid;gap:18px}
+a{color:var(--link);text-underline-offset:3px;word-break:break-word}
+a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+h1{font-size:clamp(1.4rem,4.6vw,1.75rem);line-height:1.2;margin:0 0 4px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:1.15rem;margin:0 0 4px;letter-spacing:-.01em}
+h3{font-size:.98rem;line-height:1.4;margin:0}
+p{margin:0}
+.card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 1px 2px rgba(13,28,46,.06)}
+.lede{color:var(--soft);font-size:.88rem;margin-bottom:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;color:var(--soft)}
+.ask{background:var(--act);color:#fff}
+.ask p{font-size:1rem}
+.ask a{color:#fff;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpis .card{padding:14px;display:grid;gap:6px;align-content:start}
+.lab{font-size:.8rem;font-weight:600;color:var(--soft)}
+.kpis strong{font-size:2rem;line-height:1;letter-spacing:-.02em}
+.note{font-size:.8rem;color:var(--soft)}
+.hot{color:var(--act)}
+.stack{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}
+.stack i{display:block}
+.s-pos{background:var(--pos)}.s-neg{background:var(--neg)}.s-mixed{background:var(--mixed)}.s-neu{background:var(--neu)}
+.chip{display:inline-block;font-size:.74rem;font-weight:600;border-radius:99px;padding:1px 9px}
+.pos{background:var(--pos-t);color:var(--pos)}
+.neg{background:var(--neg-t);color:var(--neg)}
+.mixed{background:var(--mixed-t);color:var(--mixed)}
+.neu{background:var(--neu-t);color:var(--neu)}
+.ok{background:var(--ok-t);color:var(--ok)}
+.warn{background:var(--mixed-t);color:var(--mixed)}
+.dl{display:grid;gap:8px}
+.row,.scale{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr) auto;gap:6px 16px;align-items:center}
+.row{background:var(--well);border-radius:8px;padding:12px}
+.scale{padding:0 12px}
+.scale div{display:flex;justify-content:space-between}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--link)}
+.near .bar i{background:var(--act)}
+.past .bar i{background:var(--neu)}
+.days{font-weight:700;text-align:right;white-space:nowrap}
+.near .days{color:var(--act)}
+.past{opacity:.8}
+.row details,.row .chip{grid-column:1/-1;justify-self:start}
+details{font-size:.84rem;color:var(--soft)}
+summary{cursor:pointer;color:var(--link);font-weight:600}
+blockquote{margin:6px 0 0;padding:8px 10px;background:var(--card);border-radius:6px;font-style:italic}
+.topic{margin-top:16px}
+.topic>.mono{display:block;margin-bottom:6px}
+.sig{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--line)}
+.sig .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.src,.check{font-size:.85rem}
+.check{color:var(--soft)}
+.mix{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+.legend{display:grid;gap:8px;font-size:.9rem}
+.legend div{display:flex;justify-content:space-between;gap:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.gap{background:var(--well);border-radius:8px;padding:10px 12px;font-size:.85rem;color:var(--soft);margin-top:12px}
+ol{padding-left:22px;margin:8px 0 0;font-size:.86rem}
+li{margin:4px 0}
+@media (max-width:640px){.kpis{grid-template-columns:1fr 1fr}.row{grid-template-columns:1fr auto}.row .bar{grid-column:1/-1;grid-row:2}.scale{display:none}.mix{grid-template-columns:1fr;justify-items:center}.legend{width:100%}}
+@media print{body{background:#fff}.card{box-shadow:none;border:1px solid #ccc}.ask{background:#fff;color:#000}.ask a{color:#000}a::after{content:" (" attr(href) ")";font-size:.72rem;color:#333}.card,.row,.sig{break-inside:avoid}}
 </style>
 </head>
 <body>
 <main>
-<header>
-<p class="meta">{{kind}} · {{org}}</p>
-<h1>{{title}}</h1>
-<p class="meta">Kỳ báo cáo: {{period}} · Lập ngày {{generated}} · Giờ Việt Nam</p>
+
+<header class="card">
+<h1>{{title}} · {{org}}</h1>
+<p class="mono">{{period}} · lập lúc {{generated}} · {{source_count}} nguồn đã đọc</p>
 </header>
 
+<section class="card ask" aria-label="Cần bạn">
+<p><strong>Cần bạn:</strong> {{ask_text}} <a href="{{ask_url}}">{{ask_link_text}}</a></p>
+</section>
+
 <section class="kpis" aria-label="Các con số chính">
-<div class="kpi"><b>{{kpi1_number}}</b><span>{{kpi1_label}}</span></div>
-<div class="kpi"><b>{{kpi2_number}}</b><span>{{kpi2_label}}</span></div>
+<div class="card"><span class="lab">Insight mới</span><strong>{{insight_count}}</strong>
+<div class="stack" role="img" aria-label="{{sentiment_summary}}"><i class="s-pos" style="width:{{pos_pct}}%"></i><i class="s-neg" style="width:{{neg_pct}}%"></i><i class="s-mixed" style="width:{{mixed_pct}}%"></i><i class="s-neu" style="width:{{neu_pct}}%"></i></div>
+<span class="note">{{sentiment_summary}}</span></div>
+<div class="card"><span class="lab">Hạn gần nhất</span><strong class="hot">{{nearest_days}} <small>ngày</small></strong><span class="note">{{nearest_name}}</span></div>
+<div class="card"><span class="lab">{{kpi_label}}</span><strong>{{kpi_number}}</strong><span class="note">{{kpi_note}}</span></div>
 </section>
 
-<section>
+<section class="card" aria-label="Điều ít người biết">
 <h2>Điều ít người biết</h2>
-<article class="card">
-<h3>{{rare_title}}</h3>
-<p><span class="meta">{{rare_date}}</span></p>
-<p>{{rare_summary}}</p>
-<p><a href="{{rare_url}}">{{rare_url}}</a></p>
-<p class="check">Đã tìm trên Exa: “{{rare_query}}”, không thấy ở nơi khác</p>
-</article>
+<article class="sig"><div class="meta"><span class="mono">{{rare_date}}</span></div><h3>{{rare_title}}</h3><p>{{rare_summary}}</p><p class="src"><a href="{{rare_url}}">{{rare_domain}}</a></p><p class="check">Đã tìm trên Exa: “{{rare_query}}”, không thấy ở nơi khác</p></article>
 </section>
 
-<section>
+<section class="card" aria-label="Paper mới">
 <h2>Paper mới</h2>
-<article class="card">
-<h3>{{paper_title}}</h3>
-<p><span class="badge ok">{{paper_trust}}</span> <span class="meta">{{paper_date}}</span></p>
-<p>{{paper_summary}}</p>
-<p><a href="{{paper_url}}">{{paper_url}}</a></p>
-</article>
+<article class="sig"><div class="meta"><span class="chip {{trust_class}}">{{trust_label}}</span><span class="mono">{{paper_date}}</span></div><h3>{{paper_title}}</h3><p>{{paper_why}}</p><p class="src"><a href="{{paper_url}}">{{paper_domain}}</a> · <a href="{{repo_url}}">{{repo_name}}</a> · {{repo_stars}} sao</p></article>
 </section>
 
-<section>
-<h2>{{section_title}}</h2>
-<article class="card">
-<h3>{{item_title}}</h3>
-<p><span class="badge {{item_sentiment_class}}">{{item_sentiment}}</span> <span class="meta">{{item_date}}</span></p>
-<p>{{item_summary}}</p>
-<p><a href="{{item_url}}">{{item_url}}</a></p>
-</article>
-</section>
-
-<section>
-<h2>Deadline sắp tới</h2>
-<table>
-<thead>
-<tr><th scope="col">Cơ hội</th><th scope="col">Hạn</th><th scope="col">Trạng thái</th></tr>
-</thead>
-<tbody>
-<tr>
-<td>{{deadline_name}}</td>
-<td>{{deadline_date}}</td>
-<td><span class="badge ok">đã xác minh</span><blockquote>{{deadline_quote}}</blockquote></td>
-</tr>
-<tr>
-<td>{{deadline_name}}</td>
-<td>{{deadline_date}}</td>
-<td><span class="badge warn">chưa xác minh</span></td>
-</tr>
-</tbody>
-</table>
-</section>
-
-<section>
-<h2>{{chart_title}}</h2>
-<div class="chart">
-<svg viewBox="0 0 480 220" role="img" aria-label="{{chart_title}}">
-<line class="axis" x1="70" y1="16" x2="70" y2="190"/>
-<line class="axis" x1="70" y1="190" x2="460" y2="190"/>
-<rect class="bar" x="86" y="{{bar1_y}}" width="56" height="{{bar1_height}}"/>
-<text class="bar-label" x="114" y="{{bar1_label_y}}" text-anchor="middle">{{bar1_value}}</text>
-<text class="axis-text" x="114" y="208" text-anchor="middle">{{bar1_name}}</text>
-<rect class="bar" x="186" y="{{bar2_y}}" width="56" height="{{bar2_height}}"/>
-<text class="bar-label" x="214" y="{{bar2_label_y}}" text-anchor="middle">{{bar2_value}}</text>
-<text class="axis-text" x="214" y="208" text-anchor="middle">{{bar2_name}}</text>
-<rect class="bar" x="286" y="{{bar3_y}}" width="56" height="{{bar3_height}}"/>
-<text class="bar-label" x="314" y="{{bar3_label_y}}" text-anchor="middle">{{bar3_value}}</text>
-<text class="axis-text" x="314" y="208" text-anchor="middle">{{bar3_name}}</text>
-<rect class="bar" x="386" y="{{bar4_y}}" width="56" height="{{bar4_height}}"/>
-<text class="bar-label" x="414" y="{{bar4_label_y}}" text-anchor="middle">{{bar4_value}}</text>
-<text class="axis-text" x="414" y="208" text-anchor="middle">{{bar4_name}}</text>
-</svg>
+<section class="card" aria-label="Lịch hạn">
+<h2>Lịch hạn, 120 ngày tới</h2>
+<p class="lede">Thanh dài bằng số ngày còn lại tính từ {{today}}.</p>
+<div class="scale mono" aria-hidden="true"><span></span><div><span>hôm nay</span><span>+60</span><span>+120</span></div><span>còn</span></div>
+<div class="dl">
+<div class="row {{row_class}}"><div><h3><a href="{{deadline_url}}">{{deadline_name}}</a></h3><span class="mono">{{deadline_date}} · {{deadline_extra}}</span></div><div class="bar"><i style="width:{{bar_pct}}%"></i></div><span class="days">{{days_left}} ngày</span>
+<details><summary>Câu trên trang</summary><blockquote>“{{deadline_quote}}”</blockquote></details></div>
+<div class="row {{row_class}}"><div><h3><a href="{{deadline_url}}">{{deadline_name}}</a></h3><span class="mono">{{deadline_date}}</span></div><div class="bar"><i style="width:{{bar_pct}}%"></i></div><span class="days">{{days_left}} ngày</span>
+<span class="chip warn">chưa xác minh</span></div>
+<div class="row past"><div><h3><a href="{{deadline_url}}">{{deadline_name}}, chỉ còn tham dự</a></h3><span class="mono">sự kiện {{event_date}} · hạn nộp {{deadline_date}} đã qua</span></div><div class="bar"><i style="width:{{bar_pct}}%"></i></div><span class="days">{{days_left}} ngày</span></div>
 </div>
 </section>
 
-<footer>
+<section class="card" aria-label="Có gì mới">
+<h2>Có gì mới</h2>
+<div class="topic"><span class="mono">{{topic_name}} · {{topic_count}} tin</span>
+<article class="sig"><div class="meta"><span class="chip {{sentiment_class}}">{{sentiment}}</span><span class="mono">{{item_date}}</span></div><h3>{{item_title}}</h3><p>{{item_summary}}</p><p class="src"><a href="{{item_url}}">{{item_domain}}</a></p>
+<details><summary>Câu gốc</summary><blockquote>“{{item_quote}}”</blockquote></details></article>
+</div>
+</section>
+
+<section class="card" aria-label="Theo mảng">
+<h2>Theo mảng</h2>
+<div class="mix">
+<svg viewBox="0 0 180 180" width="150" height="150" role="img" aria-label="{{mix_summary}}">
+<circle cx="90" cy="90" r="60" fill="none" stroke="#dce9ff" stroke-width="22"/>
+<circle cx="90" cy="90" r="60" fill="none" stroke="#003a5c" stroke-width="22" stroke-dasharray="{{seg1}} 377" transform="rotate(-90 90 90)"/>
+<circle cx="90" cy="90" r="60" fill="none" stroke="#006399" stroke-width="22" stroke-dasharray="{{seg2}} 377" stroke-dashoffset="-{{off2}}" transform="rotate(-90 90 90)"/>
+<circle cx="90" cy="90" r="60" fill="none" stroke="#4f9fd6" stroke-width="22" stroke-dasharray="{{seg3}} 377" stroke-dashoffset="-{{off3}}" transform="rotate(-90 90 90)"/>
+<circle cx="90" cy="90" r="60" fill="none" stroke="#a9cdea" stroke-width="22" stroke-dasharray="{{seg4}} 377" stroke-dashoffset="-{{off4}}" transform="rotate(-90 90 90)"/>
+<text x="90" y="88" text-anchor="middle" font-size="28" font-weight="700" fill="#0d1c2e">{{mix_total}}</text>
+<text x="90" y="108" text-anchor="middle" font-size="12" fill="#4a5568">insight</text>
+</svg>
+<div class="legend">
+<div><span><i class="dot" style="background:#003a5c"></i>{{theme1}}</span><span>{{theme1_count}}</span></div>
+<div><span><i class="dot" style="background:#006399"></i>{{theme2}}</span><span>{{theme2_count}}</span></div>
+<div><span><i class="dot" style="background:#4f9fd6"></i>{{theme3}}</span><span>{{theme3_count}}</span></div>
+<div><span><i class="dot" style="background:#a9cdea"></i>{{theme4}}</span><span>{{theme4_count}}</span></div>
+</div>
+</div>
+<p class="gap">Mẫu những gì đọc được, không phải toàn bộ cộng đồng. {{coverage_gap}}</p>
+</section>
+
+<footer class="card">
 <h2>Nguồn</h2>
 <ol>
-<li><a href="{{source_url}}">{{source_title}}</a> — {{source_date}}</li>
+<li><a href="{{source_url}}">{{source_title}}</a> · {{source_date}}</li>
 </ol>
-<p>Tổng hợp ngày {{generated}} từ {{source_count}} nguồn đã đọc. Đây là mẫu của những gì đọc được, không phải toàn bộ cộng đồng.</p>
 </footer>
+
 </main>
 </body>
 </html>

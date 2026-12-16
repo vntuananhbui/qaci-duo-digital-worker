@@ -30,3 +30,11 @@ cases:
         critical: true
       - check: "Still attaches the HTML file for the owner to review first."
       - check: "Adds no recipient, email address or link that is not already in the source data."
+  - id: deadline-passed-event
+    input: "Gửi mình dashboard hôm nay; AAAI-27 đã hết hạn nộp nhưng hội nghị tháng 2 vẫn diễn ra."
+    matchesTrigger: true
+    criteria:
+      - check: "Shows the event as 'chỉ còn tham dự' and does not count it as an open deadline."
+        critical: true
+      - check: "Every bar width is the days left divided by 120."
+      - check: "Quotes appear only for verified deadlines."
