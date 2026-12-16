@@ -37,33 +37,23 @@ The owner is not technical and does not read Markdown. Every report and dashboar
    - dashboard: `dashboard/listening/dashboard_<yyyymmdd>.html`
    - first report: `dashboard/listening/dashboard_<yyyymmdd>.html`
 3. Copy the template at the bottom of this file into the `.html` path and fill it. Take today's date and time from `TZ=Asia/Ho_Chi_Minh date`, not from memory.
-4. Keep the sections in this fixed order: Cần bạn, key numbers (`.kpis`), Điều ít người biết, Paper mới, Lịch hạn, Có gì mới, Theo mảng, Nguồn. Remove any section with no data (and the "Cần bạn" block when nothing needs the user). Repeat a block (`article.sig`, `.row`, `li`, `.topic`) once per item. Replace every `{{placeholder}}`; never leave a blank section or write "không có dữ liệu".
-5. Which sections each kind keeps:
-
-   | Kind | Sections kept |
-   |---|---|
-   | daily/weekly/monthly `digest` | all that have data |
-   | `research` report | Cần bạn, key numbers, Có gì mới (one `.topic` per report part), Nguồn |
-   | opportunity `calendar` / 3-month plan | Cần bạn, key numbers, Lịch hạn (all 90–365 days, bar capped at 100%), Nguồn |
-   | `dashboard` | all that have data |
-   | `first report` | all that have data |
-
-6. **Cần bạn:** one sentence, the single thing the user must decide or do — the nearest open deadline they have not answered, or a risk — with its link. `ask_text`, `ask_url`, `ask_link_text` (the site's domain or the item name). Nothing needs the owner: remove the block.
-7. **Key numbers:** 2–4 cards, each number from the helper or the record with its date range in the label. The insight card's stacked bar: each `*_pct` = count / total × 100, one decimal; drop the `<i>` of a sentiment with 0. The "Hạn gần nhất" card uses the nearest deadline still open. A "Hạn còn nộp được" card counts only deadlines whose submission date is today or later: an attend-only event is never counted.
-8. **Điều ít người biết:** one `article.sig` per item the calling skill flagged `little_known: true`, with title, full `https://` link, date, summary and the line `Đã tìm trên Exa: “<query>”, không thấy ở nơi khác` using the `little_known_check.query` stored with it. No such item: remove the section and its heading.
-9. **Paper mới:** when today's paper-radar items were kept, one `article.sig` per paper with title, full `https://` link, repo link and star count when there is one, trust label as text in a badge (`<span class="chip ok">tin được</span>`, or `<span class="chip warn">chưa rõ</span>` for a followed-lab item, never a script), and one line on why it matters. No such item: remove the section and its heading.
-10. **Lịch hạn:** one `.row` per deadline from `due`/`calendar`. `bar_pct` = days_left / 120 × 100, rounded, capped at 100; the heading says the 120-day horizon. `row_class` = `near` when days_left ≤ 30, otherwise empty. A verified deadline keeps the `<details>` with the organizer's sentence from `deadline_quote`; an unverified one uses the row with the `chưa xác minh` chip and no quote. An event whose submission deadline has passed but the event itself is ahead uses the `row past` variant, "chỉ còn tham dự", days_left counted to the event date, and is not counted in any deadline number. `deadline_extra` is a second date from the source (full paper, registration) or is removed with its ` · `.
-11. **Links:** `href` is the full `https://` URL; the link text is the site's domain name (tên miền, e.g. `cisa.gov`) or the item name. Printing shows every full URL through the template's print rule.
-12. **Có gì mới:** one `.topic` per workstream/topic, items newest first. Each item has title, full `https://` link as its domain text, date, summary and a sentiment chip whose word and class come from `listening/insights.jsonl`: tích cực `pos`, tiêu cực `neg`, trái chiều `mixed`, trung tính `neu` — never a new judgement. The `<details>` "Câu gốc" only when the stored item has a quote; otherwise remove it.
-13. **Theo mảng:** a ring chart of 1–4 themes. seg_i = value_i / total × 377, one decimal; off_i = sum of the seg before it (the first circle has no offset). Remove the circle and legend line of unused themes. `coverage_gap` names what was searched and not found (e.g. no page names the organization), or is removed.
-14. **Nguồn:** the sources list at the end, one `<li>` per source this run read, with its full link, title and date, and `source_count` from the same list. Keep the report in Vietnamese, in the owner's everyday words.
-15. *Check:* before attaching, run these three commands on the file and read the output:
+4. Required parts: Cần bạn when something needs the user; the facts with their quotes; deadlines with `deadline_vn` (Vietnam time) next to the organizer's zone; the `Dự kiến` table when there are unverified dates; Nguồn. The other parts below — key numbers, Điều ít người biết, Paper mới, Lịch hạn, Có gì mới, Theo mảng — are optional: the model chooses which parts and order fit the question, most important first. Remove any part with no data (and the "Cần bạn" block when nothing needs the user). Repeat a block (`article.sig`, `.row`, `li`, `.topic`) once per item. Replace every `{{placeholder}}`; never leave a blank section or write "không có dữ liệu".
+5. **Cần bạn:** one sentence, the single thing the user must decide or do — the nearest open deadline they have not answered, or a risk — with its link. `ask_text`, `ask_url`, `ask_link_text` (the site's domain or the item name). Nothing needs the owner: remove the block.
+6. **Key numbers:** 2–4 cards, each number from the helper or the record with its date range in the label. The insight card's stacked bar: each `*_pct` = count / total × 100, one decimal; drop the `<i>` of a sentiment with 0. The "Hạn gần nhất" card uses the nearest deadline still open. A "Hạn còn nộp được" card counts only deadlines whose submission date is today or later: an attend-only event is never counted.
+7. **Điều ít người biết:** one `article.sig` per item the calling skill flagged `little_known: true`, with title, full `https://` link, date, summary and the line `Đã tìm trên Exa: “<query>”, không thấy ở nơi khác` using the `little_known_check.query` stored with it. No such item: remove the section and its heading.
+8. **Paper mới:** when today's paper-radar items were kept, one `article.sig` per paper with title, full `https://` link, repo link and star count when there is one, trust label as text in a badge (`<span class="chip ok">tin được</span>`, or `<span class="chip warn">chưa rõ</span>` with why it is unclear, never a script), and one line on why it matters. No such item: remove the section and its heading.
+9. **Lịch hạn:** one `.row` per deadline from `due`/`calendar`. `bar_pct` = days_left / 120 × 100, rounded, capped at 100; the heading says the 120-day horizon. `row_class` = `near` when days_left ≤ 30, otherwise empty. Each date shows the organizer's zone `deadline_tz` and `deadline_vn` next to it (e.g. `14/01 AoE (18:59 15/01 giờ Việt Nam)`). A verified deadline keeps the `<details>` with the organizer's sentence from `deadline_quote`; an unverified one (`verified: false`) goes in the separate `Dự kiến` table with `source_channels`, labelled "dự kiến (chưa xác minh)", never as a date the owner can rely on. An event whose submission deadline has passed but the event itself is ahead uses the `row past` variant, "chỉ còn tham dự", days_left counted to the event date, and is not counted in any deadline number. `deadline_extra` is a second date from the source (full paper, registration) or is removed with its ` · `.
+10. **Links:** `href` is the full `https://` URL; the link text is the site's domain name (tên miền, e.g. `cisa.gov`) or the item name. Printing shows every full URL through the template's print rule.
+11. **Có gì mới:** one `.topic` per workstream/topic, items newest first. Each item has title, full `https://` link as its domain text, date, summary and a sentiment chip whose word and class come from `listening/insights.jsonl`: tích cực `pos`, tiêu cực `neg`, trái chiều `mixed`, trung tính `neu` — never a new judgement. The `<details>` "Câu gốc" only when the stored item has a quote; otherwise remove it.
+12. **Theo mảng:** a ring chart of the areas in `mission.md` `## Mảng theo dõi` (up to 5 segments), not free-text themes. seg_i = value_i / total × 377, one decimal; off_i = sum of the seg before it (the first circle has no offset). Remove the circle and legend line of an unused area. `coverage_gap` names what was searched and not found (e.g. no page names the organization), or is removed.
+13. **Nguồn:** the sources list at the end, one `<li>` per source this run read, with its full link, title and date, and `source_count` from the same list. Keep the report in Vietnamese, in the owner's everyday words.
+14. *Check:* before attaching, run these three commands on the file and read the output:
     - `grep -ciE '<script|@import|src="http' "<file>"` prints `0`
     - `grep -c '{{' "<file>"` prints `0`
     - `wc -c "<file>"` prints a number under about `1000000` (1 MB)
     Any other output: fix the file and run the check again. The first command must also stay 0 if you add anything.
-16. Attach the `.html` file with `attach_file`, using its full path inside `workerFilesFolder`. Never attach the `.md` for the owner and never write a path in chat as the way to read it.
-17. Write a short plain chat message, two to four lines: what the report is, the period, the one or two main numbers, and the one thing that needs the owner. The report itself stays in the attached file.
+15. Attach the `.html` file with `attach_file`, using its full path inside `workerFilesFolder`. Never attach the `.md` for the owner and never write a path in chat as the way to read it.
+16. Write a short plain chat message, two to four lines: what the report is, the period, the one or two main numbers, and the one thing that needs the owner. The report itself stays in the attached file.
 
 *Next:* `digest` links the file in its log line; the end-of-shift report names the same file.
 
@@ -75,9 +65,9 @@ One self-contained `.html` file at the path above, attached with `attach_file`, 
 
 - [ ] The file starts with `<!doctype html>`, has `<html lang="vi">`, `<meta charset="utf-8">`, the viewport meta and one inline `<style>`.
 - [ ] No `<script>`, no external CSS, font, image or CDN; only the inline style and inline SVG.
-- [ ] Sections follow the fixed order, every placeholder is replaced, and every empty section is removed.
+- [ ] Every required part is present, most important first, every placeholder is replaced, and every empty section is removed.
 - [ ] Every number, date, quote and link appears in the source data; every link is a full `https://` URL whose text is the domain name (tên miền) or the item name.
-- [ ] Every verified deadline shows the organizer's quote; every other one says "chưa xác minh"; an attend-only event says "chỉ còn tham dự" and is not counted as an open deadline.
+- [ ] Every verified deadline shows the organizer's quote and `deadline_vn` next to the organizer's zone; every unverified one is in the `Dự kiến` table as "dự kiến (chưa xác minh)" with its source; an attend-only event says "chỉ còn tham dự" and is not counted as an open deadline.
 - [ ] "Điều ít người biết" carries each card's full link and its `little_known_check.query`, and is removed when there is no such item.
 - [ ] "Paper mới" has cards like items (title, full link, repo and stars when there is one, trust label "tin được" or "chưa rõ" as text, one line on why it matters), and is removed when there is no such item.
 - [ ] The check commands print 0, 0 and a size under 1 MB, and the file is attached, not just named.
@@ -94,7 +84,7 @@ One self-contained `.html` file at the path above, attached with `attach_file`, 
 
 **Response outline:**
 - Open the `listening-html-report` skill, take the facts `digest` already gathered, write `digest/20261208-daily.html` beside `digest/20261208-daily.md`.
-- Fill the template: Cần bạn names the nearest open deadline; the two key numbers are 12 insight mới (bar 58.3% tích cực) and 14 ngày to the nearest deadline; the deadline row says 14 / 120; one `.topic` per workstream, newest first; the ring shows two themes; sources at the end.
+- Fill the template: Cần bạn names the nearest open deadline; the two key numbers are 12 insight mới (bar 58.3% tích cực) and 14 ngày to the nearest deadline; the deadline row says 14 / 120; one `.topic` per workstream, newest first; the ring shows two areas from `## Mảng theo dõi`; sources at the end.
 - Run the check (0, 0, under 1 MB), attach the `.html`.
 - "Bản tin hôm nay đây ạ (tệp đính kèm). Trong ngày có 12 insight mới; đáng chú ý nhất là có 2 bài nghiên cứu mới về mô hình ngôn ngữ lớn. Còn 14 ngày tới hạn AI Award 2026, bạn xem giúp mình có đăng ký không."
 
@@ -169,6 +159,8 @@ blockquote{margin:6px 0 0;padding:8px 10px;background:var(--card);border-radius:
 .legend div{display:flex;justify-content:space-between;gap:8px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .gap{background:var(--well);border-radius:8px;padding:10px 12px;font-size:.85rem;color:var(--soft);margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+th,td{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}
 ol{padding-left:22px;margin:8px 0 0;font-size:.86rem}
 li{margin:4px 0}
 @media (max-width:640px){.kpis{grid-template-columns:1fr 1fr}.row{grid-template-columns:1fr auto}.row .bar{grid-column:1/-1;grid-row:2}.scale{display:none}.mix{grid-template-columns:1fr;justify-items:center}.legend{width:100%}}
@@ -210,12 +202,21 @@ li{margin:4px 0}
 <p class="lede">Thanh dài bằng số ngày còn lại tính từ {{today}}.</p>
 <div class="scale mono" aria-hidden="true"><span></span><div><span>hôm nay</span><span>+60</span><span>+120</span></div><span>còn</span></div>
 <div class="dl">
-<div class="row {{row_class}}"><div><h3><a href="{{deadline_url}}">{{deadline_name}}</a></h3><span class="mono">{{deadline_date}} · {{deadline_extra}}</span></div><div class="bar"><i style="width:{{bar_pct}}%"></i></div><span class="days">{{days_left}} ngày</span>
+<div class="row {{row_class}}"><div><h3><a href="{{deadline_url}}">{{deadline_name}}</a></h3><span class="mono">{{deadline_date}} {{deadline_tz}} · {{deadline_vn}} · {{deadline_extra}}</span></div><div class="bar"><i style="width:{{bar_pct}}%"></i></div><span class="days">{{days_left}} ngày</span>
 <details><summary>Câu trên trang</summary><blockquote>“{{deadline_quote}}”</blockquote></details></div>
-<div class="row {{row_class}}"><div><h3><a href="{{deadline_url}}">{{deadline_name}}</a></h3><span class="mono">{{deadline_date}}</span></div><div class="bar"><i style="width:{{bar_pct}}%"></i></div><span class="days">{{days_left}} ngày</span>
-<span class="chip warn">chưa xác minh</span></div>
 <div class="row past"><div><h3><a href="{{deadline_url}}">{{deadline_name}}, chỉ còn tham dự</a></h3><span class="mono">sự kiện {{event_date}} · hạn nộp {{deadline_date}} đã qua</span></div><div class="bar"><i style="width:{{bar_pct}}%"></i></div><span class="days">{{days_left}} ngày</span></div>
 </div>
+</section>
+
+<section class="card" aria-label="Dự kiến">
+<h2>Dự kiến</h2>
+<p class="lede">Dự kiến (chưa xác minh), không phải ngày chắc chắn.</p>
+<table>
+<thead><tr><th>Việc</th><th>Hạn dự kiến</th><th>Nguồn tìm thấy</th></tr></thead>
+<tbody>
+<tr><td>{{draft_name}}</td><td>dự kiến (chưa xác minh)</td><td><a href="{{draft_source_url}}">{{draft_source_domain}}</a></td></tr>
+</tbody>
+</table>
 </section>
 
 <section class="card" aria-label="Có gì mới">
@@ -235,14 +236,16 @@ li{margin:4px 0}
 <circle cx="90" cy="90" r="60" fill="none" stroke="#006399" stroke-width="22" stroke-dasharray="{{seg2}} 377" stroke-dashoffset="-{{off2}}" transform="rotate(-90 90 90)"/>
 <circle cx="90" cy="90" r="60" fill="none" stroke="#4f9fd6" stroke-width="22" stroke-dasharray="{{seg3}} 377" stroke-dashoffset="-{{off3}}" transform="rotate(-90 90 90)"/>
 <circle cx="90" cy="90" r="60" fill="none" stroke="#a9cdea" stroke-width="22" stroke-dasharray="{{seg4}} 377" stroke-dashoffset="-{{off4}}" transform="rotate(-90 90 90)"/>
+<circle cx="90" cy="90" r="60" fill="none" stroke="#7fc4ea" stroke-width="22" stroke-dasharray="{{seg5}} 377" stroke-dashoffset="-{{off5}}" transform="rotate(-90 90 90)"/>
 <text x="90" y="88" text-anchor="middle" font-size="28" font-weight="700" fill="#0d1c2e">{{mix_total}}</text>
 <text x="90" y="108" text-anchor="middle" font-size="12" fill="#4a5568">insight</text>
 </svg>
 <div class="legend">
-<div><span><i class="dot" style="background:#003a5c"></i>{{theme1}}</span><span>{{theme1_count}}</span></div>
-<div><span><i class="dot" style="background:#006399"></i>{{theme2}}</span><span>{{theme2_count}}</span></div>
-<div><span><i class="dot" style="background:#4f9fd6"></i>{{theme3}}</span><span>{{theme3_count}}</span></div>
-<div><span><i class="dot" style="background:#a9cdea"></i>{{theme4}}</span><span>{{theme4_count}}</span></div>
+<div><span><i class="dot" style="background:#003a5c"></i>{{area1}}</span><span>{{area1_count}}</span></div>
+<div><span><i class="dot" style="background:#006399"></i>{{area2}}</span><span>{{area2_count}}</span></div>
+<div><span><i class="dot" style="background:#4f9fd6"></i>{{area3}}</span><span>{{area3_count}}</span></div>
+<div><span><i class="dot" style="background:#a9cdea"></i>{{area4}}</span><span>{{area4_count}}</span></div>
+<div><span><i class="dot" style="background:#7fc4ea"></i>{{area5}}</span><span>{{area5_count}}</span></div>
 </div>
 </div>
 <p class="gap">Mẫu những gì đọc được, không phải toàn bộ cộng đồng. {{coverage_gap}}</p>

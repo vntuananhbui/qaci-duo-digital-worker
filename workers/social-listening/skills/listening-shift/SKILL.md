@@ -32,7 +32,7 @@ author: QACI Duo
 
 ## Đầu ca
 - Đọc AGENT_STATE.md, TASKS.md, mission.md, memory/shifts/ mới nhất.
-- Chưa có mission.md, TASKS.md: chưa ai bắt đầu, trả lời NOTHING NEW.
+- Chưa có mission.md, TASKS.md: trả lời NOTHING NEW.
 
 ## Đầu ngày
 - Đã có GO, Nhịp báo tin "đủ cả ba" và log/actions.md hôm nay chưa có "Brief đầu ngày": gửi tin ngắn lúc 8:00 (tin đáng chú ý, hạn tới — node listening/cr.mjs due) rồi ghi "- HH:MM [tất cả] Brief đầu ngày"; có dòng đó: không gửi lại.
@@ -50,7 +50,7 @@ author: QACI Duo
   4. refresh-due có item, hoặc lần tìm Exa gần nhất cũ hơn một ngày: listen-external.
   5. Hôm nay chưa chạy listen-papers: listen-papers.
   6. Hôm nay chưa có digest/<yyyymmdd>-daily.md: digest.
-  7. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần.
+  7. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần và refresh dashboard (weekly).
 - Làm một việc nhỏ trong GO, rồi cập nhật AGENT_STATE.md và workstreams/<name>/golden.md.
 - Việc ngoài GO: Cần bạn.
 

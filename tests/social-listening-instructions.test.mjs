@@ -152,7 +152,7 @@ test("Social Listening 1.2.0 runs a paper radar on arXiv, Hugging Face Daily Pap
 
 test("Social Listening 1.2.0 checks a paper or repo is trustworthy before telling the user", () => {
   const papers = read("skills/listen-papers/SKILL.md");
-  for (const phrase of ["papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v8"]) {
+  for (const phrase of ["papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v9"]) {
     assert.ok(papers.includes(phrase), `listen-papers must say ${phrase}`);
   }
   assert.match(papers, /\*\*Never:\*\*[\s\S]*(install|cài|run|chạy)/i, "listen-papers never tells the user to install or run anything from a repo");
@@ -170,16 +170,18 @@ test("Social Listening 1.2.0 checks a paper or repo is trustworthy before tellin
   assert.ok(template.includes("một việc nhỏ trong GO"), "the template still says to do one small job inside the GO");
 });
 
-test("Social Listening 1.3.0 lays out every report the same way: what needs you, numbers, deadlines on a 120-day bar, news by topic", () => {
+test("Social Listening 1.3.0 lays out a report with the required parts, deadlines in Vietnam time and a ring by area", () => {
   const skill = read("skills/listening-html-report/SKILL.md");
   const html = skill.match(/```html\n([\s\S]*?)\n```/)[1];
   assert.ok(Buffer.byteLength(html) < 12000, "the template stays under 12 KB so the bot fills it reliably");
   assert.ok(html.includes("--act:#760009"), "the template uses the chosen palette");
 
-  const order = ['class="card ask"', 'class="kpis"', "Điều ít người biết", "Paper mới", "Lịch hạn", "Có gì mới", "Theo mảng", "Nguồn"];
-  const at = order.map((needle) => html.indexOf(needle));
-  at.forEach((index, i) => assert.ok(index > -1, `the template has ${order[i]}`));
-  assert.deepEqual([...at].sort((a, b) => a - b), at, `the template sections come in this order: ${order.join(", ")}`);
+  for (const part of ['class="card ask"', 'class="kpis"', "Điều ít người biết", "Paper mới", "Lịch hạn", "Dự kiến", "Có gì mới", "Theo mảng", "Nguồn"]) {
+    assert.ok(html.includes(part), `the template has ${part}`);
+  }
+  assert.ok(!/fixed order/i.test(skill), "the model chooses which parts and order fit the question");
+  assert.ok(skill.includes("Mảng theo dõi"), "the ring groups by the areas in mission.md ## Mảng theo dõi");
+  assert.ok(skill.includes("deadline_vn"), "deadlines show Vietnam time next to the organizer's zone");
 
   assert.match(html, /class="row \{\{row_class\}\}"[\s\S]*?class="bar"><i style="width:\{\{bar_pct\}\}%"/, "a deadline row is a bar whose width is the days left");
   assert.ok(html.includes('class="row past"') && html.includes("chỉ còn tham dự"), "an event whose submission date has passed is shown as attend-only");
@@ -187,15 +189,13 @@ test("Social Listening 1.3.0 lays out every report the same way: what needs you,
   assert.match(html, /<a href="\{\{item_url\}\}">\{\{item_domain\}\}<\/a>/, "a link shows the site name and keeps the full URL in href");
   assert.ok(html.includes('content:" (" attr(href) ")"'), "printing shows every full URL");
   assert.ok(html.includes("@media (max-width:640px)"), "the template has a phone layout");
-  assert.ok(/stroke-dasharray="\{\{seg1\}\} 377"/.test(html), "the theme chart is an inline SVG ring");
+  assert.ok(/stroke-dasharray="\{\{seg1\}\} 377"/.test(html), "the area chart is an inline SVG ring");
+  assert.equal((html.match(/stroke-dasharray="\{\{seg\d\}\} 377"/g) ?? []).length, 5, "the ring has 5 segments so 5 areas fit");
 
   for (const phrase of ["/ 120", "≤ 30", "chỉ còn tham dự", "tên miền", "377", "Cần bạn"]) {
     assert.ok(skill.includes(phrase), `listening-html-report must explain ${phrase}`);
   }
   assert.ok(/không (được )?tính|never count/i.test(skill), "listening-html-report says an attend-only event is not counted as a deadline still open");
-  for (const kind of ["digest", "research", "calendar", "dashboard", "first report"]) {
-    assert.ok(skill.toLowerCase().includes(kind), `listening-html-report says which sections a ${kind} keeps`);
-  }
 });
 
 test("Social Listening 1.3.0 closes onboarding after a first job, sends the calendar as HTML, and never counts an attend-only event", () => {

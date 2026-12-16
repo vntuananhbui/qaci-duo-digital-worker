@@ -26,7 +26,7 @@ const fixture = (name, value) => {
 };
 
 test("version", () => {
-  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v8" });
+  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v9" });
 });
 
 test("selftest", () => {
@@ -175,6 +175,32 @@ test("due keeps an event whose submission deadline has passed as attend-only, ne
   assert.equal(result.open_to_submit, 1, "open_to_submit counts only deadlines still open");
 });
 
+test("due treats an attendance deadline as attend-only, never a submission reminder", () => {
+  const { run, write } = fresh();
+  const accepted = ok(run("upsert-opportunity", write("attend.json", { type: "conference", name: "QIP 2027 early bird", deadline_type: "attendance",
+    registration_deadline: TZ_DAY(15), event_date: TZ_DAY(66), official_source: "https://example.org/qip-2027" })));
+  assert.equal(accepted.created, true);
+  const opp = (id, over) => ({ opportunity_id: id, type: "conference", name: `Conf ${id}`, deadline_type: "attendance",
+    event_date: null, registration_deadline: null, status: "open", verified: false, changes: [], first_seen: TZ_DAY(-30),
+    official_source: `https://example.org/${id}`, ...over });
+  write("listening/opportunities.json", { opportunities: [
+    opp("OPP-001", { registration_deadline: TZ_DAY(3), event_date: TZ_DAY(40) }),
+    opp("OPP-002", { registration_deadline: TZ_DAY(-5), event_date: TZ_DAY(20) }),
+  ] });
+  const result = ok(run("due", "--days", "90"));
+  const by = Object.fromEntries(result.open.map((item) => [item.opportunity_id, item]));
+  assert.equal(by["OPP-001"].can_submit, false, JSON.stringify(result));
+  assert.equal(by["OPP-001"].stage, "attend_only");
+  assert.equal(by["OPP-001"].due, TZ_DAY(3));
+  assert.equal(by["OPP-001"].days_left, 3);
+  assert.equal(by["OPP-002"].can_submit, false);
+  assert.equal(by["OPP-002"].stage, "attend_only");
+  assert.equal(by["OPP-002"].due, TZ_DAY(20), "after the attendance date passes, due counts to the event");
+  assert.equal(by["OPP-002"].days_left, 20);
+  assert.equal(result.open_to_submit, 0, "attendance never counts as open to submit");
+  assert.ok(!result.remind.some((item) => item.opportunity_id === "OPP-001"), "an attendance date 3 days out is not a deadline reminder");
+});
+
 test("source channels must be web links", () => {
   const { run, write } = fresh();
   const opp = (over) => write("opp.json", { type: "cfp", name: "Journal special issue", deadline_type: "submission",
@@ -321,16 +347,97 @@ test("papers-vet sorts ranked items into tin được, chưa rõ and đáng ng�
   assert.equal(by("https://arxiv.org/abs/2612.00011").report, true);
   assert.equal(by("https://arxiv.org/abs/2612.00012").trust, "đáng ngờ", "a withdrawn paper");
   assert.equal(by("https://github.com/moon/llm-airdrop").trust, "đáng ngờ", "crypto, wallet or airdrop words");
-  assert.equal(by("https://github.com/fresh/llm-rocket").trust, "đáng ngờ", "a days-old account with a star spike");
+  assert.equal(by("https://github.com/fresh/llm-rocket").trust, "chưa rõ", "a days-old account with a star spike is a caution, not a drop");
+  assert.match(by("https://github.com/fresh/llm-rocket").trust_reasons.join(" "), /tài khoản mới/);
+  assert.ok(result.items.some((row) => row.url === "https://github.com/fresh/llm-rocket"), "the star-spike repo is not dropped");
   assert.equal(by("https://arxiv.org/abs/2612.00015").trust, "tin được", "accepted at a venue is enough on its own; the bot confirms it on the abstract page");
   assert.equal(by("https://arxiv.org/abs/2612.00015").report, true);
   assert.equal(by("https://arxiv.org/abs/2612.00013").trust, "chưa rõ");
-  assert.equal(by("https://arxiv.org/abs/2612.00013").report, false, "chưa rõ is kept, not reported");
+  assert.equal(by("https://arxiv.org/abs/2612.00013").report, true, "chưa rõ is kept and reported with its label");
   assert.equal(by("https://arxiv.org/abs/2612.00014").trust, "chưa rõ");
   assert.equal(by("https://arxiv.org/abs/2612.00014").report, true, "chưa rõ from a followed lab is reported, with its label");
   assert.deepEqual(result.dropped.map((row) => row.url).sort(),
-    ["https://arxiv.org/abs/2612.00012", "https://github.com/fresh/llm-rocket", "https://github.com/moon/llm-airdrop"], "only đáng ngờ is dropped");
+    ["https://arxiv.org/abs/2612.00012", "https://github.com/moon/llm-airdrop"], "only đáng ngờ is dropped");
   assert.deepEqual(result.errors, [], "every GitHub answer came from the cache: no network call, no error");
+});
+
+test("papers-vet weighs Hugging Face votes and a followed lab, caps a star spike, and still drops a dead repo", () => {
+  const { run, write } = fresh();
+  const item = (over) => ({ kind: "paper", title: "t", url: "https://arxiv.org/abs/x", published: TZ_DAY(-1), authors: [], github_repo: null,
+    github_stars: null, hf_upvotes: null, topic_hits: ["world model"], lab: null, sources: ["arxiv"], arxiv_comment: "", journal_ref: "", ...over });
+  const items = [
+    item({ arxiv_id: "2612.40001", url: "https://arxiv.org/abs/2612.40001", title: "Twenty votes and a lab", hf_upvotes: 20, lab: "HKUDS", sources: ["hf"] }),
+    item({ arxiv_id: "2612.40002", url: "https://arxiv.org/abs/2612.40002", title: "Nineteen votes and a lab", hf_upvotes: 19, lab: "HKUDS", sources: ["hf"] }),
+    item({ arxiv_id: "2612.40003", url: "https://arxiv.org/abs/2612.40003", title: "Five votes", hf_upvotes: 5, sources: ["hf"] }),
+    item({ arxiv_id: "2612.40004", url: "https://arxiv.org/abs/2612.40004", title: "Lab only", lab: "HKUDS" }),
+    item({ kind: "repo", url: "https://github.com/dead/repo", title: "dead/repo", github_repo: "https://github.com/dead/repo", github_stars: 10, sources: ["github"] }),
+  ];
+  write("raw/rank.json", { as_of: TZ_DAY(0), items, total: items.length, skipped_seen: 0 });
+  write("raw/gh-repo-dead__repo.json", { missing: true });
+  write("raw/gh-owner-dead.json", { login: "dead", type: "User", created_at: AGO(800), public_repos: 3 });
+  const result = ok(run("papers-vet", "raw"));
+  const all = [...result.items, ...result.dropped];
+  const by = (url) => all.find((row) => row.url === url);
+  const top = by("https://arxiv.org/abs/2612.40001");
+  assert.equal(top.trust, "tin được", "20 votes give 2 points and the followed lab gives 1");
+  assert.match(top.trust_reasons.join(" "), /Hugging Face có 20 lượt thích/);
+  assert.match(top.trust_reasons.join(" "), /HKUDS/);
+  assert.equal(top.report, true);
+  const nineteen = by("https://arxiv.org/abs/2612.40002");
+  assert.equal(nineteen.trust, "chưa rõ", "19 votes give 1 point, plus the lab is 2, below 3");
+  assert.match(nineteen.trust_reasons.join(" "), /Hugging Face có 19 lượt thích/);
+  assert.equal(nineteen.report, true);
+  const five = by("https://arxiv.org/abs/2612.40003");
+  assert.equal(five.trust, "chưa rõ");
+  assert.match(five.trust_reasons.join(" "), /Hugging Face có 5 lượt thích/);
+  assert.equal(five.report, true);
+  const labOnly = by("https://arxiv.org/abs/2612.40004");
+  assert.equal(labOnly.trust, "chưa rõ");
+  assert.match(labOnly.trust_reasons.join(" "), /HKUDS/);
+  assert.equal(labOnly.report, true);
+  assert.equal(by("https://github.com/dead/repo").trust, "đáng ngờ", "a repo that answers 404 is dropped");
+  assert.ok(result.dropped.some((row) => row.url === "https://github.com/dead/repo"));
+  assert.deepEqual(result.errors, []);
+});
+
+test("papers-rank and papers-fetch take --areas as area keywords, alone or joined with --topics", () => {
+  const { run, write } = fresh();
+  const entry = (id, title, summary) => `<entry><id>http://arxiv.org/abs/${id}v1</id><published>${TZ_DAY(-2)}T10:00:00Z</published>
+<title>${title}</title><summary>${summary}</summary><author><name>An Author</name></author>
+<link href="http://arxiv.org/abs/${id}v1" rel="alternate" type="text/html"/></entry>`;
+  write("raw/arxiv-1.xml", `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">
+${entry("2612.30001", "A Humanoid World Model for Manipulation", "We train a world model for a humanoid robot.")}
+${entry("2612.30002", "Quantum Computing with Qubits", "A quantum computing experiment.")}
+</feed>`);
+  const viaAreas = ok(run("papers-rank", "raw", "--areas", "physical-ai"));
+  const physical = viaAreas.items.find((item) => item.arxiv_id === "2612.30001");
+  assert.ok(physical, `area keywords find the paper: ${JSON.stringify(viaAreas)}`);
+  assert.ok(physical.topic_hits.some((hit) => /humanoid|world model/i.test(hit)), "topic_hits come from the area keywords");
+  assert.ok(!viaAreas.items.some((item) => item.arxiv_id === "2612.30002"), "a paper matching no area keyword is left out");
+
+  const union = ok(run("papers-rank", "raw", "--areas", "physical-ai", "--topics", "quantum computing"));
+  assert.ok(union.items.some((item) => item.arxiv_id === "2612.30001"), "area keywords still apply beside --topics");
+  const quantum = union.items.find((item) => item.arxiv_id === "2612.30002");
+  assert.ok(quantum, "explicit topics apply beside --areas");
+  assert.deepEqual(quantum.topic_hits, ["quantum computing"]);
+
+  for (const [command, args] of [
+    ["papers-rank", ["raw", "--areas", "biology"]],
+    ["papers-fetch", ["--areas", "biology"]],
+  ]) {
+    const wrong = run(command, ...args);
+    assert.equal(wrong.status, 1, `${command} refuses an unknown area`);
+    assert.match(JSON.parse(wrong.stdout).error, /biology/);
+  }
+  for (const [command, args] of [
+    ["papers-rank", ["raw"]],
+    ["papers-fetch", ["--since", TZ_DAY(-7)]],
+  ]) {
+    const none = run(command, ...args);
+    assert.equal(none.status, 1, `${command} needs --topics or --areas`);
+    assert.match(`${none.stdout}${none.stderr}`, /--topics/);
+    assert.match(`${none.stdout}${none.stderr}`, /--areas/);
+  }
 });
 
 test("papers-vet refuses a folder without rank.json", () => {

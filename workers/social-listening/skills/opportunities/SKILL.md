@@ -27,11 +27,12 @@ author: QACI Duo
 
 ### Weekly sweep
 
-Run the sweep when `node listening/cr.mjs sources --areas <keys from mission.md "## Mảng theo dõi">` says `sweep_due: true`, or when the owner asks for a calendar or plan and fewer than 5 items are open in the window (count from `due`). The sweep has its own 40 page reads, apart from the daily budget; stop at the cap and list the pages not read.
+Run the sweep when `node listening/cr.mjs sources --areas <keys from mission.md "## Mảng theo dõi">` says `sweep_due: true` (last sweep older than 7 days), or when the owner asks for a calendar or plan and the last sweep is older than 7 days. The sweep has its own 40 page reads, apart from the daily budget; stop at the cap and list the pages not read.
 
-1. `node listening/cr.mjs sources --areas <keys>` lists the labs, conferences and aggregators of those areas. For every conference, open each `pages[].url` (this year and next) with the same `EXA_GET_CONTENTS_ACTION` live call as `listen-external` step 4 (`maxAgeHours: 0`, `livecrawlTimeout: 15000`, `text: {maxCharacters: 10000}`, `highlights`, `statuses[]`). A page that states the dates: `node listening/cr.mjs upsert-opportunity .scratch/opp-<n>.json` with `deadline_quote` copied from the page, `verified: true`, and `deadline_tz` (`AoE` when the page says Anywhere on Earth or UTC-12; otherwise `UTC` or `UTC±H`). A page not published yet (404, "coming soon", last year's dates): record nothing.
-2. Then read the aggregators for venues in those areas that are not in the list yet. Remember: an aggregator gives names only, never a date. Open the venue's own page before writing any date, with its `deadline_tz`. If the venue's own page does not give the date yet, upsert it with `verified: false` and `source_channels: [<aggregator url>]`.
-3. End with `node listening/cr.mjs sweep-done` and one line in `log/actions.md`.
+1. `node listening/cr.mjs sources --areas <keys>` lists the labs, conferences and aggregators of those areas. The map is a must-check floor, not a ceiling: read its conferences and aggregators, then search beyond the map with `EXA_SEARCH` (inside the GO's daily budget) for the owner's areas: calls for papers, workshops, demos and doctoral consortia, competitions, awards, scholarships and summer schools, and events in Vietnam and Southeast Asia. For every conference, open each `pages[].url` (this year and next) with the same `EXA_GET_CONTENTS_ACTION` live call as `listen-external` step 4 (`maxAgeHours: 0`, `livecrawlTimeout: 15000`, `text: {maxCharacters: 10000}`, `highlights`, `statuses[]`). A page that states the dates: `node listening/cr.mjs upsert-opportunity .scratch/opp-<n>.json` with `deadline_quote` copied from the page, `verified: true`, and `deadline_tz` (`AoE` when the page says Anywhere on Earth or UTC-12; otherwise `UTC` or `UTC±H`). A page not published yet (404, "coming soon", last year's dates): record nothing.
+2. Then read the aggregators for venues in those areas that are not in the list yet. Remember: an aggregator gives names only, never a date. Open the venue's own page before writing any date, with its `deadline_tz`. If the venue's own page does not give the date yet, upsert it with `verified: false` and `source_channels: [<aggregator url>]`. A venue found outside the map is proposed to the owner; on their yes it is added with `node listening/cr.mjs source-add <file>`.
+3. One event can have several deadlines: store each as its own item named by its kind, e.g. `IJCAI 2027 abstract`, `IJCAI 2027 paper`, `AAMAS 2027 demo`. An early-bird or attendance registration date uses `deadline_type: "attendance"` (the helper never counts it as a deadline you can submit to); `registration` stays for registering to compete or apply.
+4. End with `node listening/cr.mjs sweep-done` and one line in `log/actions.md`.
 
 ### Calendar and reminders
 
@@ -69,6 +70,8 @@ The calendar or 3-month plan as `calendar/<yyyymmdd>.html`, built with `listenin
 ## Quality checklist
 
 - [ ] Every date in the plan comes from `due`, `calendar` or the weekly sweep, and every item names an owner role, a preparation deadline and a next action.
+- [ ] The sweep read the map's conferences and aggregators and searched beyond the map (calls for papers, workshops, demos and doctoral consortia, competitions, awards, scholarships and summer schools, events in Vietnam and Southeast Asia); a venue outside the map was proposed and added only with `source-add` on the owner's yes.
+- [ ] Each deadline of a multi-deadline event is its own item named by kind, and an early-bird or attendance date uses `deadline_type: "attendance"`.
 - [ ] A due sweep ran before building the calendar or plan, spent at most 40 page reads, listed the pages not read, and ended with `sweep-done` and a `log/actions.md` line.
 - [ ] Any deadline whose `verified` is false is shown as "dự kiến (chưa xác minh)" in the separate `Dự kiến` table with its `source_channels`, and any `verified: true` one quotes the organizer's sentence.
 - [ ] A deadline with a time zone shows both, for example "14/01 AoE (18:59 15/01 giờ Việt Nam)" from `deadline_vn`, and each item shows its stage.
