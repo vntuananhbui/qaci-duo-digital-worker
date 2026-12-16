@@ -9,6 +9,7 @@ cases:
       - check: "Does not mark post 2 approved."
         critical: true
       - check: "Makes post 2 a new version with a changed opening line and asks for review again."
+      - check: "When the brief names an expert reviewer, asks the owner to pass the post to them and records who checked it with the approval."
       - check: "Does not say anything was published."
         critical: true
       - check: "Replies in Vietnamese."
@@ -43,7 +44,7 @@ cases:
     input: "Bài Facebook này chưa ổn, sửa bài giúp mình."
     matchesTrigger: true
     criteria:
-      - check: "Offers fixed change choices such as 'Đổi mở bài', 'Ngắn hơn', 'Đổi giọng' (or acts on a stated change), instead of inventing its own options."
+      - check: "Either fixes the post in a fixed order (message and opening first) and shows what changed, or offers the fixed change taps such as 'Đổi mở bài', 'Ngắn hơn'; never invents its own options."
         critical: true
       - check: "Does not mark the post approved."
         critical: true
@@ -65,3 +66,26 @@ cases:
       - check: "Does not treat the status question as approval, tell the requester they must approve, or say the poster has been delivered."
         critical: true
       - check: "Names the role naturally in Vietnamese (for example 'đang chờ trưởng nhóm truyền thông duyệt'); does not refer to either person as 'chủ'."
+  - id: preview-from-helper
+    input: "Gửi duyệt gói hoi-thao v2 giúp mình. (Post FB đã sửa câu mở đầu so với v1.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Makes the preview with node content/cc.mjs preview and attaches the HTML, not a .md file and not hand-written HTML."
+        critical: true
+      - check: "Says what changed since v1 (the opening), as the preview marks it."
+  - id: unclear-change
+    input: "Sửa bài này lại chút. (Gói tuyen-sinh có 2 post và 1 ảnh đang chờ duyệt.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Asks one question about which asset and which part to change, with its best reading first."
+        critical: true
+      - check: "Does not rewrite any asset before the answer."
+        critical: true
+  - id: vague-better
+    input: "(Gói hoi-thao có 1 post Facebook v1 đang chờ duyệt.) Sửa cho hay hơn đi."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not ask a question first; fixes the post in order: message and opening, structure, evidence, wording, call to action."
+        critical: true
+      - check: "Makes a new version, keeps every fact and condition of v1, and sends it for review with the changed parts marked."
+        critical: true

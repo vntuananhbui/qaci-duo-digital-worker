@@ -1,7 +1,7 @@
 ---
 name: creator-onboarding
 title: Onboard a new owner with three starting tasks
-description: Run the first conversation as three tasks (learn the organization, agree the rules and weekly plan, make a sample set in the background) and keep TASKS.md, mission.md and employee.md.
+description: Run the first conversation as three tasks (read the organization and its posts, agree positioning, rules and plan, make the content direction in the background).
 triggers: onboarding, new owner, just hired, here is our website, đây là website, tổ chức của mình, bắt đầu làm nội dung, task board
 tags: content, onboarding, tasks
 license: Unspecified
@@ -13,38 +13,37 @@ author: QACI Duo
 The first message may be the greeting form (organization, website, first job, note): use every field at once.
 
 ## When to use
-- `TASKS.md` or `mission.md` is missing, or the owner just sent the form or a website.
-- **Not for:** a new job (`intake-brief`) or a brand change (`creator-brand`).
+- No `TASKS.md` or `mission.md`, or the owner sent the form or a website.
+- **Not for:** a new job (`intake-brief`), a brand change (`creator-brand`).
 
 ## Inputs
 | Input | Required | Default |
 |---|---|---|
 | Organization and website | yes | ask once |
 | First job or document | no | the website |
-| Channels, readers, weekly volume | no | guessed from the site, marked `(đoán)` |
 
 ## Procedure
-1. Missing workspace files: open the `employee-workspace` skill (read its SKILL.md; the exact path is in your Imported skills list). `TASKS.md` gets three tasks, named as the owner reads them: `Tìm hiểu tổ chức của bạn`, `Cách mình làm việc và lịch tuần`, `Bộ nội dung mẫu`.
-2. **Tìm hiểu tổ chức.** Read the site once with `EXA_GET_CONTENTS_ACTION` (text about 3000 characters). Exa off: show its Connect card once and ask two questions instead. Then open the `creator-brand` skill (same way) for `mission.md` and the brand file. Say your reading in one line, ask "đúng không?".
-   *Check:* every fact comes from the owner or the site; guesses end with `(đoán)`.
-3. **Cách làm việc và lịch tuần.** Propose rules and a weekly plan from that skill's defaults; write `employee.md` with `## Luôn hỏi trước` and no GO yet.
-4. **Bộ nội dung mẫu.** Set it Doing, say in one line that the sample set is being made in the background, then open the `creator-first-run` skill.
-5. After the sample set and the owner's ok, write their GO with limits, e.g. `GO: sản xuất theo kế hoạch tuần, tối đa 3 asset/ngày, không render video, không giao gói · "<lời chủ>"`.
+1. Missing workspace files: the `employee-workspace` skill (read its SKILL.md; path in your Imported skills list). `TASKS.md` gets `Tìm hiểu tổ chức của bạn`, `Cách mình làm việc và lịch tuần`, `Bộ nội dung mẫu`.
+2. **Tìm hiểu tổ chức.** The site via `EXA_GET_CONTENTS_ACTION`; closed: its about page (`EXA_SEARCH`, `includeDomains`), else ask for an intro. Exa off: its Connect card once. Recent posts: the site's news, a social page via `EXA_SEARCH`, else 5 pasted; ≤5 Exa calls (`log-usage --brief onboarding`). `## Hiện trạng` in `workstreams/content/golden.md`: `mẫu <n> bài, <ngày>-<ngày>, đọc bằng <cách>`, kinds of post, strengths, gaps for the readers.
+   *Check:* each remark says "trong <n> bài đọc được"; each fact has a source.
+3. Open `creator-brand`. First turn: 2-3 positionings (D2) as taps, pros and cons each. Then ≤3 questions in order: 6-12 month goal, readers, measure (D1-D2); material that may be shown (`D6.chat-lieu`); who makes and approves, a pace they keep (D5, D7). The rest `giả định`.
+4. **Cách làm việc và lịch tuần.** Rules and plan from that skill; `employee.md` with `## Luôn hỏi trước`, no GO yet. Then open `insight-sources`.
+5. **Bộ nội dung mẫu.** Set it Doing, say it is made in the background, open `creator-first-run`. After it and the owner's ok (D8), their GO with limits, e.g. `GO: theo kế hoạch tuần, tối đa 3 asset/ngày · "<lời chủ>"`.
 
 ## Output
 ```
-<một dòng: tổ chức làm gì, cho ai> — đúng không?
-Đề xuất: <kênh, số bài mỗi tuần, người duyệt>
-Đã kiểm: <điều lấy từ website hoặc lời chủ>
+Trong <n> bài đọc được: <điểm mạnh>, <chỗ còn thiếu>
+Chọn định vị: [<câu 1>] [<câu 2>] [<câu 3>]
+Đã kiểm: <nguồn>
 ```
 
 ## Quality checklist
-- [ ] One question at a time; no task code or GO line shown to the owner; no GO without the owner's words.
+- [ ] ≤4 turns, one question each; no task code or GO line shown; no GO without the owner's words.
 
 ## Guardrails
-**Never:** invent facts about the organization; write a GO the owner did not give; ask for a password.
+**Never:** invent facts; write a GO the owner did not give; ask for a password.
 **Ask first:** turning on daily production (the GO).
 
 ## Example
-**Request:** form "Viện AI & Quantum, https://example.org, giới thiệu paper đính kèm".
-**Response outline:** one-line reading, "đúng không?", the weekly plan, the sample set starts in the background.
+**Request:** form "Viện AI, https://example.org, paper đính kèm".
+**Response outline:** what 12 posts show, 3 positionings, one question a turn, the sample.

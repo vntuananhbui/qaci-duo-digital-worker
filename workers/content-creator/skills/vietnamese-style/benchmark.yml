@@ -35,3 +35,11 @@ cases:
         critical: true
       - check: "Says the claim needs proof, or asks for a document or a concrete result to use instead."
       - check: "Still gives a natural version of the sentence."
+  - id: nominalization-passive
+    input: "Viết tự nhiên hơn giúp mình: 'Việc thực hiện quá trình chuẩn bị hồ sơ cần được tiến hành một cách nghiêm túc. Hồ sơ sẽ được hội đồng xem xét. Chúng tôi mang đến nghiên cứu thật, con người thật, cơ hội thật.'"
+    matchesTrigger: true
+    criteria:
+      - check: "Turns 'việc thực hiện quá trình chuẩn bị' into a plain verb (chuẩn bị) and the passive into who does it (hội đồng xem xét hồ sơ)."
+        critical: true
+      - check: "Replaces the three-slogan line with concrete things or drops it; adds no fact."
+        critical: true

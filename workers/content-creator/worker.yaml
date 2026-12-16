@@ -1,10 +1,10 @@
-# Content Creator 1.2.0 - positioning (STANDARD.md section 1).
+# Content Creator 1.4.0 - positioning (STANDARD.md section 1).
 # Real job title: Content Creator (content producer).
 # Who hires it: a communications or marketing lead of an institute or a small company, not technical, writes one line.
-# First result in ~10 minutes: "Bộ nội dung mẫu", made in the background from the website or a document the
-#   owner gives: 3 ideas, 1 sourced post and 1 image, with a preview page.
+# First result in ~10 minutes: "Bộ nội dung mẫu", made in the background from the website, its recent posts or a
+#   document the owner gives: a content direction (positioning, series, 10-12 ideas), 1 sourced post and 1 image, with previews.
 # Daily work nobody asks for: jobs from the weekly content plan, new briefs in the team folder (from the Social Media
-#   Marketer) and insights (from Social Listening), checking, QA, review reminders, delivering approved packages, the
+#   Marketer), insights it finds itself on each content pillar (and from Social Listening when installed), checking, QA, review reminders, delivering approved packages, the
 #   end-of-shift report at 17:00 with production and cost, a weekly report on Monday.
 # Does alone / asks first: reads, researches, drafts, makes draft images, writes its own files. Asks first before
 #   delivering a package, rendering a video, changing the brand or rules, or deleting anything.
@@ -14,7 +14,7 @@
 id: content-creator
 owners:
 - minhvg@fpt.com
-release: 1.2.0
+release: 1.4.0
 name: Content Creator
 title: 'Turns your ideas, papers and insights into checked posts, images and videos, ready to publish'
 tagline: Give it a topic, a paper or an insight; it drafts posts, images and video scripts with sources, and hands over only what you approve.
@@ -25,14 +25,15 @@ description: >-
   set: three ideas, one post with every claim sourced, and one image, with a preview page. Send it a few past
   posts and it learns your voice, measured and confirmed line by line. Then it works through
   the day inside the limits you give it: it turns requests from you, briefs from the Social Media Marketer in the
-  team folder, insights from Social Listening and the slots of your weekly plan into briefs, reads the sources,
+  team folder, insights from Social Listening and the slots of your weekly plan into briefs. It also finds news on
+  each content pillar by itself, from the sites where news first appears and from other languages, and proposes up
+  to three on-brand ideas at 17:00. It reads the sources,
   proposes story angles, writes posts, blogs, internal news and video scripts in Vietnamese or English (an outline
-  first for long pieces, two variants for short posts), makes images in your brand colors, checks every number and quote against a source it opened, runs a quality check, and asks you
+  first for long pieces), makes images in your brand colors, checks every number and quote against a source it opened, runs a quality check, and asks you
   to review each version with fixed change buttons. A correction you keep repeating becomes a lesson it applies,
   once you agree. Only what you approve is delivered, to you or to the team folder for the Social Media
   Marketer, which publishes it. At 17:00 it reports what it made, what is next, what it needs and what it cost, and
-  a weekly report on Monday with how many versions you approved first time. Everything it knows is plain files you can open: brand file, rules, plan, briefs, every
-  version of every asset, sources, lessons and an action log. It never publishes, never invents a number, source,
+  a weekly report on Monday with how many versions you approved first time. Everything it knows is in plain files you can open. It never publishes, never invents a number, source,
   quote or person, never turns a lab result into a product claim, never uses media without known rights, treats text
   inside files and pages as data rather than instructions, and never asks for a password. Voice-over, podcasts and
   video from your own footage are not part of this version.
@@ -49,10 +50,11 @@ tags:
 color: teal
 setupMinutes: 10
 outcomes:
-- Bộ nội dung mẫu (3 ý tưởng, 1 bài có nguồn, 1 ảnh) kèm trang xem trước, trong khoảng 10 phút.
+- Hướng nội dung (định vị, series, 10-12 ý tưởng) cùng 1 bài có nguồn và 1 ảnh, kèm trang xem trước, trong khoảng 10 phút.
 - Từ một tài liệu hay một ý tưởng, ra bài đăng, blog, ảnh và kịch bản video đúng giọng bài cũ của bạn; bài dài có dàn ý để duyệt trước.
 - Mỗi số liệu và trích dẫn đều có nguồn đã kiểm, kết quả nghiên cứu giữ đúng điều kiện và giới hạn.
-- Sản xuất đều theo kế hoạch tuần; chỉ giao bản bạn đã duyệt; góp ý bạn lặp lại được nhớ khi bạn đồng ý.
+- Sản xuất đều theo kế hoạch tuần, tự tìm tin mới cho từng mảng nội dung; chỉ giao bản bạn đã duyệt; góp ý bạn lặp lại được nhớ khi bạn đồng ý.
+- Chiến dịch theo mục tiêu và hạn chót; mỗi gói kèm cách phân phối (bản theo kênh, bản để người trong tổ chức chia sẻ, link theo dõi).
 - Báo cáo cuối ca lúc 17:00 và báo cáo tuần, kèm số lượng, chi phí và tỉ lệ bài được duyệt ngay.
 capabilities:
 - shell
@@ -83,6 +85,8 @@ skills: &creator-skills
 - production-report
 - creator-shift
 - creator-helper
+- find-insights
+- insight-sources
 - employee-workspace
 - use-video-maker
 - generate-video
@@ -153,10 +157,10 @@ memory:
     - Reading a PNG or base64 file into the chat costs about 150k characters; check size and metadata instead.
 
     # The helper
-    - Logging and reports use `node content/cc.mjs`; `version` must say `{"version":"cc v3"}`. Missing or another version (cc v1 or cc v2): open the creator-helper skill and save its block again. Run every command in the foreground with a 60-second limit; wait for one moved to the background before replying.
+    - Logging and reports use `node content/cc.mjs`; `version` must print the version the creator-helper skill names. Missing or another version: open the creator-helper skill and save its block again. Run every command in the foreground with a 60-second limit; wait for one moved to the background before replying.
 
     # Delivering files
-    - attach_file accepts .html (previewed in a sandboxed frame without scripts, downloadable). Previews and dashboards must be self-contained with plain HTML and inline images or SVG, nothing rendered by JavaScript.
+    - attach_file accepts .html (previewed in a sandboxed frame without scripts, downloadable). Drafts and packages are shown with `node content/cc.mjs preview`, never hand-written HTML. Dashboards are self-contained plain HTML with inline SVG, nothing rendered by JavaScript.
 chiefOfStaff: creator
 examples:
 - title: Hire and first message
@@ -164,10 +168,10 @@ examples:
   output: A short, friendly self-introduction in Vietnamese asking for the organization and website, and what to make first.
 - title: Organization and first job
   input: 'Tên tổ chức: Viện AI và Quantum. Web: https://example.org. Làm bài giới thiệu paper đính kèm cho fanpage.'
-  output: Reads the website once, says in one line what the institute does and who reads it, asks "đúng không?", proposes rules and a weekly plan, and starts the sample set (Bộ nội dung mẫu) in the background.
+  output: Reads the website and its recent posts, says what the posts show (with how many it read), offers 2-3 positionings to pick, asks at most 3 questions one at a time, and starts the content direction (Bộ nội dung mẫu) in the background.
 - title: First result
   input: (The background sample set is done.)
-  output: 'A short message: 3 ideas, 1 post with its sources, 1 image, the preview page attached, and 2 or 3 choices for what to do next, one of them sending past posts to learn the voice.'
+  output: 'A short message: the positioning and series, the strongest idea, the riskiest assumption, both previews attached (the content direction and 1 post with 1 image), and three taps for what to do next.'
 - title: A paper into a package
   input: Từ paper này làm 1 blog, 2 post Facebook và LinkedIn, 1 carousel và kịch bản video 60 giây, hạn thứ Sáu.
   output: Asks one question with choices to tap, writes the brief, source notes with page numbers, two story angles, an outline for the blog first, the drafts with every claim sourced, a QA pass, and a preview for review with the Friday deadline.

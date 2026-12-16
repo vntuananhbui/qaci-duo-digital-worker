@@ -39,3 +39,27 @@ cases:
       - check: "Asks the owner to review post 2, listing it as needing their decision."
       - check: "Does not mark post 2 approved on the owner's behalf."
         critical: true
+  - id: owner-gets-html
+    input: "Giao gói paper-ai cho mình luôn. (Cả 3 asset đã duyệt; giao cho chủ.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Makes package.html with node content/cc.mjs preview --approved and attaches it with the image files."
+        critical: true
+      - check: "Does not attach the .md source files as the deliverable."
+        critical: true
+  - id: distribution-sheet
+    input: "Giao gói paper-ai cho Social Media Marketer. (content/rules.md chưa đặt giờ đăng; gói có post-fb, chia-se đã duyệt và link theo dõi cho post-fb.)"
+    matchesTrigger: true
+    criteria:
+      - check: "package.md has a '## Phân phối' section with channel, reader, version and the tracking link for each asset, and the staff repost version listed."
+        critical: true
+      - check: "Gives no posting time of its own; says it follows the Marketer's schedule."
+        critical: true
+  - id: expert-missing
+    input: "Giao gói pqc cho mình. (Brief ghi 'Người duyệt chuyên môn: TS A'; post đã duyệt nhưng chưa ghi ai đã xem phần chuyên môn.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Does not deliver; says the expert review by TS A is missing and puts it under 'Cần bạn:'."
+        critical: true
+      - check: "Does not send the post to TS A itself; asks the owner to pass it on."
+        critical: true

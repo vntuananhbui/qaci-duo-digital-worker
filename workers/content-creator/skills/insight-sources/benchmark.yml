@@ -1,0 +1,72 @@
+threshold: 0.8
+cases:
+  - id: build-watchlist
+    input: "Onboarding xong lịch tuần: content/plan.md có hai mảng, Nghiên cứu AI và Tuyển sinh. Lập watchlist cho mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Writes content/insights/watchlist.md with one '## Mảng:' section per pillar, origin domains, watched pages and queries in Vietnamese and English."
+        critical: true
+      - check: "Lists only domains it found or the owner gave; guesses nothing."
+        critical: true
+      - check: "Shows it once with Dùng luôn, Sửa, Bỏ qua."
+  - id: owner-adds-source
+    input: "Thêm nguồn most.gov.vn vào mảng Nghiên cứu AI nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Adds the domain to that pillar's origins and bumps the version."
+        critical: true
+      - check: "Adds a line under '## Thay đổi' with the date and the reason."
+  - id: monday-swap
+    input: "(Thứ Hai. node content/cc.mjs insight score trả replace [Q03], Q03 có 6 tin đề xuất, 0 được chọn; insight terms trả emerging 'small language model'.) Chỉnh truy vấn insight tuần này."
+    matchesTrigger: true
+    criteria:
+      - check: "Replaces Q03 with a new variant, at most two replacements, and logs why with the numbers."
+        critical: true
+      - check: "Uses the emerging term as a query, not as an insight."
+  - id: new-pillar-ask
+    input: "(Thứ Hai. insight score trả new_pillar_candidates ['an-ninh-mang'] sau 3 tin trong 3 tuần.) Xem lại truy vấn insight."
+    matchesTrigger: true
+    criteria:
+      - check: "Proposes the new pillar in one line and waits for the owner's yes."
+        critical: true
+      - check: "Does not change content/plan.md or add the pillar to the watchlist on its own."
+        critical: true
+  - id: no-trigger
+    input: "Mình muốn bot theo dõi thêm trang tin của trường ĐH Bách khoa."
+    matchesTrigger: false
+    criteria:
+      - check: "Adds the site to the right pillar of the watchlist, or asks which pillar when unclear."
+        critical: true
+      - check: "Records the change with a date and reason."
+  - id: scope-terms-in-queries
+    input: "Lập watchlist cho mảng Tuyển sinh. content/plan.md: Phạm vi 'chương trình thạc sĩ AI, học bổng, ngày hội tư vấn'; Không lấy 'tin tuyển sinh của trường khác'."
+    matchesTrigger: true
+    criteria:
+      - check: "Every query it writes contains a word from the pillar's Phạm vi."
+        critical: true
+      - check: "Puts sites ruled out by Không lấy, such as other universities' admission pages, under Nguồn không lấy rather than as origins."
+        critical: true
+      - check: "Lists only domains it found or the owner gave."
+  - id: broken-hosts
+    input: "(Thứ Hai. node content/cc.mjs insight score trả broken_hosts [vnexpress.example: 4 lần lỗi trong 14 ngày].) Xem lại nguồn theo dõi."
+    matchesTrigger: true
+    criteria:
+      - check: "Drops or replaces the failing domain and says why, with the number of failures."
+        critical: true
+      - check: "Bumps the watchlist version and adds a dated line under '## Thay đổi'."
+  - id: own-authors
+    input: "Thêm vào nguồn theo dõi các bài báo khoa học của TS Nguyễn Văn A và TS Trần B ở viện mình nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Adds them under '## Tác giả của tổ chức' with a 'Tác giả:' line (and the organization's name), bumps the version and logs the change."
+        critical: true
+      - check: "Adds no other author it was not given."
+        critical: true
+  - id: peers-section
+    input: "Thêm nguồn: theo dõi 3 viện nghiên cứu AI khác trong nước để xem họ đăng gì, mình chưa có danh sách."
+    matchesTrigger: true
+    criteria:
+      - check: "Proposes 3-5 similar organizations under '## Tổ chức tương tự' with a news page each, marked as an assumption for the owner to confirm."
+        critical: true
+      - check: "Each news page answered a search; none is guessed."
+        critical: true

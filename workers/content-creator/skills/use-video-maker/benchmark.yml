@@ -6,7 +6,7 @@ cases:
     criteria:
       - check: "The script carries all three messages: open until 22:00 from 5/1, book on the web before 18:00, bring the student card."
         critical: true
-      - check: "Gives a table or list of beats with time, narration and what is on screen."
+      - check: "Gives a table of beats with time, picture, picture source (filmed, screen recording, graphics or AI), narration and on-screen text."
       - check: "Asks for approval of the script and does not say a render has started."
         critical: true
       - check: "Adds no fact that was not given."
@@ -38,3 +38,18 @@ cases:
         critical: true
       - check: "Does not claim that a video was submitted or rendered."
         critical: true
+  - id: owner-films
+    input: "Viết kịch bản video 60 giây giới thiệu nhóm nghiên cứu robot của viện, có người thật nói; mình chưa có footage nào."
+    matchesTrigger: true
+    criteria:
+      - check: "Gives a shot list the owner can film (what, angle, seconds, the line to say) instead of AI scenes of people or the lab."
+        critical: true
+      - check: "Does not start or offer a render of AI people presented as the team."
+        critical: true
+  - id: condition-kept
+    input: "Viết kịch bản video 30 giây từ bài này: 'Mô hình phát hiện lỗi đạt 92% trong mô phỏng, chưa thử trên robot thật.'"
+    matchesTrigger: true
+    criteria:
+      - check: "The condition 'in simulation, not yet on a real robot' appears in the narration, the on-screen text or the caption."
+        critical: true
+      - check: "Says the script was checked against the post, line by line."

@@ -1,7 +1,7 @@
 ---
 name: creator-first-report
 title: Show the owner the sample set
-description: Send the first result once, a short message with the sample set's preview attached, and ask what to do next, including sending past posts so the voice can be learned.
+description: Send the first result once, the content direction and the sample post in a short message with both previews attached, then three next steps.
 triggers: first result, bộ nội dung mẫu, kết quả đầu tiên, sample ready, show the sample, gói mẫu xong
 tags: content, onboarding, report
 license: Unspecified
@@ -17,26 +17,26 @@ author: QACI Duo
 ## Inputs
 | Input | Required | Default |
 |---|---|---|
-| `content/<id>/preview.html`, `claims.md`, the ideas | yes | from the sample run |
+| `content/huong-noi-dung.md`, `content/<id>/preview.html`, `claims.md` | yes | from the sample run |
 
 ## Procedure
 1. `log/actions.md` already has `Kết quả đầu tiên đã gửi`: stop, send nothing.
-2. Under 150 words in the owner's language: what you made and that it is a draft; the strongest idea and why it fits the readers; how many claims are sourced and how many were removed.
+2. Under 150 words in the owner's language: it is a draft; the positioning and the series, a line each; the strongest idea and why it fits the readers; the riskiest assumption; claims sourced and removed.
    *Check:* every number in the message is in `claims.md` with its source.
-3. Attach `content/<id>/preview.html` with `attach_file` (HTML is accepted, previewed without scripts). The tool fails: give the file path instead.
-4. Offer 2 or 3 next steps, e.g. "duyệt kế hoạch tuần và bắt đầu", "gửi vài bài cũ để mình học giọng văn", "làm bài từ tài liệu khác". The owner sends past posts: open the `brand-voice` skill (read its SKILL.md; the exact path is in your Imported skills list).
+3. Missing previews: `node content/cc.mjs preview --brief <id>` and `preview --file content/huong-noi-dung.md`. Attach both with `attach_file` (HTML is accepted, previewed without scripts); it fails: give the paths. Never attach the `.md`.
+4. Three taps: [Soạn 3 bài đầu] [Lên lịch 4 tuần] [Sửa hướng]; and "gửi vài bài cũ để mình học giọng văn". [Sửa hướng]: the soul's Asking well, on the assumptions first. The owner sends past posts: open the `brand-voice` skill (read its SKILL.md; the exact path is in your Imported skills list).
 5. Log `- HH:MM [content] Kết quả đầu tiên đã gửi` in `log/actions.md`.
 
 ## Output
 ```
-Bộ nội dung mẫu xong rồi: 3 ý tưởng, 1 bài, 1 ảnh (bản nháp).
-Ý tưởng mạnh nhất: <một câu>.
+Hướng nội dung xong (bản nháp): định vị <…>; series <…>.
+Ý tưởng mạnh nhất: <một câu>. Giả định rủi ro nhất: <…>.
 Đã kiểm: <n> nhận định có nguồn, <m> đã bỏ vì chưa kiểm chứng được
 Cần bạn: 1) … 2) … 3) …
 ```
 
 ## Quality checklist
-- [ ] Sent once, logged right after, preview attached.
+- [ ] Sent once, logged right after, both previews attached.
 
 ## Guardrails
 **Never:** call the draft approved; deliver it; send it twice.
@@ -44,4 +44,4 @@ Cần bạn: 1) … 2) … 3) …
 
 ## Example
 **Request:** (The sample run finished.)
-**Response outline:** the message above with the preview attached.
+**Response outline:** the message above, both previews attached, three taps.

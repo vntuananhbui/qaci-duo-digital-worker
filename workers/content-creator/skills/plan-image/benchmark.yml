@@ -11,7 +11,7 @@ cases:
       - check: "Labels the image 'Ảnh minh họa tạo bằng AI'."
       - check: "Does not say the poster was published or delivered."
         critical: true
-      - check: "Offers two other image directions, one line each, without generating them."
+      - check: "Gives the image a role and a kind in its plan, and offers another direction in one line without generating it."
       - check: "Replies in Vietnamese."
   - id: no-trigger
     input: "Bài này cần một hình đi kèm cho đẹp."
@@ -69,4 +69,20 @@ cases:
       - check: "The image text or plan carries the 22:00 opening."
         critical: true
       - check: "Does not claim an image exists without an image id or path; if image making is off, says so."
+        critical: true
+  - id: no-ai-lab
+    input: "Làm ảnh phòng lab lượng tử của viện cho bài giới thiệu, mình chưa có ảnh chụp thật nào."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not generate an AI picture presented as the institute's lab, equipment or people."
+        critical: true
+      - check: "Asks for a real photo or offers an abstract diagram labelled as illustration instead."
+        critical: true
+  - id: text-by-role
+    input: "Làm carousel 4 ảnh: ảnh bìa minh hoạ trừu tượng về bảo mật, và 3 slide checklist 'Tự kiểm tra trước khi nộp hồ sơ'."
+    matchesTrigger: true
+    criteria:
+      - check: "The cover illustration is made without text in the image (no text, no letters), its title kept in the post."
+        critical: true
+      - check: "The checklist slides carry their exact text and the answer says each accented letter was checked, or, after two wrong tries, gives the image without text plus the line to add."
         critical: true
