@@ -672,3 +672,26 @@ test("render-card builds 9:16 Swiss Tech Dossier HTML with FPT Orange default, e
   assert.equal(run("render-card", spec).status, 1, "missing --out fails");
   assert.equal(run("render-card", write("bad-card.json", {}), "--out", "x.html").status, 1, "missing headline fails");
 });
+
+test("sources includes social_accounts watchlist and source-add accepts type social", () => {
+  const { run, write } = fresh();
+  const map = json(run("sources"), "sources");
+  assert.ok(Array.isArray(map.social_accounts) && map.social_accounts.length >= 25, "default watchlist populated");
+  const handles = new Set(map.social_accounts.map((a) => a.handle));
+  for (const h of ["sama", "elonmusk", "thsottiaux", "poteto", "karpathy", "emollick", "simonw"]) {
+    assert.ok(handles.has(h), `watchlist includes @${h}`);
+  }
+  const qMap = json(run("sources", "--areas", "quantum"), "sources quantum");
+  assert.ok(qMap.social_accounts.some((a) => a.handle === "preskill") && !qMap.social_accounts.some((a) => a.handle === "sama"));
+
+  const added = json(run("source-add", write("soc.json", {
+    type: "social", id: "x-tibo-maker", name: "Tibo Maker", handle: "@tibo_maker", areas: ["ai"],
+  })), "source-add social");
+  assert.equal(added.created, true);
+  const after = json(run("sources"), "sources after");
+  const found = after.social_accounts.find((a) => a.id === "x-tibo-maker");
+  assert.equal(found.handle, "tibo_maker", "leading @ stripped");
+  assert.equal(found.url, "https://x.com/tibo_maker", "default x.com URL populated");
+
+  assert.equal(run("source-add", write("bad-soc.json", { type: "social", id: "x-bad", name: "Bad", handle: "bad handle", areas: ["ai"] })).status, 1);
+});

@@ -1100,6 +1100,38 @@ const DEFAULT_SOURCES = {
     {"id":"sec-deadlines","name":"Security & Privacy Deadlines","areas":["cyber"],"url":"https://sec-deadlines.github.io/"},
     {"id":"hf-ai-deadlines","name":"Hugging Face AI Deadlines","areas":["ai","agentic-ai"],"url":"https://huggingface.co/spaces/huggingface/ai-deadlines"},
     {"id":"quantum-info","name":"quantum.info conference list","areas":["quantum"],"url":"https://quantum.info/conf/{Y}.html"}
+  ],
+  social_accounts: [
+    {"id":"x-sama","name":"Sam Altman","handle":"sama","platform":"x","group":"leader","role":"OpenAI CEO","areas":["ai","agentic-ai"],"url":"https://x.com/sama"},
+    {"id":"x-elonmusk","name":"Elon Musk","handle":"elonmusk","platform":"x","group":"leader","role":"xAI / Grok","areas":["ai","physical-ai"],"url":"https://x.com/elonmusk"},
+    {"id":"x-thsottiaux","name":"Thibault Sottiaux (Tibo)","handle":"thsottiaux","platform":"x","group":"leader","role":"OpenAI Codex / Core Products","areas":["ai","agentic-ai"],"url":"https://x.com/thsottiaux"},
+    {"id":"x-poteto","name":"Lauren Tan (poteto)","handle":"poteto","platform":"x","group":"leader","role":"AI agents / Grok Bot","areas":["ai","agentic-ai"],"url":"https://x.com/poteto"},
+    {"id":"x-demishassabis","name":"Demis Hassabis","handle":"demishassabis","platform":"x","group":"leader","role":"Google DeepMind CEO","areas":["ai","physical-ai"],"url":"https://x.com/demishassabis"},
+    {"id":"x-jeffdean","name":"Jeff Dean","handle":"JeffDean","platform":"x","group":"leader","role":"Google Chief Scientist","areas":["ai","agentic-ai"],"url":"https://x.com/JeffDean"},
+    {"id":"x-darioamodei","name":"Dario Amodei","handle":"DarioAmodei","platform":"x","group":"leader","role":"Anthropic CEO","areas":["ai","agentic-ai"],"url":"https://x.com/DarioAmodei"},
+    {"id":"x-amandaaskell","name":"Amanda Askell","handle":"AmandaAskell","platform":"x","group":"leader","role":"Anthropic AI character/alignment","areas":["ai"],"url":"https://x.com/AmandaAskell"},
+    {"id":"x-officiallogank","name":"Logan Kilpatrick","handle":"OfficialLoganK","platform":"x","group":"leader","role":"Google AI Studio / Gemini","areas":["ai","agentic-ai"],"url":"https://x.com/OfficialLoganK"},
+    {"id":"x-gdb","name":"Greg Brockman","handle":"gdb","platform":"x","group":"leader","role":"OpenAI President","areas":["ai","agentic-ai"],"url":"https://x.com/gdb"},
+    {"id":"x-clemdelangue","name":"Clem Delangue","handle":"ClemDelangue","platform":"x","group":"leader","role":"Hugging Face CEO","areas":["ai","agentic-ai"],"url":"https://x.com/ClemDelangue"},
+    {"id":"x-karpathy","name":"Andrej Karpathy","handle":"karpathy","platform":"x","group":"demo","role":"AI educator & deep technical tests","areas":["ai","agentic-ai"],"url":"https://x.com/karpathy"},
+    {"id":"x-emollick","name":"Ethan Mollick","handle":"emollick","platform":"x","group":"demo","role":"Hands-on model capability tests","areas":["ai","agentic-ai"],"url":"https://x.com/emollick"},
+    {"id":"x-simonw","name":"Simon Willison","handle":"simonw","platform":"x","group":"demo","role":"LLM tooling, demos & prompt injection","areas":["ai","agentic-ai","cyber"],"url":"https://x.com/simonw"},
+    {"id":"x-akhaliq","name":"AK (Akhaliq)","handle":"_akhaliq","platform":"x","group":"demo","role":"Daily papers & Hugging Face demos","areas":["ai","agentic-ai","physical-ai"],"url":"https://x.com/_akhaliq"},
+    {"id":"x-drjimfan","name":"Jim Fan","handle":"DrJimFan","platform":"x","group":"demo","role":"NVIDIA / Physical AI & Robotics","areas":["ai","physical-ai"],"url":"https://x.com/DrJimFan"},
+    {"id":"x-swyx","name":"Swyx","handle":"swyx","platform":"x","group":"demo","role":"AI Engineering trends & demos","areas":["ai","agentic-ai"],"url":"https://x.com/swyx"},
+    {"id":"x-bcherny","name":"Boris Cherny","handle":"bcherny","platform":"x","group":"demo","role":"Agentic coding / Claude Code","areas":["agentic-ai"],"url":"https://x.com/bcherny"},
+    {"id":"x-ylecun","name":"Yann LeCun","handle":"ylecun","platform":"x","group":"research","role":"World models & critical views","areas":["ai","physical-ai"],"url":"https://x.com/ylecun"},
+    {"id":"x-fchollet","name":"François Chollet","handle":"fchollet","platform":"x","group":"research","role":"ARC-AGI & reasoning benchmarks","areas":["ai"],"url":"https://x.com/fchollet"},
+    {"id":"x-polynoamial","name":"Noam Brown","handle":"polynoamial","platform":"x","group":"research","role":"Reasoning & test-time compute","areas":["ai","agentic-ai"],"url":"https://x.com/polynoamial"},
+    {"id":"x-hwchase17","name":"Harrison Chase","handle":"hwchase17","platform":"x","group":"research","role":"LangChain / Agentic AI","areas":["agentic-ai"],"url":"https://x.com/hwchase17"},
+    {"id":"x-chelseabfinn","name":"Chelsea Finn","handle":"chelseabfinn","platform":"x","group":"research","role":"Physical Intelligence / Robotics","areas":["physical-ai"],"url":"https://x.com/chelseabfinn"},
+    {"id":"x-preskill","name":"John Preskill","handle":"preskill","platform":"x","group":"quantum","role":"Caltech quantum computing","areas":["quantum"],"url":"https://x.com/preskill"},
+    {"id":"x-shtetloptimized","name":"Scott Aaronson","handle":"ShtetlOptimized","platform":"x","group":"quantum","role":"Quantum theory & hype checks","areas":["quantum"],"url":"https://x.com/ShtetlOptimized"},
+    {"id":"x-ibmquantum","name":"IBM Quantum","handle":"IBMQuantum","platform":"x","group":"quantum","role":"IBM Quantum updates","areas":["quantum"],"url":"https://x.com/IBMQuantum"},
+    {"id":"x-quantinuumqc","name":"Quantinuum","handle":"QuantinuumQC","platform":"x","group":"quantum","role":"Quantum hardware & algorithms","areas":["quantum"],"url":"https://x.com/QuantinuumQC"},
+    {"id":"x-schneierblog","name":"Bruce Schneier","handle":"schneierblog","platform":"x","group":"cyber","role":"Cryptography & cybersecurity","areas":["cyber"],"url":"https://x.com/schneierblog"},
+    {"id":"x-mikko","name":"Mikko Hyppönen","handle":"mikko","platform":"x","group":"cyber","role":"Global cybersecurity","areas":["cyber"],"url":"https://x.com/mikko"},
+    {"id":"x-wunderwuzzi23","name":"Johann Rehberger","handle":"wunderwuzzi23","platform":"x","group":"cyber","role":"AI & agent security / prompt injection","areas":["cyber","agentic-ai"],"url":"https://x.com/wunderwuzzi23"}
   ]
 };
 const AREA_KEYS = DEFAULT_SOURCES.areas.map((area) => area.key);
@@ -1108,7 +1140,7 @@ const localSources = (root) => {
   const raw = readJson(P(root).sources, {});
   const store = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const list = (kind) => (Array.isArray(store[kind]) ? store[kind] : []).filter((item) => item && typeof item === "object" && item.id);
-  return { raw: store, labs: list("labs"), conferences: list("conferences"), aggregators: list("aggregators"), last_sweep: typeof store.last_sweep === "string" ? store.last_sweep : null };
+  return { raw: store, labs: list("labs"), conferences: list("conferences"), aggregators: list("aggregators"), social_accounts: list("social_accounts"), last_sweep: typeof store.last_sweep === "string" ? store.last_sweep : null };
 };
 const mergeEntries = (defaults, locals) => {
   const byId = new Map();
@@ -1133,17 +1165,18 @@ function sourcesMap(root, flags = {}) {
     ...entry, pages: [year, year + 1].map((value) => ({ year: value, url: fillYear(entry.dates_url, value) })),
   }));
   const aggregators = pick(DEFAULT_SOURCES.aggregators, local.aggregators).map((entry) => ({ ...entry, url: fillYear(entry.url, year) }));
+  const social_accounts = pick(DEFAULT_SOURCES.social_accounts, local.social_accounts);
   const areas = DEFAULT_SOURCES.areas.filter((area) => requested.includes(area.key));
   const lastSweep = local.last_sweep;
   const age = lastSweep ? dayNum(today()) - dayNum(lastSweep) : NaN;
-  return { as_of: today(), year, areas, labs, conferences, aggregators, last_sweep: lastSweep, sweep_due: !Number.isFinite(age) || age >= 7 };
+  return { as_of: today(), year, areas, labs, conferences, aggregators, social_accounts, last_sweep: lastSweep, sweep_due: !Number.isFinite(age) || age >= 7 };
 }
 
 function addSource(root, file) {
   if (!file) bad("source-add needs a path to a JSON file");
   const input = readJson(file, undefined);
   if (!input || typeof input !== "object" || Array.isArray(input)) bad(`cannot read a JSON object from ${file}`);
-  if (!["lab", "conference", "aggregator"].includes(input.type)) bad("type must be lab, conference or aggregator");
+  if (!["lab", "conference", "aggregator", "social"].includes(input.type)) bad("type must be lab, conference, aggregator or social");
   if (typeof input.id !== "string" || !/^[a-z0-9][a-z0-9-]{1,59}$/.test(input.id)) bad("id must be 2-60 lowercase letters, digits or hyphens");
   if (typeof input.name !== "string" || !input.name.trim() || input.name.length > 120) bad("name must be non-empty and at most 120 characters");
   if (!Array.isArray(input.areas) || !input.areas.length) bad("areas must be a non-empty list of area keys");
@@ -1155,11 +1188,19 @@ function addSource(root, file) {
     if (!https(input.url)) bad("url must start with https://");
   } else if (input.type === "conference") {
     if (!https(input.dates_url)) bad("dates_url must start with https://");
+  } else if (input.type === "social") {
+    if (typeof input.handle !== "string" || !/^[a-z0-9_]{1,50}$/i.test(input.handle.replace(/^@/, ""))) bad("handle must be a valid username without spaces");
+    if (input.url && !https(input.url)) bad("url must start with https://");
   } else if (!https(input.url)) bad("url must start with https://");
   const local = localSources(root);
-  const key = { lab: "labs", conference: "conferences", aggregator: "aggregators" }[input.type];
+  const key = { lab: "labs", conference: "conferences", aggregator: "aggregators", social: "social_accounts" }[input.type];
   const list = Array.isArray(local.raw[key]) ? [...local.raw[key]] : [];
   const entry = { ...input };
+  if (input.type === "social") {
+    entry.handle = entry.handle.replace(/^@/, "");
+    entry.platform = entry.platform || "x";
+    if (!entry.url) entry.url = `https://x.com/${entry.handle}`;
+  }
   delete entry.type;
   const index = list.findIndex((item) => item?.id === entry.id);
   const created = index < 0;

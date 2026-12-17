@@ -30,6 +30,7 @@ Three kinds in `digest/`: `<yyyymmdd>-daily.md`, `<yyyymmdd>-weekly.md` (Monday)
 2. **Choose sections & order** (put what matters most first; omit any empty section):
    - **Điều ít người biết:** `little_known: true` items with title, full link, and check query (`Đã tìm trên Exa: “<query>”, không thấy ở nơi khác`).
    - **Paper mới:** up to 5 kept items from `listen-papers` (title, full link, repo + stars if any, trust label `tin được` or `chưa rõ` + reason, one line why it matters).
+   - **Demo / Tin viral:** standout items from `listen-social` with author handle, full link, and verification label (`xác nhận chính thức`, `nhiều người tái lập`, `1 nguồn (chưa kiểm chứng)`, or `bị bác bỏ / gây hiểu nhầm`).
    - **Daily:** 5–10 concise items grouped by workstream (`mission.md` order) with source and sentiment, plus `due --days 30` reminders (count only `can_submit: true` via `open_to_submit`; mark `attend_only` as `"<name>, chỉ còn tham dự"`) and items waiting on the owner. Nothing new: one line, never repeat.
    - **Weekly:** add the `sentiment-themes` block, simple helper counts, and the 3-month plan (`due --days 90`).
    - **Monthly:** research-question style summary with the yearly calendar (`calendar --year`).

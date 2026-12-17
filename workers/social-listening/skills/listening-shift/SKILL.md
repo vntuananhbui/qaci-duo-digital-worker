@@ -49,8 +49,9 @@ author: QACI Duo
   3. `cr.mjs sources` báo `sweep_due`: opportunities (quét tuần).
   4. `refresh-due` có item, hoặc `state.last_search` cũ hơn 1 ngày: listen-external.
   5. `state.today.papers_done` chưa có: listen-papers.
-  6. Hôm nay chưa có digest/<yyyymmdd>-daily.md: digest.
-  7. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần và refresh dashboard.
+  6. `state.today.social_done` chưa có: listen-social.
+  7. Hôm nay chưa có digest/<yyyymmdd>-daily.md: digest.
+  8. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần và refresh dashboard.
 - Có thể gộp vài việc nhỏ, nhanh trong khung 15 phút (việc nặng như quét tuần hoặc Exa sâu nên làm riêng). Xong thì cập nhật AGENT_STATE.md và workstreams/<name>/golden.md nếu có quyết định mới.
 - Việc ngoài GO: Cần bạn.
 

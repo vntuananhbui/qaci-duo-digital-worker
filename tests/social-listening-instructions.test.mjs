@@ -123,3 +123,16 @@ test("content creation asks video or image and news-image delegates to cr.mjs re
   }
   assert.ok(read("skills/listening-helper/SKILL.md").includes("function renderCard"));
 });
+
+test("listen-social searches X via Exa and labels verification status", () => {
+  const w = worker();
+  assert.ok(w.skills.includes("listen-social") && w.playbooks.includes("listen-social"));
+  assert.ok(read("BRIEF.md").includes("listen-social"));
+  assert.ok(read("souls/listener.md").includes("listen-social"));
+  assert.ok(read("skills/listening-shift/SKILL.md").includes("listen-social"));
+
+  const social = read("skills/listen-social/SKILL.md");
+  for (const needle of ["social_accounts", "x.com", "reddit.com", "news.ycombinator.com", "1 nguồn (chưa kiểm chứng)", "nhiều người tái lập", "bị bác bỏ", "xác nhận chính thức", "social_done"]) {
+    assert.ok(social.includes(needle), `listen-social must mention ${needle}`);
+  }
+});
