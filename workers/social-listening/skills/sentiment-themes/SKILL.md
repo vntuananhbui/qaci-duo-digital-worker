@@ -52,11 +52,9 @@ One sentiment from the four and up to five themes on every insight, then the blo
 
 ## Quality checklist
 
-- [ ] Every sentiment is one of the four, and a verbatim quote from this run's evidence sits behind it.
-- [ ] Every theme is a short lowercase subject, not a feeling, and at most five sit on one insight.
-- [ ] Every count comes from `themes --days 7 --compare`, with the window's date range beside it.
-- [ ] `Đang lên` / `Đang lắng` appear only when `previous` has data.
-- [ ] The block ends with the sample line, and no theme is named after a person or a private group.
+- [ ] Every sentiment is one of the four with a verbatim quote; themes are 2–4 lowercase words (≤5 per insight).
+- [ ] Counts come from `themes --days 7 --compare` with its date range; `Đang lên`/`Đang lắng` only when `previous` has data.
+- [ ] Ends with the sample disclaimer; no theme named after a person or private group.
 
 ## Guardrails
 

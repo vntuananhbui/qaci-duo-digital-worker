@@ -13,39 +13,33 @@ author: QACI Duo
 ## When to use
 
 - The first listening report run has finished, or the owner asks what that first run found.
-- **Not for:** the routine daily news — use `digest`.
+- **Not for:** routine daily news — use `digest`.
 
 ## Inputs
 
 | Input | Required | Default |
 |---|---|---|
-| `TASKS.md`, `mission.md`, the workstreams' `golden.md`, `dashboard/listening/data.json` | yes | no dashboard yet: the run is not finished, so report it is still listening instead |
-| `log/actions.md` | yes | no line "Kết quả đầu tiên đã gửi": this is the first time the report goes out |
+| `TASKS.md`, `mission.md`, `workstreams/*/golden.md`, `dashboard/listening/data.json` | yes | no dashboard yet: reply that it is still running |
+| `cr.mjs state` (`first_report_sent`, `asked_go`) | yes | not set: first delivery |
 
 ## Procedure
 
-1. Read `TASKS.md`, `mission.md`, the workstreams' `golden.md` and `dashboard/listening/data.json` first. Every number comes from a source this run read, with its date range; never round up or invent. Owner's language, plain, under 200 words. For deadlines from `due`, count only `can_submit: true` items (use `open_to_submit`) and show an item with `can_submit: false` and `stage: "attend_only"` as "<name>, chỉ còn tham dự" with its passed submission date, never as still open.
-2. Write the reply as the four points under *Message*, and attach the report file with `attach_file`.
-   *Check:* every number has its date range and a source this run read; the reply stays under 200 words.
+1. Read the inputs and any `due` output. Keep the reply short, plain, and scannable in the owner's language. Every number must carry its date range and come from a source this run read. For deadlines, count only `can_submit: true` (`open_to_submit`) and label `attend_only` items `"<name>, chỉ còn tham dự"` (see `MEMORY.md`).
+2. Render `dashboard/listening/dashboard_<yyyymmdd>.html` with `listening-html-report` (`cr.mjs render-report`) if not already rendered, and attach it with `attach_file`.
+3. Format the reply as four points (no digest or deep research inside):
 
 ### Message
 
-1. **Phát hiện quan trọng nhất**: one sentence with the number and its date range ("12 bài và 3 nhóm nói về viện trong 30 ngày qua, 8 trong số đó nhắc tới kết quả Quantum AI"). Say it is a sample of what was readable, not the whole community.
-2. **Hai điểm cần chú ý**: one line each, with a count or a verbatim quote. Include the one thing that could cost trust (a complaint you could not confirm, a deadline you could not verify).
-3. **Báo cáo**: `dashboard/listening/dashboard_<yyyymmdd>.html`, built with `listening-html-report` from the facts this run read (open its SKILL.md; the exact path is in your Imported skills list). Attach that file with `attach_file` (html is accepted; it is previewed without scripts and can be downloaded).
-4. **Hỏi bạn muốn theo dõi gì hằng ngày**, with the same block as onboarding step 5: 2–3 concrete options for what to follow daily (for example "mỗi ngày một bản tin ngắn", "nhắc hạn sự kiện và giải thưởng", "tuần một lần tổng hợp cả nội bộ và bên ngoài"), the cadence with its three options and the default **đủ cả ba** (brief 8:00, tin giữa ca khi có tin mới, báo cáo 17:00), and your suggested `## Lab theo dõi` marked `(đoán)`. A GO already in `employee.md` (or `Đã hỏi GO` in `log/actions.md` with no answer yet): skip this item, do not ask again. Otherwise wait.
-
-No digests and no research in this message.
+1. **Phát hiện quan trọng nhất:** one sentence with a real count and date range, noting it is a sample of readable sources, not the whole community.
+2. **Hai điểm cần chú ý:** one line each with a count or verbatim quote (include anything unverified that could cost trust).
+3. **Báo cáo:** attach `dashboard/listening/dashboard_<yyyymmdd>.html` (never `.md`).
+4. **Hỏi bạn muốn theo dõi gì hằng ngày:** skip if a GO already exists in `employee.md` or `state.flags.asked_go` is set. Otherwise ask the same block as `listening-onboarding` step 5 (2–3 daily options, cadence with default **đủ cả ba**, and suggested `## Lab theo dõi` marked `(đoán)`). Wait for the owner's pick before recording the GO.
 
 ### Asked again later
 
-When the first report was already sent (`log/actions.md` has "Kết quả đầu tiên đã gửi"), answer with that same report: its main finding with the same number and date range, the date it was sent, the two points to watch with their links, and the dashboard attached with `attach_file`. The dashboard is the `.html` built with `listening-html-report`, never a Markdown file. Then say in one line what changed since, with its own date range. A GO already in `employee.md`: do not ask again what to follow daily.
+If `state.flags.first_report_sent` is already set, repeat that same main finding (number, date range, date sent), the two points with links, and attach the `.html`. Add one line on what changed since (with its date range). Do not ask for GO again if it already exists.
 
-### Then
-
-Only after the owner picks: record the GO (`listening-onboarding`, step 5) and note the choice in `workstreams/*/golden.md`.
-
-*Next:* `digest` writes what the GO allows.
+*Next:* once the owner picks, record the GO (`listening-onboarding` step 5); `digest` handles ongoing reports.
 
 ## Output
 
@@ -53,36 +47,25 @@ Only after the owner picks: record the GO (`listening-onboarding`, step 5) and n
 <Phát hiện chính: một câu, có số và khoảng ngày>
 - <Điểm cần chú ý 1> · <nguồn>
 - <Điểm cần chú ý 2> · <nguồn>
-Báo cáo: dashboard/listening/dashboard_<yyyymmdd>.html (đính kèm)
-Bạn muốn mình theo dõi gì hằng ngày? [mỗi ngày một bản tin ngắn] [nhắc hạn sự kiện, giải thưởng] [tuần một lần tổng hợp]
+Báo cáo: (đính kèm)
+<Khối hỏi theo dõi hằng ngày, nếu chưa có GO>
 ```
 
 ## Quality checklist
 
-- [ ] Every number has its date range and a source this run read; nothing is rounded up.
-- [ ] The reply says the reading is a sample of what was readable, not the whole community.
-- [ ] Both points to watch carry a count or a verbatim quote, and the report file is attached with `attach_file`.
-- [ ] The dashboard is the self-contained `.html` built with `listening-html-report`, not a Markdown file.
-- [ ] The reply asks what to follow daily with 2-3 concrete options, and no digest or research is inside it.
-- [ ] The GO is recorded only after the owner picks.
+- [ ] Every number has a date range; sample disclaimer is included.
+- [ ] Both points carry a count or quote; `.html` is attached via `attach_file`.
+- [ ] GO block is included only when no GO / `Đã hỏi GO` exists yet.
 
 ## Guardrails
 
-**Never:**
-- Invent or round a number.
-- Give a number without its date range.
-- Claim what the community feels beyond the quotes shown.
-- Offer the report path without attaching the file.
-- Write a digest or research in this message.
-- Record the GO before the owner picks.
-- Repeat the first finding without its date range.
+**Never:** Invent or round a number; give a number without its date range; claim community-wide sentiment beyond shown quotes; offer a bare path instead of attaching `.html`; record a GO before the owner picks.
 
-**Ask first:** recording what to follow daily as a GO in `employee.md` — only after the owner picks one of the options.
+**Ask first:** recording what to follow daily as a GO in `employee.md`.
 
 ## Example
 
 **Request:** "Kết quả đầu tiên thế nào rồi?"
 
 **Response outline:**
-- "Báo cáo đầu tiên xong rồi, bạn ạ. Trong <khoảng ngày> mình đọc được <số> bài và <số> nhóm nói về mình; đây là mẫu của những gì đọc được, không phải toàn bộ cộng đồng. Hai điểm cần chú ý: <điểm 1 · nguồn>, <điểm 2 · nguồn>."
-- "Báo cáo ở dashboard/listening/dashboard_<yyyymmdd>.html (đính kèm). Bạn muốn mình theo dõi gì hằng ngày: mỗi ngày một bản tin ngắn, nhắc hạn sự kiện và giải thưởng, hay tuần một lần tổng hợp?"
+- "Trong <khoảng ngày> mình đọc được <số> bài và <số> nhóm nhắc tới mình (đây là mẫu đọc được, không phải toàn bộ cộng đồng). Hai điểm chú ý: <điểm 1 · nguồn>, <điểm 2 · nguồn>. Báo cáo đầy đủ mình đã đính kèm. Bạn muốn mình theo dõi gì hằng ngày: bản tin ngắn mỗi ngày, nhắc hạn sự kiện/giải thưởng, hay tổng hợp tuần? (Nhịp báo tin: đủ cả ba / chỉ 17:00 / chỉ khi có deadline hoặc tin nóng.)"

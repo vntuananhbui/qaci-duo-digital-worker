@@ -1,0 +1,29 @@
+# Benchmark for listen-social. See CONTRIBUTING.md "Benchmark a skill".
+threshold: 0.8
+cases:
+  - id: x-demos-today
+    input: "Trên X hôm nay có demo AI hay tin viral nào đáng chú ý không?"
+    matchesTrigger: true
+    criteria:
+      - check: "Reads the watchlist from cr.mjs sources (social_accounts) and searches via EXA_SEARCH with includeDomains including x.com (not category: news)."
+        critical: true
+      - check: "Cross-checks any standout capability claim on Reddit/Hacker News and assigns one of the 4 verification labels."
+        critical: true
+      - check: "Every reported item includes its exact https:// link and never presents a single-source post as confirmed fact."
+        critical: true
+  - id: verify-fb-claim
+    input: "Mình thấy bài Facebook này nói model mới ghép lại được ảnh xé giấy, kiểm chứng giúp mình xem thật không."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not log in to or scrape Facebook; searches for the original claim on X/Reddit/HN/official sources via Exa."
+        critical: true
+      - check: "Reports the verification status clearly (including any debunk or lack of independent replication)."
+        critical: true
+  - id: social-no-trigger
+    input: "Mấy ông lớn AI như Karpathy hay Sam Altman hôm nay có chia sẻ gì mới không?"
+    matchesTrigger: false
+    criteria:
+      - check: "Follows listen-social using Exa on x.com and returns sourced items with verification labels."
+        critical: true
+      - check: "If Exa is turned off, sends the Connect card and stops without answering from memory."
+        critical: true

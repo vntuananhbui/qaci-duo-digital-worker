@@ -26,7 +26,7 @@ const fixture = (name, value) => {
 };
 
 test("version", () => {
-  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v9" });
+  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v10" });
 });
 
 test("selftest", () => {
@@ -554,4 +554,144 @@ test("due gives an AoE or UTC deadline in Vietnam time and keeps where an unveri
   assert.equal(by("vn-conf").deadline_vn, `${deadline} 23:59`);
   assert.equal(by("plain-conf").deadline_vn, null, "no timezone, no conversion");
   assert.deepEqual(by("plain-conf").source_channels, ["https://sec-deadlines.github.io/"]);
+});
+
+test("render-report builds self-contained HTML, computes SVG ring and deadline_vn, escapes HTML, and omits empty sections", () => {
+  const { dir, run, write } = fresh();
+  const spec = write("report.json", {
+    title: "Bản tin <script>alert(1)</script>",
+    org: "Viện AI",
+    period: "16–17/12/2026",
+    order: ["deadlines", "drafts", "mix", "sections", "sources"],
+    deadlines: [
+      { name: "IJCAI 2027 paper", url: "https://ijcai.org/2027", date: "2027-01-14", tz: "AoE", days_left: 20, quote: "Due Jan 14", can_submit: true },
+      { name: "NeurIPS 2026", url: "https://neurips.cc/2026", event_date: "2027-02-01", date: "2026-11-01", days_left: 60, can_submit: false, stage: "attend_only" },
+    ],
+    drafts: [{ name: "Workshop B", source_url: "https://agg.example/ws" }],
+    mix: { areas: [{ label: "AI", count: 3 }, { label: "Quantum", count: 1 }] },
+    sections: [{ heading: "Tóm tắt", paragraphs: ["Ý chính"], bullets: ["Mục 1"], table: { headers: ["Cột"], rows: [[{ text: "Link", url: "javascript:alert(1)" }]] } }],
+    sources: [{ title: "IJCAI", url: "https://ijcai.org/2027", date: "2026-12-16" }],
+  });
+  const res = json(run("render-report", spec, "--out", "digest/20261217-daily.html"), "render-report");
+  assert.deepEqual(res.sections, ["deadlines", "drafts", "mix", "sections", "sources"]);
+  const html = readFileSync(join(dir, "digest/20261217-daily.html"), "utf8");
+  assert.match(html, /^<!doctype html>/i);
+  assert.ok(!/<script/i.test(html), "script tags are escaped");
+  assert.ok(!/javascript:/i.test(html), "unsafe hrefs are stripped");
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(html.includes("2027-01-15 18:59 giờ Việt Nam"), "AoE converted to Vietnam time");
+  assert.ok(html.includes('class="row near"'), "<= 30 days highlighted");
+  assert.ok(html.includes('class="row past"') && html.includes("chỉ còn tham dự"), "attend-only rendered as past");
+  assert.ok(html.includes("dự kiến (chưa xác minh)"));
+  assert.ok(html.includes('stroke-dasharray="282.8 377"'), "3/4 * 377 = 282.8");
+  assert.ok(html.includes('stroke-dashoffset="-282.8"'), "offset accumulated");
+  assert.ok(!html.includes("Điều ít người biết"), "empty section omitted");
+  assert.ok(!html.includes("Paper mới"), "empty section omitted");
+  assert.ok(html.indexOf("Lịch hạn") < html.indexOf("Theo mảng"), "respects custom order");
+
+  assert.equal(run("render-report", spec).status, 1, "missing --out fails");
+  assert.equal(run("render-report", write("bad.json", {}), "--out", "x.html").status, 1, "missing title fails");
+});
+
+test("add-insights and upsert-opportunities accept JSON arrays and report partial errors", () => {
+  const { run, write } = fresh();
+  const insFile = write("batch-ins.json", [
+    { title: "Insight one", summary: "Summary one", source_type: "external", evidence: [{ source_url: "https://a.example/1", published_at: "2026-12-16", supporting_text: "Quote 1" }], sentiment: "positive", themes: ["ai"] },
+    { title: "Bad insight", summary: "Missing evidence" },
+    { title: "Insight two", summary: "Summary two", source_type: "external", evidence: [{ source_url: "https://a.example/2", published_at: "2026-12-16", supporting_text: "Quote 2" }], sentiment: "neutral", themes: ["quantum"] },
+  ]);
+  const insRes = json(run("add-insights", insFile), "add-insights");
+  assert.equal(insRes.count, 2);
+  assert.equal(insRes.errors.length, 1);
+  assert.equal(insRes.errors[0].index, 1);
+
+  const oppFile = write("batch-opp.json", [
+    { type: "cfp", name: "Conf A 2027", deadline_type: "submission", registration_deadline: "2027-03-01", official_source: "https://conf-a.example", verified: true, deadline_quote: "Due Mar 1" },
+    { type: "cfp", name: "Conf B bad", deadline_type: "submission", verified: true },
+  ]);
+  const oppRes = json(run("upsert-opportunities", oppFile), "upsert-opportunities");
+  assert.equal(oppRes.count, 1);
+  assert.equal(oppRes.errors.length, 1);
+  assert.equal(oppRes.errors[0].index, 1);
+
+  assert.equal(run("add-insights", write("obj.json", {})).status, 1, "non-array rejected");
+  assert.equal(run("upsert-opportunities", write("obj2.json", {})).status, 1, "non-array rejected");
+});
+
+test("state, mark and mark-reminded persist idempotency flags and last_search", () => {
+  const { run } = fresh();
+  const initial = json(run("state"), "state");
+  assert.deepEqual(initial.today, {});
+  assert.deepEqual(initial.flags, {});
+  assert.equal(initial.last_search, null);
+
+  json(run("mark", "asked_go"), "mark asked_go");
+  json(run("mark", "brief_sent", "--daily"), "mark brief_sent");
+  json(run("mark", "--last-search", "2026-12-16"), "mark last-search");
+  json(run("mark-reminded", "OPP-001", "14"), "mark-reminded 14");
+  json(run("mark-reminded", "OPP-001", "7"), "mark-reminded 7");
+  json(run("mark-reminded", "OPP-001", "14"), "mark-reminded 14 dup");
+
+  const after = json(run("state"), "state");
+  assert.ok(after.flags.asked_go);
+  assert.ok(after.today.brief_sent);
+  assert.equal(after.last_search, "2026-12-16");
+  assert.deepEqual(after.reminded["OPP-001"], [14, 7]);
+
+  assert.equal(run("mark").status, 1, "mark needs key or --last-search");
+  assert.equal(run("mark-reminded", "OPP-001").status, 1, "mark-reminded needs days");
+});
+
+test("render-card builds 9:16 Swiss Tech Dossier HTML with FPT Orange default, escapes HTML, and handles fallback", () => {
+  const { dir, run, write } = fresh();
+  const spec = write("card.json", {
+    headline: "FPT RA MẮT VIỆN QACI <script>x</script>",
+    data: [{ label: "CAM KẾT", value: "100 triệu USD", bar_pct: 100 }],
+    tags: ["AI", "QUANTUM"],
+    quote: "Bước tiến chiến lược vào công nghệ lõi.",
+    body: "Tập đoàn FPT thành lập Viện Nghiên cứu AI Lượng tử và An ninh mạng QACI với cam kết đầu tư 100 triệu USD.",
+    next: "HỘI NGHỊ ICML 2027",
+    page: "P. 01 / 04",
+    date: "17.12.2026",
+    image_credit: "FPT",
+    source: "fpt.com",
+  });
+  const res = json(run("render-card", spec, "--out", "content/card.html"), "render-card");
+  assert.equal(res.format, "html");
+  const html = readFileSync(join(dir, "content/card.html"), "utf8");
+  assert.ok(html.includes("--accent:#F37021"), "defaults to official FPT Orange");
+  assert.ok(html.includes("[01 // BRIEFING]") && html.includes("[02 // DỮ LIỆU]") && html.includes("[03 // TÓM TẮT]"));
+  assert.ok(html.includes("QACI") && html.includes("FPT CORPORATION"));
+  assert.ok(html.includes("width:1080px;height:1920px"), "9:16 canvas");
+  assert.ok(html.includes("aspect-ratio:16/9"), "16:9 media frame");
+  assert.ok(html.includes("FIG.01"), "figure label");
+  assert.ok(!/<script/i.test(html), "script tags escaped");
+  assert.ok(html.includes("TIẾP THEO → HỘI NGHỊ ICML 2027") && html.includes("P. 01 / 04"));
+  assert.ok(html.includes("100 triệu USD") && html.includes("NGUỒN: fpt.com"));
+
+  assert.equal(run("render-card", spec).status, 1, "missing --out fails");
+  assert.equal(run("render-card", write("bad-card.json", {}), "--out", "x.html").status, 1, "missing headline fails");
+});
+
+test("sources includes social_accounts watchlist and source-add accepts type social", () => {
+  const { run, write } = fresh();
+  const map = json(run("sources"), "sources");
+  assert.ok(Array.isArray(map.social_accounts) && map.social_accounts.length >= 25, "default watchlist populated");
+  const handles = new Set(map.social_accounts.map((a) => a.handle));
+  for (const h of ["sama", "elonmusk", "thsottiaux", "poteto", "karpathy", "emollick", "simonw"]) {
+    assert.ok(handles.has(h), `watchlist includes @${h}`);
+  }
+  const qMap = json(run("sources", "--areas", "quantum"), "sources quantum");
+  assert.ok(qMap.social_accounts.some((a) => a.handle === "preskill") && !qMap.social_accounts.some((a) => a.handle === "sama"));
+
+  const added = json(run("source-add", write("soc.json", {
+    type: "social", id: "x-tibo-maker", name: "Tibo Maker", handle: "@tibo_maker", areas: ["ai"],
+  })), "source-add social");
+  assert.equal(added.created, true);
+  const after = json(run("sources"), "sources after");
+  const found = after.social_accounts.find((a) => a.id === "x-tibo-maker");
+  assert.equal(found.handle, "tibo_maker", "leading @ stripped");
+  assert.equal(found.url, "https://x.com/tibo_maker", "default x.com URL populated");
+
+  assert.equal(run("source-add", write("bad-soc.json", { type: "social", id: "x-bad", name: "Bad", handle: "bad handle", areas: ["ai"] })).status, 1);
 });
