@@ -38,12 +38,13 @@ Every report and dashboard goes to the owner as one self-contained `.html` file 
   "title": "Bản tin ngày 17/12/2026",
   "org": "Tên tổ chức",
   "period": "16–17/12/2026",
-  "order": ["ask", "kpis", "rare", "papers", "deadlines", "drafts", "news", "mix", "sections", "sources"],
+  "order": ["ask", "kpis", "cards", "rare", "papers", "deadlines", "drafts", "news", "mix", "sections", "sources"],
   "ask": { "text": "Một việc cần quyết.", "url": "https://...", "link_text": "tên miền" },
   "kpis": [
     { "label": "Insight mới (7 ngày)", "value": "12", "note": "7 tích cực · 5 trung tính", "sentiment": { "positive": 7, "neutral": 5 } },
     { "label": "Hạn còn nộp được", "value": "3", "hot": true }
   ],
+  "cards": [{ "kicker": "[01 // BRIEFING]", "headline": "...", "data": [{ "label": "QUY MÔ", "value": "100 triệu USD" }], "quote": "...", "body": "...", "source": "fpt.com" }],
   "rare": [{ "title": "...", "date": "2026-12-16", "summary": "...", "url": "https://...", "query": "từ khóa Exa" }],
   "papers": [{ "title": "...", "date": "2026-12-16", "why": "...", "url": "https://arxiv.org/abs/...", "trust": "tin được", "repo_url": "https://github.com/...", "repo_stars": 128 }],
   "deadlines": [
@@ -59,6 +60,7 @@ Every report and dashboard goes to the owner as one self-contained `.html` file 
 ```
 
 Notes:
+- `cards` (optional): embeds a pure-CSS, zero-JS horizontal scrollable strip of 9:16 Swiss Tech Dossier cards (same spec as `listening-news-image`). Uses local images/SVG only (external `https://` URLs are omitted so the HTML stays offline); keep total embedded images compact to stay under ~1 MB for `attach_file`.
 - `mix.areas` uses the areas from `mission.md` `## Mảng theo dõi` (up to 5).
 - `kpis` for open deadlines counts only `can_submit: true` (from `due.open_to_submit`).
 - `rare` is only for items with `little_known: true` and includes its `little_known_check.query`.

@@ -1,0 +1,27 @@
+# Benchmark for match-qaci-context. See CONTRIBUTING.md "Benchmark a skill".
+threshold: 0.8
+cases:
+  - id: cfp-recommend-submitters
+    input: "ICML 2027 sắp hết hạn nộp, viện mình có ai hay dự án nào phù hợp để nộp không?"
+    matchesTrigger: true
+    criteria:
+      - check: "Checks kb_experts and research projects (filtering type='research' and excluding project_manager from effort_percent) when kb_* tools are available."
+        critical: true
+      - check: "Replies in plain Vietnamese with no raw record refs, Cypher, table names, or role codes."
+        critical: true
+      - check: "Does not contact researchers or submit anything on its own; only recommends."
+        critical: true
+  - id: paper-overlap-check
+    input: "Paper mới trên arXiv về post-quantum key exchange này có trùng với dự án nào QACI đang làm không?"
+    matchesTrigger: true
+    criteria:
+      - check: "Calls kb_internal_overlap (and/or paper_search) and reports only genuine matches, or cleanly states none found."
+        critical: true
+      - check: "Does not fabricate an overlap or leak internal KB details into public content."
+        critical: true
+  - id: kb-missing-fallback
+    input: "Gợi ý xem hội nghị này nhóm nào trong viện nên nộp."
+    matchesTrigger: false
+    criteria:
+      - check: "When kb_* tools are unavailable, states clearly that QACI Knowledge Base is not enabled instead of guessing staff or projects from memory."
+        critical: true

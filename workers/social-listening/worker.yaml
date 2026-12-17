@@ -82,6 +82,7 @@ playbooks: &listening-playbooks
 - feedback
 - listening-shift
 - listening-news-image
+- match-qaci-context
 skills: &listening-skills
 - listening-onboarding
 - listening-first-run
@@ -101,6 +102,8 @@ skills: &listening-skills
 - employee-workspace
 - listening-news-video
 - listening-news-image
+- match-qaci-context
+- qaci-kb-search
 - generate-video
 agents:
 - key: listener
@@ -164,6 +167,7 @@ memory:
     - Paper radar: `papers-fetch --areas <keys> [--topics "..."] [--labs "..."] --since <yyyy-mm-dd> [--trending]`, `papers-rank <dir> ... --limit 5`, `papers-vet <dir>`.
     - Reports & cards: `render-report <spec.json> --out <file.html>` (Stitch HTML report, `listening-html-report`); `render-card <spec.json> --out <file.png|file.html>` (1080×1920 dark-mode editorial news card with FPT Orange `#F37021` accent; exports PNG via Chromium or HTML fallback, `listening-news-image`).
     - Image tool (optional): `generate_image` (`prompt`, `size` `"1536x1024"` or `"1024x1024"`, `name`) — used only for the inner 16:9 illustration inside `listening-news-image` (no text/logos/real faces). Missing tool: omit image and use real photo or placeholder.
+    - QACI Knowledge Base (optional): when `kb_*` / `paper_*` tools (`/qaci-gov-data/mcp`) are present and the org is QACI, follow `qaci-kb-search` and `match-qaci-context` to recommend CFP submitters and flag paper/demo overlaps. Keep KB details owner-only (never leak into public cards or `insights/`).
     - `upsert-opportunity` with `verified: true` requires `deadline_quote` (copied from official page). `due` separates `can_submit: true` (`open_to_submit`) from `attend_only` (`can_submit: false`, shown as "chỉ còn tham dự", never counted/reminded as open).
 
     # Delivering the report
@@ -437,7 +441,7 @@ files:
 
       // ---------------------------------------------------------------- opportunities
       const opportunityKey = (o) => (o.official_source
-        ? `url:${normUrl(o.official_source)}`
+        ? `url:${normUrl(o.official_source)}:${normText(o.name)}`
         : `name:${normText(o.name)}:${String(o.year ?? dayOf(o.event_date ?? o.registration_deadline ?? "")).slice(0, 4)}`);
 
       function upsertOpportunityObject(root, input) {
@@ -1066,17 +1070,21 @@ files:
           if ([item.url, item.github_repo].filter(Boolean).some((url) => seen.has(normUrl(url)))) { skipped += 1; continue; }
           const repoUrl = item.github_repo || firstGithubUrl(item.arxiv_comment) || firstGithubUrl(item.summary) || null;
           const labText = normText([repoUrl, (item.owners ?? []).join(" "), item.title, item.summary, (item.authors ?? []).join(" ")].filter(Boolean).join(" "));
+          const lab = labs.find((name) => normText(name) && labText.includes(normText(name))) ?? null;
+          if (item.kind === "repo" && !trending && !lab && (item.github_stars ?? 0) < 5) continue;
           scored.push({
             kind: item.kind, ...(item.arxiv_id ? { arxiv_id: item.arxiv_id } : {}), title: item.title, url: item.url,
             published: item.published ?? null, authors: item.authors ?? [],
             github_repo: repoUrl, github_stars: item.github_stars ?? null, hf_upvotes: item.hf_upvotes ?? null,
-            topic_hits: hits, lab: labs.find((name) => normText(name) && labText.includes(normText(name))) ?? null, sources: item.sources ?? [],
+            topic_hits: hits, lab, sources: item.sources ?? [],
             arxiv_comment: item.arxiv_comment ?? "", journal_ref: item.journal_ref ?? "",
           });
         }
-        scored.sort((a, b) => b.topic_hits.length - a.topic_hits.length
-          || Number(Boolean(b.lab)) - Number(Boolean(a.lab))
-          || ((b.github_stars ?? 0) + (b.hf_upvotes ?? 0)) - ((a.github_stars ?? 0) + (a.hf_upvotes ?? 0))
+        const signal = (x) => (x.github_stars ?? 0) + (x.hf_upvotes ?? 0);
+        const tier = (x) => (x.lab ? 3 : (x.hf_upvotes ?? 0) >= 10 || (x.github_stars ?? 0) >= 50 || x.sources.includes("trending") ? 2 : x.kind === "paper" ? 1 : 0);
+        scored.sort((a, b) => tier(b) - tier(a)
+          || b.topic_hits.length - a.topic_hits.length
+          || signal(b) - signal(a)
           || String(a.url).localeCompare(String(b.url)));
         const result = { as_of: today(), items: scored.slice(0, limit), total: scored.length, skipped_seen: skipped };
         writeJson(join(dir, "rank.json"), result);
@@ -1613,6 +1621,15 @@ files:
               return `<section class="card prose"><h2>${esc(s.heading)}</h2>${ps}${ul}${tbl}</section>`;
             }).join("\n\n");
           },
+          cards() {
+            const list = Array.isArray(spec.cards) ? spec.cards.filter((c) => c && typeof c.headline === "string" && c.headline.trim()) : [];
+            if (!list.length) return "";
+            const slots = list.map((c, i) => {
+              const { accent, accentSoft, article } = buildCardArticle(root, { page: c.page || `P. ${String(i + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}`, ...c }, { localOnly: true });
+              return `<div class="nc-slot"><div class="nc-slot-head"><span>P. ${String(i + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}</span><span>${esc(c.kicker || "")}</span></div><div class="nc-frame"><div class="nc-stage" style="--accent:${accent};--accent-soft:${accentSoft};--glow:${accent}29">${article}</div></div></div>`;
+            }).join("\n");
+            return `<section class="card" aria-label="Bộ ảnh tin tức 9:16">\n<h2>Bộ ảnh tin tức 9:16 (${list.length} slide)</h2>\n<p class="lede">Kéo ngang để xem nhanh. Thuần HTML/CSS, không dùng JavaScript.</p>\n<div class="nc-strip">\n${slots}\n</div>\n</section>`;
+          },
           sources() {
             if (!sources.length) return "";
             const lis = sources.map((s) => `<li>${s.url ? linkHtml(s.url, s.title || s.url) : esc(s.title)}${s.date ? ` · ${esc(s.date)}` : ""}</li>`).join("\n");
@@ -1620,7 +1637,7 @@ files:
           },
         };
 
-        const defaultOrder = ["ask", "kpis", "rare", "papers", "deadlines", "drafts", "news", "mix", "sections", "sources"];
+        const defaultOrder = ["ask", "kpis", "cards", "rare", "papers", "deadlines", "drafts", "news", "mix", "sections", "sources"];
         const order = Array.isArray(spec.order) && spec.order.length ? spec.order : defaultOrder;
         const seen = new Set();
         const rendered = [];
@@ -1632,6 +1649,7 @@ files:
           if (html) { rendered.push(html); included.push(key); }
         }
 
+        const embeddedCardCss = included.includes("cards") ? `\n${EMBED_CARD_CSS}` : "";
         const doc = `<!doctype html>
       <html lang="vi">
       <head>
@@ -1639,7 +1657,7 @@ files:
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>${heading}</title>
       <style>
-      ${REPORT_CSS}
+      ${REPORT_CSS}${embeddedCardCss}
       </style>
       </head>
       <body>
@@ -1703,11 +1721,32 @@ files:
       .bot{padding:22px 32px;display:flex;justify-content:space-between;gap:16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:19px;color:#a7acb8;letter-spacing:.06em;text-transform:uppercase}
       @media print{body{background:#06070a}.card{width:1080px;height:1920px}}`;
 
+      const EMBED_CARD_CSS = `.nc-strip{display:flex;gap:14px;overflow-x:auto;padding:8px 2px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+      .nc-strip::-webkit-scrollbar{height:8px}.nc-strip::-webkit-scrollbar-thumb{background:#c5d4e8;border-radius:99px}
+      .nc-slot{flex:none;width:270px;scroll-snap-align:start;display:grid;gap:6px}
+      .nc-slot-head{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;font-family:ui-monospace,Consolas,monospace;color:var(--soft)}
+      .nc-frame{width:270px;height:480px;position:relative;overflow:hidden;border-radius:10px;border:1px solid #cbd5e1;background:#06070a;box-shadow:0 4px 12px rgba(13,28,46,.14)}
+      .nc-stage{position:absolute;top:0;left:0;width:1080px;height:1920px;transform:scale(0.25);transform-origin:0 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,Arial,sans-serif;color:#fff}
+      .nc-stage .nc-card{border-radius:0;box-shadow:none}
+      ` + CARD_CSS
+        .replace(/\*\{box-sizing:border-box;margin:0;padding:0\}/, ".nc-stage *{box-sizing:border-box;margin:0;padding:0}")
+        .replace(/html,body\{[^}]+\}/, "")
+        .replace(/body\{[^}]+\}/, "")
+        .replace(/@media print\{[^}]+\}/, "")
+        .replace(/\.card\{/g, ".nc-stage .nc-card{")
+        .replace(/(^|\})([^{}@]+)\{/gm, (m, brace, sel) => {
+          const s = sel.trim();
+          if (!s || s.startsWith(".nc-stage")) return m;
+          return `${brace}\n${s.split(",").map((p) => `.nc-stage ${p.trim()}`).join(",")}{`;
+        }) + `\n@media print{.nc-strip{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;gap:8px}.nc-slot{width:216px}.nc-frame{width:216px;height:384px}.nc-stage{transform:scale(0.2)}}`;
+
       const MIME_BY_EXT = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
-      function resolveImageSrc(root, raw) {
+      function resolveImageSrc(root, raw, { localOnly = false } = {}) {
         if (!raw || typeof raw !== "string") return null;
         const s = raw.trim();
-        if (/^https?:\/\/\S+$/i.test(s) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(s)) return s;
+        if (/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i.test(s)) return s;
+        if (!localOnly && /^https?:\/\/\S+$/i.test(s)) return s;
+        if (/^https?:\/\//i.test(s)) return null;
         const full = isAbsolute(s) ? s : join(root, s);
         if (!existsSync(full)) return null;
         const mime = MIME_BY_EXT[extname(full).toLowerCase()];
@@ -1729,15 +1768,7 @@ files:
         return /^#[0-9a-f]{6}$/i.test(String(raw ?? "").trim()) ? String(raw).trim() : fallback;
       }
 
-      function renderCard(root, file, flags = {}) {
-        if (!file) bad("render-card needs a path to a JSON spec file");
-        const out = flags.out;
-        if (!out || typeof out !== "string") bad("render-card needs --out <file.png|file.html>");
-        const specPath = isAbsolute(file) ? file : join(root, file);
-        const spec = readJson(specPath, undefined);
-        if (!spec || typeof spec !== "object" || Array.isArray(spec)) bad(`cannot read a JSON object from ${file}`);
-        if (typeof spec.headline !== "string" || !spec.headline.trim()) bad("render-card spec needs headline");
-
+      function buildCardArticle(root, spec, opts = {}) {
         const accent = safeHex(spec.accent, "#F37021");
         const accentSoft = safeHex(spec.accent_soft, "#FF9A4D");
         const brand = String(spec.brand || "QACI").trim();
@@ -1746,17 +1777,16 @@ files:
         const kicker = String(spec.kicker || "[01 // BRIEFING]").trim();
         const headlineCls = spec.headline.trim().length > 36 ? ' class="long"' : "";
 
-        const logoSrc = resolveImageSrc(root, spec.logo);
+        const logoSrc = resolveImageSrc(root, spec.logo, opts);
         const midHtml = logoSrc
           ? `<img src="${esc(logoSrc)}" alt="${esc(brand)}">`
           : `${esc(brand)}${orgShort ? `<span class="dot"></span>${esc(orgShort)}` : '<span class="dot"></span>'}`;
 
         const dateText = spec.date || new Intl.DateTimeFormat("vi-VN", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date()).replace(/\//g, ".");
-
         const tags = Array.isArray(spec.tags) ? spec.tags.filter((t) => typeof t === "string" && t.trim()).slice(0, 5) : [];
         const tagLineHtml = tags.length ? `<div class="tag-line"><i></i>${tags.map((t) => esc(t.trim())).join(" • ")}</div>` : "";
 
-        const imgSrc = resolveImageSrc(root, spec.image);
+        const imgSrc = resolveImageSrc(root, spec.image, opts);
         const mediaHtml = imgSrc
           ? `<img src="${esc(imgSrc)}" alt="${esc(spec.caption || spec.headline)}">`
           : `<div class="media-fallback">${esc(spec.image_placeholder || `${brand} · ${orgShort || "RESEARCH"}`)}</div>`;
@@ -1784,20 +1814,9 @@ files:
           : "";
         const footerLeft = spec.footer_left || (orgLabel ? `${orgLabel} · RESEARCH` : brand);
         const footerRight = spec.source ? `NGUỒN: ${spec.source}` : "";
+        const cls = opts.standalone ? "card" : "nc-card";
 
-        const doc = `<!doctype html>
-      <html lang="vi">
-      <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=1080">
-      <title>${esc(spec.headline)}</title>
-      <style>
-      :root{--accent:${accent};--accent-soft:${accentSoft};--glow:${accent}29}
-      ${CARD_CSS}
-      </style>
-      </head>
-      <body>
-      <article class="card">
+        const article = `<article class="${cls}">
         <div class="frame">
           <header class="topbar"><span>${esc(kicker)}</span><span class="mid">${midHtml}</span><span class="right">${esc(dateText)}</span></header>
           <section class="title-cell">${tagLineHtml}<h1${headlineCls}>${esc(spec.headline)}</h1></section>
@@ -1816,7 +1835,33 @@ files:
           ${nextStripHtml}
           <footer class="bot"><span>${esc(footerLeft)}</span><span>${esc(footerRight)}</span></footer>
         </div>
-      </article>
+      </article>`;
+        return { accent, accentSoft, article };
+      }
+
+      function renderCard(root, file, flags = {}) {
+        if (!file) bad("render-card needs a path to a JSON spec file");
+        const out = flags.out;
+        if (!out || typeof out !== "string") bad("render-card needs --out <file.png|file.html>");
+        const specPath = isAbsolute(file) ? file : join(root, file);
+        const spec = readJson(specPath, undefined);
+        if (!spec || typeof spec !== "object" || Array.isArray(spec)) bad(`cannot read a JSON object from ${file}`);
+        if (typeof spec.headline !== "string" || !spec.headline.trim()) bad("render-card spec needs headline");
+
+        const { accent, accentSoft, article } = buildCardArticle(root, spec, { standalone: true });
+        const doc = `<!doctype html>
+      <html lang="vi">
+      <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=1080">
+      <title>${esc(spec.headline)}</title>
+      <style>
+      :root{--accent:${accent};--accent-soft:${accentSoft};--glow:${accent}29}
+      ${CARD_CSS}
+      </style>
+      </head>
+      <body>
+      ${article}
       </body>
       </html>
       `;

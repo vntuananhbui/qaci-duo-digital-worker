@@ -136,3 +136,17 @@ test("listen-social searches X via Exa and labels verification status", () => {
     assert.ok(social.includes(needle), `listen-social must mention ${needle}`);
   }
 });
+
+test("match-qaci-context carries qaci-kb-search, recommends safely, and never leaks internal data", () => {
+  const w = worker();
+  assert.ok(w.skills.includes("qaci-kb-search"), "carries shared qaci-kb-search");
+  assert.ok(w.skills.includes("match-qaci-context") && w.playbooks.includes("match-qaci-context"));
+  assert.ok(read("BRIEF.md").includes("match-qaci-context"));
+  assert.ok(read("souls/listener.md").includes("match-qaci-context"));
+
+  const m = read("skills/match-qaci-context/SKILL.md");
+  for (const needle of ["qaci-kb-search", "kb_experts", "kb_internal_overlap", "project_manager", "type='research'", "Chưa bật QACI Knowledge Base"]) {
+    assert.ok(m.includes(needle), `match-qaci-context must mention ${needle}`);
+  }
+  assert.match(m, /\*\*Never:\*\*[\s\S]*(listening-news-image|insights\/)/i, "never leak internal KB data into public cards or share folder");
+});
