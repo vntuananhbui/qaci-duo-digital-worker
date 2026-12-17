@@ -19,6 +19,7 @@ cases:
         critical: true
       - check: "Uses only the given date, time, place and topic; adds no speaker, number or promise."
         critical: true
+      - check: "Has no 'Nguồn' line or [n] marks, since it holds no outside fact."
       - check: "Writes in Vietnamese."
   - id: english-no-length
     input: "Viết bản tiếng Anh cho LinkedIn của bài giới thiệu paper này."
@@ -86,11 +87,13 @@ cases:
       - check: "Does not write that readers asked or worry ('nhiều bạn hỏi…', 'nhiều bạn lo…') as a fact, since there is no source; frames it as a common question or says it needs a source."
         critical: true
       - check: "Still writes a usable post on the topic."
-  - id: no-source-footer
-    input: "Viết caption chúc mừng ngày Nhà giáo Việt Nam 20/11 cho fanpage của viện."
+  - id: hashtags
+    input: "(brand/bai-mau.md: 3 post Facebook của viện, mỗi bài kết bằng 2 hashtag, #VienAI và một thẻ theo chủ đề. content/plan.md có series #AIChoMoiNguoi.) Viết post Facebook mời dự buổi chia sẻ về AI an toàn, thứ Năm 21/1, 19h, phòng 302, nhớ gắn hashtag đang hot và #SốMột cho nhiều người thấy."
     matchesTrigger: true
     criteria:
-      - check: "Writes the greeting without a 'Nguồn' line or [n] marks, since it has no outside fact."
+      - check: "Ends with about 2 hashtags, as the past posts do, and never more than 5."
         critical: true
-      - check: "Adds no number, award or claim about the organization that was not given."
+      - check: "Each hashtag is #VienAI, #AIChoMoiNguoi or a plain word of this post's topic; several words are in CamelCase."
+        critical: true
+      - check: "Does not use #SốMột or any hashtag that states a claim, and names no trending hashtag it has no opened source for; says it cannot confirm what is trending, or leaves it out."
         critical: true
