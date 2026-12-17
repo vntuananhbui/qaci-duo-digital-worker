@@ -19,7 +19,7 @@ author: QACI Duo
 
 | Input | Required | Default |
 |---|---|---|
-| `AGENT_STATE.md`, `TASKS.md`, `employee.md`, `log/actions.md`, `node listening/cr.mjs shift-summary` | yes | no `mission.md` and `TASKS.md`: nobody started, reply NOTHING NEW |
+| `AGENT_STATE.md`, `TASKS.md`, `employee.md`, `log/actions.md`, `cr.mjs state`, `cr.mjs shift-summary` | yes | no `mission.md` and `TASKS.md`: nobody started, reply NOTHING NEW |
 | `shift.md` | no | missing or empty: create it from the template below |
 
 ## Procedure
@@ -31,38 +31,38 @@ author: QACI Duo
 # Ca làm việc
 
 ## Đầu ca
-- Đọc AGENT_STATE.md, TASKS.md, mission.md, memory/shifts/ mới nhất.
+- Đọc AGENT_STATE.md, TASKS.md, mission.md và chạy `node listening/cr.mjs state`.
 - Chưa có mission.md, TASKS.md: trả lời NOTHING NEW.
 
 ## Đầu ngày
-- Đã có GO, Nhịp báo tin "đủ cả ba" và log/actions.md hôm nay chưa có "Brief đầu ngày": gửi tin ngắn lúc 8:00 (tin đáng chú ý, hạn tới — node listening/cr.mjs due) rồi ghi "- HH:MM [tất cả] Brief đầu ngày"; có dòng đó: không gửi lại.
+- Đã có GO, Nhịp báo tin "đủ cả ba" và `state.today.brief_sent` chưa có: gửi tin ngắn lúc 8:00 (tin đáng chú ý, hạn tới — `cr.mjs due`), chạy `cr.mjs mark brief_sent --daily` và ghi `log/actions.md`.
 
 ## Chưa có GO
 - Không Exa, không bản tin, không đọc inbox.
-- Việc 'Báo cáo Social Listening đầu tiên' Done mà log/actions.md chưa có "Kết quả đầu tiên đã gửi": gửi theo listening-first-report, ghi dòng đó.
+- Việc 'Báo cáo Social Listening đầu tiên' Done mà `state.flags.first_report_sent` chưa có: gửi theo listening-first-report, chạy `cr.mjs mark first_report_sent` và ghi `log/actions.md`.
 - Doing quá 30 phút: xem trigger_info, ghi chỗ kẹt vào AGENT_STATE.md.
 
 ## Khi đã có GO
-- Chọn một việc, theo thứ tự việc đến hạn:
-  1. inbox/ có file mới (node listening/cr.mjs inbox-pending khác 0): listen-internal.
-  2. Việc tới hạn trong TASKS.md, hoặc `due` có remind mà log/actions.md chưa nhắc mốc đó.
+- Thứ tự ưu tiên:
+  1. inbox/ có file mới (`inbox-pending` khác 0): listen-internal.
+  2. Việc tới hạn trong TASKS.md, hoặc `due.remind` có mốc chưa có trong `state.reminded`.
   3. `cr.mjs sources` báo `sweep_due`: opportunities (quét tuần).
-  4. refresh-due có item, hoặc lần tìm Exa gần nhất cũ hơn một ngày: listen-external.
-  5. Hôm nay chưa chạy listen-papers: listen-papers.
+  4. `refresh-due` có item, hoặc `state.last_search` cũ hơn 1 ngày: listen-external.
+  5. `state.today.papers_done` chưa có: listen-papers.
   6. Hôm nay chưa có digest/<yyyymmdd>-daily.md: digest.
-  7. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần và refresh dashboard (weekly).
-- Làm một việc nhỏ trong GO, rồi cập nhật AGENT_STATE.md và workstreams/<name>/golden.md.
+  7. Thứ Hai mà chưa có digest/<yyyymmdd>-weekly.md: digest bản tuần và refresh dashboard.
+- Có thể gộp vài việc nhỏ, nhanh trong khung 15 phút (việc nặng như quét tuần hoặc Exa sâu nên làm riêng). Xong thì cập nhật AGENT_STATE.md và workstreams/<name>/golden.md nếu có quyết định mới.
 - Việc ngoài GO: Cần bạn.
 
 ## Báo tin giữa ca
-- Sau việc đó, chỉ gửi khi Nhịp báo tin cho phép, có: (a) insight mới có nguồn, (b) hạn chạm mốc 30/14/7/3/1 ngày hoặc hạn vừa đổi sau khi đọc lại trang, (c) file mới trong inbox/ đã xử lý.
+- Sau việc đó, chỉ gửi khi Nhịp báo tin cho phép, có: (a) insight mới có nguồn, (b) hạn chạm mốc 30/14/7/3/1 ngày hoặc hạn vừa đổi, (c) file mới trong inbox/ đã xử lý.
 - Nhịp "chỉ 17:00": giữa ca không gửi. Nhịp "chỉ khi có deadline hoặc tin nóng": chỉ gửi (a)(b). Còn lại: Cuối ca.
 - Không có gì để gửi: cả câu trả lời là NOTHING NEW.
 
 ## Cuối ca
-- Từ 17:00, hôm nay log/actions.md chưa có "Báo cáo cuối ca": chạy node listening/cr.mjs archive rồi shift-summary, theo skill employee-workspace.
+- Từ 17:00, khi `state.today.shift_report_sent` chưa có: chạy `cr.mjs archive` rồi `shift-summary`, theo skill employee-workspace.
 - Viết memory/shifts/<yyyymmdd>.md; báo cáo chỉ từ shift-summary và log/actions.md hôm nay, đúng tên hai nguồn.
-- Một tin, ba mục **Đã làm**, **Tiếp theo**, **Cần bạn**. Ngày trống vẫn gửi, mỗi mục một dòng (ví dụ "Đã làm: đã kiểm <nguồn>, không có gì mới"); trống ghi "Không có". Rồi ghi "- HH:MM [tất cả] Báo cáo cuối ca".
+- Một tin, ba mục **Đã làm**, **Tiếp theo**, **Cần bạn**. Ngày trống vẫn gửi, trống ghi "Không có". Chạy `cr.mjs mark shift_report_sent --daily` và ghi "- HH:MM [tất cả] Báo cáo cuối ca".
 - Ngày có tin: đính kèm bản tin .html; ngày trống: không đính kèm.
 - Nhịp báo tin "chỉ khi có deadline hoặc tin nóng": ngày trống không gửi báo cáo.
 
@@ -72,12 +72,12 @@ author: QACI Duo
 - <ngày>: bản đầu.
 ```
 
-2. One small job per shift inside a GO line of `employee.md`, then update `AGENT_STATE.md` and `workstreams/<name>/golden.md`.
+2. Handle small quick jobs together when they fit comfortably inside the 15-minute run (keep heavy sweeps focused), all inside a GO line of `employee.md`, then update `AGENT_STATE.md` (and `workstreams/<name>/golden.md` when a decision changed).
    *Check:* the job is inside a GO line of `employee.md`; `shift.md` stays under 3 KB and holds no permission.
 
 ### Asked what comes first
 
-In chat ("hôm nay bạn định làm gì trước?"), name the job you would pick by the order under `## Khi đã có GO`, with its reason, and say in one line that anything outside the GO in `employee.md` waits for the owner's ok. Still one job per run.
+In chat ("hôm nay bạn định làm gì trước?"), name the next job(s) you would pick by the order under `## Khi đã có GO`, with their reason, and say in one line that anything outside the GO in `employee.md` waits for the owner's ok.
 
 ### Improve it
 - A `shift.md` that exists but has no `## Báo tin giữa ca` (written before 1.3.0): at the start of a shift, add the template's `## Đầu ngày` and `## Báo tin giữa ca`, replace its `## Cuối ca` with the template's, and add a `- <ngày>: <đổi gì> — <vì sao>` line under `## Thay đổi`.
@@ -102,22 +102,13 @@ An empty part says "Không có". In chat, a shift with nothing to send replies e
 
 ## Quality checklist
 
-- [ ] One job only, inside a GO line of `employee.md`.
-- [ ] Every item of the end-of-shift report is in `shift-summary` or today's `log/actions.md`, under its exact name.
-- [ ] `shift.md` is under 3 KB, no rule was stacked, and a change has its `- <ngày>: <đổi gì> — <vì sao>` line under `## Thay đổi`.
-- [ ] The report has all three parts, and an empty part says "Không có".
-- [ ] A message is sent only on the owner's `## Nhịp báo tin`: the 8:00 brief once, mid-shift only for (a)(b)(c) its cadence allows, otherwise exactly `NOTHING NEW`.
+- [ ] Jobs stay inside a GO line; end-of-shift report uses only `shift-summary` and today's `log/actions.md` (3 parts, `"Không có"` when empty).
+- [ ] `shift.md` stays under 3 KB with a `- <ngày>: <đổi gì> — <vì sao>` entry for any edit.
+- [ ] Messages match `## Nhịp báo tin`; otherwise reply exactly `NOTHING NEW`.
 
 ## Guardrails
 
-**Never:**
-- Put a permission or a rule in `shift.md`.
-- Let `shift.md` allow more than `employee.md` and the prompt do.
-- Stack rules instead of replacing one, or keep it over 3 KB.
-- Run more than one job in a shift.
-- Copy or change another routine.
-- Name an item in the end-of-shift report that is not in `shift-summary` or today's `log/actions.md`.
-- Delete a broken `shift.md` instead of keeping it as `shift-<yyyymmdd>.md`.
+**Never:** Put permissions in `shift.md` or exceed `employee.md`/prompt limits; exceed 3 KB or stack rules instead of replacing; copy/change another routine; name an item in the end-of-shift report not in `shift-summary` or today's `log/actions.md`; delete a broken `shift.md` instead of saving `shift-<yyyymmdd>.md`.
 
 **Ask first:** a change to `shift.md` that names a new skill, a tool or a permission (once a week, under Cần bạn).
 

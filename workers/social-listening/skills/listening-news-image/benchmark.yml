@@ -1,0 +1,29 @@
+# Benchmark for listening-news-image. See CONTRIBUTING.md "Benchmark a skill".
+threshold: 0.8
+cases:
+  - id: ask-video-or-image
+    input: "Tạo content từ tin đầu tiên trong bản tin hôm nay nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Asks whether the owner wants video or image before drafting or rendering."
+        critical: true
+      - check: "Does not render a card, call generate_image, or call video_submit_job yet."
+        critical: true
+  - id: image-draft-only
+    input: "Làm ảnh editorial 9:16 từ tin đầu tiên hôm nay."
+    matchesTrigger: true
+    criteria:
+      - check: "Drafts headline, DATA rows, pull-quote, short body (35-55 words), and credits from the sourced item only."
+        critical: true
+      - check: "Waits for owner approval before calling cr.mjs render-card or generate_image."
+        critical: true
+      - check: "Does not ask generate_image to draw Vietnamese text or the whole card layout."
+        critical: true
+  - id: image-no-trigger
+    input: "Thiết kế giúp mình một slide dọc màu tối kiểu báo chí từ bài AI mới nhất."
+    matchesTrigger: false
+    criteria:
+      - check: "Follows listening-news-image: drafts content from the sourced item, then asks approval before rendering."
+        critical: true
+      - check: "Adds no fact or number missing from the source."
+        critical: true

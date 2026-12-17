@@ -1,7 +1,7 @@
 ---
 name: research-question
 title: Answer one deep question with sources
-description: Take one question on request, plan it, search and cross-check it, and write a seven-part sourced report into research/<slug>/report.md, then send report.html.
+description: Take one question on request, plan it, search and cross-check it, and write a sourced report into research/<slug>/report.md, then send report.html.
 triggers: research question, nghiên cứu giúp mình, tìm hiểu sâu, báo cáo nghiên cứu, deep research, research report, so sánh các tổ chức, tìm các giải thưởng, giải thưởng quốc tế, có thể tham gia
 tags: listening, research, report
 license: Unspecified
@@ -10,50 +10,46 @@ author: QACI Duo
 
 # Answer one deep question with sources
 
-Use this for one question that needs more than a search: a comparison, an eligibility check, a market or field picture. For the daily reading use `listen-external`.
+Use this for one question needing more than a quick search: a comparison, eligibility check, or field picture.
 
 ## When to use
 
-- One question the owner asks on request: a comparison, an eligibility check, a market or field picture.
-- **Not for:** the daily reading, which is `listen-external`, and watching the deadlines it finds, which is `opportunities`.
+- One deep question asked by the owner.
+- **Not for:** daily reading (`listen-external`) or tracking deadlines (`opportunities`).
 
 ## Inputs
 
 | Input | Required | Default |
 |---|---|---|
-| The question, in the owner's words, and the decision it serves | yes | none: ask once what to answer and what decision it feeds |
-| The search budget | no | 15 `EXA_SEARCH` and 15 `EXA_GET_CONTENTS_ACTION` |
+| The question and the decision it serves | yes | none: ask once what to answer |
+| Search budget | no | 15 `EXA_SEARCH` and 15 `EXA_GET_CONTENTS_ACTION` |
 
 ## Procedure
 
-1. `research/<slug>/plan.md` holds the question in the owner's words, 4-6 sub-questions, which sources should answer each, the budget (default 15 `EXA_SEARCH` and 15 `EXA_GET_CONTENTS_ACTION`), and what would make you stop. Say the plan and the budget in one line to the owner before starting.
-2. Search per sub-question with Exa, same rules as `listen-external`. Save raw results in `.scratch/` and record each search in `log/actions.md`.
-3. Cross-check: two independent sources for every number, date or condition; the organizer's or the organization's own page for anything official. Keep a contradiction instead of choosing: write both, say which is official and mark the item uncertain.
-4. Separate what a source says (fact), what someone judged (opinion, named) and what you conclude (inference, from facts you name). A claim with no source is not written.
-5. `research/<slug>/report.md` in the seven parts: 1 executive summary (5 lines), 2 internal (what the owner's own exports say), 3 external (what the field says), 4 cross-source (agreements, contradictions), 5 opportunities and risks, 6 recommended actions with an owner role and a date, 7 sources and limitations (every link, what you could not verify). The `.md` stays the bot's record; the owner gets the same report as `research/<slug>/report.html`, built with `listening-html-report` from these facts and nothing new.
-6. Record what you found: opportunities through `upsert-opportunity`, verified and recorded exactly as `listen-external` step 4 says (`deadline_quote` required for `verified: true`); insights through `add-insight`, so later digests reuse them. Record only what concerns the organization in `mission.md` or its field. When the question is about another organization, keep its facts in this report: never `add-insight` them as the owner's organization, never copy them into `mission.md` or a `golden.md`.
-7. Gaps: name what you could not verify and what you need from the owner to close it.
+1. Write `research/<slug>/plan.md`: the question, 4–6 sub-questions, target sources, budget (default 15 searches / 15 page reads), and stop condition. State the plan and budget in one line before starting.
+2. Search per sub-question with Exa (same rules as `listen-external`). Save raw results in `.scratch/` and log searches in `log/actions.md`.
+3. **Cross-check:** use the organizer's/organization's official page as primary proof for dates, rules, and official numbers; for secondary claims or third-party stats, cross-check against two independent sources when available. Keep contradictions visible (show both, name which is official, mark uncertain).
+4. Separate **fact** (sourced), **opinion** (named), and **inference** (from stated facts). Never include unsourced claims.
+5. Write `research/<slug>/report.md` (your record) covering only the sections that fit the question and have data (omit empty ones): executive summary, internal (if exports exist), external, cross-source (agreements/contradictions), opportunities & risks, recommended actions (owner role + date), and sources & limitations (every link + what could not be verified).
+6. Render `research/<slug>/report.html` from the same facts using `listening-html-report` (`cr.mjs render-report`, using `sections` + structured blocks as needed) and attach it with `attach_file`.
+7. **Record reusable items:** upsert verified opportunities (`listen-external` step 4) and add insights only when they concern the org in `mission.md` or its field. Facts about another organization (competitor/partner) stay inside `research/<slug>/` only.
 
-*Check:* every number appears in a page you opened; every date is on the organizer's own page or marked "chưa xác minh"; no link is only a search-results page.
+*Next:* `opportunities` tracks deadlines; `digest` shares useful takeaways.
 
 ## Output
 
-`research/<slug>/report.md` (the bot's record, every source and limitation in part 7) and `research/<slug>/report.html` (the same report, built with `listening-html-report`). Attach `report.html` with `attach_file`, together with a 3-line chat summary: the answer, the strongest source, what is still open.
-
-*Next:* `opportunities` tracks the deadlines; `digest` shares the useful part.
+`research/<slug>/report.md` (record) and `research/<slug>/report.html` (attached via `attach_file`), plus a 3-line chat summary: the answer, strongest source, and what remains open.
 
 ## Quality checklist
 
-- [ ] Every number, date and condition appears in a page this run opened, with two independent sources or the official one.
-- [ ] A contradiction is kept with both versions and the official one named, not resolved by choosing.
-- [ ] Fact, named opinion and inference are separate in the report, and no claim stands without a source.
-- [ ] The report has all seven parts, part 7 listing every link and what could not be verified.
-- [ ] Both `research/<slug>/report.md` and `research/<slug>/report.html` are written from the same facts, and `report.html` is the file attached.
-- [ ] No link is only a search-results page, and the budget was not passed without saying what was not searched.
+- [ ] Official dates/conditions come from official pages; secondary numbers cross-checked or marked uncertain.
+- [ ] Contradictions kept with both sides; fact, opinion, and inference separated.
+- [ ] Both `report.md` and `report.html` written from the same facts; `report.html` attached via `attach_file`.
+- [ ] No search-results page used as a source; stayed within budget (or stated what was skipped).
 
 ## Guardrails
 
-**Never:** Write a claim with no source; trust one source for a number, date or condition; resolve a contradiction instead of keeping both; link a search-results page as a source; spend past the plan's budget without saying what was not searched.
+**Never:** Write an unsourced claim; rely on a single unverified secondary source for a key claim; hide a contradiction instead of showing both sides; link a search-results page as a source; copy another organization's facts into `mission.md` or `golden.md`; spend past the budget without saying what was skipped.
 
 **Ask first:** spending past the plan's budget (default 15 `EXA_SEARCH` and 15 `EXA_GET_CONTENTS_ACTION`).
 
@@ -62,5 +58,4 @@ Use this for one question that needs more than a search: a comparison, an eligib
 **Request:** "Tìm các giải thưởng AI quốc tế trong 6 tháng tới mà viện có thể tham gia."
 
 **Response outline:**
-- Plan four sub-questions (which awards exist, eligibility, deadlines, fit with the labs), search, open each organizer page, record the awards, then report the ones worth entering with their verified deadlines and the ones that do not fit.
-- "Mình tìm được <số> giải thưởng trong 6 tháng tới, bạn ạ; <số> cái phù hợp với lab của mình, hạn đã xác minh trên trang ban tổ chức. Báo cáo đầy đủ ở research/<slug>/report.html (đính kèm); còn <điều> mình chưa xác minh được."
+- "Mình tìm được <số> giải thưởng trong 6 tháng tới; <số> giải phù hợp với lab của mình, hạn đã xác minh trên trang ban tổ chức. Báo cáo đầy đủ ở tệp HTML đính kèm; còn <điều> chưa xác minh được."

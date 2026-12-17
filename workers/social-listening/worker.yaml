@@ -1,4 +1,4 @@
-# Social Listening 1.4.0 - positioning (STANDARD.md section 1).
+# Social Listening 1.5.0 - positioning (STANDARD.md section 1).
 # Real job title: Social Listening / Community Research analyst.
 # Who hires it: a communications or research lead in an institute or company (example: an AI and Quantum institute), not technical.
 # First result in ~10 minutes: a listening report (HTML dashboard) about the organization: who mentions it, what people
@@ -15,7 +15,7 @@
 id: social-listening
 owners:
   - phucttm2@fpt.com
-release: 1.4.0
+release: 1.5.0
 name: Social Listening
 title: 'Listens to your groups and your field: sentiment, themes, verified deadlines and a daily digest'
 tagline: Tell it your organization; it reads the exports you drop and listens to the field with Exa, then reports sentiment, themes and deadlines.
@@ -80,6 +80,7 @@ playbooks: &listening-playbooks
 - digest
 - feedback
 - listening-shift
+- listening-news-image
 skills: &listening-skills
 - listening-onboarding
 - listening-first-run
@@ -97,6 +98,7 @@ skills: &listening-skills
 - listening-helper
 - employee-workspace
 - listening-news-video
+- listening-news-image
 - generate-video
 agents:
 - key: listener
@@ -144,23 +146,26 @@ memory:
   content: |
     # Exa (composio server; run each with COMPOSIO_MULTI_EXECUTE_TOOL, sync_response_to_workbench: false)
     - EXA_SEARCH: query, numResults 5, startPublishedDate (YYYY-MM-DD, yesterday for a daily run), includeDomains; category news only for mentions, discussion and trend queries — the events, awards and calls-for-papers query uses no category.
-    - EXA_GET_CONTENTS_ACTION: urls, text.maxCharacters 3000 for ordinary reading (text: true returns about 32k characters); a deadline check uses the listen-external step 4 call: maxAgeHours 0, livecrawlTimeout 15000, text.maxCharacters 10000, highlights, and read statuses[] (an error status = not verified).
+    - EXA_GET_CONTENTS_ACTION (ordinary): urls, text.maxCharacters 3000 (text: true returns ~32k).
+    - EXA_GET_CONTENTS_ACTION (live deadline/official check): urls, maxAgeHours 0, livecrawlTimeout 15000, text.maxCharacters 10000, highlights {query: "important dates deadline submission registration", maxCharacters 2000}. Always read statuses[] (HTTP 200 can still hide CRAWL_NOT_FOUND / timeout; error status = not verified, never fall back to snippet).
     - Connect: COMPOSIO_MANAGE_CONNECTIONS on the composio server, toolkits [{name: exa, action: add}] shows a Connect card in chat; the action list checks it.
 
     # Finding tools fast
     - A slug listed here runs directly. Only a tool not listed: ONE COMPOSIO_SEARCH_TOOLS per session on the one right server, all use cases in one `queries` array. After a new tool works, memory_update its slug and key arguments.
     - Never use COMPOSIO_REMOTE_BASH_TOOL, COMPOSIO_REMOTE_WORKBENCH or COMPOSIO_PROXY_EXECUTE (they always ask approval, which blocks a routine).
     - Reading a PNG or base64 file into the chat costs about 150k characters; check size and metadata instead.
-    - Never read or edit `listening/*.json` or `listening/*.jsonl` by hand (cat, node -e, an editor): only through `cr.mjs` commands. If no command does what is needed, say so under "Cần bạn".
+    - Never read or edit `listening/*.json` or `listening/*.jsonl` by hand: only through `cr.mjs`. Prefer `add-insights` / `upsert-opportunities` for multiple items, and `state` / `mark` / `mark-reminded` for idempotency flags (`asked_go`, `first_report_sent`, `brief_sent`, `shift_report_sent`, `papers_done`) rather than substring-matching `log/actions.md`.
 
     # The helper (run from workerFilesFolder, one command per run)
-    - Every run starts with `node listening/cr.mjs version`; it must say `{"version":"cr v9"}`. Missing or another version: open the listening-helper skill and save its block again.
-    - `add-insight <file.json>`, `upsert-opportunity <file.json>`, `due --days <n>`, `calendar --year <yyyy>`, `themes --days <n> [--compare]` (window by publication date), `decide <id> accept|reject|defer --reason "<why>"`, `suppressed <file.json>`, `new-since <digest path>` (ids since it, plus its `little_known` items), `last-report daily|weekly|monthly`, `shift-summary [--date <yyyy-mm-dd>]` (what happened on one day, for the handover), `refresh-due` (open items whose official page is due again: weekly, or daily with 14 days or fewer left), `archive` (moves expired items older than 30 days, items untouched for 90 days and old digests to the archive folders; never deletes), `inbox-pending`, `inbox-done <file>...`, `selftest`.
-    - `upsert-opportunity` with `verified: true` needs `deadline_quote` (the sentence copied from the official page). An opportunity may carry `source_channels` (the organizer's own news and CFP pages, web links) and, when only there, `little_known: true` with `little_known_check: {query, searched_at}`.
+    - Every run starts with `node listening/cr.mjs version`; it must say `{"version":"cr v10"}`. Missing or another version: open the listening-helper skill and save its block again.
+    - State & sources: `add-insight <file.json>` (or batch `add-insights <array.json>`), `upsert-opportunity <file.json>` (or batch `upsert-opportunities <array.json>`), `state` (today's flags, permanent flags, `reminded`, `last_search`), `mark <key> [--daily]` / `mark --last-search [YYYY-MM-DD]`, `mark-reminded <id> <days>`, `sources [--areas a,b] [--year YYYY]`, `source-add <file.json>`, `sweep-done`, `due --days <n>`, `calendar --year <yyyy>`, `themes --days <n> [--compare]` (by publication date), `decide <id> accept|reject|defer --reason "<why>"`, `suppressed <file.json>`, `new-since <digest path>`, `last-report daily|weekly|monthly`, `shift-summary [--date <yyyy-mm-dd>]`, `refresh-due` (weekly, or daily ≤14 days left), `archive` (moves expired >30d, insights untouched >90d, old digests; never deletes), `inbox-pending`, `inbox-done <file>...`, `selftest`.
+    - Paper radar: `papers-fetch --areas <keys> [--topics "..."] [--labs "..."] --since <yyyy-mm-dd> [--trending]`, `papers-rank <dir> ... --limit 5`, `papers-vet <dir>`.
+    - Reports & cards: `render-report <spec.json> --out <file.html>` (Stitch HTML report, `listening-html-report`); `render-card <spec.json> --out <file.png|file.html>` (1080×1920 dark-mode editorial news card with FPT Orange `#F37021` accent; exports PNG via Chromium or HTML fallback, `listening-news-image`).
+    - Image tool (optional): `generate_image` (`prompt`, `size` `"1536x1024"` or `"1024x1024"`, `name`) — used only for the inner 16:9 illustration inside `listening-news-image` (no text/logos/real faces). Missing tool: omit image and use real photo or placeholder.
+    - `upsert-opportunity` with `verified: true` requires `deadline_quote` (copied from official page). `due` separates `can_submit: true` (`open_to_submit`) from `attend_only` (`can_submit: false`, shown as "chỉ còn tham dự", never counted/reminded as open).
 
     # Delivering the report
-    - attach_file accepts .html (previewed in a sandboxed frame without scripts, downloadable). Attach dashboard/listening/dashboard_<yyyymmdd>.html directly; it must be self-contained with plain HTML and inline SVG, nothing rendered by JavaScript.
-    - attach_file also takes .md and .txt (seen working 10/12/2026). A path written in chat does not open for the owner: attach the file.
+    - Always attach reports/dashboards with `attach_file` as `.html` generated by `cr.mjs render-report` (never write HTML by hand, never attach `.md`, never send a bare path alone).
 examples:
 - title: Hire and first message
   input: (A new thread opens.)
@@ -203,7 +208,7 @@ routines:
   name: Heartbeat
   agent: listener
   prompt: |-
-    Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, one small job per run, and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md, TASKS.md and mission.md, then follow shift.md (missing: create it from your skill listening-shift). Messages follow the owner's `## Nhịp báo tin` in mission.md (missing: "đủ cả ba"): a short brief at 8:00, a mid-shift message only when there is real news, and the end-of-shift report at 17:00 every day, also on an empty day, unless the cadence is chỉ khi có deadline hoặc tin nóng. A run with nothing to send replies exactly NOTHING NEW (a run with no job also writes nothing). The end-of-shift report is one message with exactly the headings Đã làm, Tiếp theo, Cần bạn, written only from `node listening/cr.mjs shift-summary` and today's log/actions.md; on failure one plain line on what went wrong and what the owner can do, never DONE or an error code. A run that sends a message ends with a short plain note in the owner's language (Vietnamese).
+    Ca làm việc (Heartbeat). Nobody is watching: act only inside a GO in employee.md, handle whatever fits comfortably inside the 15-minute run (batch small quick jobs; keep heavy sweeps focused), and never create, copy or change a routine. Work in workerFilesFolder. Read AGENT_STATE.md, TASKS.md, mission.md and `node listening/cr.mjs state`, then follow shift.md (missing: create it from your skill listening-shift). Messages follow the owner's `## Nhịp báo tin` in mission.md (missing: "đủ cả ba"): a short brief at 8:00, a mid-shift message only when there is real news, and the end-of-shift report at 17:00 every day, also on an empty day, unless the cadence is chỉ khi có deadline hoặc tin nóng. A run with nothing to send replies exactly NOTHING NEW (a run with no job also writes nothing). The end-of-shift report is one message with exactly the headings Đã làm, Tiếp theo, Cần bạn, written only from `node listening/cr.mjs shift-summary` and today's log/actions.md; on failure one plain line on what went wrong and what the owner can do, never DONE or an error code. A run that sends a message ends with a short plain note in the owner's language (Vietnamese).
   runOn: duo
   durationMinutes: 15
   enabledAfterInstall: true
@@ -214,14 +219,15 @@ routines:
 files:
   - path: listening/cr.mjs
     content: |
-      // social-listening-script cr v9 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
+      // social-listening-script cr v10 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
       // One command per run. Prints one JSON object on stdout and exits 0; on bad input prints {"error": "..."} and exits 1.
       import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync, renameSync } from "node:fs";
-      import { join, isAbsolute, dirname } from "node:path";
+      import { join, isAbsolute, dirname, extname } from "node:path";
       import { tmpdir } from "node:os";
+      import { spawnSync } from "node:child_process";
       import assert from "node:assert/strict";
 
-      const VERSION = "cr v9";
+      const VERSION = "cr v10";
       const TZ = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
       const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
       const nowIso = () => new Date().toISOString();
@@ -271,6 +277,7 @@ files:
         digestArchive: join(root, "digest/archive"),
         inbox: join(root, "inbox"),
         sources: join(root, "listening/sources.json"),
+        state: join(root, "listening/state.json"),
       });
       const readText = (path, fallback = "") => (existsSync(path) ? readFileSync(path, "utf8") : fallback);
       const readJson = (path, fallback) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return fallback; } };
@@ -371,10 +378,7 @@ files:
       }
 
       // ---------------------------------------------------------------- insights
-      function addInsight(root, file) {
-        if (!file) bad("add-insight needs a path to a JSON file");
-        const input = readJson(file, undefined);
-        if (!input || typeof input !== "object" || Array.isArray(input)) bad(`cannot read a JSON object from ${file}`);
+      function addInsightObject(root, input) {
         const problems = insightProblems(input);
         if (problems.length) bad(`invalid insight: ${problems.join(", ")}`);
 
@@ -406,23 +410,41 @@ files:
         return { insight_id: insight.insight_id, first_seen: insight.first_seen, evidence: insight.evidence.length };
       }
 
+      function addInsight(root, file) {
+        if (!file) bad("add-insight needs a path to a JSON file");
+        const input = readJson(file, undefined);
+        if (!input || typeof input !== "object" || Array.isArray(input)) bad(`cannot read a JSON object from ${file}`);
+        return addInsightObject(root, input);
+      }
+
+      function addInsights(root, file) {
+        if (!file) bad("add-insights needs a path to a JSON array file");
+        const input = readJson(file, undefined);
+        if (!Array.isArray(input)) bad(`cannot read a JSON array from ${file}`);
+        const results = [], errors = [];
+        input.forEach((item, index) => {
+          try {
+            if (!item || typeof item !== "object" || Array.isArray(item)) bad("item must be an object");
+            results.push({ index, ...addInsightObject(root, item) });
+          } catch (err) {
+            errors.push({ index, error: err.message });
+          }
+        });
+        return { count: results.length, results, errors };
+      }
+
       // ---------------------------------------------------------------- opportunities
       const opportunityKey = (o) => (o.official_source
         ? `url:${normUrl(o.official_source)}`
         : `name:${normText(o.name)}:${String(o.year ?? dayOf(o.event_date ?? o.registration_deadline ?? "")).slice(0, 4)}`);
 
-      function upsertOpportunity(root, file) {
-        if (!file) bad("upsert-opportunity needs a path to a JSON file");
-        const input = readJson(file, undefined);
-        if (!input || typeof input !== "object" || Array.isArray(input)) bad(`cannot read a JSON object from ${file}`);
+      function upsertOpportunityObject(root, input) {
         const problems = opportunityProblems(input);
         if (problems.length) bad(`invalid opportunity: ${problems.join(", ")}`);
 
         const store = readJson(P(root).opportunities, { opportunities: [] });
         const list = Array.isArray(store.opportunities) ? store.opportunities : [];
         const key = opportunityKey(input);
-        // An id alone is not enough: a fresh opportunity may quote an id that is already taken, and only the same name (or the
-        // same source key) makes it that opportunity. Then official_source may move and the move is kept in changes.
         const same = (o) => normText(o.name) === normText(input.name);
         const byId = input.opportunity_id ? list.findIndex((o) => o.opportunity_id === input.opportunity_id && same(o)) : -1;
         const index = byId >= 0 ? byId : list.findIndex((o) => opportunityKey(o) === key);
@@ -457,6 +479,29 @@ files:
         opportunity.last_verified_at = at;
         writeJson(P(root).opportunities, { opportunities: list });
         return { created: false, opportunity_id: opportunity.opportunity_id, changed };
+      }
+
+      function upsertOpportunity(root, file) {
+        if (!file) bad("upsert-opportunity needs a path to a JSON file");
+        const input = readJson(file, undefined);
+        if (!input || typeof input !== "object" || Array.isArray(input)) bad(`cannot read a JSON object from ${file}`);
+        return upsertOpportunityObject(root, input);
+      }
+
+      function upsertOpportunities(root, file) {
+        if (!file) bad("upsert-opportunities needs a path to a JSON array file");
+        const input = readJson(file, undefined);
+        if (!Array.isArray(input)) bad(`cannot read a JSON array from ${file}`);
+        const results = [], errors = [];
+        input.forEach((item, index) => {
+          try {
+            if (!item || typeof item !== "object" || Array.isArray(item)) bad("item must be an object");
+            results.push({ index, ...upsertOpportunityObject(root, item) });
+          } catch (err) {
+            errors.push({ index, error: err.message });
+          }
+        });
+        return { count: results.length, results, errors };
       }
 
       // ---------------------------------------------------------------- time-driven reports
@@ -1317,6 +1362,497 @@ files:
         return { last_sweep };
       }
 
+      // ---------------------------------------------------------------- HTML report
+      const REPORT_CSS = `:root{--bg:#eff4ff;--card:#fff;--ink:#0d1c2e;--soft:#4a5568;--line:#dce9ff;--well:#f8f9ff;--act:#760009;--link:#006399;--pos:#15803d;--pos-t:#dcfce7;--neg:#b91c1c;--neg-t:#fee2e2;--mixed:#a16207;--mixed-t:#fef3c7;--neu:#475569;--neu-t:#e2e8f0;--ok:#0f766e;--ok-t:#ccfbf1}
+      *{box-sizing:border-box}
+      body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums}
+      main{max-width:960px;margin:0 auto;padding:20px 14px 48px;display:grid;gap:18px}
+      a{color:var(--link);text-underline-offset:3px;word-break:break-word}
+      a:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+      h1{font-size:clamp(1.4rem,4.6vw,1.75rem);line-height:1.2;margin:0 0 4px;letter-spacing:-.02em;text-wrap:balance}
+      h2{font-size:1.15rem;margin:0 0 4px;letter-spacing:-.01em}
+      h3{font-size:.98rem;line-height:1.4;margin:0}
+      p{margin:0}
+      .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 1px 2px rgba(13,28,46,.06)}
+      .lede{color:var(--soft);font-size:.88rem;margin-bottom:12px}
+      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;color:var(--soft)}
+      .ask{background:var(--act);color:#fff}
+      .ask p{font-size:1rem}
+      .ask a{color:#fff;font-weight:600}
+      .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+      .kpis .card{padding:14px;display:grid;gap:6px;align-content:start}
+      .lab{font-size:.8rem;font-weight:600;color:var(--soft)}
+      .kpis strong{font-size:2rem;line-height:1;letter-spacing:-.02em}
+      .note{font-size:.8rem;color:var(--soft)}
+      .hot{color:var(--act)}
+      .stack{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}
+      .stack i{display:block}
+      .s-pos{background:var(--pos)}.s-neg{background:var(--neg)}.s-mixed{background:var(--mixed)}.s-neu{background:var(--neu)}
+      .chip{display:inline-block;font-size:.74rem;font-weight:600;border-radius:99px;padding:1px 9px}
+      .pos{background:var(--pos-t);color:var(--pos)}.neg{background:var(--neg-t);color:var(--neg)}.mixed{background:var(--mixed-t);color:var(--mixed)}.neu{background:var(--neu-t);color:var(--neu)}.ok{background:var(--ok-t);color:var(--ok)}.warn{background:var(--mixed-t);color:var(--mixed)}
+      .dl{display:grid;gap:8px}
+      .row,.scale{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr) auto;gap:6px 16px;align-items:center}
+      .row{background:var(--well);border-radius:8px;padding:12px}
+      .scale{padding:0 12px}.scale div{display:flex;justify-content:space-between}
+      .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+      .bar i{display:block;height:100%;border-radius:99px;background:var(--link)}
+      .near .bar i{background:var(--act)}.past .bar i{background:var(--neu)}
+      .days{font-weight:700;text-align:right;white-space:nowrap}.near .days{color:var(--act)}.past{opacity:.8}
+      .row details,.row .chip{grid-column:1/-1;justify-self:start}
+      details{font-size:.84rem;color:var(--soft)}summary{cursor:pointer;color:var(--link);font-weight:600}
+      blockquote{margin:6px 0 0;padding:8px 10px;background:var(--card);border-radius:6px;font-style:italic}
+      .topic{margin-top:16px}.topic>.mono{display:block;margin-bottom:6px}
+      .sig{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--line)}
+      .sig .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+      .src,.check{font-size:.85rem}.check{color:var(--soft)}
+      .mix{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+      .legend{display:grid;gap:8px;font-size:.9rem}.legend div{display:flex;justify-content:space-between;gap:8px}
+      .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+      .gap{background:var(--well);border-radius:8px;padding:10px 12px;font-size:.85rem;color:var(--soft);margin-top:12px}
+      .prose p+p,.prose ul{margin-top:8px}.prose ul{padding-left:20px;margin:8px 0 0}
+      table{width:100%;border-collapse:collapse;font-size:.86rem;margin-top:8px}
+      th,td{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}
+      ol{padding-left:22px;margin:8px 0 0;font-size:.86rem}li{margin:4px 0}
+      @media (max-width:640px){.kpis{grid-template-columns:1fr 1fr}.row{grid-template-columns:1fr auto}.row .bar{grid-column:1/-1;grid-row:2}.scale{display:none}.mix{grid-template-columns:1fr;justify-items:center}.legend{width:100%}}
+      @media print{body{background:#fff}.card{box-shadow:none;border:1px solid #ccc}.ask{background:#fff;color:#000}.ask a{color:#000}a::after{content:" (" attr(href) ")";font-size:.72rem;color:#333}.card,.row,.sig{break-inside:avoid}}`;
+
+      const RING_COLORS = ["#003a5c", "#006399", "#4f9fd6", "#a9cdea", "#7fc4ea"];
+      const SENTIMENT_UI = {
+        positive: { cls: "pos", label: "tích cực" },
+        negative: { cls: "neg", label: "tiêu cực" },
+        mixed: { cls: "mixed", label: "trái chiều" },
+        neutral: { cls: "neu", label: "trung tính" },
+      };
+      const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      const safeUrl = (raw) => {
+        const s = String(raw ?? "").trim();
+        return /^https?:\/\/\S+$/i.test(s) ? s : null;
+      };
+      const domainOf = (raw) => {
+        try { return new URL(raw).hostname.replace(/^www\./i, ""); } catch { return String(raw ?? ""); }
+      };
+      const linkHtml = (raw, label) => {
+        const u = safeUrl(raw);
+        const text = esc(label || (u ? domainOf(u) : raw));
+        return u ? `<a href="${esc(u)}">${text}</a>` : text;
+      };
+      const nowVnLabel = () => new Intl.DateTimeFormat("vi-VN", {
+        timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+      }).format(new Date()).replace(",", "");
+
+      function renderReport(root, file, flags = {}) {
+        if (!file) bad("render-report needs a path to a JSON spec file");
+        const out = flags.out;
+        if (!out || typeof out !== "string") bad("render-report needs --out <file.html>");
+        const specPath = isAbsolute(file) ? file : join(root, file);
+        const spec = readJson(specPath, undefined);
+        if (!spec || typeof spec !== "object" || Array.isArray(spec)) bad(`cannot read a JSON object from ${file}`);
+        if (typeof spec.title !== "string" || !spec.title.trim()) bad("render-report spec needs title");
+
+        const sources = Array.isArray(spec.sources) ? spec.sources.filter((s) => s && (s.url || s.title)) : [];
+        const generated = spec.generated || nowVnLabel();
+        const org = spec.org ? String(spec.org).trim() : "";
+        const heading = org ? `${esc(spec.title)} · ${esc(org)}` : esc(spec.title);
+        const metaParts = [spec.period && esc(spec.period), `lập lúc ${esc(generated)}`, sources.length ? `${sources.length} nguồn đã đọc` : null].filter(Boolean);
+
+        const blocks = {
+          ask() {
+            const a = spec.ask;
+            if (!a || !a.text) return "";
+            const link = a.url ? ` ${linkHtml(a.url, a.link_text)}` : "";
+            return `<section class="card ask" aria-label="Cần bạn"><p><strong>Cần bạn:</strong> ${esc(a.text)}${link}</p></section>`;
+          },
+          kpis() {
+            if (!Array.isArray(spec.kpis) || !spec.kpis.length) return "";
+            const cards = spec.kpis.map((k) => {
+              let stack = "";
+              if (k.sentiment && typeof k.sentiment === "object") {
+                const vals = ["positive", "negative", "mixed", "neutral"].map((key) => [key, Number(k.sentiment[key] ?? 0)]);
+                const total = vals.reduce((s, [, n]) => s + (n > 0 ? n : 0), 0);
+                if (total > 0) {
+                  const bars = vals.filter(([, n]) => n > 0).map(([key, n]) => {
+                    const cls = SENTIMENT_UI[key].cls;
+                    return `<i class="s-${cls}" style="width:${(n / total * 100).toFixed(1)}%"></i>`;
+                  }).join("");
+                  stack = `<div class="stack" role="img" aria-label="${esc(k.note ?? "")}">${bars}</div>`;
+                }
+              }
+              const cls = k.hot ? ' class="hot"' : "";
+              return `<div class="card"><span class="lab">${esc(k.label)}</span><strong${cls}>${esc(k.value)}</strong>${stack}${k.note ? `<span class="note">${esc(k.note)}</span>` : ""}</div>`;
+            }).join("\n");
+            return `<section class="kpis" aria-label="Các con số chính">\n${cards}\n</section>`;
+          },
+          rare() {
+            if (!Array.isArray(spec.rare) || !spec.rare.length) return "";
+            const items = spec.rare.map((r) => `<article class="sig">${r.date ? `<div class="meta"><span class="mono">${esc(r.date)}</span></div>` : ""}<h3>${esc(r.title)}</h3>${r.summary ? `<p>${esc(r.summary)}</p>` : ""}${r.url ? `<p class="src">${linkHtml(r.url, r.link_text)}</p>` : ""}${r.query ? `<p class="check">Đã tìm trên Exa: “${esc(r.query)}”, không thấy ở nơi khác</p>` : ""}</article>`).join("\n");
+            return `<section class="card" aria-label="Điều ít người biết">\n<h2>Điều ít người biết</h2>\n${items}\n</section>`;
+          },
+          papers() {
+            if (!Array.isArray(spec.papers) || !spec.papers.length) return "";
+            const items = spec.papers.map((p) => {
+              const trust = String(p.trust ?? "").trim();
+              const isOk = trust.toLowerCase().startsWith("tin được");
+              const chip = trust ? `<span class="chip ${isOk ? "ok" : "warn"}">${esc(trust)}</span>` : "";
+              const links = [p.url && linkHtml(p.url, p.link_text), p.repo_url && `${linkHtml(p.repo_url, p.repo_name)}${p.repo_stars != null ? ` · ${esc(p.repo_stars)} sao` : ""}`].filter(Boolean).join(" · ");
+              return `<article class="sig"><div class="meta">${chip}${p.date ? `<span class="mono">${esc(p.date)}</span>` : ""}</div><h3>${esc(p.title)}</h3>${p.why ? `<p>${esc(p.why)}</p>` : ""}${links ? `<p class="src">${links}</p>` : ""}</article>`;
+            }).join("\n");
+            return `<section class="card" aria-label="Paper mới">\n<h2>Paper mới</h2>\n${items}\n</section>`;
+          },
+          deadlines() {
+            if (!Array.isArray(spec.deadlines) || !spec.deadlines.length) return "";
+            const rows = spec.deadlines.map((d) => {
+              const days = d.days_left != null && Number.isFinite(Number(d.days_left)) ? Math.round(Number(d.days_left)) : null;
+              const pct = days === null ? 0 : Math.min(100, Math.max(0, Math.round(days / 120 * 100)));
+              const attendOnly = d.can_submit === false || d.stage === "attend_only";
+              if (attendOnly) {
+                const title = d.url ? `${linkHtml(d.url, d.name)}, chỉ còn tham dự` : `${esc(d.name)}, chỉ còn tham dự`;
+                const sub = [d.event_date && `sự kiện ${esc(d.event_date)}`, d.date && `hạn nộp ${esc(d.date)} đã qua`].filter(Boolean).join(" · ");
+                return `<div class="row past"><div><h3>${title}</h3>${sub ? `<span class="mono">${sub}</span>` : ""}</div><div class="bar"><i style="width:${pct}%"></i></div><span class="days">${days === null ? "" : `${days} ngày`}</span></div>`;
+              }
+              const near = days !== null && days <= 30 ? " near" : "";
+              const vn = d.deadline_vn || (d.date && d.tz ? deadlineVn(d.date, d.tz) : null);
+              const dateLabel = [d.date && esc(d.date), d.tz && esc(d.tz)].filter(Boolean).join(" ");
+              const sub = [dateLabel, vn && `${esc(vn)} giờ Việt Nam`, d.extra && esc(d.extra)].filter(Boolean).join(" · ");
+              const title = d.url ? linkHtml(d.url, d.name) : esc(d.name);
+              const quote = d.quote ? `\n<details><summary>Câu trên trang</summary><blockquote>“${esc(d.quote)}”</blockquote></details>` : "";
+              return `<div class="row${near}"><div><h3>${title}</h3>${sub ? `<span class="mono">${sub}</span>` : ""}</div><div class="bar"><i style="width:${pct}%"></i></div><span class="days">${days === null ? "" : `${days} ngày`}</span>${quote}</div>`;
+            }).join("\n");
+            return `<section class="card" aria-label="Lịch hạn">\n<h2>Lịch hạn, 120 ngày tới</h2>\n<p class="lede">Thanh dài bằng số ngày còn lại tính từ ${esc(spec.today || today())}.</p>\n<div class="scale mono" aria-hidden="true"><span></span><div><span>hôm nay</span><span>+60</span><span>+120</span></div><span>còn</span></div>\n<div class="dl">\n${rows}\n</div>\n</section>`;
+          },
+          drafts() {
+            if (!Array.isArray(spec.drafts) || !spec.drafts.length) return "";
+            const rows = spec.drafts.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.label || "dự kiến (chưa xác minh)")}</td><td>${linkHtml(d.source_url, d.source_label)}</td></tr>`).join("\n");
+            return `<section class="card" aria-label="Dự kiến">\n<h2>Dự kiến</h2>\n<p class="lede">Dự kiến (chưa xác minh), không phải ngày chắc chắn.</p>\n<table><thead><tr><th>Việc</th><th>Hạn dự kiến</th><th>Nguồn tìm thấy</th></tr></thead><tbody>\n${rows}\n</tbody></table>\n</section>`;
+          },
+          news() {
+            if (!Array.isArray(spec.news) || !spec.news.length) return "";
+            const groups = spec.news.filter((g) => Array.isArray(g.items) && g.items.length).map((g) => {
+              const items = g.items.map((it) => {
+                const ui = SENTIMENT_UI[String(it.sentiment ?? "").toLowerCase()];
+                const chip = ui ? `<span class="chip ${ui.cls}">${ui.label}</span>` : (it.sentiment ? `<span class="chip neu">${esc(it.sentiment)}</span>` : "");
+                const quote = it.quote ? `\n<details><summary>Câu gốc</summary><blockquote>“${esc(it.quote)}”</blockquote></details>` : "";
+                return `<article class="sig"><div class="meta">${chip}${it.date ? `<span class="mono">${esc(it.date)}</span>` : ""}</div><h3>${esc(it.title)}</h3>${it.summary ? `<p>${esc(it.summary)}</p>` : ""}${it.url ? `<p class="src">${linkHtml(it.url, it.link_text)}</p>` : ""}${quote}</article>`;
+              }).join("\n");
+              return `<div class="topic"><span class="mono">${esc(g.topic)} · ${g.items.length} tin</span>\n${items}\n</div>`;
+            }).join("\n");
+            if (!groups) return "";
+            return `<section class="card" aria-label="Có gì mới">\n<h2>Có gì mới</h2>\n${groups}\n</section>`;
+          },
+          mix() {
+            const m = spec.mix;
+            const areas = Array.isArray(m?.areas) ? m.areas.filter((a) => Number(a?.count) > 0).slice(0, 5) : [];
+            if (!areas.length) return "";
+            const total = areas.reduce((s, a) => s + Number(a.count), 0);
+            const circ = 377;
+            let offset = 0;
+            const circles = areas.map((a, i) => {
+              const seg = (Number(a.count) / total * circ).toFixed(1);
+              const attr = offset > 0 ? ` stroke-dashoffset="-${offset.toFixed(1)}"` : "";
+              offset += Number(seg);
+              return `<circle cx="90" cy="90" r="60" fill="none" stroke="${RING_COLORS[i]}" stroke-width="22" stroke-dasharray="${seg} ${circ}"${attr} transform="rotate(-90 90 90)"/>`;
+            }).join("\n");
+            const legend = areas.map((a, i) => `<div><span><i class="dot" style="background:${RING_COLORS[i]}"></i>${esc(a.label)}</span><span>${esc(a.count)}</span></div>`).join("\n");
+            const summary = areas.map((a) => `${a.label}: ${a.count}`).join(", ");
+            const gap = m.coverage_gap ? ` ${esc(m.coverage_gap)}` : "";
+            return `<section class="card" aria-label="Theo mảng">\n<h2>Theo mảng</h2>\n<div class="mix">\n<svg viewBox="0 0 180 180" width="150" height="150" role="img" aria-label="${esc(summary)}">\n<circle cx="90" cy="90" r="60" fill="none" stroke="#dce9ff" stroke-width="22"/>\n${circles}\n<text x="90" y="88" text-anchor="middle" font-size="28" font-weight="700" fill="#0d1c2e">${total}</text>\n<text x="90" y="108" text-anchor="middle" font-size="12" fill="#4a5568">insight</text>\n</svg>\n<div class="legend">\n${legend}\n</div>\n</div>\n<p class="gap">Mẫu những gì đọc được, không phải toàn bộ cộng đồng.${gap}</p>\n</section>`;
+          },
+          sections() {
+            if (!Array.isArray(spec.sections) || !spec.sections.length) return "";
+            return spec.sections.filter((s) => s && s.heading).map((s) => {
+              const ps = (s.paragraphs ?? []).map((p) => `<p>${esc(p)}</p>`).join("\n");
+              const ul = Array.isArray(s.bullets) && s.bullets.length ? `<ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : "";
+              let tbl = "";
+              if (s.table && Array.isArray(s.table.headers) && Array.isArray(s.table.rows)) {
+                const th = s.table.headers.map((h) => `<th>${esc(h)}</th>`).join("");
+                const tr = s.table.rows.map((r) => `<tr>${(Array.isArray(r) ? r : []).map((c) => `<td>${typeof c === "object" && c?.url ? linkHtml(c.url, c.text) : esc(c)}</td>`).join("")}</tr>`).join("\n");
+                tbl = `<table><thead><tr>${th}</tr></thead><tbody>\n${tr}\n</tbody></table>`;
+              }
+              return `<section class="card prose"><h2>${esc(s.heading)}</h2>${ps}${ul}${tbl}</section>`;
+            }).join("\n\n");
+          },
+          sources() {
+            if (!sources.length) return "";
+            const lis = sources.map((s) => `<li>${s.url ? linkHtml(s.url, s.title || s.url) : esc(s.title)}${s.date ? ` · ${esc(s.date)}` : ""}</li>`).join("\n");
+            return `<footer class="card">\n<h2>Nguồn</h2>\n<ol>\n${lis}\n</ol>\n</footer>`;
+          },
+        };
+
+        const defaultOrder = ["ask", "kpis", "rare", "papers", "deadlines", "drafts", "news", "mix", "sections", "sources"];
+        const order = Array.isArray(spec.order) && spec.order.length ? spec.order : defaultOrder;
+        const seen = new Set();
+        const rendered = [];
+        const included = [];
+        for (const key of order) {
+          if (seen.has(key) || !blocks[key]) continue;
+          seen.add(key);
+          const html = blocks[key]();
+          if (html) { rendered.push(html); included.push(key); }
+        }
+
+        const doc = `<!doctype html>
+      <html lang="vi">
+      <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>${heading}</title>
+      <style>
+      ${REPORT_CSS}
+      </style>
+      </head>
+      <body>
+      <main>
+
+      <header class="card">
+      <h1>${heading}</h1>
+      <p class="mono">${metaParts.join(" · ")}</p>
+      </header>
+
+      ${rendered.join("\n\n")}
+
+      </main>
+      </body>
+      </html>
+      `;
+
+        if (/<script|@import|src="http/i.test(doc)) bad("render-report produced disallowed script or external asset");
+        const outPath = isAbsolute(out) ? out : join(root, out);
+        ensure(outPath);
+        writeFileSync(outPath, doc);
+        return { out, bytes: Buffer.byteLength(doc), sections: included };
+      }
+
+      // ---------------------------------------------------------------- Editorial news card (9:16 Swiss Tech Dossier)
+      const CARD_CSS = `*{box-sizing:border-box;margin:0;padding:0}
+      html,body{background:#050507;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+      body{min-height:100vh;display:grid;place-items:center}
+      .card{position:relative;width:1080px;height:1920px;padding:56px;background:radial-gradient(640px 420px at 100% 0%,var(--glow),transparent 60%),#06070a;display:flex;flex-direction:column;overflow:hidden}
+      .frame{flex:1;border:2px solid rgba(255,255,255,.35);display:flex;flex-direction:column;background:rgba(6,7,10,.88)}
+      .topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:2px solid rgba(255,255,255,.35);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;letter-spacing:.1em;padding:22px 28px;color:#d6dae2}
+      .topbar .mid{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,Arial,sans-serif;font-weight:900;font-size:28px;letter-spacing:.18em;color:#fff;display:flex;align-items:center;gap:10px}
+      .topbar .mid img{height:30px;width:auto;display:block}
+      .topbar .mid .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+      .topbar .right{text-align:right;color:var(--accent-soft);font-weight:700}
+      .title-cell{padding:44px 36px 40px;border-bottom:2px solid rgba(255,255,255,.35)}
+      .tag-line{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;font-weight:800;color:var(--accent);letter-spacing:.14em;margin-bottom:20px;display:flex;align-items:center;gap:14px;text-transform:uppercase;flex-wrap:wrap}
+      .tag-line i{display:inline-block;width:36px;height:4px;background:var(--accent);flex:none}
+      h1{font-size:70px;font-weight:900;line-height:1.06;letter-spacing:-.025em;text-transform:uppercase;color:#fff;word-break:break-word}
+      h1.long{font-size:58px}
+      .media-cell{padding:28px 36px;border-bottom:2px solid rgba(255,255,255,.35)}
+      .media-box{position:relative;width:100%;aspect-ratio:16/9;border:2px solid rgba(255,255,255,.7);background:#0c0d12;overflow:hidden}
+      .media-box img{width:100%;height:100%;object-fit:cover;display:block}
+      .media-fallback{width:100%;height:100%;background:radial-gradient(500px 320px at 72% 30%,var(--glow),transparent 65%),linear-gradient(135deg,#13151d,#08080b);display:flex;align-items:center;justify-content:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:26px;font-weight:700;letter-spacing:.2em;color:var(--accent-soft);text-transform:uppercase}
+      .media-cap{display:flex;justify-content:space-between;gap:16px;margin-top:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:18px;color:#a7acb8}
+      .mid-grid{flex:1;display:grid;grid-template-columns:1fr 1.25fr;border-bottom:2px solid rgba(255,255,255,.35)}
+      .mid-grid.single{grid-template-columns:1fr}
+      .left-col{border-right:2px solid rgba(255,255,255,.35);padding:34px 30px;display:flex;flex-direction:column;gap:24px;background:rgba(255,255,255,.02)}
+      .sec-lbl{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:18px;font-weight:800;color:var(--accent);letter-spacing:.14em;text-transform:uppercase}
+      .kv{border-top:1px solid rgba(255,255,255,.18);padding-top:16px}
+      .kv .k{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:17px;color:#a7acb8;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+      .kv .v{font-size:30px;font-weight:900;line-height:1.15;color:#fff}
+      .bar{height:5px;background:rgba(255,255,255,.12);margin-top:10px}
+      .bar i{display:block;height:100%;background:var(--accent)}
+      .right-col{padding:34px 36px;display:flex;flex-direction:column;gap:28px}
+      .quote{font-size:34px;font-weight:800;line-height:1.25;color:#fff}
+      .quote span{color:var(--accent)}
+      .body{font-size:26px;line-height:1.5;color:#dce0e8}
+      .body p+p{margin-top:14px}
+      .next-strip{background:var(--accent);color:#06070a;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:21px;font-weight:900;letter-spacing:.08em;padding:18px 32px;display:flex;justify-content:space-between;gap:16px;text-transform:uppercase}
+      .bot{padding:22px 32px;display:flex;justify-content:space-between;gap:16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:19px;color:#a7acb8;letter-spacing:.06em;text-transform:uppercase}
+      @media print{body{background:#06070a}.card{width:1080px;height:1920px}}`;
+
+      const MIME_BY_EXT = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
+      function resolveImageSrc(root, raw) {
+        if (!raw || typeof raw !== "string") return null;
+        const s = raw.trim();
+        if (/^https?:\/\/\S+$/i.test(s) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(s)) return s;
+        const full = isAbsolute(s) ? s : join(root, s);
+        if (!existsSync(full)) return null;
+        const mime = MIME_BY_EXT[extname(full).toLowerCase()];
+        if (!mime) return null;
+        return `data:${mime};base64,${readFileSync(full).toString("base64")}`;
+      }
+
+      function findChrome() {
+        const candidates = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "google-chrome", "chromium", "chromium-browser"];
+        for (const bin of candidates) {
+          if (isAbsolute(bin) && existsSync(bin)) return bin;
+          const res = spawnSync("which", [bin], { encoding: "utf8" });
+          if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
+        }
+        return null;
+      }
+
+      function safeHex(raw, fallback) {
+        return /^#[0-9a-f]{6}$/i.test(String(raw ?? "").trim()) ? String(raw).trim() : fallback;
+      }
+
+      function renderCard(root, file, flags = {}) {
+        if (!file) bad("render-card needs a path to a JSON spec file");
+        const out = flags.out;
+        if (!out || typeof out !== "string") bad("render-card needs --out <file.png|file.html>");
+        const specPath = isAbsolute(file) ? file : join(root, file);
+        const spec = readJson(specPath, undefined);
+        if (!spec || typeof spec !== "object" || Array.isArray(spec)) bad(`cannot read a JSON object from ${file}`);
+        if (typeof spec.headline !== "string" || !spec.headline.trim()) bad("render-card spec needs headline");
+
+        const accent = safeHex(spec.accent, "#F37021");
+        const accentSoft = safeHex(spec.accent_soft, "#FF9A4D");
+        const brand = String(spec.brand || "QACI").trim();
+        const orgLabel = String(spec.org_label ?? "FPT CORPORATION").trim();
+        const orgShort = orgLabel ? orgLabel.split(/\s+/)[0] : "";
+        const kicker = String(spec.kicker || "[01 // BRIEFING]").trim();
+        const headlineCls = spec.headline.trim().length > 36 ? ' class="long"' : "";
+
+        const logoSrc = resolveImageSrc(root, spec.logo);
+        const midHtml = logoSrc
+          ? `<img src="${esc(logoSrc)}" alt="${esc(brand)}">`
+          : `${esc(brand)}${orgShort ? `<span class="dot"></span>${esc(orgShort)}` : '<span class="dot"></span>'}`;
+
+        const dateText = spec.date || new Intl.DateTimeFormat("vi-VN", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date()).replace(/\//g, ".");
+
+        const tags = Array.isArray(spec.tags) ? spec.tags.filter((t) => typeof t === "string" && t.trim()).slice(0, 5) : [];
+        const tagLineHtml = tags.length ? `<div class="tag-line"><i></i>${tags.map((t) => esc(t.trim())).join(" • ")}</div>` : "";
+
+        const imgSrc = resolveImageSrc(root, spec.image);
+        const mediaHtml = imgSrc
+          ? `<img src="${esc(imgSrc)}" alt="${esc(spec.caption || spec.headline)}">`
+          : `<div class="media-fallback">${esc(spec.image_placeholder || `${brand} · ${orgShort || "RESEARCH"}`)}</div>`;
+        const figLabel = String(spec.fig_label || "FIG.01").trim();
+        const capLeft = spec.caption ? `${esc(figLabel)} — ${esc(spec.caption)}` : esc(figLabel);
+        const capRight = spec.image_credit ? `ẢNH: ${esc(spec.image_credit)}` : "";
+
+        const defaultBars = [68, 100, 82, 56, 90];
+        const rows = Array.isArray(spec.data) ? spec.data.filter((r) => r && r.label && r.value != null).slice(0, 5) : [];
+        const leftColHtml = rows.length
+          ? `<div class="left-col"><div class="sec-lbl">${esc(spec.data_title || "[02 // DỮ LIỆU]")}</div>${rows.map((r, i) => {
+              const pct = r.bar_pct != null && Number.isFinite(Number(r.bar_pct)) ? Math.min(100, Math.max(8, Math.round(Number(r.bar_pct)))) : defaultBars[i % defaultBars.length];
+              return `<div class="kv"><div class="k">${esc(r.label)}</div><div class="v">${esc(r.value)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+            }).join("")}</div>`
+          : "";
+
+        const quoteHtml = spec.quote ? `<div class="quote"><span>“</span>${esc(spec.quote)}<span>”</span></div>` : "";
+        const bodyParas = Array.isArray(spec.body) ? spec.body.filter(Boolean) : String(spec.body ?? "").trim().split(/\n+/).filter(Boolean);
+        const bodyHtml = bodyParas.length ? `<div class="body">${bodyParas.map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : "";
+        const summaryLabel = rows.length ? (spec.summary_title || "[03 // TÓM TẮT]") : (spec.summary_title || "[02 // TÓM TẮT]");
+        const gridCls = rows.length ? "mid-grid" : "mid-grid single";
+
+        const nextStripHtml = spec.next || spec.page
+          ? `<div class="next-strip"><span>${spec.next ? `TIẾP THEO → ${esc(spec.next)}` : ""}</span><span>${spec.page ? esc(spec.page) : ""}</span></div>`
+          : "";
+        const footerLeft = spec.footer_left || (orgLabel ? `${orgLabel} · RESEARCH` : brand);
+        const footerRight = spec.source ? `NGUỒN: ${spec.source}` : "";
+
+        const doc = `<!doctype html>
+      <html lang="vi">
+      <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=1080">
+      <title>${esc(spec.headline)}</title>
+      <style>
+      :root{--accent:${accent};--accent-soft:${accentSoft};--glow:${accent}29}
+      ${CARD_CSS}
+      </style>
+      </head>
+      <body>
+      <article class="card">
+        <div class="frame">
+          <header class="topbar"><span>${esc(kicker)}</span><span class="mid">${midHtml}</span><span class="right">${esc(dateText)}</span></header>
+          <section class="title-cell">${tagLineHtml}<h1${headlineCls}>${esc(spec.headline)}</h1></section>
+          <section class="media-cell">
+            <div class="media-box">${mediaHtml}</div>
+            <div class="media-cap"><span>${capLeft}</span><span>${capRight}</span></div>
+          </section>
+          <section class="${gridCls}">
+            ${leftColHtml}
+            <div class="right-col">
+              <div class="sec-lbl">${esc(summaryLabel)}</div>
+              ${quoteHtml}
+              ${bodyHtml}
+            </div>
+          </section>
+          ${nextStripHtml}
+          <footer class="bot"><span>${esc(footerLeft)}</span><span>${esc(footerRight)}</span></footer>
+        </div>
+      </article>
+      </body>
+      </html>
+      `;
+
+        if (/<script|@import/i.test(doc)) bad("render-card produced disallowed script or import");
+        const wantPng = extname(out).toLowerCase() === ".png" || flags.format === "png";
+        const htmlRel = wantPng ? out.replace(/\.png$/i, ".html") : out;
+        const htmlPath = isAbsolute(htmlRel) ? htmlRel : join(root, htmlRel);
+        ensure(htmlPath);
+        writeFileSync(htmlPath, doc);
+
+        if (wantPng && flags.format !== "html") {
+          const chrome = findChrome();
+          if (chrome) {
+            const pngPath = isAbsolute(out) ? out : join(root, out);
+            ensure(pngPath);
+            const shot = spawnSync(chrome, ["--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "--window-size=1080,1920", `--screenshot=${pngPath}`, `file://${htmlPath}`], { encoding: "utf8", timeout: 45000 });
+            if (shot.status === 0 && existsSync(pngPath) && statSync(pngPath).size > 0) {
+              return { out, html: htmlRel, format: "png", bytes: statSync(pngPath).size, browser: chrome };
+            }
+          }
+          return { out: htmlRel, html: htmlRel, format: "html", bytes: Buffer.byteLength(doc), note: "no headless Chromium found; attach the HTML file" };
+        }
+        return { out: htmlRel, html: htmlRel, format: "html", bytes: Buffer.byteLength(doc) };
+      }
+
+      // ---------------------------------------------------------------- idempotency state
+      function readState(root) {
+        const raw = readJson(P(root).state, {});
+        return {
+          flags: raw?.flags && typeof raw.flags === "object" ? raw.flags : {},
+          daily: raw?.daily && typeof raw.daily === "object" ? raw.daily : {},
+          reminded: raw?.reminded && typeof raw.reminded === "object" ? raw.reminded : {},
+          last_search: iso(raw?.last_search),
+        };
+      }
+
+      function getState(root) {
+        const s = readState(root);
+        const d = today();
+        return { as_of: d, today: s.daily[d] ?? {}, flags: s.flags, reminded: s.reminded, last_search: s.last_search };
+      }
+
+      function markState(root, key, flags = {}) {
+        const s = readState(root);
+        const d = today();
+        if (flags["last-search"]) {
+          const val = flags["last-search"] === true ? d : iso(flags["last-search"]);
+          if (!val) bad("--last-search needs YYYY-MM-DD");
+          s.last_search = val;
+          writeJson(P(root).state, s);
+          return { last_search: s.last_search };
+        }
+        if (!key || !/^[a-z0-9][a-z0-9_-]*$/i.test(key)) bad("mark needs a key (e.g. brief_sent, asked_go)");
+        const value = flags.value !== undefined ? flags.value : nowIso();
+        if (flags.daily) {
+          s.daily[d] = { ...(s.daily[d] ?? {}), [key]: value };
+          for (const dayKey of Object.keys(s.daily)) {
+            if (iso(dayKey) && dayNum(dayKey) < dayNum(d) - 14) delete s.daily[dayKey];
+          }
+        } else {
+          s.flags[key] = value;
+        }
+        writeJson(P(root).state, s);
+        return { key, daily: Boolean(flags.daily), date: d, value };
+      }
+
+      function markReminded(root, id, days) {
+        if (!id) bad("mark-reminded needs <opportunity_id> <days>");
+        const threshold = wholeNumber(days, undefined, "days");
+        if (threshold === undefined) bad("mark-reminded needs <opportunity_id> <days>");
+        const s = readState(root);
+        const prev = Array.isArray(s.reminded[id]) ? s.reminded[id] : [];
+        const next = [...new Set([...prev, threshold])].sort((a, b) => b - a);
+        s.reminded[id] = next;
+        writeJson(P(root).state, s);
+        return { opportunity_id: id, reminded: next };
+      }
+
       // ---------------------------------------------------------------- dispatch
       function parseArgs(args) {
         const pos = [], flags = {};
@@ -1333,7 +1869,12 @@ files:
         switch (command) {
           case "version": return { version: VERSION };
           case "add-insight": return addInsight(root, pos[0]);
+          case "add-insights": return addInsights(root, pos[0]);
           case "upsert-opportunity": return upsertOpportunity(root, pos[0]);
+          case "upsert-opportunities": return upsertOpportunities(root, pos[0]);
+          case "state": return getState(root);
+          case "mark": return markState(root, pos[0], flags);
+          case "mark-reminded": return markReminded(root, pos[0], pos[1]);
           case "sources": return sourcesMap(root, flags);
           case "source-add": return addSource(root, pos[0]);
           case "sweep-done": return sweepDone(root);
@@ -1352,6 +1893,8 @@ files:
           case "papers-fetch": return papersFetch(root, flags);
           case "papers-rank": return papersRank(root, pos[0], flags);
           case "papers-vet": return papersVet(root, pos[0], flags);
+          case "render-report": return renderReport(root, pos[0], flags);
+          case "render-card": return renderCard(root, pos[0], flags);
           case "selftest": return selftest();
           default: bad(`unknown command "${command ?? ""}"; try selftest`);
         }
@@ -1364,7 +1907,7 @@ files:
         const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
         try {
-          assert.equal(execute("version", [], dir).version, "cr v9", "version");
+          assert.equal(execute("version", [], dir).version, "cr v10", "version");
           write("inbox/README.md", "How to drop exports.\n");
           write("inbox/lab-a/2026-01-05.md", "Lab A met on Monday.\n");
           write("inbox/lab-a/2026-01-06.csv", "topic,count\nquantum,3\n");
@@ -1641,6 +2184,18 @@ files:
           const map = sourcesMap(dir, { year: "2027" });
           assert.equal(map.conferences.find((item) => item.id === "icml").pages[0].url, "https://icml.cc/Conferences/2027/Dates", "sources resolves a conference dates page for the year");
           assert.equal(deadlineVn("2027-01-14", "AoE"), "2027-01-15 18:59", "an AoE deadline converts to Vietnam time");
+          write("spec.json", {
+            title: "Test Report", org: "Lab", period: "16-17/12",
+            deadlines: [
+              { name: "Conf A", url: "https://a.example", date: "2027-01-14", tz: "AoE", days_left: 20, quote: "Due Jan 14", can_submit: true },
+              { name: "Conf B", url: "https://b.example", event_date: "2027-02-01", date: "2026-11-01", days_left: 40, can_submit: false, stage: "attend_only" },
+            ],
+            mix: { areas: [{ label: "AI", count: 3 }, { label: "Quantum", count: 1 }] },
+            sources: [{ title: "Conf A", url: "https://a.example", date: "2026-12-16" }],
+          });
+          const rep = execute("render-report", ["spec.json", "--out", "out/report.html"], dir);
+          assert.ok(rep.bytes > 0 && rep.sections.includes("deadlines") && rep.sections.includes("mix"), "render-report writes HTML");
+          assert.ok(!readText(join(dir, "out/report.html")).includes("<script"), "render-report has no script");
           assert.throws(() => execute("nonsense", [], dir), /unknown command/);
           assert.throws(() => addInsight(dir, ""), /needs a path/);
         } finally {

@@ -14,7 +14,7 @@ You make the video yourself with the `video_*` tools by following the `generate-
 
 ## When to use
 - The owner asks for a video of today's news (or of a digest they name).
-- After you attach a daily digest with at least two new items, you may offer it in one line: "Muốn mình làm video 45 giây từ tin hôm nay không?"
+- After you attach a daily digest with at least two new items, you may offer in one line: "Muốn mình tạo content (video hay ảnh) từ tin hôm nay không?"
 - **Not for:** a routine run (never render in a routine; the most a routine does is the offer line in the digest message), a promotional video for the organization, editing footage, posting a video anywhere.
 
 ## Inputs
