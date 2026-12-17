@@ -22,7 +22,7 @@ Reads three public sources: arXiv (`export.arxiv.org`), Hugging Face Daily Paper
 | Input | Required | Default |
 |---|---|---|
 | `mission.md`: `## Mảng theo dõi`, `## Hướng quan tâm`, `## Lab theo dõi` | yes | no areas: use topics; no labs: omit `--labs` and note it |
-| `node listening/cr.mjs version` = `cr v10` | yes | restore from `listening-helper` if missing/older |
+| `node listening/cr.mjs version` = `cr v11` | yes | restore from `listening-helper` if missing/older |
 | `--since <yyyy-mm-dd>` | yes | 2 days ago (owner's timezone) or last completed run |
 
 ## Procedure

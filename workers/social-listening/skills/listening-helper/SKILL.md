@@ -1,7 +1,7 @@
 ---
 name: listening-helper
 title: Install the listening helper (cr.mjs)
-description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v10, save the block whole, and never edit it by hand.
+description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v11, save the block whole, and never edit it by hand.
 triggers: cr.mjs missing, install cr.mjs, listening helper, helper script, cr version, save cr.mjs, helper missing
 tags: helper, scripts
 license: Unspecified
@@ -12,27 +12,27 @@ author: QACI Duo
 
 ## When to use
 
-- A run's first step prints an error, a missing file, or a version other than `cr v10`.
+- A run's first step prints an error, a missing file, or a version other than `cr v11`.
 - **Not for:** reading the procedure. The procedure is in the job skills; this skill only carries the script.
 
 ## Inputs
 
 | Input | Required | Default |
 |---|---|---|
-| `node listening/cr.mjs version` output | yes | file missing or not `cr v10`: save the block below |
+| `node listening/cr.mjs version` output | yes | file missing or not `cr v11`: save the block below |
 
 ## Procedure
 
-1. Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v10`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v10"}`. Never edit the script by hand; a newer skill version replaces it whole.
+1. Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v11`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v11"}`. Never edit the script by hand; a newer skill version replaces it whole.
 2. Run `node listening/cr.mjs selftest` once after saving; its last line must be `selftest ok`.
-   *Check:* `version` prints `{"version": "cr v10"}` and the selftest's last line is `selftest ok`; any other answer: save the block again once, still wrong: tell the owner in one line.
+   *Check:* `version` prints `{"version": "cr v11"}` and the selftest's last line is `selftest ok`; any other answer: save the block again once, still wrong: tell the owner in one line.
 
 ### Script
 
 `listening-onboarding`, `listening-first-run`, `listen-internal`, `listen-external`, `sentiment-themes`, `opportunities`, `digest` and `feedback` all call these commands; `opportunities` also uses `sources [--areas a,b] [--year YYYY]` (the default map of labs, conferences and aggregators merged with `listening/sources.json`), `source-add <file.json>`, `sweep-done`, `render-report <spec.json> --out <file.html>` (builds the self-contained Stitch HTML report with inline SVG and no scripts), and `render-card <spec.json> --out <file.png|file.html>` (builds a 1080x1920 dark-mode editorial news card with FPT Orange accent, exporting PNG via headless Chromium when available or HTML fallback); and `due` adds `deadline_vn` (the registration deadline at 23:59 in `deadline_tz`, in Vietnam time) and `source_channels` to each open item, and treats `deadline_type: "attendance"` (early-bird or attendance registration) as attend-only, never a submission deadline or reminder; `listen-papers` runs `papers-fetch` (arXiv, Hugging Face Daily Papers, GitHub) and `papers-rank` (no network; merges sources and takes a GitHub link from the arXiv comment or summary when there is no repo yet), both taking `--topics` or `--areas a,b` (area keys of the sources map: ai, agentic-ai, physical-ai, quantum, cyber, whose keywords join the topics), and `papers-vet` (trust signals for the model to weigh on the top items). The first line and the command list below are the contract.
 
 ```js
-// social-listening-script cr v10 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
+// social-listening-script cr v11 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
 // One command per run. Prints one JSON object on stdout and exits 0; on bad input prints {"error": "..."} and exits 1.
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync, renameSync } from "node:fs";
 import { join, isAbsolute, dirname, extname } from "node:path";
@@ -40,7 +40,7 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const VERSION = "cr v10";
+const VERSION = "cr v11";
 const TZ = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const nowIso = () => new Date().toISOString();
@@ -1536,10 +1536,10 @@ const EMBED_CARD_CSS = `.nc-strip{display:flex;gap:14px;overflow-x:auto;padding:
 .nc-stage{position:absolute;top:0;left:0;width:1080px;height:1920px;transform:scale(0.25);transform-origin:0 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,Arial,sans-serif;color:#fff}
 .nc-stage .nc-card{border-radius:0;box-shadow:none}
 ` + CARD_CSS
+  .replace(/@media print\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/, "")
   .replace(/\*\{box-sizing:border-box;margin:0;padding:0\}/, ".nc-stage *{box-sizing:border-box;margin:0;padding:0}")
   .replace(/html,body\{[^}]+\}/, "")
   .replace(/body\{[^}]+\}/, "")
-  .replace(/@media print\{[^}]+\}/, "")
   .replace(/\.card\{/g, ".nc-stage .nc-card{")
   .replace(/(^|\})([^{}@]+)\{/gm, (m, brace, sel) => {
     const s = sel.trim();
@@ -1802,7 +1802,7 @@ async function selftest() {
   const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
   try {
-    assert.equal(execute("version", [], dir).version, "cr v10", "version");
+    assert.equal(execute("version", [], dir).version, "cr v11", "version");
     write("inbox/README.md", "How to drop exports.\n");
     write("inbox/lab-a/2026-01-05.md", "Lab A met on Monday.\n");
     write("inbox/lab-a/2026-01-06.csv", "topic,count\nquantum,3\n");
@@ -2115,15 +2115,15 @@ const [, , command, ...rest] = process.argv;
 ## Output
 
 ```text
-listening/cr.mjs đã lưu, phiên bản cr v10
-Đã kiểm: node listening/cr.mjs version trả {"version": "cr v10"}; selftest ok
+listening/cr.mjs đã lưu, phiên bản cr v11
+Đã kiểm: node listening/cr.mjs version trả {"version": "cr v11"}; selftest ok
 ```
 
 ## Quality checklist
 
-- [ ] The saved file prints `{"version": "cr v10"}` and its selftest ends with `selftest ok`.
+- [ ] The saved file prints `{"version": "cr v11"}` and its selftest ends with `selftest ok`.
 - [ ] The block was saved whole: not shortened, merged or edited, and nothing else sits at `listening/cr.mjs`.
-- [ ] A line in `shift.md` that named an older version now names `cr v10`.
+- [ ] A line in `shift.md` that named an older version now names `cr v11`.
 
 ## Guardrails
 
@@ -2139,4 +2139,4 @@ listening/cr.mjs đã lưu, phiên bản cr v10
 **Request:** "Kiểm tra cr version giúp mình."
 
 **Response outline:**
-- "Script đang là cr v10, bạn ạ, mình kiểm tra xong rồi. Có việc gì cần đọc tiếp thì bạn bảo mình nhé."
+- "Script đang là cr v11, bạn ạ, mình kiểm tra xong rồi. Có việc gì cần đọc tiếp thì bạn bảo mình nhé."

@@ -15,7 +15,7 @@
 id: social-listening
 owners:
   - phucttm2@fpt.com
-release: 1.5.0
+release: 1.6.0
 name: Social Listening
 title: 'Listens to your groups and your field: sentiment, themes, verified deadlines and a daily digest'
 tagline: Tell it your organization; it reads the exports you drop and listens to the field with Exa, then reports sentiment, themes and deadlines.
@@ -162,7 +162,7 @@ memory:
     - Never read or edit `listening/*.json` or `listening/*.jsonl` by hand: only through `cr.mjs`. Prefer `add-insights` / `upsert-opportunities` for multiple items, and `state` / `mark` / `mark-reminded` for idempotency flags (`asked_go`, `first_report_sent`, `brief_sent`, `shift_report_sent`, `papers_done`, `social_done`) rather than substring-matching `log/actions.md`.
 
     # The helper (run from workerFilesFolder, one command per run)
-    - Every run starts with `node listening/cr.mjs version`; it must say `{"version":"cr v10"}`. Missing or another version: open the listening-helper skill and save its block again.
+    - Every run starts with `node listening/cr.mjs version`; it must say `{"version":"cr v11"}`. Missing or another version: open the listening-helper skill and save its block again.
     - State & sources: `add-insight <file.json>` (or batch `add-insights <array.json>`), `upsert-opportunity <file.json>` (or batch `upsert-opportunities <array.json>`), `state` (today's flags, permanent flags, `reminded`, `last_search`), `mark <key> [--daily]` / `mark --last-search [YYYY-MM-DD]`, `mark-reminded <id> <days>`, `sources [--areas a,b] [--year YYYY]`, `source-add <file.json>`, `sweep-done`, `due --days <n>`, `calendar --year <yyyy>`, `themes --days <n> [--compare]` (by publication date), `decide <id> accept|reject|defer --reason "<why>"`, `suppressed <file.json>`, `new-since <digest path>`, `last-report daily|weekly|monthly`, `shift-summary [--date <yyyy-mm-dd>]`, `refresh-due` (weekly, or daily ≤14 days left), `archive` (moves expired >30d, insights untouched >90d, old digests; never deletes), `inbox-pending`, `inbox-done <file>...`, `selftest`.
     - Paper radar: `papers-fetch --areas <keys> [--topics "..."] [--labs "..."] --since <yyyy-mm-dd> [--trending]`, `papers-rank <dir> ... --limit 5`, `papers-vet <dir>`.
     - Reports & cards: `render-report <spec.json> --out <file.html>` (Stitch HTML report, `listening-html-report`); `render-card <spec.json> --out <file.png|file.html>` (1080×1920 dark-mode editorial news card with FPT Orange `#F37021` accent; exports PNG via Chromium or HTML fallback, `listening-news-image`).
@@ -225,7 +225,7 @@ routines:
 files:
   - path: listening/cr.mjs
     content: |
-      // social-listening-script cr v10 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
+      // social-listening-script cr v11 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
       // One command per run. Prints one JSON object on stdout and exits 0; on bad input prints {"error": "..."} and exits 1.
       import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync, renameSync } from "node:fs";
       import { join, isAbsolute, dirname, extname } from "node:path";
@@ -233,7 +233,7 @@ files:
       import { spawnSync } from "node:child_process";
       import assert from "node:assert/strict";
 
-      const VERSION = "cr v10";
+      const VERSION = "cr v11";
       const TZ = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
       const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
       const nowIso = () => new Date().toISOString();
@@ -1729,10 +1729,10 @@ files:
       .nc-stage{position:absolute;top:0;left:0;width:1080px;height:1920px;transform:scale(0.25);transform-origin:0 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,Arial,sans-serif;color:#fff}
       .nc-stage .nc-card{border-radius:0;box-shadow:none}
       ` + CARD_CSS
+        .replace(/@media print\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/, "")
         .replace(/\*\{box-sizing:border-box;margin:0;padding:0\}/, ".nc-stage *{box-sizing:border-box;margin:0;padding:0}")
         .replace(/html,body\{[^}]+\}/, "")
         .replace(/body\{[^}]+\}/, "")
-        .replace(/@media print\{[^}]+\}/, "")
         .replace(/\.card\{/g, ".nc-stage .nc-card{")
         .replace(/(^|\})([^{}@]+)\{/gm, (m, brace, sel) => {
           const s = sel.trim();
@@ -1995,7 +1995,7 @@ files:
         const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
         try {
-          assert.equal(execute("version", [], dir).version, "cr v10", "version");
+          assert.equal(execute("version", [], dir).version, "cr v11", "version");
           write("inbox/README.md", "How to drop exports.\n");
           write("inbox/lab-a/2026-01-05.md", "Lab A met on Monday.\n");
           write("inbox/lab-a/2026-01-06.csv", "topic,count\nquantum,3\n");

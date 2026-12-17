@@ -26,7 +26,7 @@ const fixture = (name, value) => {
 };
 
 test("version", () => {
-  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v10" });
+  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v11" });
 });
 
 test("selftest", () => {

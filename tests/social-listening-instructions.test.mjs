@@ -11,8 +11,8 @@ const read = (...parts) => readFileSync(join(dir, ...parts), "utf8");
 const worker = () => parse(read("worker.yaml"));
 
 test("release, helper version and no stale cr versions", () => {
-  assert.equal(worker().release, "1.5.0");
-  assert.match(read("worker.yaml"), /const VERSION = "cr v10"/);
+  assert.equal(worker().release, "1.6.0");
+  assert.match(read("worker.yaml"), /const VERSION = "cr v11"/);
 
   const walk = (rel) => readdirSync(join(dir, rel), { withFileTypes: true })
     .flatMap((entry) => (entry.isDirectory() ? walk(join(rel, entry.name)) : [join(rel, entry.name)]));
@@ -89,7 +89,7 @@ test("paper radar invariants and safety", () => {
   assert.ok(w.skills.includes("listen-papers") && w.playbooks.includes("listen-papers"));
 
   const papers = read("skills/listen-papers/SKILL.md");
-  for (const needle of ["papers-fetch", "papers-rank", "papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v10"]) {
+  for (const needle of ["papers-fetch", "papers-rank", "papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v11"]) {
     assert.ok(papers.includes(needle), `listen-papers must mention ${needle}`);
   }
   assert.match(papers, /\*\*Never:\*\*[\s\S]*(install|cài|run|chạy)/i, "never tell owner to install/run repo code");
