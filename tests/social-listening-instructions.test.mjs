@@ -11,8 +11,8 @@ const read = (...parts) => readFileSync(join(dir, ...parts), "utf8");
 const worker = () => parse(read("worker.yaml"));
 
 test("release, helper version and no stale cr versions", () => {
-  assert.equal(worker().release, "1.5.0");
-  assert.match(read("worker.yaml"), /const VERSION = "cr v10"/);
+  assert.equal(worker().release, "1.6.0");
+  assert.match(read("worker.yaml"), /const VERSION = "cr v11"/);
 
   const walk = (rel) => readdirSync(join(dir, rel), { withFileTypes: true })
     .flatMap((entry) => (entry.isDirectory() ? walk(join(rel, entry.name)) : [join(rel, entry.name)]));
@@ -89,7 +89,7 @@ test("paper radar invariants and safety", () => {
   assert.ok(w.skills.includes("listen-papers") && w.playbooks.includes("listen-papers"));
 
   const papers = read("skills/listen-papers/SKILL.md");
-  for (const needle of ["papers-fetch", "papers-rank", "papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v10"]) {
+  for (const needle of ["papers-fetch", "papers-rank", "papers-vet", "tin được", "chưa rõ", "đáng ngờ", "trust_reasons", "cr v11"]) {
     assert.ok(papers.includes(needle), `listen-papers must mention ${needle}`);
   }
   assert.match(papers, /\*\*Never:\*\*[\s\S]*(install|cài|run|chạy)/i, "never tell owner to install/run repo code");
@@ -135,4 +135,18 @@ test("listen-social searches X via Exa and labels verification status", () => {
   for (const needle of ["social_accounts", "x.com", "reddit.com", "news.ycombinator.com", "1 nguồn (chưa kiểm chứng)", "nhiều người tái lập", "bị bác bỏ", "xác nhận chính thức", "social_done"]) {
     assert.ok(social.includes(needle), `listen-social must mention ${needle}`);
   }
+});
+
+test("match-qaci-context carries qaci-kb-search, recommends safely, and never leaks internal data", () => {
+  const w = worker();
+  assert.ok(w.skills.includes("qaci-kb-search"), "carries shared qaci-kb-search");
+  assert.ok(w.skills.includes("match-qaci-context") && w.playbooks.includes("match-qaci-context"));
+  assert.ok(read("BRIEF.md").includes("match-qaci-context"));
+  assert.ok(read("souls/listener.md").includes("match-qaci-context"));
+
+  const m = read("skills/match-qaci-context/SKILL.md");
+  for (const needle of ["qaci-kb-search", "kb_experts", "kb_internal_overlap", "project_manager", "type='research'", "Chưa bật QACI Knowledge Base"]) {
+    assert.ok(m.includes(needle), `match-qaci-context must mention ${needle}`);
+  }
+  assert.match(m, /\*\*Never:\*\*[\s\S]*(listening-news-image|insights\/)/i, "never leak internal KB data into public cards or share folder");
 });

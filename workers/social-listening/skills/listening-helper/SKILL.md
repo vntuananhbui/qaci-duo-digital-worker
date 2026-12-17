@@ -1,7 +1,7 @@
 ---
 name: listening-helper
 title: Install the listening helper (cr.mjs)
-description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v10, save the block whole, and never edit it by hand.
+description: The exact source of listening/cr.mjs; read it only when the script is missing or its version is not cr v11, save the block whole, and never edit it by hand.
 triggers: cr.mjs missing, install cr.mjs, listening helper, helper script, cr version, save cr.mjs, helper missing
 tags: helper, scripts
 license: Unspecified
@@ -12,27 +12,27 @@ author: QACI Duo
 
 ## When to use
 
-- A run's first step prints an error, a missing file, or a version other than `cr v10`.
+- A run's first step prints an error, a missing file, or a version other than `cr v11`.
 - **Not for:** reading the procedure. The procedure is in the job skills; this skill only carries the script.
 
 ## Inputs
 
 | Input | Required | Default |
 |---|---|---|
-| `node listening/cr.mjs version` output | yes | file missing or not `cr v10`: save the block below |
+| `node listening/cr.mjs version` output | yes | file missing or not `cr v11`: save the block below |
 
 ## Procedure
 
-1. Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v10`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v10"}`. Never edit the script by hand; a newer skill version replaces it whole.
+1. Every run starts with `node listening/cr.mjs version`. When the file is missing, or the version is not `cr v11`, the run cannot continue until the script is back. Save the block below exactly as written to `listening/cr.mjs` (create the folder), then run `node listening/cr.mjs version` and expect `{"version": "cr v11"}`. Never edit the script by hand; a newer skill version replaces it whole.
 2. Run `node listening/cr.mjs selftest` once after saving; its last line must be `selftest ok`.
-   *Check:* `version` prints `{"version": "cr v10"}` and the selftest's last line is `selftest ok`; any other answer: save the block again once, still wrong: tell the owner in one line.
+   *Check:* `version` prints `{"version": "cr v11"}` and the selftest's last line is `selftest ok`; any other answer: save the block again once, still wrong: tell the owner in one line.
 
 ### Script
 
 `listening-onboarding`, `listening-first-run`, `listen-internal`, `listen-external`, `sentiment-themes`, `opportunities`, `digest` and `feedback` all call these commands; `opportunities` also uses `sources [--areas a,b] [--year YYYY]` (the default map of labs, conferences and aggregators merged with `listening/sources.json`), `source-add <file.json>`, `sweep-done`, `render-report <spec.json> --out <file.html>` (builds the self-contained Stitch HTML report with inline SVG and no scripts), and `render-card <spec.json> --out <file.png|file.html>` (builds a 1080x1920 dark-mode editorial news card with FPT Orange accent, exporting PNG via headless Chromium when available or HTML fallback); and `due` adds `deadline_vn` (the registration deadline at 23:59 in `deadline_tz`, in Vietnam time) and `source_channels` to each open item, and treats `deadline_type: "attendance"` (early-bird or attendance registration) as attend-only, never a submission deadline or reminder; `listen-papers` runs `papers-fetch` (arXiv, Hugging Face Daily Papers, GitHub) and `papers-rank` (no network; merges sources and takes a GitHub link from the arXiv comment or summary when there is no repo yet), both taking `--topics` or `--areas a,b` (area keys of the sources map: ai, agentic-ai, physical-ai, quantum, cyber, whose keywords join the topics), and `papers-vet` (trust signals for the model to weigh on the top items). The first line and the command list below are the contract.
 
 ```js
-// social-listening-script cr v10 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
+// social-listening-script cr v11 - helper for listening/ state: inbox, insights, opportunities, themes, digests; the paper radar (arXiv, Hugging Face, GitHub); archive old items and list the pages to read again.
 // One command per run. Prints one JSON object on stdout and exits 0; on bad input prints {"error": "..."} and exits 1.
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync, renameSync } from "node:fs";
 import { join, isAbsolute, dirname, extname } from "node:path";
@@ -40,7 +40,7 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
-const VERSION = "cr v10";
+const VERSION = "cr v11";
 const TZ = "Asia/Ho_Chi_Minh", DAY = 86_400_000;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const nowIso = () => new Date().toISOString();
@@ -248,7 +248,7 @@ function addInsights(root, file) {
 
 // ---------------------------------------------------------------- opportunities
 const opportunityKey = (o) => (o.official_source
-  ? `url:${normUrl(o.official_source)}`
+  ? `url:${normUrl(o.official_source)}:${normText(o.name)}`
   : `name:${normText(o.name)}:${String(o.year ?? dayOf(o.event_date ?? o.registration_deadline ?? "")).slice(0, 4)}`);
 
 function upsertOpportunityObject(root, input) {
@@ -877,17 +877,21 @@ function papersRank(root, target, flags) {
     if ([item.url, item.github_repo].filter(Boolean).some((url) => seen.has(normUrl(url)))) { skipped += 1; continue; }
     const repoUrl = item.github_repo || firstGithubUrl(item.arxiv_comment) || firstGithubUrl(item.summary) || null;
     const labText = normText([repoUrl, (item.owners ?? []).join(" "), item.title, item.summary, (item.authors ?? []).join(" ")].filter(Boolean).join(" "));
+    const lab = labs.find((name) => normText(name) && labText.includes(normText(name))) ?? null;
+    if (item.kind === "repo" && !trending && !lab && (item.github_stars ?? 0) < 5) continue;
     scored.push({
       kind: item.kind, ...(item.arxiv_id ? { arxiv_id: item.arxiv_id } : {}), title: item.title, url: item.url,
       published: item.published ?? null, authors: item.authors ?? [],
       github_repo: repoUrl, github_stars: item.github_stars ?? null, hf_upvotes: item.hf_upvotes ?? null,
-      topic_hits: hits, lab: labs.find((name) => normText(name) && labText.includes(normText(name))) ?? null, sources: item.sources ?? [],
+      topic_hits: hits, lab, sources: item.sources ?? [],
       arxiv_comment: item.arxiv_comment ?? "", journal_ref: item.journal_ref ?? "",
     });
   }
-  scored.sort((a, b) => b.topic_hits.length - a.topic_hits.length
-    || Number(Boolean(b.lab)) - Number(Boolean(a.lab))
-    || ((b.github_stars ?? 0) + (b.hf_upvotes ?? 0)) - ((a.github_stars ?? 0) + (a.hf_upvotes ?? 0))
+  const signal = (x) => (x.github_stars ?? 0) + (x.hf_upvotes ?? 0);
+  const tier = (x) => (x.lab ? 3 : (x.hf_upvotes ?? 0) >= 10 || (x.github_stars ?? 0) >= 50 || x.sources.includes("trending") ? 2 : x.kind === "paper" ? 1 : 0);
+  scored.sort((a, b) => tier(b) - tier(a)
+    || b.topic_hits.length - a.topic_hits.length
+    || signal(b) - signal(a)
     || String(a.url).localeCompare(String(b.url)));
   const result = { as_of: today(), items: scored.slice(0, limit), total: scored.length, skipped_seen: skipped };
   writeJson(join(dir, "rank.json"), result);
@@ -1424,6 +1428,15 @@ function renderReport(root, file, flags = {}) {
         return `<section class="card prose"><h2>${esc(s.heading)}</h2>${ps}${ul}${tbl}</section>`;
       }).join("\n\n");
     },
+    cards() {
+      const list = Array.isArray(spec.cards) ? spec.cards.filter((c) => c && typeof c.headline === "string" && c.headline.trim()) : [];
+      if (!list.length) return "";
+      const slots = list.map((c, i) => {
+        const { accent, accentSoft, article } = buildCardArticle(root, { page: c.page || `P. ${String(i + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}`, ...c }, { localOnly: true });
+        return `<div class="nc-slot"><div class="nc-slot-head"><span>P. ${String(i + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}</span><span>${esc(c.kicker || "")}</span></div><div class="nc-frame"><div class="nc-stage" style="--accent:${accent};--accent-soft:${accentSoft};--glow:${accent}29">${article}</div></div></div>`;
+      }).join("\n");
+      return `<section class="card" aria-label="Bộ ảnh tin tức 9:16">\n<h2>Bộ ảnh tin tức 9:16 (${list.length} slide)</h2>\n<p class="lede">Kéo ngang để xem nhanh. Thuần HTML/CSS, không dùng JavaScript.</p>\n<div class="nc-strip">\n${slots}\n</div>\n</section>`;
+    },
     sources() {
       if (!sources.length) return "";
       const lis = sources.map((s) => `<li>${s.url ? linkHtml(s.url, s.title || s.url) : esc(s.title)}${s.date ? ` · ${esc(s.date)}` : ""}</li>`).join("\n");
@@ -1431,7 +1444,7 @@ function renderReport(root, file, flags = {}) {
     },
   };
 
-  const defaultOrder = ["ask", "kpis", "rare", "papers", "deadlines", "drafts", "news", "mix", "sections", "sources"];
+  const defaultOrder = ["ask", "kpis", "cards", "rare", "papers", "deadlines", "drafts", "news", "mix", "sections", "sources"];
   const order = Array.isArray(spec.order) && spec.order.length ? spec.order : defaultOrder;
   const seen = new Set();
   const rendered = [];
@@ -1443,6 +1456,7 @@ function renderReport(root, file, flags = {}) {
     if (html) { rendered.push(html); included.push(key); }
   }
 
+  const embeddedCardCss = included.includes("cards") ? `\n${EMBED_CARD_CSS}` : "";
   const doc = `<!doctype html>
 <html lang="vi">
 <head>
@@ -1450,7 +1464,7 @@ function renderReport(root, file, flags = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${heading}</title>
 <style>
-${REPORT_CSS}
+${REPORT_CSS}${embeddedCardCss}
 </style>
 </head>
 <body>
@@ -1514,11 +1528,32 @@ h1.long{font-size:58px}
 .bot{padding:22px 32px;display:flex;justify-content:space-between;gap:16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:19px;color:#a7acb8;letter-spacing:.06em;text-transform:uppercase}
 @media print{body{background:#06070a}.card{width:1080px;height:1920px}}`;
 
+const EMBED_CARD_CSS = `.nc-strip{display:flex;gap:14px;overflow-x:auto;padding:8px 2px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.nc-strip::-webkit-scrollbar{height:8px}.nc-strip::-webkit-scrollbar-thumb{background:#c5d4e8;border-radius:99px}
+.nc-slot{flex:none;width:270px;scroll-snap-align:start;display:grid;gap:6px}
+.nc-slot-head{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;font-family:ui-monospace,Consolas,monospace;color:var(--soft)}
+.nc-frame{width:270px;height:480px;position:relative;overflow:hidden;border-radius:10px;border:1px solid #cbd5e1;background:#06070a;box-shadow:0 4px 12px rgba(13,28,46,.14)}
+.nc-stage{position:absolute;top:0;left:0;width:1080px;height:1920px;transform:scale(0.25);transform-origin:0 0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,Arial,sans-serif;color:#fff}
+.nc-stage .nc-card{border-radius:0;box-shadow:none}
+` + CARD_CSS
+  .replace(/@media print\{(?:[^{}]*\{[^}]*\})*[^{}]*\}/, "")
+  .replace(/\*\{box-sizing:border-box;margin:0;padding:0\}/, ".nc-stage *{box-sizing:border-box;margin:0;padding:0}")
+  .replace(/html,body\{[^}]+\}/, "")
+  .replace(/body\{[^}]+\}/, "")
+  .replace(/\.card\{/g, ".nc-stage .nc-card{")
+  .replace(/(^|\})([^{}@]+)\{/gm, (m, brace, sel) => {
+    const s = sel.trim();
+    if (!s || s.startsWith(".nc-stage")) return m;
+    return `${brace}\n${s.split(",").map((p) => `.nc-stage ${p.trim()}`).join(",")}{`;
+  }) + `\n@media print{.nc-strip{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;gap:8px}.nc-slot{width:216px}.nc-frame{width:216px;height:384px}.nc-stage{transform:scale(0.2)}}`;
+
 const MIME_BY_EXT = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
-function resolveImageSrc(root, raw) {
+function resolveImageSrc(root, raw, { localOnly = false } = {}) {
   if (!raw || typeof raw !== "string") return null;
   const s = raw.trim();
-  if (/^https?:\/\/\S+$/i.test(s) || /^data:image\/(png|jpeg|webp|gif);base64,/i.test(s)) return s;
+  if (/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/i.test(s)) return s;
+  if (!localOnly && /^https?:\/\/\S+$/i.test(s)) return s;
+  if (/^https?:\/\//i.test(s)) return null;
   const full = isAbsolute(s) ? s : join(root, s);
   if (!existsSync(full)) return null;
   const mime = MIME_BY_EXT[extname(full).toLowerCase()];
@@ -1540,15 +1575,7 @@ function safeHex(raw, fallback) {
   return /^#[0-9a-f]{6}$/i.test(String(raw ?? "").trim()) ? String(raw).trim() : fallback;
 }
 
-function renderCard(root, file, flags = {}) {
-  if (!file) bad("render-card needs a path to a JSON spec file");
-  const out = flags.out;
-  if (!out || typeof out !== "string") bad("render-card needs --out <file.png|file.html>");
-  const specPath = isAbsolute(file) ? file : join(root, file);
-  const spec = readJson(specPath, undefined);
-  if (!spec || typeof spec !== "object" || Array.isArray(spec)) bad(`cannot read a JSON object from ${file}`);
-  if (typeof spec.headline !== "string" || !spec.headline.trim()) bad("render-card spec needs headline");
-
+function buildCardArticle(root, spec, opts = {}) {
   const accent = safeHex(spec.accent, "#F37021");
   const accentSoft = safeHex(spec.accent_soft, "#FF9A4D");
   const brand = String(spec.brand || "QACI").trim();
@@ -1557,17 +1584,16 @@ function renderCard(root, file, flags = {}) {
   const kicker = String(spec.kicker || "[01 // BRIEFING]").trim();
   const headlineCls = spec.headline.trim().length > 36 ? ' class="long"' : "";
 
-  const logoSrc = resolveImageSrc(root, spec.logo);
+  const logoSrc = resolveImageSrc(root, spec.logo, opts);
   const midHtml = logoSrc
     ? `<img src="${esc(logoSrc)}" alt="${esc(brand)}">`
     : `${esc(brand)}${orgShort ? `<span class="dot"></span>${esc(orgShort)}` : '<span class="dot"></span>'}`;
 
   const dateText = spec.date || new Intl.DateTimeFormat("vi-VN", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date()).replace(/\//g, ".");
-
   const tags = Array.isArray(spec.tags) ? spec.tags.filter((t) => typeof t === "string" && t.trim()).slice(0, 5) : [];
   const tagLineHtml = tags.length ? `<div class="tag-line"><i></i>${tags.map((t) => esc(t.trim())).join(" • ")}</div>` : "";
 
-  const imgSrc = resolveImageSrc(root, spec.image);
+  const imgSrc = resolveImageSrc(root, spec.image, opts);
   const mediaHtml = imgSrc
     ? `<img src="${esc(imgSrc)}" alt="${esc(spec.caption || spec.headline)}">`
     : `<div class="media-fallback">${esc(spec.image_placeholder || `${brand} · ${orgShort || "RESEARCH"}`)}</div>`;
@@ -1595,20 +1621,9 @@ function renderCard(root, file, flags = {}) {
     : "";
   const footerLeft = spec.footer_left || (orgLabel ? `${orgLabel} · RESEARCH` : brand);
   const footerRight = spec.source ? `NGUỒN: ${spec.source}` : "";
+  const cls = opts.standalone ? "card" : "nc-card";
 
-  const doc = `<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=1080">
-<title>${esc(spec.headline)}</title>
-<style>
-:root{--accent:${accent};--accent-soft:${accentSoft};--glow:${accent}29}
-${CARD_CSS}
-</style>
-</head>
-<body>
-<article class="card">
+  const article = `<article class="${cls}">
   <div class="frame">
     <header class="topbar"><span>${esc(kicker)}</span><span class="mid">${midHtml}</span><span class="right">${esc(dateText)}</span></header>
     <section class="title-cell">${tagLineHtml}<h1${headlineCls}>${esc(spec.headline)}</h1></section>
@@ -1627,7 +1642,33 @@ ${CARD_CSS}
     ${nextStripHtml}
     <footer class="bot"><span>${esc(footerLeft)}</span><span>${esc(footerRight)}</span></footer>
   </div>
-</article>
+</article>`;
+  return { accent, accentSoft, article };
+}
+
+function renderCard(root, file, flags = {}) {
+  if (!file) bad("render-card needs a path to a JSON spec file");
+  const out = flags.out;
+  if (!out || typeof out !== "string") bad("render-card needs --out <file.png|file.html>");
+  const specPath = isAbsolute(file) ? file : join(root, file);
+  const spec = readJson(specPath, undefined);
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) bad(`cannot read a JSON object from ${file}`);
+  if (typeof spec.headline !== "string" || !spec.headline.trim()) bad("render-card spec needs headline");
+
+  const { accent, accentSoft, article } = buildCardArticle(root, spec, { standalone: true });
+  const doc = `<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080">
+<title>${esc(spec.headline)}</title>
+<style>
+:root{--accent:${accent};--accent-soft:${accentSoft};--glow:${accent}29}
+${CARD_CSS}
+</style>
+</head>
+<body>
+${article}
 </body>
 </html>
 `;
@@ -1761,7 +1802,7 @@ async function selftest() {
   const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
 
   try {
-    assert.equal(execute("version", [], dir).version, "cr v10", "version");
+    assert.equal(execute("version", [], dir).version, "cr v11", "version");
     write("inbox/README.md", "How to drop exports.\n");
     write("inbox/lab-a/2026-01-05.md", "Lab A met on Monday.\n");
     write("inbox/lab-a/2026-01-06.csv", "topic,count\nquantum,3\n");
@@ -2074,15 +2115,15 @@ const [, , command, ...rest] = process.argv;
 ## Output
 
 ```text
-listening/cr.mjs đã lưu, phiên bản cr v10
-Đã kiểm: node listening/cr.mjs version trả {"version": "cr v10"}; selftest ok
+listening/cr.mjs đã lưu, phiên bản cr v11
+Đã kiểm: node listening/cr.mjs version trả {"version": "cr v11"}; selftest ok
 ```
 
 ## Quality checklist
 
-- [ ] The saved file prints `{"version": "cr v10"}` and its selftest ends with `selftest ok`.
+- [ ] The saved file prints `{"version": "cr v11"}` and its selftest ends with `selftest ok`.
 - [ ] The block was saved whole: not shortened, merged or edited, and nothing else sits at `listening/cr.mjs`.
-- [ ] A line in `shift.md` that named an older version now names `cr v10`.
+- [ ] A line in `shift.md` that named an older version now names `cr v11`.
 
 ## Guardrails
 
@@ -2098,4 +2139,4 @@ listening/cr.mjs đã lưu, phiên bản cr v10
 **Request:** "Kiểm tra cr version giúp mình."
 
 **Response outline:**
-- "Script đang là cr v10, bạn ạ, mình kiểm tra xong rồi. Có việc gì cần đọc tiếp thì bạn bảo mình nhé."
+- "Script đang là cr v11, bạn ạ, mình kiểm tra xong rồi. Có việc gì cần đọc tiếp thì bạn bảo mình nhé."

@@ -43,7 +43,7 @@ Run when `cr.mjs sources --areas <keys>` reports `sweep_due: true` (last sweep >
 4. **Reminders (30, 14, 7, 3, 1 days):** use `due.remind` (`can_submit: true` only). Skip any threshold already in `state.reminded[<id>]`. Send one short line per threshold (e.g. `"Còn 7 ngày: hạn đăng ký AI Award 2026, 30/04"`), then run `node listening/cr.mjs mark-reminded <id> <days>`.
 5. **Decisions & lifecycle:** record accept/reject/defer via `cr.mjs decide <id> <verdict> --reason "<words>"` (`feedback`). `due` marks passed items `expired` — always call them `"đã hết hạn"`, never another reason. `cr.mjs archive` moves expired items >30 days old to `listening/archive/` (never deleted). Check `suppressed` before re-proposing.
 
-*Next:* `digest` includes reminders; `research-question` digs into one opportunity.
+*Next:* when `kb_*` tools are available, run `match-qaci-context` on verified upcoming CFPs/awards to recommend who in QACI can submit; `digest` includes reminders; `research-question` digs into one opportunity.
 
 ## Output
 

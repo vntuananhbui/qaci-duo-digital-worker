@@ -35,7 +35,7 @@ Three kinds in `digest/`: `<yyyymmdd>-daily.md`, `<yyyymmdd>-weekly.md` (Monday)
    - **Weekly:** add the `sentiment-themes` block, simple helper counts, and the 3-month plan (`due --days 90`).
    - **Monthly:** research-question style summary with the yearly calendar (`calendar --year`).
 3. **Dashboard (weekly or on request only):** render `dashboard/listening/dashboard_<yyyymmdd>.html` via `listening-html-report` from `data.json` and helper counts (update `CHANGELOG.md`/`README.md` only if helpful).
-4. **Team share:** for insights useful to other Digital Workers (content ideas, verified facts, notable events), write/update one short file in `insights/<slug>.md` (`teamShareFolder` if configured, else local `insights/`).
+4. **Team share:** for insights useful to other Digital Workers (content ideas, verified facts, notable events), write/update one short file in `insights/<slug>.md` (`teamShareFolder` if configured, else local `insights/`). Never copy internal QACI KB details (unpublished projects, `effort_percent`, `rejected_resubmit`) into `insights/`.
 5. **Write, render & attach:** save the `.md` record in `digest/`, log one line in `log/actions.md`, render the matching `.html` via `listening-html-report` (`cr.mjs render-report`), attach `.html` once with `attach_file` (never `.md`), and send a 2–3 line chat summary.
 
 *Next:* the end-of-shift report links the digest; `feedback` updates priorities.

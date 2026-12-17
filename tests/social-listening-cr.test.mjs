@@ -26,7 +26,7 @@ const fixture = (name, value) => {
 };
 
 test("version", () => {
-  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v10" });
+  assert.deepEqual(JSON.parse(cr("version").stdout), { version: "cr v11" });
 });
 
 test("selftest", () => {
@@ -694,4 +694,45 @@ test("sources includes social_accounts watchlist and source-add accepts type soc
   assert.equal(found.url, "https://x.com/tibo_maker", "default x.com URL populated");
 
   assert.equal(run("source-add", write("bad-soc.json", { type: "social", id: "x-bad", name: "Bad", handle: "bad handle", areas: ["ai"] })).status, 1);
+});
+
+test("upsert-opportunities keeps multi-deadline events on the same official_source separate", () => {
+  const { run, write } = fresh();
+  const res = json(run("upsert-opportunities", write("multi.json", [
+    { type: "conference", name: "IJCAI 2027 abstract", deadline_type: "submission", registration_deadline: "2027-01-04", official_source: "https://2027.ijcai.org/", verified: false },
+    { type: "conference", name: "IJCAI 2027 paper", deadline_type: "submission", registration_deadline: "2027-01-11", official_source: "https://2027.ijcai.org/", verified: false },
+  ])), "upsert multi");
+  assert.equal(res.count, 2);
+  assert.equal(res.results[0].created, true);
+  assert.equal(res.results[1].created, true);
+  assert.notEqual(res.results[0].opportunity_id, res.results[1].opportunity_id, "abstract and paper stay distinct items");
+});
+
+test("papers-rank drops noisy low-star repos and ranks high-upvote HF papers above low-star repos", () => {
+  const { run, write } = fresh();
+  write("raw/hf-1.json", [
+    { paper: { id: "2612.22573", title: "360-JEPA: Latent Prediction", summary: "A machine learning world model.", upvotes: 244, publishedAt: `${TZ_DAY(-1)}T10:00:00Z` } },
+  ]);
+  write("raw/github-1.json", { items: [
+    { full_name: "student/tiny-repo", html_url: "https://github.com/student/tiny-repo", owner: { login: "student" }, description: "machine learning computer vision project", stargazers_count: 2, created_at: `${TZ_DAY(-1)}T00:00:00Z` },
+    { full_name: "dev/small-repo", html_url: "https://github.com/dev/small-repo", owner: { login: "dev" }, description: "machine learning computer vision demo", stargazers_count: 8, created_at: `${TZ_DAY(-1)}T00:00:00Z` },
+  ] });
+  const res = ok(run("papers-rank", "raw", "--topics", "machine learning,computer vision", "--limit", "5"));
+  assert.ok(!res.items.some((i) => i.title === "student/tiny-repo"), "standalone repo < 5 stars dropped");
+  assert.equal(res.items[0].arxiv_id, "2612.22573", "244-upvote HF paper ranks above 8-star repo with 2 topic hits");
+});
+
+test("render-report embeds cards strip as pure CSS with zero scripts and no external image URLs", () => {
+  const { dir, run, write } = fresh();
+  const spec = write("rep-cards.json", {
+    title: "Dashboard with Cards",
+    cards: [
+      { kicker: "[01 // BRIEFING]", headline: "TIN NỔI BẬT", image: "https://external.example/pic.jpg", data: [{ label: "MỐC", value: "2027" }], quote: "Câu chốt.", body: "Nội dung ngắn.", source: "fpt.com" },
+    ],
+  });
+  const res = json(run("render-report", spec, "--out", "digest/dash.html"), "render-report cards");
+  assert.ok(res.sections.includes("cards"));
+  const html = readFileSync(join(dir, "digest/dash.html"), "utf8");
+  assert.ok(html.includes('class="nc-strip"') && html.includes("TIN NỔI BẬT"));
+  assert.ok(!/<script|src="http/i.test(html), "stays offline and script-free");
 });

@@ -43,7 +43,7 @@ Catches hands-on demos, capability tests, and fast-moving commentary (such as su
 5. **Save & mark done.** Filter out noise, memes, and pure hype. Write kept items as a JSON array to `.scratch/social-insights.json` and run `node listening/cr.mjs add-insights .scratch/social-insights.json` (`source_type: "external"`, `source_url` = exact X/Reddit/HN URL returned by Exa, `supporting_text` = verbatim quote/snippet, `themes` lowercase `≤5`, `reasoning_summary` = verification label + why it matters). Run `node listening/cr.mjs mark social_done --daily`.
 6. **Optional content handoff:** for a high-signal item, offer in one line to turn it into content (video or image).
 
-*Next:* `digest` includes kept items; `listening-news-image` or `listening-news-video` can turn a standout demo into content when the owner asks.
+*Next:* when `kb_*` tools are available, run `match-qaci-context` on standout demos to flag internal overlaps; `digest` includes kept items; `listening-news-image` or `listening-news-video` can turn a standout demo into content when the owner asks.
 
 ## Output
 

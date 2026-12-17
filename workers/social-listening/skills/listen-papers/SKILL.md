@@ -22,7 +22,7 @@ Reads three public sources: arXiv (`export.arxiv.org`), Hugging Face Daily Paper
 | Input | Required | Default |
 |---|---|---|
 | `mission.md`: `## Mảng theo dõi`, `## Hướng quan tâm`, `## Lab theo dõi` | yes | no areas: use topics; no labs: omit `--labs` and note it |
-| `node listening/cr.mjs version` = `cr v10` | yes | restore from `listening-helper` if missing/older |
+| `node listening/cr.mjs version` = `cr v11` | yes | restore from `listening-helper` if missing/older |
 | `--since <yyyy-mm-dd>` | yes | 2 days ago (owner's timezone) or last completed run |
 
 ## Procedure
@@ -39,7 +39,7 @@ Reads three public sources: arXiv (`export.arxiv.org`), Hugging Face Daily Paper
 4. **Spot-check & record.** For each item you keep, open its abstract (`https://arxiv.org/abs/<id>`) or repo README once (never download PDFs) to confirm key numbers/venue and ensure no wallet or install-script bait. Save via `add-insights` (batch JSON array, or `add-insight` for one) (`source_type: "external"`, `source_url` from `papers-vet`, `reasoning_summary` noting trust level, reasons, and which `## Mục tiêu` line it serves), then run `node listening/cr.mjs mark papers_done --daily`. Log dropped `đáng ngờ` items in `log/actions.md`.
 5. **Lab suggestion.** If a lab recurs across several items over a week, suggest it once for `## Lab theo dõi` marked `(đoán)` and add only after approval.
 
-*Next:* `digest` includes kept items under **Paper mới**.
+*Next:* when `kb_*` tools are available, run `match-qaci-context` on standout papers to flag internal overlaps (`kb_internal_overlap`); `digest` includes kept items under **Paper mới**.
 
 ## Output
 

@@ -91,7 +91,7 @@ Approved card draft before rendering; after rendering, the attached `.png` (or `
 
 ## Guardrails
 
-**Never:** Ask `generate_image` to render the whole card or Vietnamese text; invent facts, numbers, dates or quotes; generate a real person's face or brand logo with AI; render in a routine or without owner approval; post or send the image to anyone other than the owner.
+**Never:** Ask `generate_image` to render the whole card or Vietnamese text; invent facts, numbers, dates or quotes; generate a real person's face or brand logo with AI; include internal QACI KB data (unpublished projects, `rejected_resubmit`, `effort_percent`) in a public card; render in a routine or without owner approval; post or send the image to anyone other than the owner.
 
 **Ask first:** whether the owner wants video or image (when unspecified), and approving the card text before rendering.
 
