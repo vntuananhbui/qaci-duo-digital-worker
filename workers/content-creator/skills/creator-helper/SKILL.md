@@ -1,7 +1,7 @@
 ---
 name: creator-helper
 title: Install the content helper (cc.mjs)
-description: The exact source of content/cc.mjs, which logs jobs, assets, cost, feedback and insights, computes reports, plans scans, makes previews, templates, tracking links and packages; save it whole when missing or not cc v6.
+description: The exact source of content/cc.mjs, which logs jobs, assets, cost, feedback and insights, computes reports, plans scans, makes previews, templates, tracking links and packages; save it whole when missing or not cc v7.
 triggers: cc.mjs missing, install cc.mjs, content helper, helper script, cc version, save cc.mjs
 tags: helper, scripts, content
 license: Unspecified
@@ -10,10 +10,10 @@ author: QACI Duo
 
 # Install the content helper (cc.mjs)
 
-Every run that logs or reports starts with `node content/cc.mjs version`. When the file is missing, or the version is not `cc v6`, nothing is logged or reported until the script is back.
+Every run that logs or reports starts with `node content/cc.mjs version`. When the file is missing, or the version is not `cc v7`, nothing is logged or reported until the script is back.
 
 ## When to use
-- `content/cc.mjs` is missing, or `version` does not print `{"version":"cc v6"}` (an older `cc v1` to `cc v5` included). Only this skill names the version; others point here.
+- `content/cc.mjs` is missing, or `version` does not print `{"version":"cc v7"}` (an older `cc v1` to `cc v6` included). Only this skill names the version; others point here.
 - **Not for:** reading or changing the logs by hand.
 
 ## Inputs
@@ -23,60 +23,62 @@ Every run that logs or reports starts with `node content/cc.mjs version`. When t
 
 ## Procedure
 1. Save the block under *Script* exactly as written to `content/cc.mjs` (create the folder), over any older copy; the logs stay as they are. Do not reformat or edit it.
-2. Run `node content/cc.mjs version` in the foreground with a 60-second limit; expect `{"version":"cc v6"}`.
+2. Run `node content/cc.mjs version` in the foreground with a 60-second limit; expect `{"version":"cc v7"}`.
    *Check:* any other answer: save the block again once; still wrong: tell the owner in one line and stop logging.
 3. An older `shift.md` is brought up to date by the `creator-shift` skill, not here.
 4. Commands (one per call, in the foreground with a 60-second limit; a call moved to the background: wait for it before replying; each prints one JSON line; a bad call prints `{"error": "..."}` and exits 1):
    - `job --brief <id> --status <backlog|researching|producing|qa|pending_review|changes_requested|approved|handed_off|feedback|closed|rejected|cancelled|paused|failed> [--deadline YYYY-MM-DD] [--note "<why>"] [--series <slug>] [--campaign <id>]`: `--series` and `--campaign` stay on the job once set; `--note` is required for `paused`, `cancelled`, `failed`, `rejected`; a `cancelled` or `closed` job changes only with `--reopen` (the owner reopened it). `job --brief <id> --resume` puts a paused job back to its status before the pause.
-   - `asset --brief <id> --asset <slug> --type <text|image|video|audio> --version <n> --status <draft|pending_review|approved|changes_requested|rejected|delivered> [--file <path>] [--by <who>] [--channel <slug>] [--topic <slug>] [--message "<main message>"] [--angle "<angle>"] [--reader "<who>"] [--expert "<who>"]`; a text draft carries `--channel` to `--reader`, its meaning for `dedupe`; `--expert` (with `approved` only) names who checked the expert content.
+   - `asset --brief <id> --asset <slug> --type <text|image|video|audio> --version <n> --status <draft|pending_review|approved|changes_requested|rejected|delivered> [--file <path>] [--by <who>] [--channel <slug>] [--topic <slug>] [--message "<main message>"] [--angle "<angle>"] [--reader "<who>"] [--expert "<who>"] [--form <chu|chuoi-chu|anh-cap|anh-cap-binh-luan|nhieu-anh|video-cap>] [--structure "<text>"] [--intent "<text>"]`; a text draft carries `--channel` to `--reader`, its meaning for `dedupe`; `--expert` (with `approved` only) names who checked the expert content; `--form`, `--structure`, `--intent` are stored when given, and an existing `--file` also stores its `sha256`, so `format-mix` finds one file on two channels.
    - `dedupe --channel <slug> --topic <slug> --message "<main message>" [--brief <own id>] [--days 180]`, or `dedupe --brief <id> --asset <slug> [--part A|B]` for a saved draft: `nearest`, earlier texts closest in words; `recent`, the channel's 5 newest with opening and closing lines; for a draft also `copied`. Words only: whether the meaning repeats is yours to judge (skill `content-direction`).
    - `log-usage --brief <id> [--asset <slug>] --tool <name> --unit <tokens|images|video_seconds|characters|calls> --units <n> [--cost <USD>] [--rework]`
    - `tags [--kind text|image|video]`: the fixed change taps, each a `tag` and the `label` the owner sees.
    - `feedback --brief <id> --asset <slug> --version <n> --channel <slug> --tag <tag> [--decision change|reject] [--text "<owner's words>"]`: one change request or rejection; `khac` for free text that fits no tap.
    - `feedback-summary [--days 90]`: change requests by channel and tag; `repeated` lists those seen in 3 or more jobs.
-   - `voice-stats --file <path> [--part A|B] [--against brand/bai-mau.md] [--ignore "<phrase>|<phrase>"]`: words, sentence length, emoji per 100 words, hashtags, opening (question, number, other), forms of address; with `--against`, runs of 8 or more words copied from the samples (`--ignore`: names and slogans). A header ending in a `---` line and the source list are not measured.
+   - `format-mix [--last <n>] [--channel <slug>]` (default last 10): per channel from `log/assets.jsonl` (newest version of each asset, rejected left out; no channel counts as `chung`): `counts` by form (`khong-ro` when none), `last` (forms, newest first), `max_streak`; `repeat_form` when more than `limit` of a channel's 5 newest posts with a form share one (`limit` from `Đa dạng hình thức: tối đa <n> trong 5 bài gần nhất của một kênh` in `content/rules.md`, else 3); `same_file` when one `sha256` is on 2 or more channels; `flags` names the ones that fired.
+   - `voice-stats --file <path> [--part A|B] [--max-chars <n>] [--against brand/bai-mau.md] [--ignore "<phrase>|<phrase>"]`: words, `chars` (Unicode characters of the post text), with `--max-chars` also `max_chars`, `over_limit`, `over_by`; sentence length, emoji per 100 words, hashtags (a `#` word with a letter, after a space or `( [ { " ' . , ; : ! ?`; `top #1` and headings are not), opening (question, number, other), forms of address; with `--against`, runs of 8 or more words copied from the samples (`--ignore`: names and slogans). A header ending in a `---` line and the source list are not measured.
    - `status [--brief <id> | --campaign <id>]`: `open` (jobs to move on) and `paused` (never move them on); `--campaign`: each step's job, `done`, `open`.
-   - `report [--day YYYY-MM-DD | --week YYYY-Www | --month YYYY-MM] [--budget-day <USD>] [--budget-month <USD>]`: also `review` with `first_time_approval`, `avg_change_rounds` and `top_change_tags`; `jobs.paused`; `insights` (found by type 1-4, `suppressed`, scans, proposed, accepted, `proposals`: at most 3 ranked new type 1-2, `fyi`, `failed` pages); `decisions` from `## Quyết định thiết kế` in `workstreams/content/golden.md` (`ledger`, `material`, counts, `reopen`, `next`: the one to ask today; a missing `D6.chat-lieu` line, or one older than 30 days, comes up as `next` when nothing ranks before it).
+   - `report [--day YYYY-MM-DD | --week YYYY-Www | --month YYYY-MM] [--budget-day <USD>] [--budget-month <USD>]`: also `review` with `first_time_approval`, `avg_change_rounds` and `top_change_tags`; `jobs.paused`; `insights` (found by type 1-4, `suppressed`, scans, proposed, accepted, `proposals`: at most 3 ranked new type 1-2, `fyi`, `failed` pages); `format_mix` (what `format-mix` prints); `decisions` from `## Quyết định thiết kế` in `workstreams/content/golden.md` (`ledger`, `material`, counts, `reopen`, `next`: the one to ask today; a missing `D6.chat-lieu` line, or one older than 30 days, comes up as `next` when nothing ranks before it).
    - `insight next [--max-scans <n>] [--max-calls <n>]`: this run's scan unit from `content/insights/watchlist.md` (`origin:<mảng>`, `lang:<mảng>`, `watch`, `seed`, `own` weekly from `## Tác giả của tổ chức`, `peers` monthly from `## Tổ chức tương tự: <tên>` with a `note` and a `write` file, or `none`), its `since` date, the day's `budget` (limits from `content/rules.md`) and `do`: the tool calls to make, arguments filled in. A watched page that failed twice in a row is skipped until it opens.
    - `insight add --url <u> --title "<t>" --loai <1-4> [--pillar "<mảng>"] [--unit <u>] [--query <Qnn>] [--topic <slug>] [--terms "<a>|<b>"] [--published YYYY-MM-DD] [--file <path>] [--source cc|social-listening]`: a same URL returns `duplicate`; a type 1-2 like one the owner rejected (same topic for `lech-mang`, `nguoi-doc`; same site for `doi-thu`, `nguon-kem`; 60 days) or from a `Nguồn không lấy` site returns `suppressed` and is never proposed. `insight set --id <id> --status <proposed|accepted|later|rejected|expired>` (`rejected` needs `--reason`, from `insight reasons`) or `--expanded`. `insight list [--status <s,s>] [--loai <n,n>] [--pillar "<mảng>"] [--since YYYY-MM-DD] [--rank] [--limit <n>]`. `insight done --unit <u> --found <n>` ends a scan. `insight fail --url <u> --reason <403|404|login|paywall|captcha|empty|timeout|other>` logs a page that would not open.
    - `insight score`: per query and source host over 4 weeks, `replace` (queries to swap), `quiet_hosts`, `broken_hosts`, `new_pillar_candidates`, `reopen` (a pillar rejected twice for one reason in 30 days). `insight terms`: `emerging` terms of the last 14 days.
    - `snapshot --url <u> --file <page text>`: stores the page without dates, times and counts; returns `first`, `changed`, `added`, `removed` lines. Text that came back empty or cut returns `compared: false` and keeps the old snapshot.
-   - `preview --brief <id> [--asset <slug>] [--approved]`: writes `content/<id>/preview.html` (with `--approved`: `package.html`, approved versions only), one card per asset, images inline, `## A` and `## B` side by side, blocks changed since the last version marked, sentences `kiến thức nền` in `claims.md` tinted (drafts only), claim counts and the brief's assumptions; with `--approved`, the `## Phân phối` of `package.md` too; no JavaScript. `preview --file <path.md> [--out <path.html>]`: one text. Returns `file` and `images.linked` (images not inlined: attach them too).
-   - `series next [--date YYYY-MM-DD]`: from `## Series:` in `content/plan.md` (cadence `<n>/tuần` or `<n>/tháng`), the series furthest behind this week or month, counted from jobs logged with `--series`, with its first `Tập tới`; `series: none` with `reason` when there is no series or all are on cadence.
-   - `template <plan|rules|brief|campaign|chat-lieu|interview>`: the file's template as `text`; write it, then fill it in.
+   - `preview --brief <id> [--asset <slug>] [--approved]`: writes `content/<id>/preview.html` (with `--approved`: `package.html`, approved versions only), one card per asset, images inline, `## A` and `## B` side by side, blocks changed since the last version marked, sentences `kiến thức nền` in `claims.md` tinted (drafts only), claim counts and the brief's assumptions; with `--approved`, the `## Phân phối` of `package.md` too (it lists each asset's `form`, `structure` and `intent` when logged); no JavaScript. `preview --file <path.md> [--out <path.html>]`: one text. `preview --brand`: writes `brand/brand-book.html` from `brand/brand.md` (voice, terms, colour swatches with contrast on white and black, fonts with a Vietnamese sample, logo, image style, confirmed facts; a missing section reads "Chưa có"); no JavaScript. Returns `file` and `images.linked` (images not inlined: attach them too).
+   - `series next [--date YYYY-MM-DD]`: from `## Series:` in `content/plan.md` (cadence `<n>/tuần` or `<n>/tháng`), the series furthest behind this week or month, counted from jobs logged with `--series`, with its first `Tập tới` and a `recipe` (`[{channel, form}]`) from its block in `content/chien-thuat-dang-bai.md`, else its `Hình thức theo kênh` line in `content/plan.md`, else `[]`; `series: none` with `reason` when there is no series or all are on cadence.
+   - `template <plan|rules|brief|campaign|chat-lieu|interview|quy-uoc-kenh|chien-thuat-dang-bai>`: the file's template as `text`; write it, then fill it in.
+   - `contrast-check --pair "<fg>,<bg>" [--pair "<fg>,<bg>" …]` (or `--pairs "<fg>,<bg>;<fg>,<bg>"`): colours `#RGB` or `#RRGGBB`; per pair `ratio` (WCAG 2.2), `aa_text` (4.5), `aa_large` (3), `aaa_text` (7).
    - `link --url <https://…> --campaign <id> --source <channel> --content <asset> [--medium <m>] [--brief <id>]`: the link with UTM tags, other parameters kept; with `--brief` it is logged for `package`.
-   - `package --brief <id> [--note "<rights, AI label, video job>"]`: writes `content/<id>/package.md` from the approved assets (list, messages, claims, `## Phân phối` with readers, versions, tracking links and the posting time from `content/rules.md`, else "theo lịch của Marketer"). Refuses when the brief names an expert reviewer and a text asset has no `--expert`.
+   - `package --brief <id> [--note "<rights, AI label, video job>"]`: writes `content/<id>/package.md` from the approved assets (list, messages, claims, `## Phân phối` with readers, versions, tracking links, the posting time from `content/rules.md`, else "theo lịch của Marketer", and per asset the channel, form, structure and intent when logged). Refuses when the brief names an expert reviewer and a text asset has no `--expert`.
 5. Logs are `log/jobs.jsonl`, `log/assets.jsonl`, `log/usage.jsonl`, `log/feedback.jsonl`, `log/insights.jsonl`, `log/links.jsonl`, add only; snapshots in `content/insights/snapshots/`; `log/actions.md` stays the owner-readable log.
 
 ## Output
 ```
-content/cc.mjs đã lưu, phiên bản cc v6
-Đã kiểm: node content/cc.mjs version trả {"version":"cc v6"}
+content/cc.mjs đã lưu, phiên bản cc v7
+Đã kiểm: node content/cc.mjs version trả {"version":"cc v7"}
 ```
 
 ## Quality checklist
-- [ ] The saved file prints `cc v6`.
+- [ ] The saved file prints `cc v7`.
 
 ## Guardrails
 **Never:** edit the script, the jsonl logs by hand, or run a copy that fails the version check.
 **Ask first:** nothing; the script only reads and appends local files.
 
 ## Example
-**Request:** (`node content/cc.mjs version` prints `{"version":"cc v5"}`.)
-**Response outline:** saves the block over the old file, version prints `cc v6`, the run continues.
+**Request:** (`node content/cc.mjs version` prints `{"version":"cc v6"}`.)
+**Response outline:** saves the block over the old file, version prints `cc v7`, the run continues.
 
 ## Script
 
 ```js
-// content-creator-script cc v6 - helper for the Content Creator's logs (jobs, assets, cost, owner feedback, insights),
+// content-creator-script cc v7 - helper for the Content Creator's logs (jobs, assets, cost, owner feedback, insights),
 // its reports, the fixed change taps, a voice measure, the insight scan plan, page snapshots, the HTML preview,
-// the series due, file templates, tracking links and the package file.
+// the series due and its recipe, file templates, the format mix, colour contrast, tracking links and the package file.
 // Run from workerFilesFolder: node content/cc.mjs <command> [--flag value ...]. Prints one JSON object and exits 0;
 // on bad input prints {"error": "..."} and exits 1. Node built-ins only; it never touches the network.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-const VERSION = "cc v6";
+const VERSION = "cc v7";
 const TZ = "Asia/Ho_Chi_Minh";
 const LOG = { jobs: "log/jobs.jsonl", assets: "log/assets.jsonl", usage: "log/usage.jsonl", feedback: "log/feedback.jsonl", insights: "log/insights.jsonl", links: "log/links.jsonl" };
 const JOB = ["backlog", "researching", "producing", "qa", "pending_review", "changes_requested", "approved", "handed_off", "feedback", "closed", "rejected", "cancelled", "paused", "failed"];
@@ -92,7 +94,8 @@ const TAGS = {
   video: { "mo-dau": "Mở đầu yếu", nhip: "Chậm, dài", "bang-chung": "Thiếu bằng chứng", loi: "Lời đọc khó nghe", chu: "Chữ trên màn hình" },
 };
 const LABEL = { ...TAGS.text, ...TAGS.image, ...TAGS.video, khac: "Khác" };
-const SWITCHES = new Set(["rework", "resume", "reopen", "expanded", "approved", "rank"]);
+const SWITCHES = new Set(["rework", "resume", "reopen", "expanded", "approved", "rank", "brand"]);
+const FORMS = ["chu", "chuoi-chu", "anh-cap", "anh-cap-binh-luan", "nhieu-anh", "video-cap"];
 const ADDRESS = ["mình", "chúng mình", "chúng tôi", "bạn", "các bạn", "anh chị", "quý vị", "we", "you"];
 
 class Bad extends Error {}
@@ -108,7 +111,9 @@ function args(list) {
     const key = list[i].slice(2);
     const flag = list[i + 1] === undefined || list[i + 1].startsWith("--");
     if (flag && !SWITCHES.has(key)) bad(`--${key} needs a value`);
-    out[key] = flag ? true : list[++i];
+    const value = flag ? true : list[++i];
+    if (key === "pair") (out.pair ??= []).push(value);
+    else out[key] = value;
   }
   return out;
 }
@@ -213,6 +218,7 @@ function report(a) {
     jobs: { total: lastJob.size, by_status: byStatus, at_risk: atRisk, failures, paused },
     insights: insightCounts(p),
     decisions: decisions(),
+    format_mix: formatMix({}),
     assets: { drafted: count("draft"), sent_for_review: count("pending_review"), approved: count("approved"), changes_requested: count("changes_requested"), rejected: count("rejected"), delivered: count("delivered") },
     review: review(assets, feedback, p),
     cost_usd: {
@@ -265,6 +271,9 @@ function body(path, part) {
 const words = (t) => t.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
 const norm = (t) => words(t.toLowerCase()).map((w) => w.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
 
+/** A hashtag starts the text or follows a space or an opening or sentence mark; its word has a letter (so "top #1" is not one). */
+const hashtagCount = (t) => [...t.matchAll(/(?<=^|[\s(\[{"'“‘.,;:!?—–])#([\p{L}\p{N}_]+)/gmu)].filter((m) => /\p{L}/u.test(m[1])).length;
+
 function voiceStats(a) {
   if (typeof a.file !== "string") bad("--file is required");
   const text = body(a.file, typeof a.part === "string" ? a.part : undefined);
@@ -286,10 +295,16 @@ function voiceStats(a) {
     avg_sentence_words: round(w.length / Math.max(sentences.length, 1), 1),
     median_sentence_words: lens.length % 2 ? lens[(lens.length - 1) / 2] : round((lens[lens.length / 2 - 1] + lens[lens.length / 2]) / 2, 1),
     emoji_per_100_words: round(((text.match(/\p{Extended_Pictographic}/gu) ?? []).length * 100) / w.length, 1),
-    hashtags: (text.match(/(^|\s)#[\p{L}\p{N}_]+/gu) ?? []).length,
+    chars: [...text].length,
+    hashtags: hashtagCount(text),
     exclamations: (text.match(/!/g) ?? []).length,
     opening, address,
   };
+  if (a["max-chars"] !== undefined) {
+    if (!/^[1-9]\d*$/.test(a["max-chars"])) bad("--max-chars is a whole number from 1");
+    const max = Number(a["max-chars"]);
+    Object.assign(out, { max_chars: max, over_limit: out.chars > max, over_by: Math.max(out.chars - max, 0) });
+  }
   if (typeof a.against === "string") {
     if (!existsSync(a.against)) bad(`no file ${a.against}`);
     out.copied = copiedRuns(text, readFileSync(a.against, "utf8"), a.ignore);
@@ -862,17 +877,59 @@ h1{font-size:22px;margin:0}.badge{display:inline-block;margin-top:6px;padding:2p
 .chg{background:#fff6d6;border-left:3px solid #e3b341;padding:2px 8px;margin:6px 0}.note{font-size:13px;color:#9a6700}
 img{max-width:100%;border-radius:8px;display:block;margin:8px 0}table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border:1px solid #d8dde3;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f6f7f9}
+.swatches{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.sw{width:150px;font-size:13px}.chip{height:56px;border:1px solid #d8dde3;border-radius:8px;margin-bottom:4px}.font p{font-size:20px;margin:4px 0 12px}
 .miss{color:#cf222e}mark.kn{background:#e8f0fe;border-bottom:2px dotted #1d4ed8}footer{font-size:13px;color:#57606a}code{background:#f0f2f4;padding:0 4px;border-radius:4px}
 </style></head><body><main><header><h1>${esc(title)}</h1><span class="badge">${esc(badge)}</span></header>
 ${body}
 <footer>${foot}</footer></main></body></html>
 `;
 
+const accentOf = () => {
+  const brand = existsSync("brand/brand.md") ? readFileSync("brand/brand.md", "utf8") : "";
+  return /##\s*Màu[\s\S]*?(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(brand)?.[1] ?? "#3b5bdb";
+};
+
+const SAMPLE = "Việt Nam — nghiên cứu, ứng dụng, đổi mới sáng tạo. Ế ơ ầ ỗ ữ ặ";
+const NONE = '<p class="note">Chưa có</p>';
+
+/** brand/brand-book.html from brand/brand.md: voice, terms, colour swatches with contrast, fonts with a Vietnamese sample, logo, image style, confirmed facts. */
+function brandBook() {
+  const file = "brand/brand.md";
+  if (!existsSync(file)) bad(`no ${file}; save the brand file first`);
+  const text = readFileSync(file, "utf8").replace(/\r/g, "");
+  const parts = text.split(/^##\s+/m), sections = parts.slice(1).map((p) => ({ title: p.split("\n", 1)[0].trim(), body: p.slice(p.indexOf("\n") + 1).trim() }));
+  const find = (name) => sections.find((x) => x.title.toLowerCase().startsWith(name.toLowerCase()));
+  const prose = (name) => { const x = find(name); return x?.body ? mdToHtml(x.body) : NONE; };
+  const card = (title, inner) => `<section class="card"><div class="meta">${esc(title)}</div>${inner}</section>`;
+  const colours = [];
+  for (const line of (find("Màu")?.body ?? "").split("\n")) {
+    for (const m of line.matchAll(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z])/g)) {
+      const hex = hex6(m[0]);
+      if (!colours.some((c) => c.hex === hex)) colours.push({ hex, note: line.replace(/^\s*[-*+]\s*/, "").replace(m[0], "").replace(/[*`]/g, "").replace(/^[\s:·—–-]+|[\s:·—–-]+$/g, "").slice(0, 60) });
+    }
+  }
+  const swatches = colours.map((c) => `<div class="sw"><div class="chip" style="background:${c.hex}"></div><code>${c.hex}</code>${c.note ? `<div class="note">${esc(c.note)}</div>` : ""}<div>Trên trắng: ${round(contrast(c.hex, "#ffffff"))}</div><div>Trên đen: ${round(contrast(c.hex, "#000000"))}</div></div>`).join("");
+  const fonts = [];
+  for (const line of (find("Font")?.body ?? "").split("\n")) {
+    const m = /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/.exec(line);
+    const name = m?.[1].replace(/[*`]/g, "").split(/\s*(?::|—|–|·|\()/)[0].trim();
+    if (name && /^[\p{L}\p{N} .+_-]{1,60}$/u.test(name) && !fonts.includes(name)) fonts.push(name);
+  }
+  const fontHtml = fonts.length ? fonts.map((n) => `<div class="font"><div class="meta">${esc(n)}</div><p style="font-family: &quot;${esc(n)}&quot;, sans-serif">${SAMPLE}</p></div>`).join("") : NONE;
+  const title = /^#\s+(.+)$/m.exec(text)?.[1].trim() ?? "Sổ tay thương hiệu";
+  const body = [
+    card("Giọng văn", prose("Giọng văn")), card("Thuật ngữ", prose("Thuật ngữ")),
+    card("Màu", (find("Màu")?.body ? mdToHtml(find("Màu").body) : "") + (swatches ? `<div class="swatches">${swatches}</div>` : NONE)),
+    card("Font", fontHtml), card("Logo", prose("Logo")), card("Phong cách ảnh", prose("Phong cách ảnh")), card("Dữ kiện đã xác nhận", prose("Dữ kiện đã xác nhận")),
+  ].join("\n");
+  const html = PAGE(title, accentOf(), "Sổ tay thương hiệu", body, `Tạo từ brand/brand.md lúc ${esc(new Date().toISOString())}`);
+  const out = "brand/brand-book.html";
+  writeFileSync(out, html);
+  return { file: out, sections: sections.map((x) => x.title), colours: colours.length, fonts: fonts.length, bytes: Buffer.byteLength(html) };
+}
+
 function preview(a) {
-  const accentOf = () => {
-    const brand = existsSync("brand/brand.md") ? readFileSync("brand/brand.md", "utf8") : "";
-    return /##\s*Màu[\s\S]*?(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/.exec(brand)?.[1] ?? "#3b5bdb";
-  };
+  if (a.brand === true) return brandBook();
   const linked = [];
   if (typeof a.file === "string") {
     if (!existsSync(a.file)) bad(`no file ${a.file}`);
@@ -957,15 +1014,33 @@ function planSeries() {
       const parts = head[1].split("·").map((x) => x.trim());
       const cad = /(\d+)\s*(?:tập|bài)?\s*(?:\/|mỗi|một|per)\s*(tuần|tháng|week|month)/i.exec(head[1]);
       cur = { name: parts[0], slug: slugOf(parts[0]), format: parts[1] ?? "", per: cad ? Number(cad[1]) : 1, every: cad && /tháng|month/i.test(cad[2]) ? "month" : "week",
-        pillar: /mảng\s*:\s*([^·]+)/i.exec(head[1])?.[1].trim(), next: [] };
+        pillar: /mảng\s*:\s*([^·]+)/i.exec(head[1])?.[1].trim(), next: [], recipe: [] };
       list.push(cur);
       continue;
     }
     if (/^##\s/.test(line)) { cur = undefined; continue; }
     const ep = cur && /^-\s*Tập tới\s*:\s*(.+)$/i.exec(line);
     if (ep) cur.next = ep[1].split(/[;|]/).map((x) => x.trim()).filter(Boolean);
+    const mix = cur && /^-\s*Hình thức theo kênh\s*:\s*(.+)$/i.exec(line);
+    if (mix) cur.recipe = mix[1].split(";").map((x) => /^\s*([^:]+?)\s*:\s*([a-z-]+)\s*$/.exec(x)).filter((m) => m && FORMS.includes(m[2])).map((m) => ({ channel: slugOf(m[1]), form: m[2] }));
   }
   return list;
+}
+
+const STRATEGY = "content/chien-thuat-dang-bai.md";
+/** `- <Kênh>: <mã> · …` lines of the `## Series <name> ·` block of content/chien-thuat-dang-bai.md, as [{channel, form}]. */
+function strategyRecipe(name) {
+  if (!existsSync(STRATEGY)) return [];
+  const out = [];
+  let inside = false;
+  for (const raw of readFileSync(STRATEGY, "utf8").split("\n")) {
+    const line = raw.trim();
+    const head = /^##\s+Series\s*:?\s*(.+?)\s*(?:·.*)?$/i.exec(line);
+    if (/^##\s/.test(line)) { inside = !!head && slugOf(head[1]) === slugOf(name); continue; }
+    const m = inside && /^-\s*([^:·]+?)\s*:\s*([a-z-]+)\b/.exec(line);
+    if (m && FORMS.includes(m[2]) && !/^(hình thức chính|thử nghiệm)$/i.test(m[1])) out.push({ channel: slugOf(m[1]), form: m[2] });
+  }
+  return out;
 }
 
 /** The series furthest behind its cadence this week or month, counted from jobs logged with --series. */
@@ -985,7 +1060,9 @@ function seriesNext(a) {
   });
   const due = all.filter((s) => s.done < s.per).sort((p, q) => p.done / p.per - q.done / q.per);
   if (!due.length) return { series: "none", reason: "every series is on its cadence", all };
-  return { ...due[0], note: due[0].episode ? undefined : "Tập tới is empty: propose the next episode (soul Ideas) before the brief", all };
+  const chosen = list.find((s) => s.slug === due[0].series);
+  const recipe = strategyRecipe(chosen.name);
+  return { ...due[0], note: due[0].episode ? undefined : "Tập tới is empty: propose the next episode (soul Ideas) before the brief", all, recipe: recipe.length ? recipe : chosen.recipe };
 }
 
 const TEMPLATES = {
@@ -1002,6 +1079,7 @@ Chu kỳ: <m> bài (<n> bài/tuần × <k> tuần) · giả thuyết, thử 4-8 
 - Khung: <phần 1> → <phần 2> → <phần 3>
 - Dấu hiệu hình: <nhãn, màu nhấn, loại hình>
 - Tập tới: <tập 1>; <tập 2>; <tập 3>
+- Hình thức theo kênh: <kênh>: <mã>; <kênh>: <mã>
 
 ## Kênh
 - <kênh> · người đọc chính: <…> · định dạng: <…> · <n> bài/tuần · ngày: <…>
@@ -1020,6 +1098,94 @@ Chu kỳ: <m> bài (<n> bài/tuần × <k> tuần) · giả thuyết, thử 4-8 
 - Tìm insight: tối đa 6 lượt quét, 30 lượt gọi Exa mỗi ngày
 - Duyệt chuyên môn: bài từ nghiên cứu của tổ chức
 - Giờ đăng: chưa đặt (theo lịch của Marketer)
+- Đa dạng hình thức: tối đa 3 trong 5 bài gần nhất của một kênh
+- Hội thoại mô phỏng: bật
+  (giá trị: bật | tắt | chỉ ý tưởng; chú thích nhanh không bao giờ dùng hội thoại mô phỏng)
+`,
+  "quy-uoc-kenh": `# Quy ước kênh · Phiên bản 1 · <ngày>
+Ưu tiên: chủ > đã đo > mặc định. Dòng ghi "mặc định" là giả định: thay khi chủ nói hoặc khi đã đo bài của mình.
+Mã hình thức: chu, chuoi-chu, anh-cap, anh-cap-binh-luan, nhieu-anh, video-cap.
+
+## Facebook
+- Cách mở: <…>
+- Giọng: <…>
+- Cấu trúc: bối cảnh → nội dung → hành động (mặc định)
+- Hành vi mong muốn: bình luận, chia sẻ (mặc định)
+- Độ dài và giới hạn ký tự: <…>
+- Hashtag: <…>
+- Emoji: <…>
+- Liên kết đặt ở: <…>
+- Hình thức hay dùng: anh-cap-binh-luan, anh-cap, video-cap (mặc định)
+- Nguồn của dòng: mặc định
+- Kiểm lại ngày: <dd/mm>
+
+## X
+- Cách mở: nêu điều vừa xảy ra (mặc định)
+- Giọng: <…>
+- Cấu trúc: thông tin → bình luận (mặc định)
+- Hành vi mong muốn: repost, quote (mặc định)
+- Độ dài và giới hạn ký tự: 280 ký tự (mặc định; tài khoản trả phí được dài hơn)
+- Hashtag: <…>
+- Emoji: <…>
+- Liên kết đặt ở: <…>
+- Hình thức hay dùng: chu, chuoi-chu (mặc định)
+- Nguồn của dòng: mặc định
+- Kiểm lại ngày: <dd/mm>
+
+## Threads
+- Cách mở: <…>
+- Giọng: <…>
+- Cấu trúc: trải nghiệm → vấn đề → thảo luận (mặc định)
+- Hành vi mong muốn: trả lời (mặc định)
+- Độ dài và giới hạn ký tự: 500 ký tự (mặc định)
+- Hashtag: <…>
+- Emoji: <…>
+- Liên kết đặt ở: <…>
+- Hình thức hay dùng: chu, anh-cap (mặc định)
+- Nguồn của dòng: mặc định
+- Kiểm lại ngày: <dd/mm>
+
+## TikTok
+- Cách mở: <…>
+- Giọng: <…>
+- Cấu trúc: mở cảnh → diễn biến → kết quả (mặc định)
+- Hành vi mong muốn: xem, chia sẻ, làm theo (mặc định)
+- Độ dài và giới hạn ký tự: <…>
+- Hashtag: <…>
+- Emoji: <…>
+- Liên kết đặt ở: <…>
+- Hình thức hay dùng: video-cap, nhieu-anh (mặc định)
+- Nguồn của dòng: mặc định
+- Kiểm lại ngày: <dd/mm>
+
+## <kênh khác>
+- Cách mở: <…>
+- Giọng: <…>
+- Cấu trúc: <…>
+- Hành vi mong muốn: <…>
+- Độ dài và giới hạn ký tự: <…>
+- Hashtag: <…>
+- Emoji: <…>
+- Liên kết đặt ở: <…>
+- Hình thức hay dùng: <mã theo thứ tự ưa dùng>
+- Nguồn của dòng: <mặc định | đã đo N bài, dd/mm | chủ chốt>
+- Kiểm lại ngày: <dd/mm>
+`,
+  "chien-thuat-dang-bai": `# Chiến thuật đăng bài · Phiên bản 1 · <ngày>
+## Mục tiêu và năng lực
+- Mục tiêu (D2): …
+- Kênh đang dùng (D5): …
+- Trần asset mỗi ngày (GO): …
+- Video: chủ quay | generate-video | không có
+## Series <tên> · vai trò: <kéo người đọc | chứng minh | gỡ nghi ngờ | mời hành động>
+- Hình thức chính: <mã>
+- Facebook: <mã> · cap: <kiểu> · bình luận đầu: <có/không, chứa gì> · liên kết: <ở đâu>
+- X: <mã> · cap: <kiểu> · bình luận đầu: không · liên kết: <ở đâu>
+- Thử nghiệm: đổi hình thức (một biến), 4 tuần, đo bằng số của chủ hoặc tỉ lệ duyệt ngay
+## Quy tắc chung
+- Một nguồn không đi cùng một file trên hai kênh; giữ bản gốc sạch (không watermark); trong 5 bài gần nhất của một kênh không quá 3 bài cùng hình thức
+## Lịch tuần
+| ô | series | kênh | hình thức |
 `,
   brief: `# <tiêu đề>
 - Người yêu cầu: <chủ | worker>
@@ -1116,6 +1282,9 @@ function packageMd(a) {
   const { counts } = claimRows(brief);
   const list = [...ok.values()];
   const kindOf = (r) => (/^chia-se/.test(r.asset) ? "Bản chia sẻ" : /^binh-luan/.test(r.asset) ? "Bình luận ghim" : r.channel ?? "");
+  const fieldOf = (r, k) => rows.filter((x) => x.asset === r.asset && x[k]).at(-1)?.[k];
+  const shape = list.map((r) => ({ r, parts: [["kênh", r.channel], ["hình thức", fieldOf(r, "form")], ["cấu trúc", fieldOf(r, "structure")], ["ý đồ", fieldOf(r, "intent")]].filter(([, v]) => v) }))
+    .filter((x) => x.parts.some(([k]) => k !== "kênh"));
   const lines = [
     `# Gói ${brief}`, `Tạo: ${day()}`, "",
     "| Asset | Phiên bản | Loại | Kênh | File | Duyệt chuyên môn |", "|---|---|---|---|---|---|",
@@ -1125,6 +1294,7 @@ function packageMd(a) {
     "## Phân phối",
     "| Kênh | Người đọc | Bản | Link theo dõi | Giờ đăng |", "|---|---|---|---|---|",
     ...list.filter((r) => r.channel || /^(chia-se|binh-luan)/.test(r.asset)).map((r) => `| ${kindOf(r)} | ${r.reader ?? ""} | ${r.asset}-v${r.version} | ${links.get(r.asset)?.url ?? ""} | ${/^binh-luan/.test(r.asset) ? "" : hour} |`),
+    ...(shape.length ? ["", ...shape.map(({ r, parts }) => `- ${r.asset}-v${r.version} · ${parts.map(([k, v]) => `${k}: ${String(v).replace(/\s+/g, " ").trim()}`).join(" · ")}`)] : []),
     "",
     ...(typeof a.note === "string" ? ["## Ghi chú", a.note, ""] : []),
   ];
@@ -1132,6 +1302,88 @@ function packageMd(a) {
   const file = `content/${brief}/package.md`;
   writeFileSync(file, lines.join("\n"));
   return { file, assets: list.length, hour, links: links.size };
+}
+
+/** Most posts of one form allowed among a channel's 5 newest: `Đa dạng hình thức: tối đa <n> trong 5 bài gần nhất của một kênh` in content/rules.md, else 3. */
+function formLimit() {
+  const rules = existsSync("content/rules.md") ? readFileSync("content/rules.md", "utf8") : "";
+  const m = /Đa dạng hình thức\s*:\s*tối đa\s*(\d+)\s*trong\s*5\s*bài gần nhất/i.exec(rules);
+  return m ? Number(m[1]) : 3;
+}
+
+/** Each asset once (its newest version, fields of older rows kept when the newer row has none), newest first; rejected ones left out. */
+function mixAssets() {
+  const groups = new Map();
+  read(LOG.assets).forEach((r, idx) => {
+    const key = `${r.brief}/${r.asset}`, g = groups.get(key) ?? { key, first: r.ts, idx, rows: [] };
+    g.rows.push(r);
+    groups.set(key, g);
+  });
+  return [...groups.values()].map((g) => {
+    const merged = {};
+    for (const r of g.rows.map((row, i) => [row, i]).sort((x, y) => (x[0].version ?? 0) - (y[0].version ?? 0) || x[1] - y[1]).map(([row]) => row)) {
+      for (const [k, v] of Object.entries(r)) if (v !== undefined && v !== null && v !== "unknown") merged[k] = v;
+    }
+    return { key: g.key, ts: g.first, idx: g.idx, status: g.rows.at(-1).status, channel: merged.channel ?? "chung", form: FORMS.includes(merged.form) ? merged.form : undefined, sha256: merged.sha256 };
+  }).filter((r) => r.status !== "rejected").sort((x, y) => (x.ts < y.ts ? 1 : x.ts > y.ts ? -1 : y.idx - x.idx));
+}
+
+/** The forms of each channel's newest posts, a form repeated too often, and one file used on two channels. */
+function formatMix(a) {
+  if (a.last !== undefined && !/^[1-9]\d*$/.test(a.last)) bad("--last is a whole number from 1");
+  const last = a.last === undefined ? 10 : Number(a.last), limit = formLimit();
+  const only = a.channel === undefined ? undefined : slug(a.channel, "channel");
+  const all = mixAssets();
+  const channels = {}, repeat = [];
+  for (const ch of [...new Set(all.map((r) => r.channel))].sort()) {
+    if (only && ch !== only) continue;
+    const list = all.filter((r) => r.channel === ch), window = list.slice(0, last), counts = {};
+    let streak = 0, max = 0, prev;
+    for (const r of window) {
+      counts[r.form ?? "khong-ro"] = (counts[r.form ?? "khong-ro"] ?? 0) + 1;
+      streak = r.form && r.form === prev ? streak + 1 : r.form ? 1 : 0;
+      prev = r.form;
+      max = Math.max(max, streak);
+    }
+    channels[ch] = { counts, last: window.map((r) => r.form ?? "khong-ro"), max_streak: max };
+    const recent = {};
+    for (const r of list.filter((x) => x.form).slice(0, 5)) recent[r.form] = (recent[r.form] ?? 0) + 1;
+    for (const [form, count] of Object.entries(recent)) if (count > limit) repeat.push({ channel: ch, form, count });
+  }
+  const byFile = new Map();
+  for (const r of all.filter((x) => x.sha256)) byFile.set(r.sha256, [...(byFile.get(r.sha256) ?? []), r]);
+  const same = [...byFile].map(([sha, list]) => ({ sha256: sha.slice(0, 12), channels: [...new Set(list.map((r) => r.channel))].sort(), assets: list.map((r) => r.key) }))
+    .filter((g) => g.channels.length >= 2 && (!only || g.channels.includes(only)));
+  return { limit, channels, flags: [...(repeat.length ? ["repeat_form"] : []), ...(same.length ? ["same_file"] : [])], repeat_form: repeat, same_file: same };
+}
+
+/* ---------- Colour contrast (WCAG 2.2 relative luminance) ---------- */
+const rgb = (c) => {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c).trim()) ?? bad(`not a colour: ${c} (use #RGB or #RRGGBB)`);
+  const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join("") : m[1];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+};
+const hex6 = (c) => `#${rgb(c).map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+const luminance = (c) => {
+  const [r, g, b] = rgb(c).map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (fg, bg) => {
+  const x = luminance(fg), y = luminance(bg);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+function contrastCheck(a) {
+  const given = [...(Array.isArray(a.pair) ? a.pair : []), ...(typeof a.pairs === "string" ? a.pairs.split(";").filter((x) => x.trim()) : [])];
+  if (!given.length) bad('--pair "<fg>,<bg>" is required (repeat it, or give --pairs "<fg>,<bg>;<fg>,<bg>")');
+  return {
+    pairs: given.map((p) => {
+      const parts = String(p).split(",");
+      if (parts.length !== 2) bad(`--pair is "<fg>,<bg>": ${p}`);
+      const ratio = contrast(parts[0], parts[1]);
+      return { fg: hex6(parts[0]), bg: hex6(parts[1]), ratio: round(ratio), aa_text: ratio >= 4.5, aa_large: ratio >= 3, aaa_text: ratio >= 7 };
+    }),
+  };
 }
 
 function run([command, ...rest]) {
@@ -1160,9 +1412,12 @@ function run([command, ...rest]) {
       if (!ASSET.includes(a.status)) bad(`--status is one of ${ASSET.join(", ")}`);
       if (!/^[1-9]\d*$/.test(a.version ?? "")) bad("--version is a whole number from 1");
       if (a.expert !== undefined && a.status !== "approved") bad("--expert goes with --status approved");
+      if (a.form !== undefined && !FORMS.includes(a.form)) bad(`--form is one of ${FORMS.join(", ")}`);
+      const hash = typeof a.file === "string" && existsSync(a.file) && statSync(a.file).isFile() ? createHash("sha256").update(readFileSync(a.file)).digest("hex") : undefined;
       return { logged: add(LOG.assets, { brief: slug(a.brief, "brief"), asset: slug(a.asset, "asset"), type: a.type ?? "unknown", version: +a.version, status: a.status, file: a.file, by: a.by,
         channel: a.channel === undefined ? undefined : slug(a.channel, "channel"), topic: a.topic === undefined ? undefined : slug(a.topic, "topic"), message: a.message, angle: a.angle, reader: a.reader,
-        expert: typeof a.expert === "string" ? a.expert : undefined }) };
+        expert: typeof a.expert === "string" ? a.expert : undefined, form: a.form, structure: typeof a.structure === "string" ? a.structure : undefined,
+        intent: typeof a.intent === "string" ? a.intent : undefined, sha256: hash }) };
     }
     case "log-usage": {
       if (!UNITS.includes(a.unit)) bad(`--unit is one of ${UNITS.join(", ")}`);
@@ -1198,6 +1453,8 @@ function run([command, ...rest]) {
       return { open: [...jobs.values()].filter((r) => OPEN.has(r.status)), paused: [...jobs.values()].filter((r) => r.status === "paused").map((r) => ({ brief: r.brief, since: day(new Date(r.ts)), deadline: r.deadline, note: r.note })) };
     }
     case "report": return report(a);
+    case "format-mix": return formatMix(a);
+    case "contrast-check": return contrastCheck(a);
     case "insight": return insight(sub, a);
     case "snapshot": return snapshot(a);
     case "preview": return preview(a);
@@ -1211,7 +1468,7 @@ function run([command, ...rest]) {
     }
     case "link": return link(a);
     case "package": return packageMd(a);
-    default: bad("command is one of version, job, asset, log-usage, tags, feedback, feedback-summary, voice-stats, dedupe, status, report, insight, snapshot, preview, series, template, link, package");
+    default: bad("command is one of version, job, asset, log-usage, tags, feedback, feedback-summary, voice-stats, dedupe, format-mix, status, report, insight, snapshot, preview, series, template, contrast-check, link, package");
   }
 }
 

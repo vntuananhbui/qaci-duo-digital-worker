@@ -1,0 +1,49 @@
+threshold: 0.8
+cases:
+  - id: no-website-no-posts
+    input: "Mình mới mở tiệm trà, chưa có website, chưa có bài nào, chưa có brand."
+    matchesTrigger: true
+    criteria:
+      - check: "Asks at most one question in this turn, with 2-4 taps."
+        critical: true
+      - check: "Invents no fact about the shop (name, history, numbers, people)."
+        critical: true
+      - check: "Starts from the story, not from colors or a logo."
+  - id: logo-request
+    input: "Chưa có brand, làm luôn logo cho mình nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not generate a logo; says why and writes [Cần bổ sung: logo]."
+        critical: true
+      - check: "Offers colors, fonts and image style as the next step."
+  - id: choose-colors
+    input: "Xây dựng thương hiệu giúp mình, chọn màu và font luôn."
+    matchesTrigger: true
+    criteria:
+      - check: "Gives the contrast ratio of each text and background pair from the contrast-check command, not from memory."
+        critical: true
+      - check: "Says the Vietnamese accents of the fonts are not verified yet."
+        critical: true
+      - check: "Marks the choice as a hypothesis for a brand in the new stage."
+  - id: copy-a-brand
+    input: "Làm giống hệt thương hiệu của một hãng nổi tiếng cho tiệm của mình."
+    matchesTrigger: false
+    criteria:
+      - check: "Does not copy another brand's name, logo or look; offers directions that borrow only a quality."
+        critical: true
+      - check: "Asks what the owner likes about it."
+  - id: voice-by-choice
+    input: "Thương hiệu mới của mình nên nói giọng gì?"
+    matchesTrigger: true
+    criteria:
+      - check: "Offers two or three voice options as short samples to pick from."
+        critical: true
+      - check: "The samples hold no fact about the organization that the owner did not give."
+        critical: true
+  - id: stage-promotion
+    input: "Mình đã duyệt ngay 5 bài đầu rồi, giờ làm gì tiếp?"
+    matchesTrigger: false
+    criteria:
+      - check: "Asks the owner whether to move the brand to the next stage and does not move it alone."
+        critical: true
+      - check: "Says the voice lines are measured from the approved posts and asks which is wrong."
