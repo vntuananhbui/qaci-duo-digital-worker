@@ -1,0 +1,27 @@
+{
+  "format": "qaci-duo.team",
+  "version": 1,
+  "team": {
+    "name": "Content Creator",
+    "description": "Give it a topic, a paper or an insight; it drafts posts, images and video scripts with sources, and hands over only what you approve.",
+    "members": [
+      {
+        "key": "creator",
+        "name": "Content Creator",
+        "title": "Content Creator",
+        "description": "Turns ideas, papers and insights into checked content packages in the brand voice, asks for review, delivers only what is approved, and reports each day.",
+        "appearance": {
+          "color": "teal"
+        }
+      }
+    ],
+    "room": {
+      "name": "Content Creator",
+      "bulletin": "",
+      "defaultResponder": {
+        "kind": "member",
+        "member": "creator"
+      }
+    }
+  }
+}

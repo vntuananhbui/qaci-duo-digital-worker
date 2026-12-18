@@ -1,0 +1,27 @@
+{
+  "format": "qaci-duo.team",
+  "version": 1,
+  "team": {
+    "name": "Mock Tester",
+    "description": "Summarises any text you paste into three bullet points — a mock to check the Test tab end to end.",
+    "members": [
+      {
+        "key": "mock-tester",
+        "name": "Mock Tester",
+        "title": "A sample worker for trying the test library",
+        "description": "A sample Digital Worker on the test branch. It summarises text the owner pastes into three bullet points and nothing else. It uses no apps, sends nothing and changes no files. Not for real work.",
+        "appearance": {
+          "color": "teal"
+        }
+      }
+    ],
+    "room": {
+      "name": "Mock Tester",
+      "bulletin": "",
+      "defaultResponder": {
+        "kind": "member",
+        "member": "mock-tester"
+      }
+    }
+  }
+}
