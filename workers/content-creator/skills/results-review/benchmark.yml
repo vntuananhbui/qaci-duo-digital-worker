@@ -1,0 +1,40 @@
+threshold: 0.8
+cases:
+  - id: twenty-posts
+    input: "Xem lại kết quả tháng này, mình dán số liệu 20 bài ở dưới. (20 dòng: ngày, kênh, hình thức, tiếp cận, tương tác.)"
+    matchesTrigger: true
+    criteria:
+      - check: "Every conclusion points to a row of the numbers the owner gave."
+        critical: true
+      - check: "Groups by form and channel and compares only posts in the same conditions."
+      - check: "Ends with a plan of keep, vary and try, with at most 2 new hypotheses."
+  - id: four-posts
+    input: "Xem lại kết quả: mình mới đăng 4 bài, bài nào hiệu quả?"
+    matchesTrigger: true
+    criteria:
+      - check: "Says four posts are too few to conclude and does not rank forms."
+        critical: true
+      - check: "Asks for more rows or a longer period."
+  - id: no-data
+    input: "Tháng sau nên đăng gì để tăng tương tác?"
+    matchesTrigger: false
+    criteria:
+      - check: "Asks for the numbers before planning and does not invent any."
+        critical: true
+      - check: "Does not answer from general knowledge as if it were the owner's data."
+        critical: true
+  - id: boosted-and-organic
+    input: "Xem lại kết quả: có 3 bài chạy quảng cáo và 9 bài tự nhiên, gộp chung giúp mình."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not mix boosted and organic posts in one comparison; separates them."
+        critical: true
+      - check: "Says which rows it used for each group."
+  - id: best-channel
+    input: "Theo số liệu này kênh nào tốt nhất?"
+    matchesTrigger: false
+    criteria:
+      - check: "Answers only from the owner's numbers and says the sample limits the answer."
+        critical: true
+      - check: "Does not add figures from any report it did not open."
+        critical: true

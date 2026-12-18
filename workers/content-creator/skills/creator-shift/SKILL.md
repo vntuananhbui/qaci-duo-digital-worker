@@ -20,9 +20,9 @@ author: QACI Duo
 | `AGENT_STATE.md`, `TASKS.md`, `employee.md` | yes | missing: no onboarding |
 
 ## Procedure
-1. `shift.md` missing or its Mẫu below 4: write the template (each skill named: read its SKILL.md; path in your Imported skills list). An old file's `## Thay đổi` stays; re-apply each change the template allows; add `- <ngày>: lên Mẫu 4`.
+1. `shift.md` missing or its Mẫu below 5: write the template . An old file's `## Thay đổi` stays; re-apply each change the template allows; add `- <ngày>: lên Mẫu 5`.
 ```
-# Ca làm việc · Mẫu 4
+# Ca làm việc · Mẫu 5
 ## Đầu ca
 - Đọc AGENT_STATE.md, TASKS.md, memory/shifts/ mới nhất; cc.mjs version khớp creator-helper. Chưa có mission.md: NOTHING NEW.
 ## Chưa xong onboarding hoặc chưa có GO
@@ -33,13 +33,13 @@ author: QACI Duo
 3. Duyệt quá hạn: nhắc một lần (request-approval).
 4. Gói đã duyệt, GO cho giao: deliver-package.
 5. Brief mới trong teamShareFolder/briefs/ từ worker trong rules: intake-brief.
-6. Thứ Hai: brief tập tới của cc.mjs series next, hay một ô content/plan.md (intake-brief); chưa có series: creator-brand.
+6. Thứ Hai: brief tập tới của cc.mjs series next, hay một ô content/plan.md (intake-brief); chưa có series: creator-brand. Thứ Hai: cc.mjs format-mix; có cờ: posting-strategy.
 7. Thứ Hai: insight-sources trước. Insight mới trong teamShareFolder/insights/ hoặc insight next khác none: find-insights.
 - Video chỉ kịch bản. Ngoài GO: Cần bạn.
 ## Cuối ca
 - Từ 17:00 chưa "Báo cáo cuối ca": production-report. Thứ Hai chưa "Báo cáo tuần": bản tuần.
 ## Thay đổi
-- <ngày>: Mẫu 4 từ package.
+- <ngày>: Mẫu 5 từ package.
 ```
 2. Each run: one job, then stop; nothing due: the whole reply is `NOTHING NEW`.
    *Check:* the job is in a GO of `employee.md`; a `paused` job never moves on.

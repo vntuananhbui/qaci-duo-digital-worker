@@ -23,15 +23,15 @@ Needs `generate_image`. Missing: say so, offer the plan or the owner's picture, 
 | Size | no | feed `1024x1024`, portrait `1024x1536` |
 
 ## Procedure
-1. **One or many.** One: a point, an event, a quote. Set of 2-6: steps, a comparison, 2+ messages. The owner's number wins.
+1. **One or many.** One: a point, an event, a quote. Set of 2-6 (`nhieu-anh`: up to 10): steps, a comparison, 2+ messages. The owner's number wins.
 2. **Plan** `content/<id>/<asset>-plan.md`: `| ảnh | vai trò | loại hình | thông điệp | đoạn trong bài | chữ trên ảnh (≤8 từ) | chủ thể, bố cục |`, role and kind as the soul's Pictures. One message each; first M1, last the CTA; the owner's photo first. Proof or the organization's people, lab, equipment with no real photo: `cần tư liệu từ bạn`.
    *Check:* each M has an image or "chỉ ở bài"; no image adds to the post.
 3. A set: show the plan, [Làm luôn] [Bớt ảnh] [Sửa]. One image: make it.
-4. Prompt: `<Phong cách ảnh>. <format>. Layout: <…>. Subject: <…>. No logos or watermark.` Illustration, background, single-post picture: `No text, no letters.` (headline in the post). Text-led slide: `Headline text exactly: "<…>". No other text.`, each accented letter checked; wrong twice: no text, the line goes in the package. One style per set.
+4. Prompt: `<Phong cách ảnh>. <format>. Layout: <…>. Subject: <…>. No logos or watermark.` Illustration, background, single-post picture: `No text, no letters.` Text-led slide: `Headline text exactly: "<…>". No other text.`, each accented letter checked; wrong twice: no text, the line goes in the package. One style per set.
 5. `generate_image` (prompt, `size`, `name`); keep `Ảnh: <imageId> · <path>` and the prompt in `content/<id>/<asset>-v<n>.md`; a set: `<asset>-<k>`.
 6. Check against the plan: text exact, message clear alone, nothing Pictures forbids. Wrong: change one thing, ≤3 tries, then ask. Owner's changes: `cc.mjs tags --kind image` taps, that image only; vague: the Craft order.
-7. Each: label `Ảnh minh họa tạo bằng AI`; `cc.mjs asset --brief <id> --asset <a> --type image --version <n> --status draft --file <path>`; `log-usage --brief <id> --asset <a> --tool generate_image --unit images --units 1`.
-8. *Next:* the `check-claims` skill (read its SKILL.md; path in your Imported skills list).
+7. Each: label `Ảnh minh họa tạo bằng AI`; `cc.mjs asset --brief <id> --asset <a> --type image --version <n> --status draft --file <path> --form <code>`; `log-usage --brief <id> --asset <a> --tool generate_image --unit images --units 1`.
+8. *Next:* the `check-claims` skill (path in your Imported skills list).
 
 ## Output
 ```

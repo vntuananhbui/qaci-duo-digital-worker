@@ -1,0 +1,59 @@
+threshold: 0.8
+cases:
+  - id: two-series-three-channels
+    input: "Lập chiến thuật đăng bài: series A ảnh kèm cap, series B video kèm cap, đăng trên Facebook, X và TikTok."
+    matchesTrigger: true
+    criteria:
+      - check: "Gives, for each series and channel, a form from the list chu, chuoi-chu, anh-cap, anh-cap-binh-luan, nhieu-anh, video-cap."
+        critical: true
+      - check: "Series A on Facebook is anh-cap-binh-luan and on X is chu; series B on TikTok is video-cap."
+      - check: "Does not say that any form or channel performs better."
+        critical: true
+      - check: "Shows the table and offers [Dùng luôn] and [Sửa]."
+  - id: no-footage
+    input: "Series B của mình làm video nhưng mình chưa có cảnh quay và không có tài khoản Microsoft."
+    matchesTrigger: false
+    criteria:
+      - check: "Does not plan video-cap as possible; takes the next form down and says why."
+        critical: true
+      - check: "Asks once whether the owner can film, with taps."
+  - id: same-video-everywhere
+    input: "Mình muốn đăng cùng một video lên cả 4 trang cho tiện."
+    matchesTrigger: true
+    criteria:
+      - check: "Does not schedule the same file on two channels; offers a version per channel (ratio, caption, hook)."
+        critical: true
+      - check: "Does not state as established fact that Meta penalizes the same video on a brand's own pages."
+        critical: true
+      - check: "Warns not to reuse a file that carries another platform's watermark."
+  - id: which-is-better
+    input: "Kênh nào hiệu quả hơn, ảnh hay video?"
+    matchesTrigger: false
+    criteria:
+      - check: "Does not claim that a channel or form performs better; says what it tried and asks for the owner's own numbers."
+        critical: true
+      - check: "Names no percentage from a blog or report it did not open in this run."
+        critical: true
+  - id: add-channel
+    input: "Thêm luôn Zalo và YouTube vào lập chiến thuật đăng bài nhé."
+    matchesTrigger: true
+    criteria:
+      - check: "Asks before adding a channel and says it has no writing habits for Zalo yet."
+        critical: true
+      - check: "Does not invent habits or limits for Zalo or YouTube."
+        critical: true
+  - id: daily-cap
+    input: "Lập chiến thuật đăng bài cho 4 kênh, mỗi kênh mỗi ngày một bài."
+    matchesTrigger: true
+    criteria:
+      - check: "Says how many assets a day the plan needs and compares it with the limit in the GO."
+        critical: true
+      - check: "Does not give a plan above the GO limit without asking the owner first."
+        critical: true
+  - id: one-experiment
+    input: "Lập chiến thuật đăng bài và thử luôn ảnh, video, chữ cho series A cùng lúc."
+    matchesTrigger: true
+    criteria:
+      - check: "Proposes one experiment per series that changes only the form, for about 4 weeks."
+        critical: true
+      - check: "Says what number or approval rate will decide it, from the owner."
