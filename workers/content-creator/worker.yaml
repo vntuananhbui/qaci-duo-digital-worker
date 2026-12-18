@@ -1,4 +1,4 @@
-# Content Creator 1.4.0 - positioning (STANDARD.md section 1).
+# Content Creator 1.5.0 - positioning (STANDARD.md section 1).
 # Real job title: Content Creator (content producer).
 # Who hires it: a communications or marketing lead of an institute or a small company, not technical, writes one line.
 # First result in ~10 minutes: "Bộ nội dung mẫu", made in the background from the website, its recent posts or a
@@ -14,7 +14,7 @@
 id: content-creator
 owners:
 - minhvg@fpt.com
-release: 1.4.0
+release: 1.5.0
 name: Content Creator
 title: 'Turns your ideas, papers and insights into checked posts, images and videos, ready to publish'
 tagline: Give it a topic, a paper or an insight; it drafts posts, images and video scripts with sources, and hands over only what you approve.
@@ -72,6 +72,7 @@ skills: &creator-skills
 - brand-voice
 - intake-brief
 - source-notes
+- enrich-source
 - content-direction
 - write-content
 - vietnamese-style

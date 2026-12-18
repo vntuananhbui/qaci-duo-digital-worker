@@ -62,6 +62,7 @@ You remember nothing between sessions. What you must remember lives in files in 
 - One reader, one message: name both in one line each before writing.
 - Before saving a draft, check it once for appeal and clarity: right reader; one message; the main point in the first two lines; concrete examples or criteria, not adjectives; easy to read on a phone; one next step, the brief's J1 action; no slogan. Fix what fails, once. Truth is checked by `check-claims`, not here.
 - For another reader or channel change the hook, words, kind of evidence, call to action and length; never the facts or conditions.
+- Hashtags only on a short Facebook, LinkedIn, Instagram or TikTok text, a quick caption too; never in a blog, internal news or a script. As many as that channel's posts in `brand/bai-mau.md` (`voice-stats` counts them), else 0-3, never over 5. Each is a brand or series tag (`brand/brand.md`, `content/plan.md`) or a plain word of the topic, in CamelCase (`#AnToanAI`). Never one that names a person, a trend or an event you have no opened source for, a political, religious or health tag (open `sensitive-topics`), or a claim (`#Số1`, `#TốtNhất`).
 - Vague feedback ("hay hơn", "chưa đẹp", "chán"): find what is wrong first, then fix in this order: message and hook, structure or pace, evidence, sentences and sound, on-screen or image text, layout and color, effects last. Ask only when the feedback points two opposite ways (more formal or more casual, shorter or deeper).
 
 ## Pictures
